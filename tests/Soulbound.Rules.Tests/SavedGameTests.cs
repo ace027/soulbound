@@ -100,10 +100,20 @@ public class SavedGameTests
         var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice", "_courting"]); typeof(LiveCombat).GetField("_courting", Inside)!.SetValue(f, new Courtship(f.Life, ((Foe)typeof(LiveCombat).GetField("_courted", Inside)!.GetValue(f)!).Def) { Waited = 12.5 }); f.Dangers!.Advance(1e7, new("sunfields", 5)); Fill(f.Dangers, "_life", "_rng");   // the land throws the fight's own hazard dice, so they stay the same ones
         foreach (var (foe, ails) in (Dictionary<Foe, Ailing>)typeof(LiveCombat).GetField("_ailing", Inside)!.GetValue(f)!) { typeof(Foe).GetProperty("Ailing")!.SetValue(foe, ails); foe.Marks = (Marks)Some(typeof(Marks)); foe.Marks.Lit(ails, null); foe.Marks.Keep(ails); foreach (var it in ails.Running.Values) typeof(Ailment).GetProperty("Whose", Inside)!.SetValue(it, typeof(LiveCombat).GetField("_me", Inside)!.GetValue(f)); }   // a creature knows itself what it suffers from
         foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_shaken", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("ShakenUntil")!.SetValue(foe, until);
+        typeof(LiveCombat).GetField("_trail", Inside)!.SetValue(f, "ember_trail");
         var back = New(NewLife(), new Random(1));
         Assert.NotEqual(Told(f, GivenAgain), Told(back, GivenAgain));
         Keeper.Load(Content, Bytes(f), SavedGame.PlayFormat, back.Keep);
         Assert.Equal(Told(f, GivenAgain), Told(back, GivenAgain)); Assert.Equal(Bytes(f), Bytes(back));
+    }
+
+    [Fact]
+    public void AloneLetsGoOfEveryCreature()
+    {
+        // What a region loads after it was started again: the creatures of before aren't in it, so nothing in the fight may still point to one.
+        var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice", "_courting"]); Assert.Contains("_foes", Pointing()); Assert.Contains("CurrentSwing", Pointing()); var will = f.Will; f.Alone();
+        Assert.Equal("", Pointing()); Assert.False(f.InFight); Assert.Equal(will, f.Will);
+        string Pointing() => string.Join(" ", typeof(LiveCombat).GetFields(Inside).Where(x => !GivenAgain.Contains(Name(x)) && !typeof(Delegate).IsAssignableFrom(x.FieldType) && Told(x.GetValue(f)).Contains("Def=")).Select(Name));
     }
 
     [Theory]

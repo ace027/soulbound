@@ -6,15 +6,12 @@ namespace Soulbound.Gates;
 /// <param name="Name">What the soul is called, or null if it has no name yet or has to take a new one.</param>
 public sealed record Account(Guid Id, byte[] Password, string? Name);
 
-/// <summary>A soul and its present life, as bytes only the game rules can read.</summary>
-public sealed record KeptSoul(byte[] Soul, byte[] Life);
-
 public enum Called { Done, Taken, Refused, HasName, NoAccount }
 
 /// <summary>
 /// The accounts and their souls. Each account has exactly one soul. Nothing here says who anybody is: no email, no real name, no address.
 /// </summary>
-public interface IAccounts
+public interface IAccounts : ISouls
 {
     /// <summary>A new account with a soul that has no name yet, or null if the sign-in name is taken.</summary>
     Task<Account?> Make(string signIn, byte[] password);
@@ -26,12 +23,6 @@ public interface IAccounts
     Task<Entered?> Enter(Guid account);
     /// <summary>Take the right to enter away.</summary>
     Task Leave(Guid account);
-    /// <summary>Whose entry this is, or null if it isn't good (any more).</summary>
-    Task<Entered?> Look(ulong entry);
-    /// <summary>Keep a soul as it is now. False if somebody with a newer entry has already kept it, or the account is gone.</summary>
-    Task<bool> Keep(Entered who, KeptSoul soul);
-    /// <summary>The soul as it was last kept, or null if it hasn't lived yet.</summary>
-    Task<KeptSoul?> Kept(Guid account);
 
     /// <summary>For a moderator: take a name away from the soul that has it. The soul has to choose another before it can enter again, and nobody can have this one any more. False if no soul has it.</summary>
     Task<bool> Unname(string key);
@@ -49,7 +40,7 @@ public static class SignIns
 /// <summary>Accounts that are gone when the program ends, for tests.</summary>
 public sealed partial class PassingAccounts(TimeSpan? entryLasts = null) : IKept
 {
-    private sealed class Row { public required Guid Id; public required string SignIn; public required byte[] Password; public string? Name, Key; public ChatWishes Wishes; public readonly HashSet<Guid> Blocked = []; public Entered? Entry; public DateTime At; public KeptSoul? Kept; public long KeptBy; }
+    private sealed class Row { public required Guid Id; public required string SignIn; public required byte[] Password; public string? Name, Key; public ChatWishes Wishes; public readonly HashSet<Guid> Blocked = []; public Entered? Entry; public DateTime At; public KeptSoul Kept = new(); public long HeldBy; }
 
     private readonly Lock _one = new();
     private readonly List<Row> _rows = [];
@@ -71,8 +62,8 @@ public sealed partial class PassingAccounts(TimeSpan? entryLasts = null) : IKept
     public Task<Entered?> Enter(Guid account) => Do(() => { if (By(account) is not { Name: { } name } r) return null; r.At = DateTime.UtcNow; return r.Entry = Entries.New(account, name, ++_made); });
     public Task Leave(Guid account) => Do(() => { if (By(account) is { } r) r.Entry = null; return 0; });
     public Task<Entered?> Look(ulong entry) => Do(() => _rows.Find(r => r.Entry?.Id == entry) is { } r && DateTime.UtcNow - r.At < (entryLasts ?? Entries.Last) ? r.Entry : null);
-    public Task<bool> Keep(Entered who, KeptSoul soul) => Do(() => { if (By(who.Account) is not { } r || r.KeptBy > who.Made) return false; r.Kept = soul; r.KeptBy = who.Made; return true; });
-    public Task<KeptSoul?> Kept(Guid account) => Do(() => By(account)?.Kept);
+    public Task<HeldSoul?> Take(Entered who) => Do(() => By(who.Account) is { } r && r.Entry?.Made == who.Made ? new HeldSoul(who.Account, r.HeldBy = ++_made, r.Kept) : null);
+    public Task<bool> Keep(HeldSoul held, KeptSoul now) => Do(() => { if (By(held.Account) is not { } r || r.HeldBy != held.Hold) return false; r.Kept = now; return true; });
     public Task<bool> Unname(string key) => Do(() => { if (_rows.Find(r => r.Key == key) is not { } r) return false; _never.Add(key); r.Name = r.Key = null; r.Entry = null; return true; });
     public Task<bool> Delete(string signIn) => Do(() => { if (_rows.Find(r => r.SignIn == signIn) is not { } r) return false; _rows.Remove(r); Forget(r.Id); return true; });
 }

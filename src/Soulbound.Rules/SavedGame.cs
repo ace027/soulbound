@@ -12,7 +12,7 @@ public sealed class SavedGame
     /// <summary>Raise this with any change an older version of the game must not touch, a new part included, because it would write the save again without it.</summary>
     public const ushort Format = 14;   // 2 came with the last killer in the soul, 3 with things to carry, 4 with status effects and drinks, 5 with the people a life has met, 6 with stamina and hiding, 7 with reputation, legacy and karma from deeds, 8 with gathering, crafting and food, 9 with quests, 10 with beasts, 11 with wrongs to make right and the dead, 12 with those who take their places and bounty patrols, 14 with a world for every life
     /// <summary>The version of the running play: the fight, the dungeon, and where everyone in the game's world is. They point to the same creatures, so they are saved as one part. Raise it when any of them saves something new, and read that only <c>if (k.Since(...))</c>.</summary>
-    public const byte PlayFormat = 16;   // 2 added arrows, what a swing is worth, and what lies on the ground, 3 status effects, healing and the belt, 4 stamina and falls, 5 the dice critical hits fall by, 6 the dangers of the land, 7 deep water, 8 who in the fight serves a faction, was struck or gave up, 9 what ended a life when no creature did, 10 gathering, work and potion effects, 11 quests, those who come along, and raids, 12 what companions are doing, 13 people of the town in a fight, and those who come for a bounty, 14 traps, 15 a hand in something that isn't theirs, 16 the marks of spells and what reactions leave on the ground
+    public const byte PlayFormat = 17;   // 2 added arrows, what a swing is worth, and what lies on the ground, 3 status effects, healing and the belt, 4 stamina and falls, 5 the dice critical hits fall by, 6 the dangers of the land, 7 deep water, 8 who in the fight serves a faction, was struck or gave up, 9 what ended a life when no creature did, 10 gathering, work and potion effects, 11 quests, those who come along, and raids, 12 what companions are doing, 13 people of the town in a fight, and those who come for a bounty, 14 traps, 15 a hand in something that isn't theirs, 16 the marks of spells and what reactions leave on the ground, 17 a trail being laid, and spells that go through or burst
     private const int HashBytes = 32;
     private static readonly byte[] Magic = "SOULBOUND"u8.ToArray();
 
@@ -56,7 +56,8 @@ public sealed class SavedGame
     }
 
     private static byte[] LifeBytes(LifeState l) { using var room = new MemoryStream(); using var w = new BinaryWriter(room); SavedLife.Write(l, w); w.Flush(); return room.ToArray(); }
-    private static LifeState LifeFrom(ContentSet c, byte[] bytes)
+    /// <summary>A life alone, as <see cref="SavedLife"/> wrote it. It throws like <see cref="Read"/>.</summary>
+    public static LifeState LifeFrom(ContentSet c, byte[] bytes)
     {
         if (bytes[0] > SavedLife.Format) throw new NewerSaveException();
         using var r = new BinaryReader(new MemoryStream(bytes)); r.ReadByte(); if (r.ReadString() is var race && !c.Races.ContainsKey(race)) throw new UnknownContentException(race);
@@ -64,7 +65,7 @@ public sealed class SavedGame
     }
 
     /// <summary>A soul that names things the game no longer has would fail later, in the middle of play. Better to say so now.</summary>
-    private static void Known(ContentSet c, SoulRecord soul, LifeState? life)
+    public static void Known(ContentSet c, SoulRecord soul, LifeState? life)
     {
         void Has(bool known, string id) { if (!known) throw new UnknownContentException(id); }
         foreach (var id in soul.PendingEchoes) Has(c.Skills.ContainsKey(id), id);
@@ -72,7 +73,7 @@ public sealed class SavedGame
         if (life is null) return;
         Has(Areas.Knows(c, life.CurrentRegion), life.CurrentRegion);
         foreach (var form in life.FormsTaken.Append(life.FormId)) Has(form == life.Race.Id || life.Race.Forms.Exists(f => f.Id == form), form);
-        foreach (var id in life.Skills.Keys) Has(c.Skills.ContainsKey(id), id); if (life.Learning is { } spell) Has(c.Skills.ContainsKey(spell), spell);
+        foreach (var id in life.Skills.Keys.Concat(life.Growth.UsedUp.Keys).Concat(life.Growth.UsedUp.Values.Select(u => u.Into)).Concat(life.Growth.Finishers.Keys).Concat(life.Growth.Asleep)) Has(c.Skills.ContainsKey(id), id); if (life.Learning is { } spell) Has(c.Skills.ContainsKey(spell), spell);
         foreach (var g in life.Belongings?.All ?? []) { Has(c.Gear.ContainsKey(g.Kind), g.Kind); Has(c.Materials.ContainsKey(g.Material), g.Material); Has(c.Config.Spec.Items.Quality.ContainsKey(g.Quality), g.Quality); }
         foreach (var id in life.Belongings?.Goods.Keys ?? Enumerable.Empty<string>()) Has(c.Materials.ContainsKey(id), id);
         foreach (var id in life.Begun.Keys) Has(c.Recipes.ContainsKey(id), id);

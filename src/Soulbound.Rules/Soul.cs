@@ -28,7 +28,7 @@ public sealed class SoulRecord
     /// <summary>The birthright and the title the next life is born with, bought as imprints.</summary>
     public string? PendingBirthright { get; set; }
     public string? PendingTitle { get; set; }
-    /// <summary>How many lives have earned each title. Three with the same one is a soul quest (Bloodline), which isn't built. A mark of shame never counts.</summary>
+    /// <summary>How many lives have earned each title. A mark of shame never counts. The soul quest Bloodline has its own count, because very short lives don't count there.</summary>
     public Dictionary<string, int> LivesWithTitle { get; } = new();
     /// <summary>The kind of creature that ended the last life, or null if none did. A Revenant hunts it.</summary>
     public string? LastKiller { get; set; }
@@ -127,15 +127,17 @@ public static class SoulEngine
         return $"{tag} affinity (died to a player)";
     }
 
-    /// <summary>The rarity of a race that is never drawn: a deed unlocks it (Races tab, the Dragonblood). Nothing counts that deed yet.</summary>
+    /// <summary>The rarity of a race that is never drawn until a deed unlocks it (Races tab, the Dragonblood; the soul quest Wyrm-Blooded). Then it has the odds of a Rare one.</summary>
     public const string DeedRarity = "deed";
-    private static List<RaceDef> Drawable(IEnumerable<RaceDef> pool) => pool.Where(r => r.Rarity != DeedRarity).OrderBy(r => r.Number).ToList();
+    private static List<RaceDef> Drawable(IEnumerable<RaceDef> pool, IReadOnlySet<string>? unlocked) => pool.Where(r => r.Rarity != DeedRarity || unlocked?.Contains(r.Id) == true).OrderBy(r => r.Number).ToList();
+    private static string RarityOf(RaceDef r) => r.Rarity == DeedRarity ? "rare" : r.Rarity;
 
     /// <summary>Weighted draw at rebirth: rarity weights 50/30/20 across the classes present, even within a class; race influence doubles a category. A new soul's first life is Humanoid. With <paramref name="karma"/> on, mercy and cruelty tilt it too.</summary>
     /// <param name="pool">The races that can be drawn, or null for all of them.</param>
-    public static RaceDef DrawRace(ContentSet c, SoulRecord soul, Random rng, bool karma = false, IEnumerable<RaceDef>? pool = null)
+    /// <param name="unlocked">Races that a deed has added to this soul's draw: <see cref="SoulStory.Races"/>.</param>
+    public static RaceDef DrawRace(ContentSet c, SoulRecord soul, Random rng, bool karma = false, IEnumerable<RaceDef>? pool = null, IReadOnlySet<string>? unlocked = null)
     {
-        var races = Drawable(pool ?? c.Races.Values);
+        var races = Drawable(pool ?? c.Races.Values, unlocked);
         if (soul.Lives == 0) { var humanoids = races.Where(r => r.Category == "humanoid").ToList(); return humanoids[rng.Next(humanoids.Count)]; }
         double Weight(RaceDef r) => RaceWeight(c, races, r, soul, soul.RaceInfluenceCategory, karma);
         var total = races.Sum(Weight);
@@ -145,16 +147,16 @@ public static class SoulEngine
     }
 
     /// <summary>The chance of each race in the draw <see cref="DrawRace"/> would make, if the soul bought this influence.</summary>
-    public static List<(RaceDef Race, double Chance)> RaceOdds(ContentSet c, SoulRecord soul, IEnumerable<RaceDef> pool, string? influence, bool karma)
+    public static List<(RaceDef Race, double Chance)> RaceOdds(ContentSet c, SoulRecord soul, IEnumerable<RaceDef> pool, string? influence, bool karma, IReadOnlySet<string>? unlocked = null)
     {
-        var races = Drawable(pool);
+        var races = Drawable(pool, unlocked);
         var weights = races.Select(r => RaceWeight(c, races, r, soul, influence, karma)).ToList(); var total = weights.Sum();
         return races.Zip(weights, (r, w) => (r, w / total)).ToList();
     }
 
     private static double RaceWeight(ContentSet c, List<RaceDef> races, RaceDef r, SoulRecord soul, string? influence, bool karma)
     {
-        var w = c.Config.Spec.RarityDrawWeights[r.Rarity] / races.Count(x => x.Rarity == r.Rarity);
+        var w = c.Config.Spec.RarityDrawWeights[RarityOf(r)] / races.Count(x => RarityOf(x) == RarityOf(r));
         if (karma) w *= Pvp.RaceWeight(c.Config, r.Category, soul.Mercy, soul.Cruelty);
         return influence == r.Category ? w * 2 : w;
     }

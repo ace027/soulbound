@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "_comment": "Soul quests and Soul skills (Oaths, Quests, and Titles tab; Skill Catalog, Soul tier). First values that nobody has played. How a quest counts is in SoulQuests.cs, what a skill does in SoulSkills.cs. Words are in strings.en.json.",
+  "lifeCountsAfterDays": 3,
+  "_hazardAspects": "What a hazard kills with: an aspect, or a compound, which counts for both of its parents. null: neither.",
+  "hazardAspects": {
+    "lightning_strike": "lightning", "falling_tree": null, "great_wave": "water", "bog_gas_burst": "poison", "breaking_ice": "ice", "grave_collapse": "earth", "avalanche": "ice",
+    "shard_storm": "earth", "falling_embers": "fire", "rockfall": "earth", "rift_tear": "void", "heat": "fire", "poison_spores": "poison", "soaked_and_cold": "water",
+    "poison_and_fever": "poison", "cold": "ice", "curse": "dark", "darkness": "dark", "freezing_wind": "ice", "void_sickness": "void", "drowning": "water", "fall": null
+  },
+  "quests": [
+    {"id": "every_death", "counts": "deaths", "how": "different", "times": 8, "gives": {"skill": "deathwalker"}},
+    {"id": "the_long_road", "counts": "lives", "times": 10, "gives": {"skill": "old_soul"}},
+    {"id": "many_skins", "counts": "lives", "how": "different", "times": 5, "gives": {"skill": "wanderers_soul"}},
+    {"id": "eternal_flame", "counts": "top_affinity", "of": ["fire"], "times": 3, "gives": {"skill": "eternal_flame"}},
+    {"id": "unbroken", "counts": "oath_lives", "times": 3, "gives": {"skill": "unbroken_oath"}},
+    {"id": "fifty_fusions", "counts": "fusions", "times": 50, "gives": {"skill": "soul_forge"}},
+    {"id": "mythic_thrice", "counts": "tiers", "of": ["mythic"], "times": 3, "gives": {"skill": "sovereign_soul"}},
+    {"id": "twin_paths", "counts": "skills", "of": ["spellblade"], "times": 3, "gives": {"skill": "twin_soul"}, "waits": "the skill Spellblade"},
+    {"id": "remembered", "counts": "echoes", "times": 5, "gives": {"skill": "world_remembered"}, "waits": "world echoes"},
+    {"id": "bloodline", "counts": "titles", "how": "same", "times": 3, "gives": {"skill": "bloodline_memory"}},
+    {"id": "half_the_codex", "counts": "codex", "times": 100, "gives": {"skill": "ouroboros"}},
+    {"id": "wyrm_blooded", "counts": "titles", "of": ["wyrm_hunter"], "times": 3, "gives": {"race": "dragonblood"}},
+    {"id": "dragon_soul", "counts": "stages", "of": ["dragonkin:4"], "times": 3, "gives": {"raceSkill": "draconic_soul"}},
+    {"id": "teacher_of_many", "counts": "apprentices", "how": "different", "times": 10, "gives": {"depth": 1}, "waits": "apprentices, and lineages"},
+    {"id": "kingmaker_of_ages", "counts": "led", "how": "different", "times": 3, "gives": {"depth": 1}, "waits": "leading a faction, and leaders who recognize a soul"},
+    {"id": "a_life_without_blood", "counts": "bloodless", "times": 1, "days": 10, "gives": {"depth": 1, "legacy": {"temple_of_the_dawn": 20}}},
+    {"id": "redemption", "counts": "forms", "of": ["restored", "hallowed_bones"], "times": 1, "gives": {"clearsCruelty": true}, "waits": "conditions for its two forms"}
+  ],
+  "skills": [
+    {"id": "eternal_flame", "number": 191, "startsAt": {"tag": "fire", "mastery": 3}},
+    {"id": "old_soul", "number": 192, "gains": 0.05, "hints": "basic"},
+    {"id": "wanderers_soul", "number": 193, "races": 3, "waits": "the way back to the world of the last life, which nobody has decided"},
+    {"id": "deathwalker", "number": 194, "imprints": 2},
+    {"id": "bloodline_memory", "number": 195, "titleTimes": 1.5},
+    {"id": "unbroken_oath", "number": 196, "carriesOaths": true},
+    {"id": "soul_forge", "number": 197, "recipes": true},
+    {"id": "world_remembered", "number": 198, "echoWeight": 2, "boon": 0.1, "boonDays": 1},
+    {"id": "sovereign_soul", "number": 199, "echo": "unique"},
+    {"id": "ouroboros", "number": 200, "echo": "any"},
+    {"id": "twin_soul", "number": 481, "rankAtLeast": 2, "ranks": ["magic", "will"]}
+  ]
+}

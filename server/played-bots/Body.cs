@@ -117,7 +117,7 @@ public sealed class Body(Link link, Map map)
     {
         if (Fight.ReachOf(_skill) > 0)
         {
-            var flare = _skill == "light_flare"; var heard = link.Beasts.Where(b => b.Solid && (b.Angry || flare && b.Foe.Def.AttacksFirst(Fight.Life)) && Vector2.Distance(b.At, At) - (flare ? b.Kind.Bulk : 0) < Fight.ReachOf(_skill)).Select(b => b.Foe).ToList(); var use = Fight.StartSkill(_skill, heard); if (use == SkillUse.Busy) return false;
+            var flare = Fight.IsFlare(_skill); var heard = link.Beasts.Where(b => b.Solid && (b.Angry || flare && b.Foe.Def.AttacksFirst(Fight.Life)) && Vector2.Distance(b.At, At) - (flare ? b.Kind.Bulk : 0) < Fight.ReachOf(_skill)).Select(b => b.Foe).ToList(); var use = Fight.StartSkill(_skill, heard); if (use == SkillUse.Busy) return false;
             _wantSkill = 0; if (use != SkillUse.Started) return false;
             _swing = null; link.Press(Press.Skill, Input.Nobody, _skill); return true;
         }
@@ -126,7 +126,7 @@ public sealed class Body(Link link, Map map)
             var from = Nearest(12); if (Fight.StartSkill(_skill, []) is var leapt && leapt == SkillUse.Busy) return false; _wantSkill = 0; if (leapt != SkillUse.Started) return false;
             var back = _skill == "tactical_retreat"; _leapWay = from is null ? Flat.Facing(Yaw) : Flat.Unit(back ? At - from.At : from.At - At); _leap = (float)far; _swing = null; _strike = null; link.Press(Press.Skill, Input.Nobody, _skill); return true;
         }
-        if (Fight.IsWoven(_skill) || _skill is "mana_shield" or "shadow_meld")
+        if (Fight.IsWoven(_skill) || Fight.LeavesTrail(_skill) || _skill is "mana_shield" or "shadow_meld")
         {
             if (Fight.StartSkill(_skill, []) is var cast && cast == SkillUse.Busy) return false; _wantSkill = 0; if (cast != SkillUse.Started) return false;
             _swing = null; link.Press(Press.Skill, Input.Nobody, _skill); return true;

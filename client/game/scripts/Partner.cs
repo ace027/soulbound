@@ -57,7 +57,7 @@ public sealed partial class Partner : Actor
                 case Doing.Strike: var look = StrikeLook.Of(v.Skill); Show(look.Clip, 0.06f, look.TopOfClip / look.Wind); return;
                 case Doing.Cast: Show("guard", 0.12f); return;
                 case Doing.Leap: Show(v.Skill == "tactical_retreat" ? "dodge" : "sprint", 0.04f, 1.6f); return;
-                case Doing.Raise: Show(v.Skill == "light_flare" ? "parry" : "guard", 0.08f, 0.6f); return;
+                case Doing.Raise: Show(v.Skill is "light_flare" or "radiant_burst" ? "parry" : "guard", 0.08f, 0.6f); return;
                 case Doing.Cry: Show("parry", 0.05f, 0.55f); return;
                 case Doing.Dodge: Show("dodge", 0.04f, 1.2f); return;
                 case Doing.Jump: Show("jump", 0.06f, 1.4f); return;

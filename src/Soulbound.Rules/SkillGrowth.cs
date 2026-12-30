@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 // Main tab, "Skill growth": usage-driven evolution, fusion, conflicts, dormancy. The links are in growth.json, the conflict in magic.json.
-// Nothing in the played game or the simulator uses this yet: LifeEngine.EvolveSkills still grows Ember Touch there.
+// The played game grows, puts to sleep and weakens by these rules. Nothing uses fusion yet. The simulator keeps its own way (LifeEngine.EvolveSkills), with two trials for what is different here.
 
 public sealed class GrowthSet
 {
@@ -113,7 +113,11 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
     public List<string> Evolve()
     {
         var made = new List<string>();
-        foreach (var id in life.Skills.Keys.ToList()) if (Next(id) is { Waits: Waits.Nothing } step) { Spend(id, step.To); Gain(step.To); made.Add(step.To); }
+        foreach (var id in life.Skills.Keys.ToList()) if (Next(id) is { Waits: Waits.Nothing } step) 
+        {
+            Spend(id, step.To); Gain(step.To); made.Add(step.To);
+            if (life.BarOrder.IndexOf(id) is >= 0 and var place) { life.BarOrder.Remove(step.To); life.BarOrder[Math.Min(place, life.BarOrder.Count - 1)] = step.To; }   // it takes the old one's place on the bar
+        }
         return made;
     }
 

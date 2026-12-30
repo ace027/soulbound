@@ -222,7 +222,35 @@ def server_map(t):
     os.makedirs(t.folder, exist_ok=True); now = t.path("sunfields.json"); t.game(f"--map={now}", folder="none")   # with a soul the land stays empty until the birth
     kept = os.path.join(HERE, "..", "..", "server", "played", "sunfields.json")
     with open(now, encoding="utf-8") as a, open(kept, encoding="utf-8") as b: t.must(a.read().replace("\r\n", "\n") == b.read().replace("\r\n", "\n"), "server/played/sunfields.json is what this game would write (if not, write it again with --map=FILE)")
-    with gzip.open(t.path("sunfields.solid")) as a, gzip.open(kept.replace(".json", ".solid")) as b: t.must(a.read() == b.read(), "server/played/sunfields.solid is what this game would write")   # unpacked, because another machine may pack it differently
+    mine, theirs = solid(t.path("sunfields.solid")), solid(kept.replace(".json", ".solid")); t.must(mine[0] == theirs[0], "server/played/sunfields.solid has the same shapes in the same order as this game would write")
+    off = max((abs(a - b) for a, b in zip(mine[1], theirs[1])), default=0); steps = max((abs(a - b) for a, b in zip(mine[2], theirs[2])), default=0)
+    t.must(len(mine[1]) == len(theirs[1]) and len(mine[2]) == len(theirs[2]) and off <= 1e-5 and steps <= 1, f"and every number in it is the same to a hundredth of a millimeter (off by {off * 1000:.4f} mm and {steps} steps)")   # another machine rounds the last digit differently
+
+
+def solid(file):
+    """What Solids.Write in src/Soulbound.World puts into a file: its counts and corners, its lengths, and the points as steps of their shape's size."""
+    with gzip.open(file) as f: data = f.read()
+    at, whole, lengths, steps = 0, [], [], []
+
+    def take(kind, n=1):
+        nonlocal at
+        got = struct.unpack_from(f"<{n}{kind}", data, at); at += struct.calcsize(f"<{n}{kind}"); return got
+
+    def count(): whole.append(take("i")[0]); return whole[-1]
+    count()
+    for _ in range(count()):
+        lengths.extend(take("f", 6)); steps.extend(take("H", 3 * count()))
+        for _ in range(count()):
+            corner = shift = 0
+            while True:
+                byte = data[at]; at += 1; corner |= (byte & 127) << shift; shift += 7
+                if byte < 128: break
+            whole.append(corner)
+    for _ in range(count()): count(); lengths.extend(take("f", 12))
+    for _ in range(count()): lengths.extend(take("f", 5))
+    for _ in range(count()): lengths.extend(take("f", 4))
+    if at != len(data): raise ValueError(f"{file} has {len(data) - at} bytes too many")
+    return whole, lengths, steps
 
 
 # No run leaves in the Drift: it begins anew on coming back, on purpose, so the bot's times would differ. When a change to fights moves the falls,

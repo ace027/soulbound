@@ -9,6 +9,7 @@ public class LiveReactionTests
     private sealed class Line : Dictionary<Foe, double>, IWhereabouts
     {
         public HashSet<Foe> Calm { get; } = [];
+        public (double X, double Y, double Z) Me { get; set; }
         public (double X, double Y, double Z) At(Foe foe) => (this[foe], 0, 0);
         public IEnumerable<Foe> Near((double X, double Y, double Z) place, double meters) => this.Where(p => Math.Abs(p.Value - place.X) <= meters && !Calm.Contains(p.Key)).OrderBy(p => Math.Abs(p.Value - place.X)).Select(p => p.Key);
     }

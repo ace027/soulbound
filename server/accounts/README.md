@@ -99,8 +99,7 @@ What it doesn't do: **an entry's key lies in the database while the entry is goo
 
 ## Not yet
 
-- The life is still made up on entering. `IAccounts.Keep` and `Kept` can store a soul and a life, and refuse an older entry, but nothing calls them before part 4.
-- A game whose region starts again finds it, but isn't let into a body again. That is part 4 as well.
+- Lives are kept (see [Keeping a life](../played/README.md#keeping-a-life)), but what lies on the ground, evolving, falling for good and the next birth are still to come.
 - A player isn't told what became of a report.
 - Party and Covenant channels come with step 9.
 - Writing needs a keyboard. A gamepad can't open the chat.

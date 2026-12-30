@@ -38,7 +38,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     private int _lastEvent, _lastPress, _moved;
     private double _here, _sentAt = double.NegativeInfinity;
     private bool _firm = true;
-    private bool _hurry, _first = true;
+    private bool _hurry, _first = true, _anew;
     private int _hurryOn;
     private Spot _spot;
     private byte[]?[] _life = [];
@@ -49,6 +49,14 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     public int You { get; private set; } = -1;
     /// <summary>The time on this player's screen, in the region's time.</summary>
     public double Time { get; private set; }
+    /// <summary>The server waits for this soul to say what it wants to be, see <see cref="Wish"/>.</summary>
+    public bool Unborn { get; private set; }
+    /// <summary>The server can't read this soul, because its data is older than the soul, for example. Nothing is lost.</summary>
+    public bool Unreadable { get; private set; }
+    /// <summary>What the server has dealt for the first birth.</summary>
+    public Dealt? Dealt { get; private set; }
+    /// <summary>What the player of a soul without a life has chosen so far. It goes along with every greeting.</summary>
+    public Wish Wish { get; set; } = Wish.None;
     public LiveCombat? Fight { get; private set; }
     public Sight? Sight { get; private set; }
     public Own Own { get; private set; }
@@ -73,14 +81,22 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     {
         if (!Packets.Read(packet, (kind, r) =>
         {
-            if (kind == PacketKind.Welcome) { var key = r.ReadUInt32(); You = r.ReadByte(); if (key != _key) { _key = key; _lastEvent = 0; _early.Clear(); Traps.Clear(); } return; }
+            if (kind == PacketKind.Unborn) { var (fine, dealt) = Packets.ReadUnborn(r); if (Welcomed) return; Unborn = fine; Unreadable = !fine; Dealt = dealt ?? Dealt; return; }
+            if (kind == PacketKind.Welcome) { Unborn = Unreadable = false; var key = r.ReadUInt32(); You = r.ReadByte(); if (key != _key) Begin(key); return; }
+            if (kind == PacketKind.Unknown) { if (r.ReadUInt32() == _key) _key = 0; return; }   // say hello again
             if (kind != PacketKind.State || r.ReadUInt32() != _key) return;
             var (sight, own, events) = Packets.ReadState(r);
             foreach (var (number, e) in events) if (number > _lastEvent && _early.TryAdd(number, e) && Urgent(e)) Happened.Enqueue(e);
             while (_early.Remove(_lastEvent + 1, out var next)) { _lastEvent++; if (!Urgent(next)) Happen(next); }
             _offsets.Enqueue(sight.At - here); if (_offsets.Count > 40) _offsets.Dequeue();
-            if (Sight is null || sight.Update > Sight.Update) { Look(sight, own); Looked?.Invoke(sight); }
+            if (Sight is null || _anew || sight.Update > Sight.Update) { _anew = false; Look(sight, own); Looked?.Invoke(sight); }
         })) BadPackets++;
+    }
+
+    /// <summary>A connection begins. If there was one before, the server may have been started again since, and then its time and everything it counts begin anew.</summary>
+    private void Begin(uint key)
+    {
+        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); Traps.Clear(); _life = []; _offsets.Clear(); _first = _anew = true; foreach (var b in Beasts) b.Put = null;
     }
 
     /// <summary>Blows are shown as soon as they are heard of. Everything else waits for its turn, and a lost part of a life can take a while to come again.</summary>
@@ -169,7 +185,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     {
         if (here - _sentAt < (Welcomed ? _hurry ? 0 : SendEvery - 1e-6 : HelloEvery)) return null;
         _sentAt = here; _hurry = false;
-        return Welcomed ? Packets.Play(_key, ++_packets, _lastEvent, _moved, _spot with { At = Time }, _unheard) : Packets.Hello(ticket, name, race);
+        return Welcomed ? Packets.Play(_key, ++_packets, _lastEvent, _moved, _spot with { At = Time }, _unheard) : Packets.Hello(ticket, name, race, Wish);
     }
 
     public byte[] Bye() => Packets.Bye(_key);

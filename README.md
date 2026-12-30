@@ -56,6 +56,7 @@ dotnet run -c Release --project src/Soulbound.Sim -- --phase 2 --seed 42 --bots 
 Without `--phase 2` nothing changes. With it, all bots of a run share one world: they trade on one market, meet and attack each other, earn karma, and can take the Peaceful Vow. The mix adds the spec's Griefers (5 of its 25/15/15/10/5/15 shares). Bots act in clock order in one queue, so the same seed still gives the same report.
 
 - `--off economy,pvp,karma,vow,gear,people,companions,hazard-kinds` switches parts off for a paired test. Without `people`, bots are paid one flat amount for a quest now and then, and nobody knows or teaches them. Without `companions`, nobody befriends beasts. Without `hazard-kinds`, every hazard is just a hazard, whatever the land.
+- A setting that nothing in the run reads stops it with a message, because the comparison would be of two runs that are the same. The settings for spirits, elites, growth and `lets-go` also work without `--phase 2`.
 - `--set stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open. `lets-go=1` makes every bot let go whoever gives up; without it, each does so as often as it likes to spare. An elite is back 20 minutes after a bot beat or spared it, a champion after 40; `elite-return=0,champion-return=0` brings them back at once, as before run 35. `creature-coin=2` doubles what creatures carry, which is what they carried before run 35. `spirits-free=1` lets spirits cast for free, the fault that run 36 mended. `anchor=0` leaves out the Anchor of the spirits, as before run 37.
 
 Rules are in `Economy.cs` and `Pvp.cs`, the scheduler in `SharedWorld.cs`. Spec numbers are in `spec.economy`, `spec.pvp`, `spec.karma` and `spec.sparing`. Karma counts deeds, not affinity: one mercy a day at most, and two points of cruelty for killing whoever surrendered, also once a day at most. Everything the spec leaves open is in `assumed.sharedWorld`: how fast prices move within their limits, how often players meet, how eager Griefers are, and who takes the vow. Read the results with these in mind.
@@ -164,14 +165,16 @@ Nothing in the played game or the simulator uses this yet, and nothing calls an 
 
 ## Compounds, reactions and skill growth
 
-Compounds and reactions work in the played game (`client/game/README.md`, "Marks and reactions"); the simulator uses neither, and skill growth is still rules only. The numbers are first values, in `data/magic.json`; the skill links are in `data/growth.json`.
+Compounds and reactions work in the played game (`client/game/README.md`, "Marks and reactions"); the simulator uses neither. Skill growth works in both (`client/game/README.md`, "Skills that grow"). The numbers are first values, in `data/magic.json`; the skill links are in `data/growth.json`.
 
 - `Compounds.cs`: what a weave's core is (`Mix`), how well it holds (`StabilityOf`), the tags it feeds, the rank it takes, and what happens when a cast goes wrong (`EndOf`, `Lands`, `Backlash`). The game throws the dice, and only for a weave below 100%.
 - `SkillPlan.cs`: `SkillPlans.Of(content, skill)` turns a skill's data into everything its hit does. **A new spell is data only:** give it a `weave`, and it does what its compound does. Give it `effects` to do something else. Its `power` is what is left after the effects are paid for, and the validator checks the sum.
 - `Reactions.cs`: one `Marks` for each body. Call `Hit` for every hit with an aspect, and `Suffer` on each body the reaction reaches. Pass `triggered: true` for whatever a trigger did.
 - `LiveReactions.cs`: marks and reactions in a played fight. The mark is on the creature (`Foe.Marks`), so two players can work together. The rules know no distances: the game answers through `IWhereabouts`, and without one a reaction reaches only the creature that was hit.
 - `SkillGrowth.cs`: `Next` and `Evolve`, `Fusions` and `Fuse`, `Sleep` and `Wake`, `Clashes` and `Strength`. A link works as soon as both skills are in a skills file.
-- **For whoever connects this:** `GrowthRecord` has to be saved with the life. Unlock rules, crafts and passive bonuses have to ask `Knows` and `Works` instead of looking at the list of skills, and a skill that was used up must not be earned again. `LifeEngine.EvolveSkills` still grows Ember Touch in the simulator, without the rank rules, until those have been measured.
+- `LiveGrowth.cs`: growth in a played fight, and what the grown spells do: a lance goes through everyone, a burst reaches everyone near, a trail burns whoever steps into it. Their numbers are in `data/general-skills.json`.
+- **Ask `LifeEngine.Knows`, never the list of skills,** when a rule, craft or deed wants to know whether a life has a skill: one that was used up is still known. Ask `Works` for a passive, because it may be asleep. `GrowthRecord` is saved with the life.
+- **In the simulator** a skill grows when its mastery and uses are enough. `--set growth-rank=1` also asks for the magic rank of the next tier, as the played game does, and `--set growth-keeps=1` lets a grown skill keep the levels of the old one for the rank.
 
 ## Enchanting and runes (rules only)
 
@@ -200,7 +203,7 @@ Nothing in the played game or the simulator uses these yet. The numbers are firs
 
 ## Race skills (rules only)
 
-What the skills of the races and forms do, for the races that can't be played yet. All 23 are in: 427 skills, of which 87 wait for something the game lacks. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
+What the skills of the races and forms do, for the races that can't be played yet. All 23 are in: 427 skills, of which 86 wait for something the game lacks. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
 
 - `RaceSkills.cs` holds the data's shape and the validator. `Of(life)` lists the skills a life has: a form's skill stays for the whole life. `BodyOf(life)` says what its body can and can't do, where the newest form's number counts. `Plan` says what one use does and costs.
 - `RacePowers.cs`: one `RacePowers` for a life answers what the fight asks: `Struck` and `Reflects`, `Deals`, `Blow`, `Rise`, `Meal`, `Sun`, `Consecrated`, `Mends` and so on. It changes only its `RaceRecord`. The caller owns health, Will, motes and the clock.
@@ -279,6 +282,52 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **Marks of shame:** Oathbreaker stays for the life, also after a broken Peaceful Vow. Wanted ends with the last bounty. Neither can be hidden, inherited or counted for the soul, and `OnDisplay` names both if a life has both.
 - **`WorldDeeds`:** a deed that counts kinds, lands or places asks for a number or all that this world has. Some worlds have fewer than the six kinds of beasts that Monster Hunter asks for. Bosses are left out of what a world has, but they count when beaten.
 - **What waits:** seven titles name in `waits` the system they need. A test lists them.
+
+## Soul quests and Soul skills (rules only)
+
+`SoulQuests.cs` counts the 17 quests that a soul works on over many lives, and `SoulSkills.cs` does what the 11 Soul skills say. Nothing in the played game or the simulator uses them yet. The numbers are first values that nobody has played, in `data/soul.json`.
+
+- **`SoulStory` has to be saved with the soul**, beside `SoulRecord`. It holds what was counted, what is done, and what the soul has and keeps. Its last four parts are about the life being lived.
+- **For whoever connects this, in this order:** `SoulEngine.EndLife`, then `SoulQuests.End` with what the life itself doesn't know (`EndedLife`), then in the Drift `AgainFrom`, `Races`, `Offers` and `Check`, then `LifeEngine.Create`, then `SoulSkills.Begin`. What a quest gives already helps the birth that follows. The Drift must refuse to sell an echo of a tier that a free one has taken.
+- **During a life:** `SoulQuests.Evolved` after each evolution, `Learned` for each new skill, `Rank` wherever a rank is asked, `Touch` and `Affinity` for world echoes, `Titles` with the soul's skills. Hand `SoulSkills.Kept` to `RacePowers.FromTheSoul`: those are the two skills of races that a soul keeps. Hand `SoulStory.Races` to every draw and to the odds on the Drift screen.
+- **A life counts after 3 in-game days of its own play**, for quests about lives and deaths. Fusions, forms, echoes and the Codex always count.
+- **A new quest is data** as long as something in `SoulTally` counts it. What another system sees comes in through `SoulQuests.Note`, with an id that tells apart what must not count twice.
+- **What waits:** five quests name in `waits` what they need, and a test lists them. Their counting works. The way back to the world of the last life (Wanderer's Soul) isn't built, because nobody has decided it.
+
+## Oaths (rules only)
+
+`Oaths.cs` holds the 16 oaths: who can swear which, what breaks them, what they give and when they count as completed. Nothing in the played game or the simulator uses them yet. The numbers are first values that nobody has played, in `data/oaths.json`.
+
+- **For whoever connects this:** save `OathRecord` with the life. `Does` before an act that a player chooses: it holds an act that would break an oath back once, with a warning. `Killed` and `Happened` for what can't be held back. `Pass` with the time, `DayEnds` each evening, `Fails` when an oath ends through no fault of the life.
+- **What it gives:** multiply affinity by `Affinity` for each tag, never the experience, and the mastery of a technique by `Mastery`. `Needs` halves the deed of a skill, `Counts` and `Opened` lead to the skill that only an oath opens. Two oaths for one thing don't add up.
+- **An oathbreaker**, also of the Peaceful Vow, can't swear again in this life, and `HoldDown` keeps the Dwarf Holds and the Temple of the Dawn at Hostile. Call it after every change of a standing.
+- **At the end of a life:** `Complete` comes just before `SoulEngine.EndLife`, and what it returns goes into `EndedLife`. Unbroken Oath carries those boosts into the next life.
+- **What waits:** six oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. The six oath skills themselves (#482 to #487) aren't built: `Opened` only names them.
+
+## Awakening of birthrights (rules only)
+
+`GiftAwakening.cs` holds how a birthright awakens into its stronger form, and what that form does. Nothing in the played game or the simulator uses it yet. The deeds and numbers are first values that nobody has played, in `data/birthrights.json` (`deed`, `awakenedValues`, `awakening`).
+
+- **For whoever connects this:** save `GiftRecord` with the life. Call `Stirred` whenever the birthright does something and `Pass` with the time, so that each in-game day gives mastery. Won fights go to `FightWon`, everything else that a deed counts to `Did`. Ask `Awakens` afterwards: it is true once in a life.
+- **Different ones:** a deed names in `each` what has to be a different one, and in `of` what a world may have too little of. Then all that this world has is enough. A test goes through 400 worlds.
+- **Another player** who was beaten counts once in a life, and so do the people of deeds with others.
+- **The stronger forms** of the 21 birthrights that the game has are asked for one by one, such as `BreathsPerFight` or `Joins`. Before it awakens, each answers with what the birthright does already.
+- **What waits:** the other 43 have their deed in the data. Those with rules are in the next part.
+
+## Birthrights that aren't in the game yet (rules only)
+
+`GiftPowers.cs` holds what a birthright does that the played game doesn't have, in both forms. The numbers are in `data/birthrights.json` (`values`, `awakenedValues`), first values that nobody has played.
+
+- **Built so far:** Steady Hands, Unbroken, Hundred Hands, Thick Blood, Iron Gut, Slow Hourglass and Loaded Dice. Of magic (`GiftMagic.cs`): Mote Sight, Thrifty Weave, Leyline Child, Backlash Ward, Spell Thief, Fault Line and Hollow Core. Of senses, luck and ways (`GiftSenses.cs`): Echo Hearing, Long Memory, Warning Chill, Appraiser's Eye, Treasure Nose, Second Chance and Crossroads.
+- **For whoever connects this:** make one `GiftPowers` for a life, from its `GiftAwakening` and its `GeneralPowers`, and ask it in place of `GeneralPowers` where it has the same question (such as `CritChance`, `Staggered`, `Lasts`, `Flow`). Call `BeginFight`. Then set `playable`, so that the birthright is dealt.
+- **`waits`** names what a birthright needs that doesn't exist. Ten have it, and the validator refuses to deal them.
+- **Once a day** means an in-game day of the life's own play. `GiftRecord` keeps count.
+- **Fault Line** rolls its pair at birth (`RollsFault`). **Spell Thief** takes a creature's magic for a plain bolt, because creatures have no weaves.
+- **Crossroads:** every choice in a quest goes through `GiftPowers.Decides`, so that it can be taken back. That undoes what the choice did to this life, not what the world saw, and a skill earned meanwhile stays.
+- **Second Chance** is asked right after a failure, before the failure costs anything. The caller never asks twice for the same thing.
+- **Appraiser's Eye**, awakened, sees who made an item, but `Gear` doesn't remember its maker yet.
+- **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal doesn't read it yet: whoever connects a birthright makes sure that it is never dealt to them.
+- **Hundred Hands, Hollow Core and Loaded Dice** have to be measured in the game before they can be dealt. If Hollow Core is too strong, turn the distance first (25 m in place of 10), then the share. Hollow Core is worth 1.80 times its budget to somebody who reaches a fresh place every 4 seconds, and stays within 1.32 only at 8 seconds and more. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
 
 ## The calendar and the rifts (rules only)
 

@@ -48,7 +48,7 @@ public sealed partial class LiveCombat
 
     /// <param name="criticalDice">What critical hits fall by, apart from all other luck. They are saved with the fight. Without them no blow rolls for one.</param>
     /// <param name="hazardDice">The same for the dangers of the land. Without them none ever comes.</param>
-    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; Region = region; _rng = rng; _criticalDice = criticalDice; Effort = new Exertion(life); Effort.NearlyDrowned += CameUp; life.Pack.Begin(b => BeastLeft?.Invoke(b)); _hazardDice = hazardDice; if (hazardDice is null) return; Dangers = new Hazards(life, hazardDice); Dangers.Struck += what => _lastHazard = what.Id; Dangers.Ignored += _ => { if (Mirrors) return; PracticeGift(); GiftStirred?.Invoke("weatherborn"); }; }
+    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; life.Played = true; Region = region; _rng = rng; _criticalDice = criticalDice; Effort = new Exertion(life); Effort.NearlyDrowned += CameUp; life.Pack.Begin(b => BeastLeft?.Invoke(b)); _hazardDice = hazardDice; if (hazardDice is null) return; Dangers = new Hazards(life, hazardDice); Dangers.Struck += what => _lastHazard = what.Id; Dangers.Ignored += _ => { if (Mirrors) return; PracticeGift(); GiftStirred?.Invoke("weatherborn"); }; }
 
     public LifeState Life { get; }
     public RegionDef Region { get; private set; }
@@ -309,7 +309,7 @@ public sealed partial class LiveCombat
         var level = Life.LifeLevel;
         var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1, OthersWord = Shared?.OthersWord ?? [] }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
-        summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
+        summary.NewTitles.AddRange(Titles.AfterFight(Life, Shared is { } shared ? _result.Killed.Where(f => !shared.Helped.Contains(f)) : _result.Killed, level));
         LearnFromTraps(summary); CountFight(); Spoils(summary); Settle(); BeastsAfterFight();
         if (Life.Quests.Raid is { } raid && _result.Killed.Exists(f => f.Raids)) raid.Killed = true;
         foreach (var foe in _result.Killed) QuestFoeGone(foe, false); foreach (var foe in _result.Spared) QuestFoeGone(foe, true);

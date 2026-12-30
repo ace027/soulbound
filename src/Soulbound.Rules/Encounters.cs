@@ -103,7 +103,7 @@ public static class Encounters
             if (l.Skills.ContainsKey("devourer"))
             {
                 l.Hp = Math.Min(st.MaxHp, l.Hp + fx.DevourerHealFraction * st.MaxHp);
-                if (foe.Def.Teaches is { } teach && !l.Skills.ContainsKey(teach) && rng.NextDouble() < fx.DevourerSkillChance)
+                if (foe.Def.Teaches is { } teach && !LifeEngine.Knows(l, teach) && rng.NextDouble() < fx.DevourerSkillChance)
                 { l.Skills[teach] = new SkillState { Id = teach, LastUsedMinute = l.ClockMinutes }; l.SkillsUnlocked++; l.EarnedThisLife.Add(teach); sum.NewSkills.Add(teach); }
             }
 
