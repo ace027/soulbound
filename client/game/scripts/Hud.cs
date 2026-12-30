@@ -254,6 +254,7 @@ public partial class Hud : CanvasLayer
     {
         if (fight.Courting is { } beast) { _castBox.Visible = true; _castName.Text = Ui("beast.stay", _content.Name("creature", beast.Def.Id)); _castName.Modulate = Gold; _castBar.Set(fight.CourtShare, 9); return; }
         if (fight.MountIn > 0) { _castBox.Visible = true; _castName.Text = Ui("beast.coming"); _castName.Modulate = Gold; _castBar.Set(1 - fight.MountIn / _content.Config.Spec.Taming.MountCallSeconds, 9); return; }
+        if (fight.HeavyCharge > 0.1) { Doing(Ui(fight.HeavyCharge >= 1 ? "heavy.full" : "heavy.charging"), fight.HeavyCharge); return; }   // a quick heavy blow needs no bar
         if (fight.Taking is not null) { _castBox.Visible = true; _castName.Text = Ui("belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
         if (fight.Gathering is not null) { Doing(Ui($"gather.now.{_content.Materials[fight.Gathering].Gather}"), fight.GatheringShare); return; }
         if (fight.Foraging) { Doing(Ui("gather.now.forage"), fight.ForagingShare); return; }
@@ -501,8 +502,8 @@ public partial class Hud : CanvasLayer
         }
         Label Name(string key) { var l = Text(Body, 13, Colors.White); l.Text = Ui(key); l.Modulate = Dim; return l; }
         // With a second set on the bar, attacking and jumping need no reminder, and the row needs the room.
-        _guardLabel = Name("guard"); _guardSlot = Slot(Ui("key.guard"), _guardLabel); _basics = [Slot(Ui("key.attack"), Name("attack")), Slot(Ui("key.jump"), Name("jump"))];
-        var row = _row = Stack<HBoxContainer>(8, _basics[0], _guardSlot, Slot(Ui("key.dodge"), Name("dodge")), _basics[1]);
+        _guardLabel = Name("guard"); _guardSlot = Slot(Ui("key.guard"), _guardLabel); _basics = [Slot(Ui("key.attack"), Name("attack")), Slot(Ui("key.heavy"), Name("heavy")), Slot(Ui("key.jump"), Name("jump"))];
+        var row = _row = Stack<HBoxContainer>(8, _basics[0], _basics[1], _guardSlot, Slot(Ui("key.dodge"), Name("dodge")), _basics[2]);
         for (var i = 0; i < LiveCombat.SkillSlots; i++)
         {
             var name = Name("attack"); var slot = Slot("", name); slot.CustomMinimumSize = new Vector2(92, 46); row.AddChild(slot);
@@ -534,7 +535,7 @@ public partial class Hud : CanvasLayer
 
     private void BuildKeys()
     {
-        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -218), new Vector2(400, 140));
+        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -240), new Vector2(400, 162));
     }
 }
 

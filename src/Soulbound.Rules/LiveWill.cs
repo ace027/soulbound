@@ -171,7 +171,7 @@ public sealed partial class LiveCombat
     /// <summary>What a swing is worth in the stance.</summary>
     private Swing InStance(Swing s)
     {
-        if (Stands is not { } t) return s; var all = t.Technique.Intents.Select(i => WillNumbers.Intents[i]); var last = s.Step == Live.SwingSeconds.Length - 1 && !s.Counter;
+        if (Stands is not { } t) return s; var all = t.Technique.Intents.Select(i => WillNumbers.Intents[i]); var last = s.Step == Live.SwingSeconds.Length - 1 && !s.Counter && !s.Heavy;
         return s with { Bleeds = Math.Max(s.Bleeds, s.Power * all.Sum(i => i.Bleeds)), Staggers = s.Staggers || last && t.Staggers, Pierces = Math.Max(s.Pierces, t.IgnoresArmor) };
     }
 
