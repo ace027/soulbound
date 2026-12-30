@@ -240,8 +240,8 @@ public sealed partial class GeneralSkillDef : RaceSkillDef
     /// </summary>
     public string Bucket { get; set; } = "skill";
 
-    /// <summary>The biggest of its bonuses, for the validator. More armor counts for the damage it takes off.</summary>
-    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, Alone?.Deals ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, CastsFaster, MotesFaster, CoreMore, Combo?.Reactions ?? 0, InTheWild?.Deals ?? 0, InTheWild?.Moves ?? 0, SprintsFaster, NearWater, ReactsLonger, BloodPact?.Deals ?? 0, KeepsWord?.Deals ?? 0, Beast?.Moves ?? 0, FindsMore, BuysCheaper, TrustFaster, LoreMore, (Leads?.Followers ?? 0) + (Orders?.Target ?? 0), Leads?.Party ?? 0, WeakSpots * (c.Config.Spec.Critical.Multiplier - 1), (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
+    /// <summary>The biggest of its bonuses, for the validator. More armor counts for the damage it takes off. How much people like somebody isn't among them: opinions are whole points, and a tenth more of them is nothing.</summary>
+    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, Alone?.Deals ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, CastsFaster, MotesFaster, CoreMore, Combo?.Reactions ?? 0, InTheWild?.Deals ?? 0, InTheWild?.Moves ?? 0, SprintsFaster, NearWater, ReactsLonger, BloodPact?.Deals ?? 0, KeepsWord?.Deals ?? 0, Beast?.Moves ?? 0, FindsMore, BuysCheaper, LoreMore, (Leads?.Followers ?? 0) + (Orders?.Target ?? 0), Leads?.Party ?? 0, WeakSpots * (c.Config.Spec.Critical.Multiplier - 1), (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
 }
 
 /// <summary>The most that all bonuses together may reach, whatever their buckets come to.</summary>
