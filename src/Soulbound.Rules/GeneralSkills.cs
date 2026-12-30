@@ -146,13 +146,13 @@ public sealed class GeneralSkillDef : RaceSkillDef
     public GeneralLeads? Leads { get; set; }
     public GeneralOrders? Orders { get; set; }
     public GeneralPerforms? Performs { get; set; }
-    /// <summary>How much more experience reading and places of lore give.</summary>
+    /// <summary>How much more experience reading and places of lore give. Entering an area is neither.</summary>
     public double LoreMore { get; set; }
     /// <summary>What it heals comes over time, and a little more of it (spec.healing).</summary>
     public bool HealsOver { get; set; }
     /// <summary>The craft that it goes on with, at its own tier.</summary>
     public string? Masters { get; set; }
-    /// <summary>Two potions brewed as one, each with this share of its strength.</summary>
+    /// <summary>Two potions brewed as one, each with this share of its strength and of its price.</summary>
     public double Mixes { get; set; }
     /// <summary>A dish lends whoever eats it one of the cook's skills.</summary>
     public bool MealsLend { get; set; }
@@ -283,11 +283,12 @@ public static class GeneralSkills
     /// <summary>Whether a taunt or a war cry does anything to it: one that fights, of these tiers. Never a boss, a person, a calm animal, or somebody who has given up.</summary>
     public static bool Hears(Foe foe, string[] tiers, bool hostile) => hostile && foe is { Fights: true, Person: null } && !foe.Def.IsBoss && tiers.Contains(foe.Def.Tier);
 
-    /// <summary>Whether a skill frightens this one: a foe that <see cref="Hears"/>, and for some skills no stronger than their bearer.</summary>
-    public static bool Cows(GeneralSkillDef s, Foe foe, int level, bool hostile) => (s.Frightens ?? s.Clang) is { } f && Hears(foe, f.Tiers, hostile) && (!s.OnlyTheWeaker || foe.Level <= level);
+    /// <summary>Whether a skill frightens this one: a foe that <see cref="Hears"/>, and for some skills no stronger than their bearer. Whoever flees from it gives nothing by that.</summary>
+    /// <param name="reached">What <see cref="AreaReach"/> says about it.</param>
+    public static bool Cows(GeneralSkillDef s, Foe foe, int level, bool reached) => (s.Frightens ?? s.Clang) is { } f && Hears(foe, f.Tiers, reached) && (!s.OnlyTheWeaker || foe.Level <= level);
 
     /// <summary>Whether a dish can lend this one: Basic, passive, and nothing that gives coin, items or experience.</summary>
-    public static bool Lends(GeneralSkillDef s) => s is { Tier: "basic", Kind: "passive" or "resistance" or "sense", Waits: null, Forages: null, LoreMore: 0 };
+    public static bool Lends(GeneralSkillDef s) => s is { Tier: "basic", Kind: "passive" or "resistance" or "sense", Waits: null, Forages: null, Performs: null, LoreMore: 0, BuysCheaper: 0 };
 
     internal static void Check(ContentSet c, List<string> errs)
     {

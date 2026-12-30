@@ -219,9 +219,9 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     }
 
     /// <summary>What a foe suffers as it comes this near for the first time in a fight, from its skills or its race. Two of them don't add up.</summary>
-    /// <param name="hostile">The foe fights it, or would.</param>
-    public (string Status, double Seconds)? Dreads(Foe foe, double meters, bool hostile) =>
-        race.Clang(foe.Def, meters) ?? (Skills.FirstOrDefault(s => s.Clang is { } x && meters <= x.Meters && GeneralSkills.Cows(s, foe, life.LifeLevel, hostile))?.Clang is { } c ? (c.Status, c.Seconds) : null);
+    /// <param name="reached">What <see cref="AreaReach"/> says about it.</param>
+    public (string Status, double Seconds)? Dreads(Foe foe, double meters, bool reached) =>
+        race.Clang(foe.Def, meters) ?? (Skills.FirstOrDefault(s => s.Clang is { } x && meters <= x.Meters && GeneralSkills.Cows(s, foe, life.LifeLevel, reached))?.Clang is { } c ? (c.Status, c.Seconds) : null);
 
     // ---- leading ---------------------------------------------------------------------------------------------------
 
@@ -259,13 +259,14 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     }
 
     /// <summary>
-    /// Two potions brewed as one, or null if they don't go together: two that are drunk or two that are thrown, never the same, and never one that revives. It takes the ingredients of both, and counts as one potion.
-    /// Each has a part of its strength. What only prepares or ends something stays whole.
+    /// Two potions brewed as one, or null if they don't go together: two that are drunk or two that are thrown, never two that fill the same thing, and never one that revives. It takes the ingredients of both, and counts as one potion.
+    /// Each has a part of its strength, and the pair the same part of both prices, so it earns nothing extra. What only prepares or ends something stays whole.
     /// </summary>
-    public (UseDef, UseDef)? Mixes(string one, string other)
+    public (UseDef One, UseDef Other, double Price)? Mixes(string one, string other)
     {
-        var share = Skills.Select(s => s.Mixes).DefaultIfEmpty(0).Max(); if (share <= 0 || one == other || _c.Materials.GetValueOrDefault(one)?.Use is not { Potion: true } a || _c.Materials.GetValueOrDefault(other)?.Use is not { Potion: true } b || a.Meters > 0 != b.Meters > 0) return null;
-        UseDef Part(UseDef u) => u.Days > 0 || u.Ends.Length > 0 ? u : u.Times(share); return (Part(a), Part(b));
+        var share = Skills.Select(s => s.Mixes).DefaultIfEmpty(0).Max(); if (share <= 0 || _c.Materials.GetValueOrDefault(one) is not { Use: { Potion: true } a } first || _c.Materials.GetValueOrDefault(other) is not { Use: { Potion: true } b } second
+            || (first.Plain ?? one) == (second.Plain ?? other) || a.Meters > 0 != b.Meters > 0 || a.Health > 0 && b.Health > 0 || a.Motes > 0 && b.Motes > 0) return null;
+        UseDef Part(UseDef u) => u.Days > 0 || u.Ends.Length > 0 ? u : u.Times(share); return (Part(a), Part(b), share * (Outfit.Price(_c, first) + Outfit.Price(_c, second)));
     }
 
     /// <summary>The skills that a dish of this cook can lend. The cook picks one for each dish.</summary>

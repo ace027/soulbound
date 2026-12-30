@@ -361,12 +361,34 @@ public class GeneralSkillTests
         var spec = C.Config.Spec; var metal = C.Materials.Values.First(m => m is { Kind: "metal", Grade: "common" }); var paid = 4 * Outfit.Price(C, metal); Assert.Equal(paid, 2.5 * paid * spec.Economy.SellToNpcFraction, 9); Assert.Equal(4, paid - paid * With("merchant_prince").Now.Buys, 9);
     }
 
+    /// <summary>What work with bought things alone earns in an hour at the station. <paramref name="maker"/>: with the luck of that hand. Without one, every piece comes out as well as its materials aim for.</summary>
+    private static double Bought(double buys, LifeState? maker = null)
+    {
+        double Pays(double price) => Math.Max(1, Math.Floor(price * C.Config.Spec.Economy.SellToNpcFraction + 1e-9)); var most = double.MinValue;
+        foreach (var r in C.Recipes.Values.Where(r => !r.Waits && r.Takes.All(t => C.Materials[t.Id].Sold)))
+        {
+            var aims = C.Config.Spec.Items.GradeAims.GetValueOrDefault(r.Grade, "standard"); Assert.Equal("standard", aims);   // no skill makes better things of Common materials
+            double Worth(string quality) => r.Count * Pays(r.Gear is { } g ? Outfit.Price(C, new Gear { Kind = g.Kind, Material = g.Material, Aspect = g.Aspect, Quality = quality }) : Outfit.Price(C, C.Materials[r.Luck ? Crafting.Variant(C.Materials[r.Makes], quality) : r.Makes]));
+            var made = maker is null ? Worth(aims) : Crafting.Chances(maker, r).Sum(w => w.Chance * (w.Quality is null ? 0 : Worth(w.Quality)));
+            most = Math.Max(most, (made - Math.Ceiling(r.Takes.Sum(t => t.Count * Outfit.Price(C, C.Materials[t.Id])) * buys - 1e-9)) / r.Minutes * 60);
+        }
+        return most;
+    }
+
+    [Fact]
+    public void BoughtGoodsEarnLittle()
+    {
+        // The review allows no more than 100 coin an hour. If nothing ever failed it would be 60. As it is, a quarter comes out Crude, and even the best smith loses by it.
+        Assert.Equal((0, 30, 60), (Bought(With().Now.Buys), Bought(With("haggle").Now.Buys), Bought(With("merchant_prince").Now.Buys)));
+        var crafts = With(Crafting.Crafts); foreach (var s in crafts.Life.Skills.Values) s.Level = 10; Assert.True(Bought(With("merchant_prince").Now.Buys, crafts.Life) <= 0);
+    }
+
     [Fact]
     public void AFoeThatIsNotHurtCanBeTalkedOutOfAFight()
     {
         var one = With("silver_tongue").Now; Foe Bandit(string tier = "common") => new() { Def = C.Creatures.Values.First(x => x.Tier == tier && x.Surrenders && !x.IsBoss), Level = 9, Lf = 1, Hp = 10, MaxHp = 10 };
         Assert.Equal(50, one.TalksDown(Bandit(), 10)); Assert.Null(one.TalksDown(Bandit(), 10.1)); Assert.Null(With("persuasion").Now.TalksDown(Bandit(), 5)); Assert.Null(one.TalksDown(Bandit(), 5, since: 99)); Assert.Equal(50, one.TalksDown(Bandit(), 5, since: 100));
-        var hurt = Bandit(); hurt.Hp = 9; Assert.Null(one.TalksDown(hurt, 5)); var gone = Bandit(); gone.GaveUp = true; Assert.Null(one.TalksDown(gone, 5));
+        var hurt = Bandit(); hurt.Hp = 9; Assert.Null(one.TalksDown(hurt, 5)); var gone = Bandit(); gone.GaveUp = true; Assert.Null(one.TalksDown(gone, 5)); var spared = Bandit(); spared.Spared = true; Assert.Null(one.TalksDown(spared, 5));
         foreach (var beast in C.Creatures.Values.Where(x => !x.Surrenders || x.IsBoss || x.Tier is "champion" or "calamity")) Assert.Null(one.TalksDown(new() { Def = beast, Level = 1, Lf = 1, Hp = 10, MaxHp = 10 }, 5));
         var calm = C.RaceSkills.ById["shared_peace"].Calms!; var talk = C.GeneralSkills.ById["silver_tongue"].TalksDown!; Assert.Equal(calm.Meters, talk.Meters); Assert.Equal(calm.Tiers, talk.Tiers);
     }
@@ -376,7 +398,7 @@ public class GeneralSkillTests
     {
         var shout = With("intimidation").Now.Move("intimidation")!; var s = (GeneralSkillDef)shout.Skill; Assert.Equal((8, 0, 8, 2), (shout.Cost, shout.Each, s.Frightens!.Meters, s.Frightens.Seconds));
         bool Cows(string tier, int level, bool hostile = true) => GeneralSkills.Cows(s, Someone(tier, level), 5, hostile); Assert.Equal((true, false, false, false), (Cows("lesser", 5), Cows("lesser", 6), Cows("common", 5), Cows("lesser", 5, false))); Assert.True(GeneralSkills.Cows(C.GeneralSkills.ById["war_cry"], Someone("elite", 99), 5, true));
-        var aura = Grown("intimidation", "dread_aura"); aura.Life.LifeLevel = 5; Assert.Equal(("fear", 1), aura.Now.Dreads(Someone("common", 5), 5, true)!.Value); Assert.Null(aura.Now.Dreads(Someone("common", 6), 5, true)); Assert.Null(aura.Now.Dreads(Someone("elite", 1), 5, true)); Assert.Null(aura.Now.Dreads(Someone(), 5.1, true)); Assert.Null(aura.Now.Dreads(Someone(), 1, false)); Assert.Null(aura.Now.Dreads(Someone(person: "somebody"), 1, true)); Assert.NotNull(aura.Now.Move("intimidation"));   // no skill of the bar, so the shout goes on
+        var aura = Grown("intimidation", "dread_aura"); aura.Life.LifeLevel = 5; Assert.Equal(("fear", 1), aura.Now.Dreads(Someone("common", 5), 5, true)!.Value); Assert.Null(aura.Now.Dreads(Someone("common", 6), 5, true)); Assert.Null(aura.Now.Dreads(Someone("elite", 1), 5, true)); Assert.Null(aura.Now.Dreads(Someone(), 5.1, true)); Assert.Null(aura.Now.Dreads(Someone(), 1, AreaReach.Of(Someone(), hit: false, fights: false, hostile: false, vow: false))); Assert.Null(aura.Now.Dreads(Someone(person: "somebody"), 1, true)); Assert.NotNull(aura.Now.Move("intimidation"));   // no skill of the bar, so the shout goes on
     }
 
     [Fact]
@@ -404,8 +426,8 @@ public class GeneralSkillTests
     [Fact]
     public void TwoPotionsInOne()
     {
-        var one = With("grand_alchemist").Now; var (heal, fast) = one.Mixes("healing_draught", "swiftness")!.Value; Assert.Equal((0.225, 0.15, 30), (Math.Round(heal.Health, 9), Math.Round(fast.Strength, 9), fast.Lasts)); Assert.Equal(1, one.Mixes("cooling_draught", "mana_draught")!.Value.Item1.Days);
-        Assert.Null(one.Mixes("swiftness", "swiftness")); Assert.Null(one.Mixes("revival_potion", "swiftness")); Assert.Null(one.Mixes("bandage", "swiftness")); Assert.Null(one.Mixes("smoke_bomb", "swiftness")); Assert.NotNull(one.Mixes("smoke_bomb", "sleep_pollen")); Assert.Null(With().Now.Mixes("healing_draught", "swiftness"));
+        var one = With("grand_alchemist").Now; var (heal, fast, price) = one.Mixes("healing_draught", "swiftness")!.Value; Assert.Equal(15, price); Assert.Equal((0.225, 0.15, 30), (Math.Round(heal.Health, 9), Math.Round(fast.Strength, 9), fast.Lasts)); Assert.Equal(1, one.Mixes("cooling_draught", "mana_draught")!.Value.Item1.Days);
+        Assert.Null(one.Mixes("swiftness", "swiftness")); Assert.Null(one.Mixes("healing_draught", "healing_draught~fine")); Assert.Null(one.Mixes("revival_potion", "swiftness")); Assert.Null(one.Mixes("bandage", "swiftness")); Assert.Null(one.Mixes("smoke_bomb", "swiftness")); Assert.NotNull(one.Mixes("smoke_bomb", "sleep_pollen")); Assert.Null(With().Now.Mixes("healing_draught", "swiftness"));
     }
 
     [Fact]
@@ -413,7 +435,7 @@ public class GeneralSkillTests
     {
         var cook = With("gourmet", "sprint", "foraging", "executioner", "taunt", "night_vision"); Assert.Equal(["night_vision", "sprint"], cook.Now.MealsLend); Assert.Empty(With("sprint").Now.MealsLend);
         var guest = With("steady_aim"); guest.Now.Eats("sprint"); Assert.Equal(1.1, guest.Now.Moves(sprints: true), 9); Assert.DoesNotContain("sprint", guest.Life.Skills.Keys); guest.Now.Eats("night_vision"); Assert.Equal((1, true), (guest.Now.Moves(sprints: true), guest.Now.SeesInDark));
-        guest.Life.ClockMinutes += C.Config.Spec.Time.InGameDayRealMinutes; Assert.False(guest.Now.SeesInDark); foreach (var never in new[] { "foraging", "scholarship", "executioner", "taunt", "nothing" }) { guest.Now.Eats(never); Assert.Null(guest.Now.Lent); }
+        guest.Life.ClockMinutes += C.Config.Spec.Time.InGameDayRealMinutes; Assert.False(guest.Now.SeesInDark); foreach (var never in new[] { "foraging", "scholarship", "executioner", "taunt", "haggle", "nothing" }) { guest.Now.Eats(never); Assert.Null(guest.Now.Lent); }
         var runner = With("sprint").Now; runner.Eats("sprint"); Assert.Equal(1.1, runner.Moves(sprints: true), 9); var archer = Grown("steady_aim", "eagle_eye").Now; archer.Eats("steady_aim"); Assert.Equal(0.25, archer.CritChance(0.05, true, still: 1), 9);   // nothing twice
     }
 
