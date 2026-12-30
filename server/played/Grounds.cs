@@ -166,8 +166,7 @@ public sealed class Grounds(PlayedRegion region)
     private void Told(Fighter f, Event e, Find? what)
     {
         if (what is null) { region.Tell(f, e); return; }
-        var bytes = Bytes(Content, what); var parts = (bytes.Length + Packets.LifePartBytes - 1) / Packets.LifePartBytes;
-        for (var i = 0; i < parts; i++) region.Tell(f, e with { Part = (byte)i, Parts = (byte)parts, Bytes = bytes.AsMemory(i * Packets.LifePartBytes, Math.Min(Packets.LifePartBytes, bytes.Length - i * Packets.LifePartBytes)) });
+        foreach (var part in e.InParts(Bytes(Content, what))) region.Tell(f, part);
     }
 
     public static byte[] Bytes(ContentSet c, Find what) => Keeper.Save(c, SavedGame.PlayFormat, k => LiveCombat.Keep(k, what));

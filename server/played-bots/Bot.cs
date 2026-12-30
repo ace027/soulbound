@@ -32,6 +32,36 @@ public sealed class Bot(ulong seed, bool good = false)
         return link.Wish.Race != "" ? link.Wish : new(content.SoulQuestions.ToDictionary(q => q.Id, q => q.Answers[_luck.Next(q.Answers.Count)].Id), race);
     }
 
+    /// <summary>Fallen for so many seconds, it waits for help no longer. Null if it waits for the whole hour.</summary>
+    public double? LetsGoAfter { get; set; }
+    /// <summary>In the Drift it does nothing, for the tests.</summary>
+    public bool Waits { get; set; }
+    /// <summary>So many seconds pass in the Drift before it draws, and as many again before it wakes.</summary>
+    public double Lingers { get; set; }
+    private double? _fellAt;
+    private double _movesOn;
+    private Ended? _over;
+    private int _pages;
+    /// <summary>What it chose in the last Drift, and what was drawn for it.</summary>
+    public (IReadOnlyList<Imprint> Carried, Drawn? Drawn) LastDrift { get; private set; } = ([], null);
+
+    /// <summary>It carries what its luck says and can be had, and takes one of the birthrights.</summary>
+    public void Drifts(ContentSet content, Link link, Ended over)
+    {
+        if (Waits) return;
+        if (_over != over) { _over = over; _pages = 0; _movesOn = link.Time + Lingers; }
+        if (link.Time < _movesOn) return;
+        if (_pages == 0)
+        {
+            // The server may have started again and knows of no choice, unless something was drawn. Then it doesn't ask.
+            var drift = over.Enter(content); foreach (var o in drift.Offers) if (_luck.Next(2) == 0 && drift.Toggle(o.Imprint)) link.Press(Press.Carry, (int)o.Imprint.Kind, o.Imprint.Id);
+            LastDrift = ([.. drift.Chosen], null); link.Press(Press.Reborn); _pages = 1;
+        }
+        if (link.Drawn is not { } drawn || _pages > 2) return;
+        if (_pages == 1) { _pages = 2; _movesOn = link.Time + Lingers; LastDrift = LastDrift with { Drawn = drawn }; if (Lingers > 0) return; }
+        _pages = 3; link.Press(Press.Born, _luck.Next(Outfit.FirstWeapons(content).Count), drawn.Dealt is { } d ? d.Options[_luck.Next(d.Options.Length)].Id : "");
+    }
+
     private static string? Skill(Link link, Body me, float gap)
     {
         var fight = me.Fight; var angry = link.Beasts.Count(c => c.Solid && c.Angry && Vector2.Distance(c.At, me.At) < 9);
@@ -53,7 +83,8 @@ public sealed class Bot(ulong seed, bool good = false)
 
     public Want Think(Link link, Body me)
     {
-        var want = new Want { Help = -1 }; if (Idle || me.Down) return want;
+        var want = new Want { Help = -1 }; if (!me.Down) _fellAt = null; else if (LetsGoAfter is { } after && link.Time > (_fellAt ??= link.Time) + after) { _fellAt = double.MaxValue; link.Press(Press.LetGo); }
+        if (Idle || me.Down) return want;
         Seen? foe = null; var best = 999f;
         foreach (var b in link.Beasts) { if (!b.Solid || b.GaveUp || !b.Angry && !b.Foe.Def.AttacksFirst(me.Fight.Life)) continue; var d = Vector2.Distance(b.At, me.At) - (b.Angry ? 50 : 0); if (d < best) { best = d; foe = b; } }
         var other = Array.Find(link.Sight!.Fighters, f => f.Number != link.You);
