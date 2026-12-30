@@ -25,7 +25,7 @@ public partial class Main
     private Label? _waiting;
     private LiveCombat? _knownFight;
     private int _helping = -1;
-    private double _helpUntil, _joinedAt;
+    private double _helpUntil, _joinedAt, _silence;
     private bool _toldFallen;
     private readonly Queue<double> _swungAt = new();
     private readonly List<double> _hitWaits = [];
@@ -52,10 +52,13 @@ public partial class Main
         AddChild(_stations = new Stations()); _stations.Setup(_world);   // nobody can work there yet, but they stand in the way
         Stand(_world.On(me.At.X, me.At.Y), me.Yaw);
         foreach (var b in _link.Beasts) { var c = new Creature { Others = _creatures, Told = true }; AddChild(c); c.Setup(Array.Find([.. Wilds.Select(w => w.Kind), Kind.Boar], k => k.Id == b.Kind.Id)!, _world, _fight, _effects, _player, _world.On(b.At.X, b.At.Y), b.View.Yaw, 1); _creatures.Add(c); }
-        AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body)); _hud.TestStart("together.test"); AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
+        AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body)); _hud.TestStart(_gate is null ? "together.test" : "together.kept"); AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
         BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginBreaking(); BeginDangers(); BeginWater(); _player.Lays = LayTrapHere; _joinedAt = _link.Time;
-        GD.Print($"Joined as {me.Name}, {me.Race}, number {_link.You}, at {_link.Time:0.0} s of the server's time");
+        GD.Print($"Joined as {me.Name}, {me.Race}, number {_link.You}, at {_link.Time:0.0} s of the server's time. Life: {Tells(life)}");
     }
+
+    /// <summary>A life in a few words, to compare it with itself later.</summary>
+    private static string Tells(LifeState l) => $"{l.Race.Id}, {l.Birthright?.Id}, level {l.LifeLevel}, {l.Skills.Count} skills, {l.XpEarned:0.0} experience, {l.Belongings!.Coin} coin";
 
     /// <summary>One frame of a game that a server decides.</summary>
     private void StepTogether(double delta)
@@ -63,21 +66,22 @@ public partial class Main
         if (_gate is { Taken: true } or { Out: not null }) { BeSignedOut(); return; }
         StepChat((float)delta); var link = _link!; if (_pair is { } film) film.Hear(); else _line!.Hear(); var dt = (float)Math.Min(link.Pass(_pair?.Now ?? UdpLine.Here), 0.25);
         if (link.Ready && _knownFight is null) { Meet(); return; }   // building everything takes a while, and a message sent after that would speak of a moment long gone
-        if (_knownFight is null) { Talks(); _played += delta; if (_bot is not null && _played > 20) { GD.Print("FAIL nobody answered"); Closing.Quit(GetTree(), 1); SetProcess(false); } return; }
+        if (_knownFight is null) { StepBirthTogether((float)delta); Talks(); _played += delta; if (_bot is not null && _played > 20) { GD.Print("FAIL nobody answered"); Closing.Quit(GetTree(), 1); SetProcess(false); } return; }
+        if (_line is not null) { _silence = Math.Max(_silence, _line.Silent); _waiting!.Text = _line.Silent > 2 ? Ui.Word(_content, "together.silent") : ""; }
         if (link.Fight != _knownFight) { _fight = _knownFight = link.Fight!; _player.Take(_fight); foreach (var c in _creatures) c.Take(_fight); _gifts.Take(_fight); _bolts.Setup(_fight, _effects, _creatures); }
         while (link.Happened.TryDequeue(out var e)) Happen(e);
         LooseTies(); ShowTraps();
         var me = link.Me; if (me is { } mine) { if (mine.Health <= 0 && !_player.Down) _player.Collapse(); else if (mine.Health > 0 && _player.Down && _toldFallen) { _player.Rise(); _toldFallen = false; } }
         for (var i = 0; i < _creatures.Count; i++) _creatures[i].Follow(link.Beasts[i], link.Time, dt); SeeEffects(); StepReactions();
-        var other = Array.Find(link.Sight!.Fighters, f => f.Number != link.You); if (other.Name is null) { _partner?.QueueFree(); _partner = null; }
-        else { if (_partner is null) { AddChild(_partner = new Partner()); _partner.Setup(_world, _content, other); _hud.Notice("together.joined", other.Name); } _partner.Follow(other, link.Sight.At, link.Time, _content, dt); }
+        var other = Array.Find(link.Sight!.Fighters, f => f.Number != link.You); if (other.Name is null || _partner is not null && (_partner.Called, _partner.Race) != (other.Name, other.Race)) { _partner?.QueueFree(); _partner = null; }
+        if (other.Name is not null) { if (_partner is null) { AddChild(_partner = new Partner()); _partner.Setup(_world, _content, other); _hud.Notice("together.joined", other.Name); } _partner.Follow(other, link.Sight.At, link.Time, _content, dt); }
 
         var want = _bot is null ? Unless(Read()) : Hikes(dt) ?? Throws(Staged(Together(_bot.Think(_player, _creatures, _fight), other), other)); OnlyWhatWorks(ref want); if (Asked("--only") is { } spell && want.Skill > 0) want.Skill = _fight.SkillBar.ToList().IndexOf(spell) + 1; var near = CanHelp(other); var mercy = near || _player.Down ? null : KneelsHere(); var trap = near || mercy is not null || _player.Down ? null : OfferTrap(); if (mercy is not null) _hud.Offer("spare.key", NameOf(mercy)); else if (trap is { } lies) _hud.Offer(lies.Word, _offered); else _hud.Offer(near ? "together.help" : null, near ? other.Name! : "");
         if (_helping >= 0) { if (link.Time > _helpUntil || !near || want.Attack || want.Dodge || want.Jump || want.Guard || want.Skill > 0 || want.Move.LengthSquared() > 0.01f && _bot is null) _helping = -1; else want = new Intent { Aim = want.Aim }; }
         else if (near && want.Use) { link.Press(Press.Help, other.Number); _helping = other.Number; _helpUntil = link.Time + Fighter.HelpSeconds + 0.5; want = new Intent { Aim = want.Aim }; }
         else if (mercy is not null && want.Use) { link.Press(Press.Spare, _creatures.IndexOf(mercy)); _mercyAt = link.Time; want.Use = false; }
         else if (trap is { } here && want.Use) { here.Use(); want.Use = false; }
-        var free = !_player.Attacking && !_player.Busy && !_player.Down && !_fight.Guarding && !_fight.Dodging && _fight.CurrentSwing is null && _fight.CurrentTechnique is null; var may = free && (want.Attack && !want.Dodge && want.Skill == 0 && (_player.Grounded || _fight.Afloat) || want.Move.LengthSquared() > 0.25f && !want.Attack && !want.Guard && want.Skill == 0); var was = _player.Position;
+        var free = !_player.Attacking && !_player.Busy && !_player.Down && !_fight.Guarding && !_fight.Dodging && _fight.CurrentSwing is null && _fight.CurrentTechnique is null && _fight.Taking is null; var may = free && (want.Attack && !want.Dodge && want.Skill == 0 && (_player.Grounded || _fight.Afloat) || want.Move.LengthSquared() > 0.25f && !want.Attack && !want.Guard && want.Skill == 0); var was = _player.Position;
         if (dt > 0)
         {
             if (_bot is not null && _fight.Gift is { Active: true } && link.Time > _botGiftAt) { want.Gift = true; _botGiftAt = link.Time + 5; }
@@ -274,6 +278,7 @@ public partial class Main
 
     private void EndTogether()
     {
+        GD.Print($"Left with life: {Tells(_link!.Fight!.Life)}. The server was silent for up to {_silence:0.0} s");
         SetProcess(false); _line!.Send(_link!.Bye()); var waits = _hitWaits.Order().ToList(); double At(double share) => waits.Count == 0 ? 0 : waits[(int)Math.Min(waits.Count - 1, Math.Ceiling(share * waits.Count) - 1)] * 1000;
         var life = _link.Fight!.Life; string Blows() => string.Join(", ", _blows.Select(b => $"{b.Key} {b.Value}")); var slow = _frames.Order().ToList();
         GD.Print($"TOGETHER {_link.Me?.Name}: {_kills} kills, {_falls} falls, {_raised} helped up, {_mercies} let go, level {life.LifeLevel}, {life.Belongings!.Coin} coin, put back {_putBack} times, {_link.BadPackets} bad packets, a life is {_link.Life?.Length} bytes. Blows: {Blows()}");

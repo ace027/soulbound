@@ -236,6 +236,7 @@ public sealed class ContentSet
     public required RaceSkillSet RaceSkills { get; init; }
     /// <summary>What the general skills do that the game doesn't have yet.</summary>
     public required SoulSet Soul { get; init; }
+    public required OathSet Oaths { get; init; }
     public required GeneralSkillSet GeneralSkills { get; init; }
     /// <summary>What the checks for new skills go by.</summary>
     public required GauntletSet Gauntlet { get; init; }
@@ -304,6 +305,7 @@ public sealed class ContentSet
         var generalSkills = Read<GeneralSkillSet>("general-skills.json", f => f.SchemaVersion);
         var gauntlet = Read<GauntletSet>("gauntlet.json", f => f.SchemaVersion);
         var soul = Read<SoulSet>("soul.json", f => f.SchemaVersion);
+        var oaths = Read<OathSet>("oaths.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -334,6 +336,7 @@ public sealed class ContentSet
             GeneralSkills = generalSkills,
             Gauntlet = gauntlet,
             Soul = soul,
+            Oaths = oaths,
         };
     }
 
@@ -433,6 +436,7 @@ public static class ContentValidator
         Soulbound.Rules.GeneralSkills.Check(c, errs);
         GauntletSet.Check(c, errs);
         SoulQuests.Check(c, errs);
+        Soulbound.Rules.Oaths.Check(c, errs);
         return new ValidationResult(errs, warns);
     }
 
