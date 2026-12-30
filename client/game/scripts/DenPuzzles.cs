@@ -15,14 +15,14 @@ public sealed partial class Den
     private sealed class Riddle { public required PuzzleTry Try { get; set; } public required Node3D Lid { get; init; } public required Vector3 Chest { get; init; } public readonly List<MeshInstance3D> Pieces = [], Signs = []; public readonly List<OmniLight3D> Lights = []; public float Lift, Wrong; public int Shown = -1; }
 
     private readonly List<Riddle> _riddles = [];
-    private ShaderMaterial? _asleep, _awake, _wrong;
+    private ShaderMaterial? _asleep, _awake, _wrong, _sign;
 
     /// <summary>What the tests look at.</summary>
     public PuzzleTry? TryIn(int room) => _riddles.Find(r => r.Try.Puzzle.Room.Number == room)?.Try;
 
     private void DressPuzzles()
     {
-        if (Plan.Puzzles.Count == 0) return; ShaderMaterial Glow(Color color, float glow) => Look.Of("toon", ("base_color", color), ("glow", glow)); _asleep = Glow(Stone.Lightened(0.22f), 0.12f); _awake = Glow(new Color("ffe9b0"), 1.9f); _wrong = Glow(new Color("4a4458"), 0);
+        if (Plan.Puzzles.Count == 0) return; ShaderMaterial Glow(Color color, float glow) => Look.Of("toon", ("base_color", color), ("glow", glow)); _asleep = Glow(Stone.Lightened(0.22f), 0.12f); _awake = Glow(new Color("ffe9b0"), 1.9f); _wrong = Glow(new Color("4a4458"), 0); _sign = Glow(new Color("e8e2f4"), 0.55f);
         foreach (var p in Plan.Puzzles)
         {
             var down = p.Room.Down; var seat = At(p.Chest.X, p.Chest.Z, down); var way = new Vector3((float)p.VX, 0, (float)p.VZ); var right = way.Cross(Vector3.Up); var chest = _world.Masonry.Raise(this, "chest").Node; chest.GlobalPosition = seat; chest.Rotation = new Vector3(0, Mathf.Atan2(way.X, way.Z) + Mathf.Pi, 0);
@@ -62,7 +62,7 @@ public sealed partial class Den
         {
             var lit = r.Try.Lit.Contains(i); r.Pieces[i].MaterialOverride = wrong ? _wrong : lit ? _awake : _asleep; if (p.Kind == PuzzleKind.Plates) r.Pieces[i].Position = r.Pieces[i].Position with { Y = -(float)p.Room.Down + (lit ? -0.035f : 0.02f) }; else r.Lights[i].LightEnergy = lit ? 0.9f : 0;
         }
-        for (var i = 0; i < r.Signs.Count; i++) r.Signs[i].MaterialOverride = i < r.Try.Lit.Count ? _awake : _asleep;
+        for (var i = 0; i < r.Signs.Count; i++) r.Signs[i].MaterialOverride = i < r.Try.Lit.Count ? _awake : _sign;
     }
 
     private void Came(Riddle r, PuzzleStep step, Vector3 at)
