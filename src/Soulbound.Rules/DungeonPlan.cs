@@ -14,9 +14,10 @@ public sealed class DungeonRules
     public string Mimic { get; set; } = "";
     public GauntletRules Gauntlet { get; set; } = new();
     public ThemeRules Theme { get; set; } = new();
+    public PuzzleRules Puzzle { get; set; } = new();
 }
 
-public enum DenRoomKind { Entrance, Chamber, Hall, Ambush, Shrine, Treasury, Guard, Core }
+public enum DenRoomKind { Entrance, Chamber, Hall, Ambush, Shrine, Treasury, Guard, Core, Puzzle }
 
 /// <summary>A room of a dungeon or a cave. Its middle is in meters from the entrance, with the way in along +Z. Its floor lies lower on each floor.</summary>
 /// <param name="Before">The room one comes from, or -1.</param>
@@ -68,10 +69,10 @@ public sealed partial class DungeonPlan
     public DungeonPlan(ContentSet c, WorldGround ground, WorldPlace place)
     {
         _seed = ground.World.Facts.Seed; _place = Number(place); Id = place.Id; var area = Areas.Of(c, place.Land, AreaKind.Dungeon); Core = Areas.CoreOf(c, place); var rules = c.Areas.Rules.Dungeon;
-        Aspect = area.Land.Rich[(int)(Draw("den.aspect", 0) * area.Land.Rich.Length)]; Build(rules.Floors[Core]); SetGauntlets(rules.Gauntlet); var living = Areas.Lairs(c, place);
+        Aspect = area.Land.Rich[(int)(Draw("den.aspect", 0) * area.Land.Rich.Length)]; Build(rules.Floors[Core]); SetGauntlets(rules.Gauntlet); SetPuzzles(rules.Puzzle); var living = Areas.Lairs(c, place);
         foreach (var room in _rooms)
         {
-            if (room.Kind is DenRoomKind.Entrance or DenRoomKind.Shrine || GauntletIn(room.Number) is not null) continue; var warden = Core != "shard" && (Core == "crystal" ? room.Kind == DenRoomKind.Core : room.Number == CoreRoom!.Before);
+            if (room.Kind is DenRoomKind.Entrance or DenRoomKind.Shrine or DenRoomKind.Puzzle || GauntletIn(room.Number) is not null) continue; var warden = Core != "shard" && (Core == "crystal" ? room.Kind == DenRoomKind.Core : room.Number == CoreRoom!.Before);
             var who = room.Kind == DenRoomKind.Treasury ? One(rules.Mimic) : room.Kind == DenRoomKind.Guard ? One(rules.DoorKeeper) : warden ? new Dweller(c.Creatures[rules.Warden], living[0].Highest, living[0].Highest) : null;
             if (who is not null) { Put(room, who, 1); continue; }
             // At a Heart, the strongest kind of the land stands before the core itself.
@@ -131,7 +132,7 @@ public sealed partial class DungeonPlan
             {
                 var kind = last && i == n - 1 ? DenRoomKind.Core : f == 0 && i == 0 ? DenRoomKind.Entrance : i == 0 && (last || f % 2 == 1) ? DenRoomKind.Shrine : f == floors.Length - 2 && i == n - 1 ? DenRoomKind.Guard : Plain(made); kinds.Add((kind, f, false)); made++; length++;
                 // The treasury lies beside the room before the core, any other side room beside a room in the middle of its floor.
-                if (side == 1 && i == Math.Max(0, n - 2)) { kinds.Add((last ? DenRoomKind.Treasury : Plain(made), f, true)); made++; }
+                if (side == 1 && i == Math.Max(0, n - 2)) { kinds.Add((last ? DenRoomKind.Treasury : DenRoomKind.Puzzle, f, true)); made++; }
             }
         }
         if (made != all) throw new InvalidOperationException($"{Id}: {made} rooms in place of {all}.");
@@ -153,7 +154,7 @@ public sealed partial class DungeonPlan
 
     private void Room(DenRoomKind kind, int floor, int before, int column, int row, double depth, double? down = null)
     {
-        var n = _rooms.Count; var (wide, deep) = kind switch { DenRoomKind.Entrance => (14.0, 12.0), DenRoomKind.Hall => (12, 22), DenRoomKind.Ambush => (14, 14), DenRoomKind.Shrine => (12, 12), DenRoomKind.Treasury => (12, 12), DenRoomKind.Guard => (20, 18), DenRoomKind.Core => (24, 24), _ => (18, 18) };
+        var n = _rooms.Count; var (wide, deep) = kind switch { DenRoomKind.Entrance => (14.0, 12.0), DenRoomKind.Hall => (12, 22), DenRoomKind.Ambush => (14, 14), DenRoomKind.Shrine => (12, 12), DenRoomKind.Treasury => (12, 12), DenRoomKind.Guard => (20, 18), DenRoomKind.Puzzle => (14, 14), DenRoomKind.Core => (24, 24), _ => (18, 18) };
         if (kind is DenRoomKind.Chamber or DenRoomKind.Ambush) { wide -= Math.Floor(Draw("den.wide", n) * 5); deep -= Math.Floor(Draw("den.deep", n) * 5); }
         var room = new DenRoom(n, kind, floor, before, column * Cell, row * Cell, wide, deep, down ?? floor * Fall, depth); _rooms.Add(room); if (before < 0) return;
         var a = _rooms[before]; double vx = Math.Sign(room.X - a.X), vz = vx == 0 ? 1 : 0; _halls.Add(new(before, n, a.X + vx * a.Wide / 2, a.Z + vz * a.Deep / 2, room.X - vx * wide / 2, room.Z - vz * deep / 2, a.Down, room.Down));

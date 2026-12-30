@@ -16,7 +16,8 @@
         "counts": {"fire": ["fire"], "water": ["water", "ice"], "earth": ["earth"], "wind": ["wind", "lightning"], "light": ["light"], "dark": ["dark"], "life": ["life", "poison"], "null": ["null"]}},
       "theme": {"rooms": 0.5, "groups": 0.3333, "wading": 0.75, "gustEvery": 5, "gustWarning": 0.6, "gustMeters": 2.5, "sporesPerSecond": 0.01, "stillFlow": 0.5,
         "sights": {"fire": "lava", "water": "shallows", "earth": "pillars", "wind": "gusts", "life": "spores", "light": "bright", "dark": "unlit", "null": "still"},
-        "creatures": {"fire": ["ember_sprite", "magma_titan"], "water": ["tide_elemental"], "earth": ["stone_sentinel"], "wind": ["storm_hawk", "spark_elemental", "thunderhorn_stag"], "light": ["wisp_swarm"], "dark": ["skeleton", "ghoul", "wight", "banshee", "death_knight"]}}},
+        "creatures": {"fire": ["ember_sprite", "magma_titan"], "water": ["tide_elemental"], "earth": ["stone_sentinel"], "wind": ["storm_hawk", "spark_elemental", "thunderhorn_stag"], "light": ["wisp_swarm"], "dark": ["skeleton", "ghoul", "wight", "banshee", "death_knight"]}},
+      "puzzle": {"stones": 4, "plates": [8, 11], "field": 4, "plateSize": 1.5, "loot": "shard"}},
     "fill": {
       "groupSquare": 160, "heldAtHaven": 0.4, "held": 0.7, "weights": {"lesser": 1, "common": 1, "elite": 0.5, "champion": 0.1}, "swarm": [3, 4], "pack": [1, 2],
       "fromWay": 25, "strongFromWay": 60, "fromWalls": 150, "returnMinutes": {"lesser": 10, "common": 10, "elite": 20, "champion": 40}, "returnsUnseen": 60,

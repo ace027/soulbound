@@ -128,8 +128,8 @@ public sealed partial class DungeonPlan
         var kinds = ids.Select(id => c.Creatures[id]).Where(x => tiers.Contains(x.Tier)).Select(x => new Dweller(x, living[0].Lowest, living[0].Highest)).ToList(); return kinds.Count == 0 ? null : Pick(c, kinds, Draw("den.kind", room));
     }
 
-    /// <summary>What nobody walks through in a room: the core's stand, pillars, pools and clouds. Water is only wet, so nobody minds it.</summary>
-    private IReadOnlyList<DenSpot> InTheWay(int room) => _rooms[room].Kind == DenRoomKind.Core ? [new(_rooms[room].X, _rooms[room].Z, 1.4)] : ThemeIn(room) is { Sight: not DenSight.Shallows } theme ? theme.Spots : [];
+    /// <summary>What nobody walks through in a room: the core's stand, the stones of a puzzle, pillars, pools and clouds. Water is only wet, so nobody minds it.</summary>
+    private IReadOnlyList<DenSpot> InTheWay(int room) => _rooms[room].Kind == DenRoomKind.Core ? [new(_rooms[room].X, _rooms[room].Z, 1.4)] : PuzzleIn(room) is { Kind: PuzzleKind.Stones } puzzle ? [.. puzzle.Spots.Select(s => new DenSpot(s.X, s.Z, .45))] : ThemeIn(room) is { Sight: not DenSight.Shallows } theme ? theme.Spots : [];
 
     /// <summary>The next step of the shortest way across a room, around whatever is in it.</summary>
     private (double X, double Z) Around(int room, double x, double z, double toX, double toZ)
