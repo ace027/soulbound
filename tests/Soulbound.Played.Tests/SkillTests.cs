@@ -84,6 +84,34 @@ public class SkillTests
     }
 
     [Fact]
+    public void GrownSpellsReachMoreThanOne()
+    {
+        // A lance goes through the first and hits the second.
+        var h = new Hands(1, 8, beasts: 2, "searing_lance"); var (near, far) = (h.Region.Beasts[0], h.Region.Beasts[1]); double[] Lost() => [.. h.Region.Beasts.Select(b => b.Foe.MaxHp - b.Foe.Hp)]; Line(3); h.Pass(0.2);
+        var told = new List<Event>(); h.Region.Told += (_, e) => told.Add(e); Throws("searing_lance"); h.Pass(1.5, () => Lost().All(x => x > 0)); Assert.All(Lost(), x => Assert.True(x > 0)); Assert.Equal([0, 1], told.Where(e => e.Kind == EventKind.Hit).Select(e => (int)e.Who)); h.Pass(0.6); Assert.Equal((true, true), (near.Angry, far.Angry));
+
+        // A burst reaches the one beside, and the one who threw it is told of that too.
+        h = new Hands(1, 8, beasts: 2, "flame_burst"); (near, far) = (h.Region.Beasts[0], h.Region.Beasts[1]); told.Clear(); h.Region.Told += (_, e) => told.Add(e); Line(2.5f); h.Pass(0.2); Throws("flame_burst"); h.Pass(1.5, () => Lost()[0] > 0);
+        Assert.All(Lost(), x => Assert.True(x > 0)); var side = Assert.Single(told, e => e.Kind == EventKind.Said && (Rules.Said)(int)e.B == Rules.Said.Burst); Assert.Equal((1, "flame_burst"), (side.Who, side.Text)); h.Pass(0.6); Assert.Equal((true, true), (near.Angry, far.Angry));
+
+        // Around the caster, and the picture says which spell it was.
+        h = new Hands(1, 3, beasts: 2, "radiant_burst"); told.Clear(); h.Region.Told += (_, e) => told.Add(e); Line(1.5f); h.Pass(0.2); h.Press(Press.Skill, skill: "radiant_burst"); h.Pass(0.1); Assert.All(Lost(), x => Assert.True(x > 0)); Assert.Equal((Doing.Raise, "radiant_burst"), (h.Who[0].Doing, h.Who[0].Skill));
+        Assert.Equal(2, told.Count(e => e.Kind == EventKind.Hit && e.Text == "radiant_burst")); Assert.All(h.Region.Beasts, b => Assert.Contains("blind", b.Foe.Ailing!.Running.Keys));
+
+        void Line(float gap) => h.Region.Beasts[1].Mind.MoveTo(h.Region.Map.Land.On(h.Region.Beasts[0].At + new Vector2(0, gap)));
+        void Throws(string spell) { h.Press(Press.Skill, skill: spell); h.Pass(Woven); h.Press(Press.Loose, other: 0, to: new(0, 1)); }
+    }
+
+    [Fact]
+    public void ATrailLiesWhereThePlayerWentAndEverybodySeesIt()
+    {
+        var h = new Hands(2, 10, "ember_trail"); h.Pass(0.2); var whole = h.Boar.Foe.Hp; h.Press(Press.Skill, skill: "ember_trail"); h.Pass(0.1); var from = h.Who[0].At;
+        for (var i = 1; i <= 12; i++) h.Goes(from + new Vector2(i * 0.4f, 0)); Assert.InRange(h.Who[0].Fight.Patches.Count, 3, 5); Assert.Empty(h.Who[1].Fight.Patches);
+        Sight s = null!; Assert.True(Packets.Read(Packets.State(5, Sight.Of(h.Region), new Own(1, 1, 1, 1), [], out _), (_, r) => { r.ReadUInt32(); s = Packets.ReadState(r).Sight; })); Assert.Equal(h.Who[0].Fight.Patches.Count, s.Patches.Length); Assert.All(s.Patches, p => Assert.Equal("ember_trail", Magic.Named(Given.Content, p.Reaction)));
+        h.Boar.Mind.MoveTo(h.Region.Map.Land.On(from + new Vector2(1, 0.5f))); h.Pass(1.5, () => h.Boar.Foe.Hp < whole); Assert.True(h.Boar.Foe.Hp < whole); Assert.True(h.Boar.Angry); h.Pass(12); Assert.Empty(h.Who[0].Fight.Patches);
+    }
+
+    [Fact]
     public void ASteamCloudHidesEverybodyFromWhoeverIsInIt()
     {
         var h = new Hands(2, 12, "ember_bolt", "tide_bolt"); h.Pass(0.2); var steam = false; h.Region.Told += (_, e) => steam |= e.Kind == EventKind.Said && e.Text == "steam";

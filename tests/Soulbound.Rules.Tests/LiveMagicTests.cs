@@ -5,7 +5,7 @@ namespace Soulbound.Rules.Tests;
 /// <summary>Spells in a played fight: how the first ones are learned, what they cost and what they do.</summary>
 public class LiveMagicTests
 {
-    private static readonly string[] Bolts = ["ember_bolt", "tide_bolt", "radiant_bolt", "stone_bolt", "gale_bolt", "magma_bolt", "frost_bolt", "mire_bolt", "storm_bolt", "thorn_bolt", "dawn_bolt", "doubt_bolt"];
+    private static readonly string[] Bolts = ["ember_bolt", "tide_bolt", "radiant_bolt", "stone_bolt", "gale_bolt", "magma_bolt", "frost_bolt", "mire_bolt", "storm_bolt", "thorn_bolt", "dawn_bolt", "doubt_bolt", "umbra_bolt", "necrotic_bolt", "poison_bolt"];
     private static ContentSet Content => TestData.Content;
     private static LiveCombatAssumed Live => TestData.Config.Assumed.LiveCombat;
     private static LiveCombat Start(params string[] skills) => Start(3, skills);

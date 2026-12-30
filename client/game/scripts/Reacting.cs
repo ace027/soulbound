@@ -12,6 +12,8 @@ public partial class Main
     /// <summary>Tells the rules where creatures stand.</summary>
     private sealed class Around(Main game) : IWhereabouts
     {
+        public (double X, double Y, double Z) Me { get { var at = game._player.Position; return (at.X, at.Y, at.Z); } }
+
         public (double X, double Y, double Z) At(Foe foe) { var at = game._creatures.Find(c => c.Foe == foe)?.Position ?? game._player.Position; return (at.X, at.Y, at.Z); }
 
         public IEnumerable<Foe> Near((double X, double Y, double Z) place, double meters)
@@ -50,7 +52,7 @@ public partial class Main
     private void OnBurst(Foe foe, string what, double damage)
     {
         if (_creatures.Find(c => c.Foe == foe) is not { } on) return;
-        var tint = Marks.Reaction(what); _effects.Number(on.Middle + Vector3.Up * (on.Bulk + 0.3f), $"{Math.Max(1, damage):0}", tint, 0.85f); _effects.Sparks(on.Middle, Vector3.Up, tint, 12, 4); if (!on.Told) on.Hurt(_player.Position, 0);
+        var tint = _content.Skills.TryGetValue(what, out var spell) ? Aspects.Tint(spell.Aspect) : Marks.Reaction(what); _effects.Number(on.Middle + Vector3.Up * (on.Bulk + 0.3f), $"{Math.Max(1, damage):0}", tint, 0.85f); _effects.Sparks(on.Middle, Vector3.Up, tint, 12, 4); if (!on.Told) on.Hurt(_player.Position, 0);
     }
 
     private void StepReactions()
@@ -75,7 +77,8 @@ public partial class Main
     /// <summary>Stand-ins: a glowing ring for ground that burns, a pale ball for a cloud. The name was said when it began.</summary>
     private Node3D Lies(Patch p)
     {
-        var what = _content.Magic.Reactions.Kinds[p.Reaction]; var tint = Marks.Reaction(p.Reaction); var cloud = what.CloudSeconds > 0; var meters = (float)(cloud ? what.CloudMeters : what.Meters); var all = new Node3D();
+        var trail = _fight.IsTrail(p); var what = trail ? null : _content.Magic.Reactions.Kinds[p.Reaction]; var tint = trail ? Aspects.Tint(_content.Skills[p.Reaction].Aspect) : Marks.Reaction(p.Reaction); var cloud = what?.CloudSeconds > 0;
+        var meters = (float)(what is null ? _content.Config.Assumed.LiveCombat.TrailMeters : cloud ? what.CloudMeters : what.Meters); var all = new Node3D();
         StandardMaterial3D Thin(float a) => new() { AlbedoColor = tint with { A = a }, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
         MeshInstance3D Part(Mesh m, float a, float up) { var part = new MeshInstance3D { Mesh = m, MaterialOverride = Thin(a), Position = Vector3.Up * up, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; all.AddChild(part); return part; }
         Part(new TorusMesh { InnerRadius = meters - 0.12f, OuterRadius = meters, Rings = 48, RingSegments = 6 }, 0.9f, 0.12f);

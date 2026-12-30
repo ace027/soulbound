@@ -55,8 +55,11 @@ public static class Magic
     }
     public static (string? Aspect, double Left) Read(byte mark) => (Aspects.ElementAtOrDefault((mark >> 4) - 1), (mark & Steps) / (double)Steps);
 
-    public static byte Place(ContentSet c, string reaction) { var i = 0; foreach (var id in c.Magic.Reactions.Kinds.Keys) { if (id == reaction) return (byte)i; i++; } throw new ArgumentException($"there is no reaction {reaction}"); }
-    public static string? Named(ContentSet c, int place) => c.Magic.Reactions.Kinds.Keys.ElementAtOrDefault(place);
+    public static byte Place(ContentSet c, string reaction) => Array.IndexOf(Lying(c), reaction) is >= 0 and var i ? (byte)i : throw new ArgumentException($"nothing called {reaction} lies on the ground");
+    public static string? Named(ContentSet c, int place) => Lying(c).ElementAtOrDefault(place);
+    /// <summary>All that can lie on the ground, in an order that is the same for everybody: the reactions, then the spells that leave a trail.</summary>
+    private static string[] Lying(ContentSet c) => _lying.GetValue(c, c => [.. c.Magic.Reactions.Kinds.Keys, .. c.Skills.Keys.Where(id => c.GrownSpell(id)?.Skill.Trail is not null).Order(StringComparer.Ordinal)]);
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ContentSet, string[]> _lying = [];
 }
 
 /// <summary>Status effects as they travel: each has its place in the list of the content, which is the same for everybody.</summary>

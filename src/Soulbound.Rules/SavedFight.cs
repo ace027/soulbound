@@ -93,10 +93,17 @@ public sealed partial class LiveCombat
         {
             foreach (var (foe, a) in _ailing) foe.Marks = k.Maybe(foe.Marks, m => { m ??= new Marks(); m.Keep(k, a); return m; });
             _myMarks.Keep(k, _own);
+            // the trail of a spell, before its pieces
+            if (k.Since(17))
+            {
+                _trail = k.It(_trail); if (k.Loading && _trail is { } lays && !(k.Content.Skills.ContainsKey(lays) && LeavesTrail(lays))) throw new UnknownContentException(lays);
+                _trailUntil = k.It(_trailUntil); _trailTimes = k.It(_trailTimes); k.All(_trailMet, k.Who);
+                var laid = k.It(_trailAt is not null); var (tx, ty, tz) = _trailAt ?? default; tx = k.It(tx); ty = k.It(ty); tz = k.It(tz); _trailAt = laid ? (tx, ty, tz) : null;
+            }
             k.All(_patches, p =>
             {
-                var id = k.Text(p?.Reaction!); if (k.Loading && !k.Content.Magic.Reactions.Kinds.ContainsKey(id)) throw new UnknownContentException(id);
-                var x = k.It(p?.X ?? 0); var y = k.It(p?.Y ?? 0); var z = k.It(p?.Z ?? 0); var until = k.It(p?.Until ?? 0); var power = k.It(p?.Power ?? 0); p ??= new Patch(id, x, y, z, until, power); k.All(p.Met, k.Who); return p;
+                var id = k.Text(p?.Reaction!); var trail = !k.Content.Magic.Reactions.Kinds.ContainsKey(id); if (k.Loading && trail && !(k.Content.Skills.ContainsKey(id) && LeavesTrail(id))) throw new UnknownContentException(id);
+                var x = k.It(p?.X ?? 0); var y = k.It(p?.Y ?? 0); var z = k.It(p?.Z ?? 0); var until = k.It(p?.Until ?? 0); var power = k.It(p?.Power ?? 0); p ??= new Patch(id, x, y, z, until, power, trail ? _trailMet : null); k.All(p.Met, k.Who); return p;
             });
         }
     }
@@ -152,6 +159,7 @@ public sealed partial class LiveCombat
     {
         var id = k.Text(bolt?.Spell.Id!);
         bolt ??= new Bolt(k.Content.Skills.GetValueOrDefault(id) ?? throw new UnknownContentException(id)); bolt.Landed = k.It(bolt.Landed); if (k.Since(16)) bolt.Times = k.It(bolt.Times);
+        if (k.Since(17)) { var through = k.It(bolt.Through); var area = k.It(bolt.AreaMeters); if (k.Loading) bolt = bolt with { Through = through, AreaMeters = area }; k.All(bolt.Met, k.Who); }
         return bolt;
     }
 

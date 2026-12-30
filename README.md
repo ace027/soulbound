@@ -56,6 +56,7 @@ dotnet run -c Release --project src/Soulbound.Sim -- --phase 2 --seed 42 --bots 
 Without `--phase 2` nothing changes. With it, all bots of a run share one world: they trade on one market, meet and attack each other, earn karma, and can take the Peaceful Vow. The mix adds the spec's Griefers (5 of its 25/15/15/10/5/15 shares). Bots act in clock order in one queue, so the same seed still gives the same report.
 
 - `--off economy,pvp,karma,vow,gear,people,companions,hazard-kinds` switches parts off for a paired test. Without `people`, bots are paid one flat amount for a quest now and then, and nobody knows or teaches them. Without `companions`, nobody befriends beasts. Without `hazard-kinds`, every hazard is just a hazard, whatever the land.
+- A setting that nothing in the run reads stops it with a message, because the comparison would be of two runs that are the same. The settings for spirits, elites, growth and `lets-go` also work without `--phase 2`.
 - `--set stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open. `lets-go=1` makes every bot let go whoever gives up; without it, each does so as often as it likes to spare. An elite is back 20 minutes after a bot beat or spared it, a champion after 40; `elite-return=0,champion-return=0` brings them back at once, as before run 35. `creature-coin=2` doubles what creatures carry, which is what they carried before run 35. `spirits-free=1` lets spirits cast for free, the fault that run 36 mended. `anchor=0` leaves out the Anchor of the spirits, as before run 37.
 
 Rules are in `Economy.cs` and `Pvp.cs`, the scheduler in `SharedWorld.cs`. Spec numbers are in `spec.economy`, `spec.pvp`, `spec.karma` and `spec.sparing`. Karma counts deeds, not affinity: one mercy a day at most, and two points of cruelty for killing whoever surrendered, also once a day at most. Everything the spec leaves open is in `assumed.sharedWorld`: how fast prices move within their limits, how often players meet, how eager Griefers are, and who takes the vow. Read the results with these in mind.
@@ -164,14 +165,16 @@ Nothing in the played game or the simulator uses this yet, and nothing calls an 
 
 ## Compounds, reactions and skill growth
 
-Compounds and reactions work in the played game (`client/game/README.md`, "Marks and reactions"); the simulator uses neither, and skill growth is still rules only. The numbers are first values, in `data/magic.json`; the skill links are in `data/growth.json`.
+Compounds and reactions work in the played game (`client/game/README.md`, "Marks and reactions"); the simulator uses neither. Skill growth works in both (`client/game/README.md`, "Skills that grow"). The numbers are first values, in `data/magic.json`; the skill links are in `data/growth.json`.
 
 - `Compounds.cs`: what a weave's core is (`Mix`), how well it holds (`StabilityOf`), the tags it feeds, the rank it takes, and what happens when a cast goes wrong (`EndOf`, `Lands`, `Backlash`). The game throws the dice, and only for a weave below 100%.
 - `SkillPlan.cs`: `SkillPlans.Of(content, skill)` turns a skill's data into everything its hit does. **A new spell is data only:** give it a `weave`, and it does what its compound does. Give it `effects` to do something else. Its `power` is what is left after the effects are paid for, and the validator checks the sum.
 - `Reactions.cs`: one `Marks` for each body. Call `Hit` for every hit with an aspect, and `Suffer` on each body the reaction reaches. Pass `triggered: true` for whatever a trigger did.
 - `LiveReactions.cs`: marks and reactions in a played fight. The mark is on the creature (`Foe.Marks`), so two players can work together. The rules know no distances: the game answers through `IWhereabouts`, and without one a reaction reaches only the creature that was hit.
 - `SkillGrowth.cs`: `Next` and `Evolve`, `Fusions` and `Fuse`, `Sleep` and `Wake`, `Clashes` and `Strength`. A link works as soon as both skills are in a skills file.
-- **For whoever connects this:** `GrowthRecord` has to be saved with the life. Unlock rules, crafts and passive bonuses have to ask `Knows` and `Works` instead of looking at the list of skills, and a skill that was used up must not be earned again. `LifeEngine.EvolveSkills` still grows Ember Touch in the simulator, without the rank rules, until those have been measured.
+- `LiveGrowth.cs`: growth in a played fight, and what the grown spells do: a lance goes through everyone, a burst reaches everyone near, a trail burns whoever steps into it. Their numbers are in `data/general-skills.json`.
+- **Ask `LifeEngine.Knows`, never the list of skills,** when a rule, craft or deed wants to know whether a life has a skill: one that was used up is still known. Ask `Works` for a passive, because it may be asleep. `GrowthRecord` is saved with the life.
+- **In the simulator** a skill grows when its mastery and uses are enough. `--set growth-rank=1` also asks for the magic rank of the next tier, as the played game does, and `--set growth-keeps=1` lets a grown skill keep the levels of the old one for the rank.
 
 ## Enchanting and runes (rules only)
 
