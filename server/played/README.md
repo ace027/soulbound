@@ -74,11 +74,9 @@ python3 server/played-server/run-life-test.py --godot $GODOT
 
 What isn't right yet:
 
-- A life that is over stays over. The Drift and the next birth come with a later step of this part.
 - Others may see a new level over somebody's head a moment before it is safe.
 - Each soul is written by itself. The load test (part 8) will show whether many have to be written together.
 - Whoever leaves and comes back finds the time a creature didn't see them counted anew, as with any other creature.
-- The soul light of a joined game is that of a fresh soul.
 
 ## Things and work
 
@@ -105,6 +103,28 @@ What isn't right yet:
 - What only one can pick is there again when the region starts anew. That comes with the world's time, a later step of this part.
 - Chests and the dungeon come with part 5.
 
+## Evolving, falling, the Drift and the next birth
+
+What changes a whole life is asked for with a press, and the server answers. `Fighter.cs` has everything that needs a body, and `Drifting.cs` is a soul without one.
+
+- **Evolving** is allowed in peace, on one's own feet and with nothing after the player. The game asks first and starts the change on the screen when the server's life has the new form. The world goes on meanwhile. Nothing can touch the body for the few seconds it takes, unless its player does something.
+- **Whoever has fallen** has an hour of real time in which others can raise them, also while their game is closed. They can call for help every 8 seconds, and everybody in the region is told where. They can let go. When the hour is up or they let go, the life is over.
+- **In the Drift** a soul has no body, and nothing in the world waits for it. It chooses what to carry, and each choice is a press. The server knows what the soul can afford.
+- **The dice of the Drift are thrown once.** What they gave (the race, the birthrights to choose from, the next life) is written down before the player sees it. Closing the game, losing the line and a server that is killed all lead back to the same draw.
+- **Every life counts once.** Until the next life begins, the database keeps the life as it ended, with the draw beside it. The step into the next life is one writing.
+- **Before the draw,** what was chosen is known only to the game. If the server starts again, the game presses it again.
+
+`DriftTests.cs` stops the server by force 60 times over whole lives and has a cheat for every press. With the real programs, 20 kills over many lives, in about four minutes:
+
+```
+python3 server/played-server/run-rebirth-test.py --godot $GODOT
+```
+
+What isn't right yet:
+
+- Another player's body doesn't show the change itself, only that they have a new stage afterwards.
+- Nobody is told of somebody's death beyond the call for help. The Chronicle for everybody comes with several worlds.
+
 ## The map
 
 `sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, what grows where, the stations and the stalls, the lamps, the river's deep stretch, where creatures live, and the numbers of the player's body and blows. `sunfields.solid` beside it holds the shapes of everything solid. The game writes it, so that nothing is copied by hand. After a change to the land, to where creatures live or to `Player.cs`:
@@ -123,12 +143,12 @@ With `--join` the game shows what the server says, and only the player's own bod
 
 - `--delay=40` plays as if the server were 40 ms away, give or take 10, with 1% of packets lost.
 - `--play=60` lets the game's own bot play and prints what it measured. `--careless`, `--good` and `--seed=2` work as they do alone.
-- `--together-shots=FOLDER` with `--at=fight`, `--at=fall` or `--at=40` saves one picture and ends. Both games choose the same moment, so their pictures can be compared.
+- `--together-shots=FOLDER` with `--at=fight`, `--at=fall` or `--at=40` saves one picture and ends. `--at=page`, `drift`, `gifts`, `tree` and `change` wait for those pages. Both games choose the same moment, so their pictures can be compared.
 - `--hike=1` with `--play=50` lets the bot wander over the whole land instead: it runs, jumps, swims, dives and goes over edges. The server's last lines say how often it put a body back and why. For somebody honest that should be never.
 - `--throws=1` with `--play=60` lets the bot step into a raiders' snare, throw what it has and lead creatures over its traps. The server gives it these things with `--also smoke_bomb,sleep_pollen,snare,spike_trap`.
 - `--errands=town` or `--errands=field` with `--play` presses the page's real buttons: see "Things and work". The server's `--at 31,249` lets everybody begin there, and `--coin 60` gives them coin.
 - The server's `--also ember_bolt,gust_step,bow,blink` gives every new life these skills, materials, things to use, a first weapon or a birthright, to try them.
-- The server's `--weaken 20` leaves the first player 1 health in the first fight after 20 s, to see a fall.
+- The server's `--weaken 20` leaves the first player 1 health in the first fight after 20 s, to see a fall. `--fell 15` lets everybody fall every 15 s, and with `--lets-go=5` the game's bot waits 5 s for help and then lets go. `--ripe 8` gives everybody at 8 s what an open form asks for.
 
 **Does the own body answer at once (row 2)?** Two pairs of games for five minutes each, played by the bot at 40 ms with 1% lost:
 
@@ -227,7 +247,7 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
 - The help on the screen and the belt still show keys that do nothing here, such as weaving a new spell.
 - A picture that takes longer than a second to draw counts as a lost connection. The body is taken up again right after.
-- Left out: the pages for skills, weaving and evolving, people, quests, the dungeon, companions and mounts.
+- Left out: the pages for skills and weaving, people, quests, the dungeon, companions and mounts.
 - Test players aren't people. They guard on time or not by luck, and never plan together.
 
 ## What assumes one player
