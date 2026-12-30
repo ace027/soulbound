@@ -54,7 +54,7 @@ public sealed partial class LiveCombat
     public LessonUse MayLearn(PersonDef p, string skill)
     {
         if (!AtPeace) return LessonUse.NotNow;
-        if (!p.Teaches.Contains(skill)) return LessonUse.NotTaught;
+        if (!p.Teaches.Contains(skill) || !Life.CanLearn(skill)) return LessonUse.NotTaught;
         if (Life.Skills.ContainsKey(skill)) return LessonUse.KnownAlready;
         if (Reputation.TierOf(Life, p.Faction) < Tier.Trusted || !People.Speaks(Life, p)) return LessonUse.Standing;
         if (Life.Lesson is not null) return LessonUse.OneAtATime;

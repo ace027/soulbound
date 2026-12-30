@@ -9,7 +9,7 @@ namespace Soulbound.Played.Tests;
 /// <summary>What the tests start from.</summary>
 internal static class Given
 {
-    private static string Data { get { for (var d = new DirectoryInfo(AppContext.BaseDirectory); ; d = d.Parent!) if (File.Exists(Path.Combine(d.FullName, "data", "config.json"))) return Path.Combine(d.FullName, "data"); } }
+    internal static string Data { get { for (var d = new DirectoryInfo(AppContext.BaseDirectory); ; d = d.Parent!) if (File.Exists(Path.Combine(d.FullName, "data", "config.json"))) return Path.Combine(d.FullName, "data"); } }
     public static readonly ContentSet Content = ContentSet.Load(Data);
     /// <summary>The same, but nobody gives up: for tests that need a long fight.</summary>
     public static readonly ContentSet Stubborn = Unbent();

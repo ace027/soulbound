@@ -30,7 +30,7 @@ public partial class Main
         async Task<bool> Walk(Func<Vector3> next, Func<bool> there, float most = 90) { var stuck = 0f; var last = _player.Position; var since = 0f; return await Run(most, () => { if ((since += Beat) > 0.5f) { stuck = _player.Position.DistanceTo(last) < 0.5f ? stuck + since : 0; last = _player.Position; since = 0; } return new Intent { Move = ((next() - _player.Position) with { Y = 0 }).Normalized() }; }, () => there() || stuck > 3) && there(); }
 
         // A world that has an Underdeep.
-        var luck = 1UL; while (!_content.Lands.Facts(LifeWorld.Next(_soul, luck).Seed).Has("underdeep")) luck++; _chance = new SavedLuck(luck); BeginLife(Holding(null)); await Frame(); await Run(0.6f); var land = _world.Wide!; var earth = land.Earth; var life = _fight.Life; Vector2 Here(double x, double z) => land.Here(x, z);
+        var luck = 1UL; while (!_content.Lands.Facts(LifeWorld.Next(_soul, luck)).Has("underdeep")) luck++; _chance = new SavedLuck(luck); BeginLife(Holding(null)); await Frame(); await Run(0.6f); var land = _world.Wide!; var earth = land.Earth; var life = _fight.Life; Vector2 Here(double x, double z) => land.Here(x, z);
         for (var i = 0; i < 1200 && !_chart!.IsCompleted; i++) await Frame(); var chart = await _chart!; Check($"a world with an Underdeep, whose map took {chart.Took:0} ms and {chart.Below?.Took:0} for the second sheet", earth.Deep is not null && chart.Below is not null);
         var ways = _doors.All.Where(d => d.Place.Kind == PlaceKind.CaveMouth && !IsFoot(d)).ToList(); Check($"{ways.Count} ways down in {string.Join(", ", ways.Select(d => d.Place.Land))}", ways.Count == 3 && ways.Select(d => d.Place.Land).Distinct().Count() == 3);
 

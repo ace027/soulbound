@@ -14,9 +14,16 @@ public sealed class GrowthSet
     public List<AskLink> Asks { get; set; } = [];
     private Dictionary<string, CatalogEntry>? _byId;
     public IReadOnlyDictionary<string, CatalogEntry> ById => _byId ??= Catalog.ToDictionary(x => x.Id);
+
+    /// <summary>Whether somebody who can learn only these skills can come to this one: it has a deed of its own, or it grows out of what they know, and they know what its deed builds on.</summary>
+    public bool IsOpen(string id, IReadOnlySet<string> known)
+    {
+        var into = Evolutions.Where(e => e.To == id).ToList(); var fused = Fusions.Where(f => f.To == id).ToList();
+        return (into.Count + fused.Count == 0 || into.Exists(e => known.Contains(e.From)) || fused.Exists(f => f.From.All(g => g.Any(known.Contains)))) && Asks.Where(a => a.To == id).All(a => known.Contains(a.Skill));
+    }
 }
 
-public sealed class CatalogEntry { public string Id { get; set; } = ""; public int Number { get; set; } public string Tier { get; set; } = ""; }
+public sealed class CatalogEntry { public string Id { get; set; } = ""; public int Number { get; set; } public string Tier { get; set; } = ""; public List<string> Tags { get; set; } = []; }
 
 public sealed class EvolutionLink
 {
@@ -56,8 +63,8 @@ public sealed class GrowthRecord
     public HashSet<string> RankDeeds { get; } = [];
 }
 
-/// <summary>What still keeps a skill from growing. Known: this life has the skill it would become, or used it up, so nothing is spent for it.</summary>
-public enum Waits { Nothing, NotBuilt, UsedUp, Known, Mastery, Usage, Deed, Rank }
+/// <summary>What still keeps a skill from growing. Known: this life has the skill it would become, or used it up, so nothing is spent for it. Unknown: this world doesn't have it.</summary>
+public enum Waits { Nothing, NotBuilt, Unknown, UsedUp, Known, Mastery, Usage, Deed, Rank }
 
 public sealed record NextStep(string From, string To, Waits Waits, int RankNeeded);
 
@@ -94,12 +101,12 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
 
     // ---- evolution ----------------------------------------------------------------------------
 
-    /// <summary>What a skill grows into, and what it still waits for. Null if the catalog has nothing for it. A branch whose skill isn't built yet is left out unless there is no other.</summary>
+    /// <summary>What a skill grows into, and what it still waits for. Null if the catalog has nothing for it. A branch whose skill isn't built yet, or that this world doesn't know, is left out unless there is no other.</summary>
     public NextStep? Next(string id)
     {
         var links = _c.Growth.Evolutions.Where(e => e.From == id).ToList(); if (links.Count == 0) return null;
-        var built = links.Where(e => _c.Skills.ContainsKey(e.To)).ToList();
-        if (built.Count == 0) return new(id, links[0].To, Waits.NotBuilt, 0);
+        var built = links.Where(e => _c.Skills.ContainsKey(e.To) && life.CanLearn(e.To)).ToList();
+        if (built.Count == 0) return new(id, links[0].To, links.Exists(e => _c.Skills.ContainsKey(e.To)) ? Waits.Unknown : Waits.NotBuilt, 0);
         if (record.UsedUp.ContainsKey(id)) return new(id, record.UsedUp[id].Into, Waits.UsedUp, 0);
         if (!life.Skills.TryGetValue(id, out var s)) return null;
         var link = built.MaxBy(e => Uses(s, e.Usage))!; var need = RankNeeded(_c.Skills[link.To]);
@@ -127,7 +134,7 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
     public List<FusionOffer> Fusions(IReadOnlySet<string> known)
     {
         var offers = new List<FusionOffer>();
-        foreach (var f in _c.Growth.Fusions.Where(f => _c.Skills.ContainsKey(f.To) && !Knows(f.To)))
+        foreach (var f in _c.Growth.Fusions.Where(f => _c.Skills.ContainsKey(f.To) && life.CanLearn(f.To) && !Knows(f.To)))
         {
             if (Inputs(f) is not { } spends) continue;
             var need = RankNeeded(_c.Skills[f.To]);
@@ -212,6 +219,8 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
         foreach (var branches in g.Evolutions.GroupBy(e => e.From).Where(b => b.Count() > 1 && (b.Any(e => e.Usage is null) || b.Select(e => e.Usage).Distinct().Count() < b.Count()))) errs.Add($"growth: the branches of {branches.Key} need a usage each");
         foreach (var f in g.Fusions) if (f.From.Length < 2 || Step(f.To) <= f.From.Max(x => x.Max(Step))) errs.Add($"growth: {f.To} needs two skills or more, and a higher tier than each of them");
         foreach (var s in c.Skills.Values.Where(s => s.Number is >= 1 and <= 200)) if (!g.ById.TryGetValue(s.Id, out var entry) || entry.Number != s.Number || entry.Tier != s.Tier) errs.Add($"growth: {s.Id} is not what the catalog says");
+        foreach (var x in g.Catalog.Where(x => x.Number is < 1 or >= KnownSkills.Most || g.Catalog.Exists(y => y != x && y.Number == x.Number))) errs.Add($"growth: {x.Id} needs a number of its own below {KnownSkills.Most}");
+        foreach (var s in c.Skills.Values) if (g.ById.TryGetValue(s.Id, out var listed) && s.Aspect is { } aspect && !listed.Tags.Intersect(ContentValidator.AspectTags[aspect]).Any()) errs.Add($"growth: {s.Id} is of {aspect}, but its tags in the catalog don't say so");
         // The skill files name a usage even for a lone branch (Beast Master). Here such a branch has none.
         foreach (var s in c.Skills.Values) foreach (var e in s.Evolves) if (!g.Evolutions.Any(x => x.From == s.Id && x.To == e.To && (x.Usage is null || x.Usage == e.Usage) && x.AtMastery == e.AtMastery)) errs.Add($"growth: {s.Id} evolves to {e.To} in its own file, but not here");
     }

@@ -152,6 +152,9 @@
           "exclusiveMinimum": 0,
           "maximum": 1
         },
+        "drawCounts": {
+          "type": "boolean"
+        },
         "bossReturnsAfterDays": {
           "type": "number",
           "exclusiveMinimum": 0

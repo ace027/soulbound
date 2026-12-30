@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Things and work on the server, with real programs: a region server and the game itself, whose own pages and buttons are pressed.
+
+    dotnet build -c Release server/played-server; dotnet build client/game
+    python3 server/played-server/run-errands-test.py --godot godot
+
+One player buys, sells, wears, lays down, takes up and cooks in the town. Two others go for the same plant in the wild, once a common one and once a rare one. It takes about two minutes. Everything listens on this machine only.
+"""
+import argparse, subprocess, sys, tempfile, threading
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+args = argparse.ArgumentParser(); args.add_argument("--godot", default="godot"); args.add_argument("--port", type=int, default=7961); args.add_argument("--delay", default="40"); args.add_argument("--keep", help="a folder for the logs"); args = args.parse_args()
+logs = Path(args.keep or tempfile.mkdtemp(prefix="soulbound-errands-")); logs.mkdir(parents=True, exist_ok=True); failed = []
+
+
+def errand(name, port, at, players, seconds, *options):
+    """A server of its own, and players that begin at one place."""
+    dll = ROOT / "server/played-server/bin/Release/net10.0/Soulbound.PlayedServer.dll"
+    with open(logs / f"{name}-server.log", "w") as out:
+        server = subprocess.Popen(["dotnet", str(dll), "--port", str(port), "--at", at, "--seconds", str(seconds + 15), *options], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT)
+        try:
+            games = [subprocess.Popen([args.godot, "--headless", "--path", "client/game", "--", f"--join=127.0.0.1:{port}", f"--name={who}", f"--race={race}", f"--play={seconds}", f"--errands={what}", f"--seed={i + 1}", f"--delay={args.delay}"], cwd=ROOT, stdout=open(logs / f"{name}-{who}.log", "w"), stderr=subprocess.STDOUT)
+                     for i, (who, race, what) in enumerate(players)]
+            for g in games: g.wait(seconds + 60)
+        finally:
+            server.kill()
+    for who, _, _ in players:
+        said = (logs / f"{name}-{who}.log").read_text(); lines = [l for l in said.splitlines() if l.startswith(("ok ", "FAIL", "ERRANDS")) or "Exception" in l]
+        print(f"--- {name}, {who}\n" + "\n".join(lines), flush=True)
+        if "ERRANDS done, 0 failed" not in said or any(l.startswith("FAIL") or "Exception" in l for l in lines): failed.append(f"{name}, {who}")
+
+
+tasks = [("town", args.port, "31.2,249.5", [("Ada", "human", "town")], 150, "--also", "iron,carrot,wild_onion", "--coin", "60"),
+         ("field", args.port + 1, "-74,101", [("Brom", "elf", "field"), ("Cleo", "dwarf", "field")], 45)]
+threads = [threading.Thread(target=errand, args=t) for t in tasks]
+for t in threads: t.start()
+for t in threads: t.join()
+print("Every errand went well" if not failed else f"FAILED: {', '.join(failed)}"); sys.exit(1 if failed else 0)

@@ -53,13 +53,14 @@ public sealed partial class Growing : Node3D
     private float _time;
     public IReadOnlyList<Spot> All => _all;
 
-    public void Setup(World world, Dungeon dungeon, ContentSet content)
+    /// <param name="dungeon">None in a shared world, which has no dungeon yet.</param>
+    public void Setup(World world, Dungeon? dungeon, ContentSet content)
     {
         _world = world; _content = content; _growsBack = content.Config.Spec.Gathering.GrowsBackDays * world.Days.DayMinutes * 60;
         foreach (var p in Places)
         {
-            var material = p.Id.Split('.')[0]; if (content.Materials[material].Gather is null) throw new ArgumentException($"{material} can't be gathered.");
-            var at = p.On == On.Below ? dungeon.GlobalPosition + new Vector3(p.X, 0, p.Z) : Ground(p);
+            if (p.On == On.Below && dungeon is null) continue; var material = p.Id.Split('.')[0]; if (content.Materials[material].Gather is null) throw new ArgumentException($"{material} can't be gathered.");
+            var at = p.On == On.Below ? dungeon!.GlobalPosition + new Vector3(p.X, 0, p.Z) : Ground(p);
             Put(p.Id, material, at, _all.Count);
         }
         if (world.Wide is not { } land) return;

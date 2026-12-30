@@ -51,10 +51,20 @@ public sealed class LifeState
     public string? Learning { get; set; }
     /// <summary>What its skills grew into, and which ones it put to sleep. <see cref="SkillGrowth"/> has the rules.</summary>
     public GrowthRecord Growth { get; } = new();
+    /// <summary>What its race's and general skills have to remember.</summary>
+    public RaceRecord SkillRecord { get; } = new();
+    /// <summary>The day of its own play on which a skill that works by itself last learned from having done something.</summary>
+    public Dictionary<string, int> LearnedOn { get; } = [];
+    private GeneralPowers? _powers;
+    /// <summary>What its race's and general skills do for it.</summary>
+    public GeneralPowers Powers => _powers ??= new(this, Growth, new RacePowers(this, SkillRecord));
     /// <summary>It is played, so its skills grow by <see cref="SkillGrowth"/>. The simulator keeps its own simpler rule until the others are measured.</summary>
     public bool Played { get; internal set; }
     /// <summary>In the simulator: the minutes of play at which a skill first grew into another. Not saved.</summary>
     public double? GrewAtMinutes { get; internal set; }
+    /// <summary>Minutes of play until the first skill reached mastery 7 and 10. Only the simulator asks.</summary>
+    public double? Mastery7AtMinutes { get; internal set; }
+    public double? Mastery10AtMinutes { get; internal set; }
     /// <summary>The order the player put their active skills in. Empty until they do: then it is the order they were earned in.</summary>
     public List<string> BarOrder { get; } = [];
     /// <summary>The share of max HP a hazard that caught this character unprepared takes each time it hurts again (0 = nothing lingers), and the play-seconds since it last did.</summary>
@@ -407,12 +417,19 @@ public static class LifeEngine
 
     // ---- mastery ------------------------------------------------------------
 
+    /// <summary>Practice on somebody: worth less each time with the same skill on the same kind in the same region, as every other deed is (Numbers tab, "What counts as a context").</summary>
+    public static void PracticeOn(LifeState l, string skillId, string kind, string region, double points)
+    {
+        var key = l.Content.Config.Assumed.Trials.MasteryForgetsRegion ? $"skill:{skillId}:{kind}" : Formulas.Context($"skill:{skillId}", kind, region);
+        l.ContextsSeen.TryGetValue(key, out var seen); l.ContextsSeen[key] = seen + 1; Practice(l, skillId, points * Formulas.Novelty(seen));
+    }
+
     public static void Practice(LifeState l, string skillId, double points)
     {
         if (!l.Skills.TryGetValue(skillId, out var s)) return;
         s.Points += points * l.DepthMultiplier;
         s.Level = Formulas.MasteryLevel(l.Content.Config.Spec.Mastery, s.Points);
-        s.LastUsedMinute = l.ClockMinutes;
+        s.LastUsedMinute = l.ClockMinutes; if (s.Level >= 7) l.Mastery7AtMinutes ??= l.PlayMinutes; if (s.Level >= 10) l.Mastery10AtMinutes ??= l.PlayMinutes;
     }
 
     /// <summary>Total mastery of every owned skill in a system; feeds ranks.</summary>
@@ -435,7 +452,7 @@ public static class LifeEngine
             var total = s.UsesGroup + s.UsesSingle + s.UsesFleeing;
             if (total == 0) continue;
             double Share(string usage) => usage switch { "group" => s.UsesGroup, "single" => s.UsesSingle, "fleeing" => s.UsesFleeing, _ => 0 } / (double)total;
-            var best = def.Evolves.MaxBy(e => Share(e.Usage))!;
+            if (def.Evolves.Where(e => l.CanLearn(e.To)).MaxBy(e => Share(e.Usage)) is not { } best) continue;   // a branch this world doesn't know is closed
             if (trials.GrowthNeedsRank && l.Content.Skills[best.To] is { System: "magic" or "will" or "astral" } next && Rank(l, next.System) < l.Content.Magic.RankForTier(next.Tier)) continue;
             if (trials.GrowthKeepsRank) l.Growth.UsedUp[s.Id] = new(s.Level, best.To);
             l.Skills.Remove(s.Id);

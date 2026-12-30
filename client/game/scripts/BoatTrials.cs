@@ -28,7 +28,7 @@ public partial class Main
         async Task<bool> Walk(Vector2 to, float near = 1, float most = 40) { var stuck = 0f; var last = _player.Position; var since = 0f; bool There() => new Vector2(_player.Position.X, _player.Position.Z).DistanceTo(to) < near; return await Run(most, () => { if ((since += Beat) > 0.5f) { stuck = _player.Position.DistanceTo(last) < 0.5f ? stuck + since : 0; last = _player.Position; since = 0; } return new Intent { Move = new Vector3(to.X - _player.Position.X, 0, to.Y - _player.Position.Z).Normalized() }; }, () => There() || stuck > 3) && There(); }
 
         // A world with ferries and a lair in the sea.
-        var luck = 1UL; while (WorldGround.Of(_content.Lands, WorldGenerator.Build(_content.Lands, LifeWorld.Next(_soul, luck).Seed)) is var g && (g.Boats.Count(b => !b.Lair) < 2 || !g.Boats.Any(b => b.Lair))) luck++;
+        var luck = 1UL; while (WorldGround.Of(_content.Lands, WorldGenerator.Build(_content.Lands, LifeWorld.Next(_soul, luck))) is var g && (g.Boats.Count(b => !b.Lair) < 2 || !g.Boats.Any(b => b.Lair))) luck++;
         _withBeasts = 2; _chance = new SavedLuck(luck); BeginLife(Holding(null)); await Frame(); await Run(0.6f); var land = _world.Wide!; var earth = land.Earth; var life = _fight.Life; Vector2 On(BoatLanding at, double along) { var (x, z) = at.On(along); return land.Here(x, z); }
         GD.Print($"{earth.Boats.Count} boats: {string.Join(", ", earth.Boats.Select(b => $"{b.From} to {b.To} {b.Meters:0} m"))}"); var coin = _fight.Fare(earth.Boats[0], false);
 

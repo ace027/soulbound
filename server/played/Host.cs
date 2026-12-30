@@ -90,7 +90,7 @@ public sealed class Host<TAddress> where TAddress : notnull
         {
             if (_guests.Find(g => g.Fighter == f) is not { } guest) return;
             // Nothing is told of what a life gained before that is safe, see Release.
-            if (guest.Book is not null && e.Kind is EventKind.Life or EventKind.Paid or EventKind.Said) { guest.Fresh.Add(e); return; }
+            if (guest.Book is not null && e.Kind is EventKind.Life or EventKind.Paid or EventKind.Said or EventKind.Found or EventKind.Learned) { guest.Fresh.Add(e); return; }
             if (e.Kind == EventKind.Life) TellLife(guest, LifeBytes(f.Life)); else Tell(guest, e);
         };
     }
@@ -138,7 +138,7 @@ public sealed class Host<TAddress> where TAddress : notnull
         guest.Address = from; guest.Key = (uint)_keys.NextInt64(1, uint.MaxValue); guest.LastPacket = 0; guest.HeardAt = at; guest.LastEvent = 0; guest.Waiting.Clear(); guest.Fighter.Hold(anew: true);
         guest.Left = false;
         Send(guest, Packets.Welcome(guest.Key, (byte)guest.Fighter.Number)); if (guest.Book is null) TellLife(guest, LifeBytes(guest.Fighter.Life)); else { guest.Held.Clear(); guest.Fresh.Clear(); guest.Fresh.Add(new Event(EventKind.Life, 0)); }
-        Tell(guest, new Event(EventKind.Moved, guest.Fighter.Moved, guest.Fighter.At.X, guest.Fighter.At.Y, guest.Fighter.Height)); foreach (var e in _region.Snares.Told()) Tell(guest, e);
+        Tell(guest, new Event(EventKind.Moved, guest.Fighter.Moved, guest.Fighter.At.X, guest.Fighter.At.Y, guest.Fighter.Height)); foreach (var e in _region.Snares.Told()) Tell(guest, e); _region.Grounds.Tell(guest.Fighter);
         return true;
     }
 

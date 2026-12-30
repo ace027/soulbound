@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Soulbound.Played;
 using Soulbound.Rules;
 
 namespace Soulbound.Game;
@@ -62,6 +63,7 @@ public partial class Main
     private (string Word, Action Use)? OfferPile(bool fits)
     {
         if (_fight.InFight || _piles.Near(_player.Position) is not { } near || near.Fits != fits) return null;
+        if (_link is { } link && fits) { var number = _piles.Number(near.What); return ("pile", () => { link.Press(Press.PickUp, number); }); }
         return fits ? ("pile", () => _hud.Found(Things.Lines(_content, _piles.PickUp(near.What)))) : ("pile.still", () => { });
     }
 
@@ -78,7 +80,7 @@ public partial class Main
 
     private const float StallReach = 3.4f;
     /// <summary>Somebody minds the stall outside the gate until a new trader comes. They sell, and say nothing.</summary>
-    private (string Word, Action Use)? OfferGateStall() => _fight.InFight || Losses.Lives(_fight.Life, GateTrader) || new Vector2(_player.Position.X, _player.Position.Z).DistanceTo(GateStall) > StallReach || !Merchant.Serves(_fight.Life, outside: true) ? null : ("trade", () => OpenBag(shop: true, outside: true));
+    private (string Word, Action Use)? OfferGateStall() => _fight.InFight || _link is null && Losses.Lives(_fight.Life, GateTrader) || new Vector2(_player.Position.X, _player.Position.Z).DistanceTo(GateStall) > StallReach || !Merchant.Serves(_fight.Life, outside: true) ? null : ("trade", () => OpenBag(shop: true, outside: true));
     private (string Word, Action Use)? OfferStall() => OfferGateStall() ?? (_fight.InFight || Dungeon.Under(_player.Position) || !Town.Stalls.Any(s => s.DistanceTo(new Vector2(_player.Position.X, _player.Position.Z)) < StallReach) ? null : ("trade", () => OpenBag(shop: true)));
 
     /// <param name="outside">The trader is the one outside the gate, who serves almost anyone.</param>
@@ -86,11 +88,15 @@ public partial class Main
     {
         if (_bag is not null || _skills is not null || _weaving is not null || _tree is not null || _change is not null || _player.Down || _fight.Life.Belongings is null) return;
         if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        Pause(true); AddChild(_bag = new BagScreen()); _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.Lays = LayTrapHere; _bag.AsksQuests += () => { CloseBag(); OpenQuests(QuestScreen.Shows.Held); }; _bag.Laid += find => _piles.Lay(find, AtFeet());
+        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_bag = new BagScreen()); _bag.Does = _link is null ? DoHere : DoThere; _bag.Uses = UseHere; _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.Lays = LayTrapHere; _bag.AsksQuests += () => { CloseBag(); OpenQuests(QuestScreen.Shows.Held); }; if (_link is not null && _bag.Quests is { } none) none.Visible = false;
         if (_bot is null) Hold(false);
     }
 
-    private void CloseBag() { _bag?.QueueFree(); _bag = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
+    /// <summary>What the page asks for, in a game played alone.</summary>
+    private ItemUse? DoHere(Chore what) { var came = _fight.Do(what, out var laid); if (laid is not null) _piles.Lay(laid, AtFeet()); return came; }
+    private ItemUse UseHere(string id) { var came = _fight.Use(id); if (came == ItemUse.Done) _link?.Press(Press.Take, skill: id); return came; }
+
+    private void CloseBag() { _bag?.QueueFree(); _bag = null; if (_link is null) Pause(false); else _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
 
     /// <summary>The page takes its own keys, so nothing pressed there reaches the game.</summary>
     private void BagInput(InputEvent e)

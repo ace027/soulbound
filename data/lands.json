@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "_comment": "The twelve lands a world is made of, and the rules its map follows (World tab, How the map is arranged, and Numbers tab, World values; first values). The simulator's 40 small regions are in regions.json and are not these. size, cold and terrain only say how the seed lays a land out: they are test values. aetherVariance and the equal weight of every anomaly are first values, not yet played. Area names are drafts.",
+  "_comment": "The twelve lands a world is made of, and the rules its map follows (World tab, How the map is arranged, and Numbers tab, World values; first values). The simulator's 40 small regions are in regions.json and are not these. size, cold and terrain only say how the seed lays a land out: they are test values. aetherVariance and the equal weight of every anomaly are first values, not yet played. Area names are drafts. drawCounts: whether new worlds know only the skills they draw. It stays false until every skill is connected and the seeded world is the normal game.",
   "rules": {
     "fewest": 6, "most": 9, "always": ["sunfields", "verdant_deep"], "oneOf": ["spire_peaks", "underdeep"], "factions": 8,
     "apart": [["ashlands", "frostreach"], ["riftlands", "sunfields"], ["riftlands", "verdant_deep"]],
@@ -8,7 +8,7 @@
     "caveMouths": 3, "caveSystems": 10, "cavesInSystem": [2, 4],
     "dungeonsAtStart": 3, "dungeonsAtMost": 6,
     "rich": 1.5, "poor": 0.5, "aetherVariance": 0.15,
-    "generalSkills": 200, "awakeShare": 0.6,
+    "generalSkills": 200, "awakeShare": 0.6, "drawCounts": false,
     "bossReturnsAfterDays": 36,
     "ground": {
       "metersPerMinute": 312, "longestWalk": 50, "peakMeters": 400, "steepestWay": 0.364,

@@ -107,7 +107,7 @@ public partial class Hud : CanvasLayer
         {
             var def = foe.Foe.Def;
             _foeName.Text = Ui("foe", foe.Named ?? _content.Name("creature", def.Id), Ui($"tier.{def.Tier}"), foe.Foe.Level);
-            _foeTeaches.Text = (def.Teaches ?? def.TeachesHere) is { } t ? Ui("teaches", _content.Name("skill", t)) : "";
+            _foeTeaches.Text = (def.Teaches ?? def.TeachesHere) is { } t && fight.Life.CanLearn(t) ? Ui("teaches", _content.Name("skill", t)) : "";
             foreach (var line in _foeLines) line.Visible = boss is not null; if (boss is not null) _foeTeaches.Text = boss.OpenFor > 0 ? Ui("boss.open_for", $"{Math.Ceiling(boss.OpenFor):0}") : Ui("boss.now", boss.Part);
             _foeHp.Set(foe.Foe.Hp / foe.Foe.MaxHp, dt); Fill(_foeAils, MarkLine(fight.MarkOn(foe.Foe)).Concat(fight.Ails(foe.Foe).Select(id => (id, $"{Marks.Sign(id)} {_content.Name("effect", id)}"))));
         }
