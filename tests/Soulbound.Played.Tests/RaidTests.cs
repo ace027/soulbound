@@ -42,7 +42,7 @@ public class RaidTests
         public void Again(double after) { var now = DateTime.UtcNow; var kept = Region.Kept(now); var born = now.AddSeconds(-(Region.Age + Region.Now)); Region = Begin(0, 0); Who.Clear(); Region.Wake(new("w", 1, born, kept, []), now.AddSeconds(after)); }
     }
 
-    private static double Bell(int day) => Raids.BellHour(C, PlayedRegion.WorldSeed, day);
+    private static double Bell(int day) => Raids.BellHour(C, PlayedRegion.FirstSeed, day);
     private const int Usual = 1, Mighty = 9;
 
     [Fact]
@@ -58,14 +58,14 @@ public class RaidTests
     public void ThereIsNoneOnOtherDaysAndNoneForWhoeverComesTooLate()
     {
         var t = new Town(0, 9.9, Gate); t.Pass(300); Assert.Null(t.Region.Raids.Now); Assert.Empty(t.Heard.Where(h => h.Heard.Kind == EventKind.Raid));
-        t = new Town(Usual, Raids.Hour(C, PlayedRegion.WorldSeed, Usual) + 0.1, Gate); t.Pass(60); Assert.Null(t.Region.Raids.Now);
+        t = new Town(Usual, Raids.Hour(C, PlayedRegion.FirstSeed, Usual) + 0.1, Gate); t.Pass(60); Assert.Null(t.Region.Raids.Now);
     }
 
     [Theory, InlineData(1), InlineData(2), InlineData(4), InlineData(8)]
     public void MoreComeForEachPlayerInTheTown(int players)
     {
         var t = new Town(Usual, Bell(Usual) - 0.02, [.. Enumerable.Range(0, players).Select(i => Gate + new Vector2(i * 1.2f - 4, 2)), new(-74, 101)]); t.ToTheRaid();
-        var alone = Raids.Of(C, PlayedRegion.WorldSeed, Usual, 0, false, _ => true).Foes.Count; Assert.Equal(Math.Min(Rules.Most, alone + (players - 1) * Rules.MoreEach), t.Region.Raids.Foes.Count);
+        var alone = Raids.Of(C, PlayedRegion.FirstSeed, Usual, 0, false, _ => true).Foes.Count; Assert.Equal(Math.Min(Rules.Most, alone + (players - 1) * Rules.MoreEach), t.Region.Raids.Foes.Count);
         Assert.All(t.Region.Raids.Foes, b => Assert.True(b.Foe.Raids && b.Number >= Given.Map.QuestFoes.Length && b.Solid)); Assert.Equal(t.Region.Beasts.Count, t.Region.Beasts.Select(b => b.Number).Distinct().Count()); for (var i = 0; i < t.Region.Beasts.Count; i++) Assert.Equal(i, t.Region.Beasts[i].Number);
     }
 
@@ -145,7 +145,7 @@ public class RaidTests
     [Fact]
     public void AGameIsToldWhoCameBeforeItSeesThem()
     {
-        var t = new Town(Usual, Bell(Usual) - 0.02, Gate + new Vector2(8, 10)); var link = new Link(C, t.Region.Map, 1, "P0", "human"); var number = 0; var eyes = new Eyes(t.Region, t.Who[0]); link.Receive(Packets.Welcome(5, 0, t.Region.Age), 0);
+        var t = new Town(Usual, Bell(Usual) - 0.02, Gate + new Vector2(8, 10)); var link = new Link(C, t.Region.Map, 1, "P0", "human"); var number = 0; var eyes = new Eyes(t.Region, t.Who[0]); link.Receive(Packets.Welcome(5, 0, t.Region.Age, 0), 0);
         void Send(bool lost = false) { var told = new List<byte[]>(); var sight = eyes.Look(e => told.Add(Packets.Bytes(++number, e))); var state = Packets.State(5, sight, Own.Of(t.Region, t.Who[0]), told, out _); Assert.InRange(state.Length, 1, Packets.MostBytes); if (!lost) link.Receive(state, t.Region.Now); }
         Send(); t.ToTheRaid(); Send(); Assert.Equal(t.Region.Raids.Now!.Guards.Length, link.Sight!.Raid!.Guards.Length); t.Pass(6); Send(); var seen = link.Beasts.Where(b => b.InSight).ToList(); Assert.NotEmpty(seen);
         foreach (var b in seen) { var real = t.Region.Beasts[b.View.Number]; Assert.Equal(real.Kind.Id, b.Kind.Id); Assert.Equal(real.At, b.View.At); Assert.True(b.Foe.Raids); Assert.Equal(Errand.Raid, b.Came!.What); }

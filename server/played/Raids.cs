@@ -126,13 +126,13 @@ public sealed class RaidGround
     /// <summary>The bell, and then they come.</summary>
     private void Wait()
     {
-        if (!Ahead) return; var hour = _region.Hour; var comes = Raids.Hour(Content, PlayedRegion.WorldSeed, Day);
-        if (Rang != Day && hour >= Raids.BellHour(Content, PlayedRegion.WorldSeed, Day) && hour < comes)
+        if (!Ahead) return; var hour = _region.Hour; var comes = Raids.Hour(Content, _region.WorldSeed, Day);
+        if (Rang != Day && hour >= Raids.BellHour(Content, _region.WorldSeed, Day) && hour < comes)
         {
             var town = _region.Fighters.Where(f => f.Here && (Vector2.Distance(f.At, _region.Map.Town) < _region.Map.TownRadius || Vector3.Distance(f.Feet, _posts[1]) < Near)).ToList();
             Rang = Day; _rangAt = _region.Now; _further = Math.Max(0, town.Count - 1); _led = town.Exists(f => f.Life.Stage >= Rules.LeaderFromStage); TellAll(RaidNews.Bell, (float)((comes - hour) / WorldClock.Hours * _region.DayMinutes));
         }
-        if (Rang == Day && hour >= comes) Begin(Raids.Of(Content, PlayedRegion.WorldSeed, Day, _further, _led, _region.Assaults.Free));
+        if (Rang == Day && hour >= comes) Begin(Raids.Of(Content, _region.WorldSeed, Day, _further, _led, _region.Assaults.Free));
     }
 
     private void Begin(Raid raid)

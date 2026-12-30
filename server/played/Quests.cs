@@ -102,7 +102,7 @@ public sealed class QuestGround
     /// <summary>A new day, a new list. Everybody has the same draw, less what they have done.</summary>
     private void LookAtBoard(Fighter f)
     {
-        if (f.Life.Quests.BoardDay == Day) return; Quests.Board(f.Life, PlayedRegion.WorldSeed, Day, raid: _region.Raids.Ahead); _region.Tell(f, new Event(EventKind.Life, 0));
+        if (f.Life.Quests.BoardDay == Day) return; Quests.Board(f.Life, _region.WorldSeed, Day, raid: _region.Raids.Ahead); _region.Tell(f, new Event(EventKind.Life, 0));
     }
 
     /// <summary>The players who are here and could do something for this quest, near a place.</summary>

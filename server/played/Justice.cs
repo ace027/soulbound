@@ -22,7 +22,7 @@ public sealed class Justice(PlayedRegion region)
     internal void Joined(Fighter f)
     {
         var fight = f.Fight; fight.Watched = () => Around(f).Any(p => p != _spokenTo); fight.Witnesses = who => Around(f).Where(p => p.Id != who.Id).Select(p => p.Id);
-        fight.NearTown = () => Vector2.Distance(f.At, region.Map.Town) < region.Map.TownRadius + Rules.NearTownMeters; fight.WorldSeed = () => PlayedRegion.WorldSeed;
+        fight.NearTown = () => Vector2.Distance(f.At, region.Map.Town) < region.Map.TownRadius + Rules.NearTownMeters; fight.WorldSeed = () => region.WorldSeed;
         fight.StandingChanged += changed => _changed.Add((f, string.Join(';', changed.Select(c => string.Create(CultureInfo.InvariantCulture, $"{c.Faction}:{c.By:R}")))));
     }
 

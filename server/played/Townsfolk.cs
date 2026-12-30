@@ -76,7 +76,7 @@ public sealed class Townsfolk(PlayedRegion region)
     {
         if (f.Fight.Fallen) return Reply.No; if (region.Assaults.Hears(f, s) is { } said) return said;
         if (f.Fight.Fallen || Named(f, s.Person) is not { } p || !Near(f, p, Reach + Lets)) return Reply.No;
-        var reply = Reply.No; region.Justice.Speaks(p, () => f.Do(() => reply = f.Fight.Do(s, p, PlayedRegion.WorldSeed))); return reply;
+        var reply = Reply.No; region.Justice.Speaks(p, () => f.Do(() => reply = f.Fight.Do(s, p, region.WorldSeed))); return reply;
     }
 
     /// <summary>The player's game waits for the answer, so there always is one. The life comes first, and nothing is told before it is written down.</summary>

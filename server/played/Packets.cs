@@ -234,7 +234,8 @@ public static class Packets
     public static byte[] Unknown(uint key) => Make(PacketKind.Unknown, w => w.Write(key));
 
     /// <param name="age">How old the world was when the region's time began, for its hour and weather.</param>
-    public static byte[] Welcome(uint key, byte you, double age) => Make(PacketKind.Welcome, w => { w.Write(key); w.Write(you); w.Write(age); });
+    /// <param name="world">The seed of the world this server keeps, or 0 for the hand-made ground alone.</param>
+    public static byte[] Welcome(uint key, byte you, double age, ulong world) => Make(PacketKind.Welcome, w => { w.Write(key); w.Write(you); w.Write(age); w.Write(world); });
 
     /// <param name="events">The events that wait, oldest first, already as bytes. As many as fit go along.</param>
     public static byte[] State(uint key, Sight s, Own own, IEnumerable<byte[]> events, out List<int> sent)

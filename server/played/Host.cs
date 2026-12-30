@@ -145,7 +145,7 @@ public sealed class Host<TAddress> where TAddress : notnull
     private bool Greet(TAddress from, ulong ticket, string name, string race, Wish wish, double at, Visitor? who)
     {
         var guest = _guests.Find(g => g.Ticket == ticket);
-        if (guest is not null && guest.Address.Equals(from) && !guest.Fighter.Adrift) { Send(guest, Packets.Welcome(guest.Key, (byte)guest.Fighter.Number, _region.Age)); return true; }   // the first answer got lost
+        if (guest is not null && guest.Address.Equals(from) && !guest.Fighter.Adrift) { Send(guest, Packets.Welcome(guest.Key, (byte)guest.Fighter.Number, _region.Age, _region.Map.Wide?.Seed ?? 0)); return true; }   // the first answer got lost
         if (guest is null)
         {
             if (_guests.Count + _arrivals.Count(a => a.Key != who?.Account) >= _region.Room) return false;
@@ -161,7 +161,7 @@ public sealed class Host<TAddress> where TAddress : notnull
     /// <summary>A game that knows nothing yet: a key, and then everything from the beginning.</summary>
     private void Begin(Guest g)
     {
-        g.Key = (uint)_keys.NextInt64(1, uint.MaxValue); g.LastPacket = 0; g.LastEvent = 0; g.Waiting.Clear(); g.Held.Clear(); g.Fresh.Clear(); g.Left = false; g.SentOutAt = null; var f = g.Fighter; g.Eyes = new(_region, f); f.Knows.Clear(); f.Hold(anew: true); Send(g, Packets.Welcome(g.Key, (byte)f.Number, _region.Age));
+        g.Key = (uint)_keys.NextInt64(1, uint.MaxValue); g.LastPacket = 0; g.LastEvent = 0; g.Waiting.Clear(); g.Held.Clear(); g.Fresh.Clear(); g.Left = false; g.SentOutAt = null; var f = g.Fighter; g.Eyes = new(_region, f); f.Knows.Clear(); f.Hold(anew: true); Send(g, Packets.Welcome(g.Key, (byte)f.Number, _region.Age, _region.Map.Wide?.Seed ?? 0));
         if (g.Drift is { } drift) { foreach (var e in drift.Tells()) Hold(g, () => Tell(g, e)); return; }
         g.Told = []; if (g.Book is null) TellLife(g, SoulBytes(f), LifeBytes(f.Life)); else g.Fresh.Add(new Event(EventKind.Life, 0));
         Tell(g, new Event(EventKind.Moved, f.Moved, f.At.X, f.At.Y, f.Height)); if (f.Doing is Doing.Down) Tell(g, f.Fallen); _region.Grounds.Tell(f);
