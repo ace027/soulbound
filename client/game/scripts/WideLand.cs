@@ -12,7 +12,7 @@ namespace Soulbound.Game;
 /// </summary>
 public sealed class WideLand
 {
-    public WideLand(ContentSet content, ulong seed) { Shape = new SeedLand(content, seed); Life = new WorldLife(content, Shape.Earth); }
+    public WideLand(ContentSet content, ulong seed) { Shape = new SeedLand(content, seed); Life = new WorldLife(content, Earth); Towns = [.. TownPlan.In(Earth).Select(p => new TownPlan(Earth, p))]; Shrines = [.. Towns.Select(t => Here(t.TheShrine.X, t.TheShrine.Z))]; }
 
     public SeedLand Shape { get; }
     public SeededWorld World => Shape.World;
@@ -21,6 +21,11 @@ public sealed class WideLand
     public WorldLife Life { get; }
     public float Sea => Shape.Sea;
     public ulong Seed => Shape.Seed;
+
+    /// <summary>The towns of the seed. Dawnwick isn't among them.</summary>
+    public IReadOnlyList<TownPlan> Towns { get; }
+    /// <summary>Where their shrines stand.</summary>
+    public IReadOnlyList<Vector2> Shrines { get; }
 
     public Vector2 Here(double x, double z) => Shape.Here(x, z).Seen();
     public (double X, double Z) There(float x, float z) => Shape.There(x, z);

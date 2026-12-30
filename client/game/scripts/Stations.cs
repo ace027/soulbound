@@ -26,11 +26,20 @@ public sealed partial class Stations : Node3D
     {
         foreach (var (id, at, radius, turn) in Places)
         {
-            var look = new Node3D { Name = id }; AddChild(look); look.GlobalPosition = world.On(at.X, at.Y); look.RotationDegrees = new Vector3(0, turn, 0); Shapes.Station(look, id); world.Block(at, radius);
-            var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 }; Shape3D shape = id == Crafting.CookingFire ? new CylinderShape3D { Radius = 0.55f, Height = 1.6f } : new BoxShape3D { Size = new Vector3(id == Crafting.Forge ? 2.0f : 1.6f, 1.8f, 0.8f) };
-            body.AddChild(new CollisionShape3D { Shape = shape, Position = Vector3.Up * 0.8f }); look.AddChild(body); _all.Add(new Station(id, look.GlobalPosition, look));
+            world.Block(at, radius); Put(id, world.On(at.X, at.Y), turn);
         }
     }
+
+    /// <summary>One more place to work at.</summary>
+    public Station Put(string id, Vector3 at, float turn)
+    {
+        var look = new Node3D { Name = id }; AddChild(look); look.GlobalPosition = at; look.RotationDegrees = new Vector3(0, turn, 0); Shapes.Station(look, id);
+        var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 }; Shape3D shape = id == Crafting.CookingFire ? new CylinderShape3D { Radius = 0.55f, Height = 1.6f } : new BoxShape3D { Size = new Vector3(id == Crafting.Forge ? 2.0f : 1.6f, 1.8f, 0.8f) };
+        body.AddChild(new CollisionShape3D { Shape = shape, Position = Vector3.Up * 0.8f }); look.AddChild(body); var station = new Station(id, look.GlobalPosition, look); _all.Add(station); return station;
+    }
+
+    /// <summary>Take one away again.</summary>
+    public void Take(Station station) { _all.Remove(station); station.Look.QueueFree(); }
 
     public void Step(bool below) => Visible = !below;
     public Station? Near(Vector3 at) => Dungeon.Under(at) ? null : _all.Where(s => Gap(s, at) < Reach).MinBy(s => Gap(s, at));
