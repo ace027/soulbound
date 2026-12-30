@@ -106,6 +106,7 @@ public static class Raids
     {
         if (!foe.Alive || raid.Guards[guard] <= 0) return 0; var spec = c.Config.Spec;
         var harm = Math.Min(foe.Hp, Formulas.Damage(spec.Combat, Assumed(c).CreatureTiers[c.Quests.Rules.Raids.GuardTier].Power, GuardsLevel(c, guard), Formulas.Mitigation(spec.Combat, foe.Armor, foe.Lf)) * variance());
+        var low = spec.Sparing.BelowHp * foe.MaxHp; if (foe.Hp >= low && foe.Hp - harm < low) foe.StillToChoose = true;   // it gives up to a player, never to a guard
         foe.Hp -= harm; raid.ByGuards += harm; return harm;
     }
 

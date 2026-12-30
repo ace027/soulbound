@@ -100,7 +100,7 @@ public sealed partial record Kind(string Id, string Model, Move[] Moves)
         with { Scale = 1.3f, Bulk = 0.65f, Middle = 1.35f, Run = 3.8f, Turn = 3.6f, Notice = 15, GiveUp = 40, Warns = 1.8f, Roams = 0, KeepsRoom = true };
 
     // These only come with a raid.
-    public static readonly Kind Bones = Figure("skeleton", "cfc8b0", Swing(1, Shape.Cone, 2.2f, 55, 0.62f) with { From = 1.9f }, Swing(3, Shape.Lane, 2.9f, 1.1f, 0.70f) with { From = 2.6f, Lunge = 4 })
+    public static readonly Kind Bones = Figure("skeleton", "c3cdd2", Swing(1, Shape.Cone, 2.2f, 55, 0.62f) with { From = 1.9f }, Swing(3, Shape.Lane, 2.9f, 1.1f, 0.70f) with { From = 2.6f, Lunge = 4 })
         with { Scale = 0.96f, Bulk = 0.4f, Middle = 1, Run = 4.6f, Notice = 8 };
 
     public static readonly Kind Captain = Figure("hobgoblin_captain", "a0583a", Swing(1, Shape.Cone, 2.7f, 75, 0.75f) with { From = 2.4f, Open = 0.3f }, Swing(3, Shape.Lane, 4.4f, 1.4f, 0.95f) with { From = 4.0f, Lunge = 5, Open = 0.4f })

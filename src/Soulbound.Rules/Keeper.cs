@@ -85,7 +85,7 @@ public sealed class Keeper
         if (at > _foes.Count) throw new InvalidDataException("a creature is missing");
         var def = Text(foe?.Def.Id!); var level = It(foe?.Level ?? 0); var lf = It(foe?.Lf ?? 0); var maxHp = It(foe?.MaxHp ?? 0); var armor = It(foe?.Armor ?? 0);
         foe ??= new Foe { Def = Content.Creatures.GetValueOrDefault(def) ?? throw new UnknownContentException(def), Level = level, Lf = lf, MaxHp = maxHp, Armor = armor }; _foes.Add(foe);
-        foe.Hp = It(foe.Hp); foe.NextAttack = It(foe.NextAttack); foe.Manifestation = It(foe.Manifestation); if (Since(8)) { foe.GaveUp = It(foe.GaveUp); foe.Spared = It(foe.Spared); }
+        foe.Hp = It(foe.Hp); foe.NextAttack = It(foe.NextAttack); foe.Manifestation = It(foe.Manifestation); if (Since(8)) { foe.GaveUp = It(foe.GaveUp); foe.Spared = It(foe.Spared); } if (Since(27)) foe.Withstood = It(foe.Withstood);
         if (Since(11)) { foe.ForQuest = It(foe.ForQuest); foe.Raids = It(foe.Raids); foe.Empty = It(foe.Empty); }
         if (Since(12)) foe.Who = It(foe.Who);
         if (Since(13)) { foe.Person = It(foe.Person); foe.Side = It(foe.Side); foe.Patrol = It(foe.Patrol); }
