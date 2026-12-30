@@ -7,7 +7,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>Shots of the worlds made from a seed. Their names begin with "world-", and "Test mode" stands on every one of them, because the normal game stays on the patch.</summary>
+/// <summary>Shots of the worlds made from a seed. Their names begin with "world-".</summary>
 public partial class Main
 {
     /// <summary>The world the shots are in, and the one after it. Fixed, so that every shot shows the same two.</summary>

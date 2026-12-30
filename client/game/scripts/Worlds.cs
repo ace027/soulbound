@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Soulbound.Rules;
@@ -6,11 +7,11 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>
-/// "--worlds": every life has the whole world of its own seed around the patch, and the next life another one. Until towns and creatures stand in them the normal game stays on the patch; its lives already have their seed.
+/// Every life has the whole world of its own seed around Dawnwick, and the next life another one. "--patch" leaves it out, for tests that only need the land around the town and for what a server of today knows.
 /// </summary>
 public partial class Main
 {
-    private bool _worlds;
+    private bool _worlds = !OS.GetCmdlineUserArgs().Contains("--patch") && new[] { "--world", "--map", "--join", "--gate" }.All(o => Asked(o) is null);
     private bool _newlyPlaced;
     /// <summary>The land of the life to come, worked out while the soul is in the Drift or tells its first words.</summary>
     private Task<Land>? _landAhead;
@@ -20,7 +21,10 @@ public partial class Main
     private ulong Luck => _chance is SavedLuck saved ? saved.State : (ulong)(_seed + _soul.Lives);
 
     /// <summary>Begin working out the next life's land.</summary>
-    private void LookAhead() { if (!_worlds) return; var seed = LifeWorld.Next(_soul, Luck); _landAhead = Task.Run(() => new Land(new WideLand(_content, seed))); }
+    private void LookAhead() { if (_worlds) LookAt(LifeWorld.Next(_soul, Luck)); }
+    /// <summary>The same for a life that may go on, while its player is still at the first page.</summary>
+    private void LookAhead(SavedGame saved) { if (_worlds && saved.Life is { } life) LookAt(life.World?.Seed ?? LifeWorld.Next(saved.Soul, Luck)); }
+    private void LookAt(ulong seed) => _landAhead = Task.Run(() => new Land(new WideLand(_content, seed)));
 
     /// <summary>A life without a world gets one: a new life, or one from before lives had worlds. Then the game puts that world around it.</summary>
     private void SettleIn(LifeState life)
