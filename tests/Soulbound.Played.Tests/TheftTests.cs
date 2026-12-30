@@ -72,7 +72,7 @@ public class TheftTests
     public void WalkingOffOrLettingGoStopsIt()
     {
         var t = new Street(Beside(Bakery)); t.Steal(0, Bakery); t.Steal(1, Bakery); t.Press(0, Press.Rest, 3); t.All[1].Led(t.All[1].At + new Vector2(0, 1.2f), 0); t.Pass(3); Assert.Empty(t.Took(0)); Assert.Empty(t.Took(1));
-        Assert.Contains(t.Heard, h => h.To == t.All[1] && h.Heard.Kind == EventKind.Stopped && h.Heard.Who == 4); Assert.Equal(TheftUse.Done, t.Steal(0, Bakery)); Assert.Equal(TheftUse.NotNow, t.Steal(1, "smithy"));
+        Assert.Contains(t.Heard, h => h.To == t.All[1] && h.Heard.Kind == EventKind.Stopped && h.Heard.Who == (int)Halt.Theft); Assert.Equal(TheftUse.Done, t.Steal(0, Bakery)); Assert.Equal(TheftUse.NotNow, t.Steal(1, "smithy"));
     }
 
     [Fact]
