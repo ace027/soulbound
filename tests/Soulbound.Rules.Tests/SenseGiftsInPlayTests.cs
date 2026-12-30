@@ -88,7 +88,7 @@ public class SenseGiftsInPlayTests
     public void AwakenedItAsksTheChronicleOnce()
     {
         Assert.Empty(Play(Remembers("old_soul")).MayAsk(6)); Assert.Empty(Play(Remembers(null)).MayAsk(6)); var l = Remembers("old_soul", true); l.Current["fire"] = 60; var f = Play(l); var may = f.MayAsk(6); Assert.Equal(6, may.Count); Assert.Equal("ember_touch", may[0].Id);   // affinity is never hinted at, so it is what one would ask for
-        var shown = f.NearlyEarned(6).Select(n => n.Skill.Id).ToList(); Assert.DoesNotContain(f.MayAsk(999), s => shown.Contains(s.Id) || s.Id == "devourer"); Assert.False(f.Asks("danger_sense") || f.Asks("no such skill")); Assert.True(f.Asks("ember_touch")); Assert.Equal("ember_touch", f.Gifts.Told); Assert.Empty(f.MayAsk(6)); Assert.False(f.Asks("frost_grip"));
+        var shown = f.NearlyEarned(6).Select(n => n.Skill.Id).ToList(); Assert.DoesNotContain(f.MayAsk(999), s => shown.Contains(s.Id) || s.Id is "devourer" or "mend"); Assert.False(f.Asks("danger_sense") || f.Asks("no such skill")); Assert.True(f.Asks("ember_touch")); Assert.Equal("ember_touch", f.Gifts.Told); Assert.Empty(f.MayAsk(6)); Assert.False(f.Asks("frost_grip"));
     }
 
     // ---- Appraiser's Eye ----

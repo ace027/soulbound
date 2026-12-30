@@ -52,11 +52,11 @@ public sealed partial class LiveCombat
         var shows = NearlyEarned(Gifts.HintsShown(0)); if (shows.Count > 0) GiftStirs(); foreach (var (skill, _, _) in shows) _hinted.Add(skill.Id);
     }
 
-    /// <summary>Awakened: the skills of this world that nothing hints at yet, the nearest first. The Chronicle can be asked about one of them, once in a life. Empty when it can't be asked.</summary>
+    /// <summary>Awakened: the skills of this world that nothing hints at yet, the nearest first, and none that nobody can earn so far. The Chronicle can be asked about one of them, once in a life. Empty when it can't be asked.</summary>
     public IReadOnlyList<SkillDef> MayAsk(int most)
     {
         if (!GiftAwake || !Holds("old_soul") || Gifts.Told is not null) return []; var shown = NearlyEarned(Gifts.HintsShown(0)).Select(n => n.Skill).ToHashSet();
-        return [.. _c.Skills.Values.Where(s => s.Unlock is { Count: > 0 } && !shown.Contains(s) && !LifeEngine.Knows(Life, s.Id) && Life.CanLearn(s) && s.Unlock.All(c => c.Race is null || c.Race == Life.Race.Id)).OrderByDescending(s => s.Unlock!.Min(c => Near(c, s))).ThenBy(s => s.Id, StringComparer.Ordinal).Take(most)];
+        return [.. _c.Skills.Values.Where(s => s is { Unlock.Count: > 0, Offered: true } && !shown.Contains(s) && !LifeEngine.Knows(Life, s.Id) && Life.CanLearn(s) && s.Unlock.All(c => c.Race is null || c.Race == Life.Race.Id)).OrderByDescending(s => s.Unlock!.Min(c => Near(c, s))).ThenBy(s => s.Id, StringComparer.Ordinal).Take(most)];
     }
     /// <summary>How much of one part of a rule is done, from 0 to 1.</summary>
     private double Near(Clause c, SkillDef s)
