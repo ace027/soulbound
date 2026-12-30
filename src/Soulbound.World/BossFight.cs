@@ -266,13 +266,14 @@ public abstract class BossFight
     protected void Start(BossMove m, bool pretends = false)
     {
         if (m.Every > 0) _ready[m.Id] = Time + (float)m.Every; var aim = Target is null ? Mind.Facing : Space.Flat(Target.At - At); if (m.Place == "front") Mind.Yaws(Space.YawTo(aim)); var last = 0f;
+        var sooner = (float)(Target?.Fight.Powers.BlowsShowSooner() ?? 0); var warns = (float)m.Warns + sooner;   // for somebody with Foresight it begins earlier and rests less, so the next move comes when it would have
         var many = m.Place == "each" ? _standing.Count : m.Count; var shape = m.Shape switch { "lane" => Shape.Lane, "cone" => Shape.Cone, _ => Shape.Circle };
         for (var i = 0; i < many; i++)
         {
             var under = m.Place switch { "under" => Target, "each" => _standing[i], _ => null }; var shows = (float)m.Gap * i; var yaw = Mind.Yaw + (m.Place == "behind" ? MathF.PI : 0) + (i - (many - 1) / 2f) * (float)m.Spread * MathF.PI / 180;
-            Marks.Add(new() { Move = m, Shape = shape, Length = (float)m.Length, Width = (float)m.Width, At = under?.At ?? At, Yaw = yaw, ShowsIn = shows, LandsIn = shows + (float)m.Warns, Warns = (float)m.Warns, Under = under, FromBody = under is null, False = pretends }); last = shows + (float)m.Warns;
+            Marks.Add(new() { Move = m, Shape = shape, Length = (float)m.Length, Width = (float)m.Width, At = under?.At ?? At, Yaw = yaw, ShowsIn = shows, LandsIn = shows + warns, Warns = warns, Under = under, FromBody = under is null, False = pretends }); last = shows + warns;
         }
-        _busy = Math.Max(_busy, last + RestAfter); Mind.Is(Mood.WindUp); Mind.Looks(m.Id);
+        _busy = Math.Max(_busy, last + Math.Max(0, RestAfter - sooner)); Mind.Is(Mood.WindUp); Mind.Looks(m.Id);
     }
 
     /// <summary>A mark of one's own making, somewhere in the lair.</summary>

@@ -92,7 +92,7 @@ public class SavedGameTests
     // ---- the fight ------------------------------------------------------------------
 
     /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair, and the one being enchanted, is saved by its place among the player's things: see CraftingTests and LiveImbuingTests.</summary>
-    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "_setting", "Shared", "_me", "Ground",   // a fight shared with others belongs to a region, not to a save
+    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "_setting", "Shared", "_me", "Ground", "_witnessedPlayers",   // a fight shared with others belongs to a region, not to a save
         "_bossTook",   // what a boss took within the last second
         "_ambushed", "_named", "SwingThrew", "SwingWithstood", "StrikeThrew", "_leyTo", "_leyAt", "_struckBy"];   // the first is told from who fights (see below), the second only says that the titles were looked at since it began, the others are read the moment a swing or a strike lands
 
