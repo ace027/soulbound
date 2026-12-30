@@ -17,7 +17,7 @@ public sealed partial class Companion : Actor, IPet, IHeel
     private System.Func<Vector3, Vector3, Vector3> _way = null!;
     private Feet _feet = null!;
 
-    public TamedBeast Beast { get; private set; } = null!;
+    public Follower Beast { get; private set; } = null!;
     public Kind Kind { get; private set; } = null!;
     public float Bulk => Kind.Bulk;
     public Vector3 Middle => Position + Vector3.Up * Kind.Middle;
@@ -29,9 +29,9 @@ public sealed partial class Companion : Actor, IPet, IHeel
     /// <summary>It bit something, and this is what it did.</summary>
     public Action<Companion, Creature, double>? Bit;
 
-    public void Setup(TamedBeast beast, int place, World world, LiveCombat fight, Player player, System.Func<Vector3, Vector3, Vector3> way, IReadOnlyList<Creature> creatures, Vector3 at, float yaw)
+    public void Setup(Follower beast, int place, World world, LiveCombat fight, Player player, System.Func<Vector3, Vector3, Vector3> way, IReadOnlyList<Creature> creatures, Vector3 at, float yaw)
     {
-        Beast = beast; Kind = Kind.Tamed(beast.Kind); _fight = fight; _player = player; _way = way; _mind = new Heel(beast, Kind, place, new Tamed(this), this, new Minds(creatures)) { Others = Others };
+        Beast = beast; Kind = Kind.Beside(fight.Life.Content, beast); _fight = fight; _player = player; _way = way; _mind = new Heel(beast, Kind, place, new Tamed(this), this, new Minds(creatures)) { Others = Others };
         Load(world, Kind.Model, [.. new HashSet<string>([.. Kind.Rests, Kind.Stand, Kind.RunClip, "walk"])]); Model.Scale = Vector3.One * Kind.Scale * 0.92f;
         AddChild(_feet = new Feet().Setup(Math.Min(Kind.Bulk * 0.75f, 0.55f), Math.Max(1.2f, 1.7f * Kind.Scale))); Stand(at, yaw); Show(Stands ? Kind.Stand : "down", 0);
     }

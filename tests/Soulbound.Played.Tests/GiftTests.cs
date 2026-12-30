@@ -166,4 +166,32 @@ public class GiftTests
             var chose = Assert.Single(beside, e => e.Kind == EventKind.Found && (Finding)e.Who == Finding.Chosen); Assert.Equal(who.Name, chose.Text); Assert.Equal(1, Grounds.Read(Given.Content, chose.Bytes.ToArray()).Goods["beast_hide"]); Assert.DoesNotContain(told, e => e.Kind == EventKind.Found && (Finding)e.Who == Finding.Chosen);
         }
     }
+
+    /// <summary>A spark elemental where the boar stands, and somebody 8 m from it.</summary>
+    private static (PlayedRegion Region, Beast Caster, Fighter Who) WithCaster(string gift, bool awake)
+    {
+        var map = Given.Boar.On(Given.Map); var region = new PlayedRegion(Given.Stubborn, map with { Creatures = [map.Creatures[0] with { Kind = "spark_elemental" }] }, 1); var b = region.Beasts[0]; var life = Awake(region, gift, awake); life.Skills["ember_bolt"] = new SkillState { Id = "ember_bolt" }; life.Motes = LifeEngine.Derive(life).MaxMotes;
+        return (region, b, region.Join("Gifted", life, b.At + new Vector2(0, -8)));
+    }
+
+    /// <summary>The spell of a creature hits, the button gives it back, and it flies and hurts. A game that only shows the fight hears that it can.</summary>
+    [Fact]
+    public void ASpellIsGivenBackOnTheServer()
+    {
+        var (region, caster, who) = WithCaster("spell_thief", false); List<Event> told = []; region.Told += (_, e) => told.Add(e); caster.Mind.Provoke(who); var number = 1;
+        for (var i = 0; i < 600 && who.Fight.StolenSpell is null; i++) { who.Life.Hp = Given.Most(who); region.Step(); who.Stands(region.Now, []); }
+        Assert.Equal("ember_bolt", who.Fight.StolenSpell?.Id); Assert.Contains(told, e => e.Kind == EventKind.Said && (Rules.Said)(int)e.B == Rules.Said.Gift && e.Text == "spell_thief");
+        var mirror = new LiveCombat(Given.Content, Awake(region, "spell_thief", false), Given.Content.Regions["sunfields"], new Random(1)) { Shared = new SharedFight { Mirror = true } }; mirror.Life.Skills["ember_bolt"] = new SkillState { Id = "ember_bolt" }; mirror.Say(Rules.Said.Gift, "spell_thief", 0, null); Assert.Equal("ember_bolt", mirror.StolenSpell?.Id);
+        for (var i = 0; i < 40 && !who.Fight.Casting; i++) { who.Life.Hp = Given.Most(who); region.Step(); who.Stands(region.Now, who.Fight.NextGift(null) == GiftUse.GiveBack ? [new Input(number++, Press.Gift, region.Now)] : []); }
+        Assert.True(who.Fight.Casting); var whole = caster.Foe.Hp; var motes = who.Life.Motes; var casts = who.Fight.CastsOf("ember_bolt");
+        for (var i = 0; i < 100 && caster.Foe.Hp >= whole; i++) { who.Life.Hp = Given.Most(who); region.Step(); who.Stands(region.Now, who.Fight.CastShare >= 1 ? [new Input(number++, Press.Loose, region.Now, (byte)caster.Number) { To = caster.At - who.At }] : []); }
+        Assert.True(caster.Foe.Hp < whole); Assert.True(who.Life.Motes < motes); Assert.Equal(casts, who.Fight.CastsOf("ember_bolt"));
+    }
+
+    /// <summary>Whoever sees the aether from birth sees a caster weave, and that kind counts once.</summary>
+    [Fact]
+    public void AKindOfCasterCountsForMoteSightOnTheServer()
+    {
+        var (region, caster, who) = WithCaster("mote_sight", false); caster.Mind.Provoke(who); for (var i = 0; i < 600; i++) { who.Life.Hp = Given.Most(who); region.Step(); who.Stands(region.Now, []); } Assert.Equal(["spark_elemental"], who.Life.GiftRecord.Different);
+    }
 }

@@ -20,7 +20,7 @@ MARK = "; Written by tools/record.py and removed when it ends. Safe to delete.\n
 # Two games of the two-player test, filmed at once and shown next to each other, or one above the other in an upright video.
 PAIRS = "two-"
 # Of these only the first game is shown, in the whole picture.
-WHOLE = {"two-heroes", "two-stand"}
+WHOLE = {"two-heroes", "two-stand", "two-friends"}
 PLAYERS = [["--seat=1", "--name=Ada", "--race=human"], ["--seat=2", "--name=Brom", "--race=elf"]]
 
 

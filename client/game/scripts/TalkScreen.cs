@@ -94,7 +94,7 @@ public partial class TalkScreen : CanvasLayer
         foreach (var r in _content.People.Requests)
         {
             var use = _fight.MayAsk(_who, r); if (use == TalkUse.ToldAlready) may.Add(($"ask.{r.Id}", Say($"ask.{r.Id}.again"), null, true, () => { Tell(Own(r.Id)); Main(); }));
-            else may.Add(($"ask.{r.Id}", Say($"ask.{r.Id}"), use == TalkUse.AskedToday ? Say("ask.today") : null, use == TalkUse.Done, () => Ask(r)));
+            else may.Add(($"ask.{r.Id}", Say($"ask.{r.Id}"), use == TalkUse.AskedToday ? Say("ask.today") : _fight.Asked(_who, r) ? Say("ask.second") : null, use == TalkUse.Done, () => Ask(r)));
         }
         if ((_who.Role == "gate_trader" || _who.Role == "trader" && _who.Home != People.TownHome) && Life.Belongings is not null && Merchant.Serves(Life, _who.Outside)) may.Add(("trade", Say("trade"), null, true, () => Trade?.Invoke()));
         if (Life.Belongings is not null) may.Add(("gift", Say("gift"), Life.People.TryGetValue(_who.Id, out var known) && known.GiftDay == People.DayOf(Life) ? Say("gift.today") : null, known?.GiftDay != People.DayOf(Life), Gifts));
@@ -104,7 +104,7 @@ public partial class TalkScreen : CanvasLayer
     private void Ask(RequestDef r)
     {
         _asking = r; _note.Text = ""; _head.Text = Say("manner");
-        Offer([.. People.Manners(_content, _who).Select(m => (m.Id, Say($"manner.{m.Id}"), (string?)(!People.Listens(Life, _who, m) ? Say("wont_listen") : Say("chance", People.Chance(Life, _who, r, m)) + (m.Kind is null ? "" : "  ·  " + Say(m.Kind == "lie" ? "costs.lie" : "costs.threaten"))), People.Listens(Life, _who, m), (Action)(() => Put(r, m)))), ("back", Say("back"), null, true, Main)]);
+        Offer([.. People.Manners(_content, _who).Where(m => _fight.MayAsk(_who, r, m) == TalkUse.Done).Select(m => (m.Id, Say($"manner.{m.Id}"), (string?)(!People.Listens(Life, _who, m) ? Say("wont_listen") : Say("chance", _fight.Chance(_who, r, m)) + (m.Kind is null ? "" : "  ·  " + Say(m.Kind == "lie" ? "costs.lie" : "costs.threaten"))), People.Listens(Life, _who, m), (Action)(() => Put(r, m)))), ("back", Say("back"), null, true, Main)]);
     }
 
     private void Gifts()
