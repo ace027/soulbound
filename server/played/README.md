@@ -33,6 +33,7 @@ The first plays thousands of fights over a made-up network in about half a minut
 - **The server** decides damage, health, Will, who is hit, who is paid, and whether a step was possible. It has one `LiveCombat` for each player, around the same creatures. `LiveShared.cs` is the one addition to the rules for that.
 - **Whose moment counts:** every press carries the time on the player's own screen. The server settles each player's side of things in the order of that time. So a blow that lands waits up to 0.2 s for the player's messages, and a guard raised in time counts even if its message was still on the way. Damage is never taken back. A press that arrives later than that counts from 0.2 s before it arrived, and a message can't change what an earlier one already covered.
 - **Steps** are refused when they are faster than the body can go, lead through something solid, or hang in the air longer than a jump lasts. The player is put back to where the server last had them. A strike, a leap and a birthright may carry the body as far as they say, once.
+- **A heavy attack** is three presses: drawn back, let go, or lowered. The region counts the charge itself. The game only says whether it was full there, which settles up to 0.05 seconds between the two clocks. Everybody sees who charges, and whether it is full (`Doing.Charge`, step 1).
 - **A swing says which one of the chain it is,** and whether it answers a block. The server checks that it was allowed, with a tenth of a second of leeway for a chain that ran out.
 - **Spells and arrows:** the player's game says when one leaves the hand, which way and toward whom. The server knows when it is ready, takes the motes, flies it (`Soulbound.World/Flight.cs`, the same sums as in the game) past creatures as that player saw them, and decides what it does. In the game it is only a picture.
 - **Birthrights that move the body:** the player's game knows the ground and says where the body went. The server checks how far that may be, that the anchor was there, or that the player really came through that place at that time.
@@ -296,7 +297,8 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 - **If they fall or leave,** the next one by damage has 10 s of their own. If everybody who hurt it has fallen, it takes heart and fights on.
 - **Without an answer** it is gone with its coin, and that is nobody's mercy.
 - **Pay:** everybody who would be paid for a kill gets what a spared foe gives: its experience, and an even part of the coin it hands over. The mercy, or the cruelty, and its karma are for the one who chose.
-- **A beast that runs** may be struck by anybody. Once it is away, everybody who is paid has let it go.
+- **Whether it kneels at all** is decided by the blow that brings it below a fifth of its health, with the dice of whoever struck it: three in ten fight on. Beasts fight to the end.
+- **A beast that runs**, which only those of quests do, may be struck by anybody. Once it is away, everybody who is paid has let it go.
 - **The fight waits** while a creature kneels before several players. Else it would be over after 10 s without a blow, and nobody would be paid.
 
 ## Traps and thrown things

@@ -13,6 +13,10 @@ public struct Intent
 {
     public Vector3 Move;
     public bool Sprint, Jump, Attack, Guard, Dodge, Use, Gift, Evolve, Weave, Arrange, Bag;
+    /// <summary>The button for heavy attacks is down, or was pressed for a moment.</summary>
+    public bool Heavy;
+    /// <summary>The attack button has been down since the press that swung. Held for long enough it draws a heavy attack back.</summary>
+    public bool Hold;
     /// <summary>Open the page for the player's beasts, or call the mount and get off again.</summary>
     public bool Beasts, Ride;
     /// <summary>The use key is held down.</summary>
@@ -164,7 +168,7 @@ public partial class Player : Actor
 
     public void Place(Vector3 at, float yaw)
     {
-        _floor = World.Floor(at); Position = at with { Y = _floor }; _top = _floor; Yaw = yaw; _velocity = Vector3.Zero; _air = 0; _grounded = true; _swing = null; _strike = null; _cast = null; _swingDone = true; _dodge = 0; _leap = 0; _busy = 0;
+        _floor = World.Floor(at); Position = at with { Y = _floor }; _top = _floor; Yaw = yaw; _velocity = Vector3.Zero; _air = 0; _grounded = true; _swing = null; _strike = null; _cast = null; _swingDone = true; _dodge = 0; _leap = 0; _busy = 0; _fight.LowerHeavy();
         Settle(0); Thaw();
     }
 
@@ -173,7 +177,7 @@ public partial class Player : Actor
     {
         Position = k.It(Position); Yaw = k.It(Yaw); _velocity = k.It(_velocity); _floor = k.It(_floor); _air = k.It(_air); _busy = k.It(_busy); _swingAge = k.It(_swingAge); _wantSwing = k.It(_wantSwing); _shove = k.It(_shove); _drawn = k.It(_drawn);
         _dodgeWay = k.It(_dodgeWay); _shoveWay = k.It(_shoveWay); _dodge = k.It(_dodge); _jumps = k.It(_jumps); _leap = k.It(_leap); _leapSpeed = k.It(_leapSpeed); _leapWay = k.It(_leapWay); _grounded = k.It(_grounded); _swingDone = k.It(_swingDone); _guardShown = k.It(_guardShown);
-        _swing = _fight.Shown(k, _swing); _strike = _fight.Shown(k, _strike); _cast = _fight.Shown(k, _cast); _target = k.One(Creatures, _target); _strikeAge = k.It(_strikeAge); _wantSkill = k.It(_wantSkill); _castAge = k.It(_castAge); _slot = k.It(_slot); Down = k.It(Down); _top = k.Since(4) ? k.It(_top) : Position.Y;
+        _swing = _fight.Shown(k, _swing); _strike = _fight.Shown(k, _strike); _cast = _fight.Shown(k, _cast); _target = k.One(Creatures, _target); _strikeAge = k.It(_strikeAge); _wantSkill = k.It(_wantSkill); _castAge = k.It(_castAge); _slot = k.It(_slot); Down = k.It(Down); _top = k.Since(4) ? k.It(_top) : Position.Y; if (k.Since(27)) { _holding = k.It(_holding); _wantHeavy = k.It(_wantHeavy); _full = k.It(_full); _toldWhy = k.It(_toldWhy); }
         if (!k.Loading) return;
         if (_strike is { } strike) { _look = Quick(StrikeLook.Of(strike)); _glow = _fight.IsSpell(strike.Id) ? Aspects.Tint(_fight.Life.Content.Skills[strike.Id].Aspect) : Gold; }
         Settle(0); Thaw();
@@ -212,19 +216,24 @@ public partial class Player : Actor
         if (_fight.Helpless && !Down) { LetGo(); want = default; move = Flight(); }   // stunned, asleep or afraid: the body does what it does
         if (!Down)
         {
-            if ((_fight.Riding || _fight.MountIn > 0) && (want.Attack || want.Skill > 0 || want.Guard || want.Dodge || want.Take || want.Sneak)) _fight.GetOff();   // hands and feet of its own again
+            if ((_fight.Riding || _fight.MountIn > 0) && (want.Attack || want.Heavy || want.Skill > 0 || want.Guard || want.Dodge || want.Take || want.Sneak)) _fight.GetOff();   // hands and feet of its own again
             if (want.Other) _fight.NextAtHand();
             if (want.Sneak) { if (_fight.Sneak(!_fight.Sneaking)) Tell(_fight.Sneaking ? Press.Sneak : Press.Stand); else if (_fight.InFight) Refused?.Invoke(SkillUse.InFight); }
-            if (want.Attack && _fight.WeaponUseless) Refused?.Invoke(SkillUse.InWater);
+            _holding = want.Hold ? _holding + dt : 0; _wantHeavy -= dt; if (!want.Heavy && !want.Hold) _toldWhy = false;
+            if (want.Attack && _fight.WeaponUseless) { Refused?.Invoke(SkillUse.InWater); _toldWhy = true; }
             if (want.Take && firm && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Life.Content.Materials[thing].Use is { Trap: true } && Lays is not null ? Lays(thing) : _fight.Use(thing, Near); if (came == ItemUse.Done) { Tell(Press.Take, skill: thing); _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
             if (want.Attack) _wantSwing = 0.28f;   // a press just before the last swing ends still counts
+            if (want.Heavy && !_fight.HeavyHeld) { _wantHeavy = 0.28f; _wantSwing = 0; }
             if (want.Skill > 0) { _wantSkill = 0.28f; _slot = want.Skill; }
             if (want.Dodge && _grounded && _fight.StartDodge()) { BreakOff(); StartDodge(move); Tell(Press.Dodge); }
             else if (_wantSkill > 0 && firm && _dodge <= 0 && _leap <= 0 && UseSkill(move)) { }
             else if (_wantSwing > 0 && firm && _dodge <= 0 && _fight.StartSwing() is { } swing) { StartSwing(swing, move); Line?.Press(Press.Swing, Input.Of(swing)); }
+            else if (_fight.HeavyHeld) { if (!want.Heavy && !want.Hold && !want.Guard) LetHeavyGo(move); }
+            else if ((_wantHeavy > 0 || _holding >= HoldsFor && _wantSwing <= 0) && firm && _dodge <= 0 && _leap <= 0 && !want.Guard) DrawHeavy();
             var guarded = _fight.Guarding;
             if (want.Guard && _grounded && _dodge <= 0) { _fight.RaiseGuard(); if (_fight.Guarding) _drawn = 2.5f; } else _fight.LowerGuard();
             if (_fight.Guarding != guarded) Tell(guarded ? Press.GuardDown : Press.GuardUp);
+            Lowered();
             if (want.Jump && _grounded && !_fight.Deep && !Attacking && _dodge <= 0 && _leap <= 0 && !_fight.Guarding) { _air = JumpSpeed; _grounded = false; _busy = 0; _jumps = 1; Show("jump", 0.06f, 1.4f); Tell(Press.Jump); }
             else if (want.Jump && !_grounded && !_fight.Deep && !Attacking && _dodge <= 0 && Math.Max(_jumps, 1) < _fight.Jumps)   // stepping off a ledge uses up the first one
             {
@@ -271,6 +280,7 @@ public partial class Player : Actor
                 _grounded = true; _jumps = 0; _effects.Dust(at, 6); if (_air < -5 && Speed < 1.5f && !Down) { Show("land", 0.04f); _busy = 0.24f; } _air = 0;
             }
         }
+        if (!_grounded && !_fight.Afloat) LowerHeavy();   // nobody charges in the air
         Position = at; Model.Position = Vector3.Up * Mathf.MoveToward(Model.Position.Y, _fight.Riding ? Saddle : 0, dt * 8);
         Pose(move);
         Blink(dt);
@@ -325,20 +335,67 @@ public partial class Player : Actor
 
     private void StartSwing(Swing swing, Vector3 move)
     {
-        _swing = swing; _swingAge = 0; _swingDone = false; _wantSwing = 0; _drawn = 2.5f; _busy = 0;
+        _swing = Swung = swing; _swingAge = 0; _swingDone = false; _wantSwing = 0; _drawn = 2.5f; _busy = 0;
         if (swing.Shot) { _target = Aimed((float)_fight.Range); if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero) Yaw = YawTo(_aim); Show("guard", 0.08f); return; }
         var foe = Nearest(5.5f);
         if (foe is not null && (move.LengthSquared() < 0.01f || move.Normalized().Dot((foe.Position - Position).Normalized()) > 0.1f)) Yaw = YawTo(foe.Position - Position);
         else if (move.LengthSquared() > 0.01f) Yaw = YawTo(move);
-        Show($"swing{swing.Step + 1}", 0.05f, (float)(_fight.Life.Content.Config.Assumed.LiveCombat.SwingSeconds[swing.Step] / swing.Seconds));
+        var usual = (float)_fight.Life.Content.Config.Assumed.LiveCombat.SwingSeconds[swing.Step];
+        if (swing.Heavy) Pace(Mathf.Max(0.2f, HitAt[swing.Step] * usual - ClipAt) / Arriving(swing)); else Show($"swing{swing.Step + 1}", 0.05f, usual / (float)swing.Seconds);   // a heavy blow falls from wherever it was raised to
     }
+
+    /// <summary>After how many seconds the blade of a swing arrives, or the arrow leaves.</summary>
+    private static float Arriving(Swing s) => (float)((s.LandsAt ?? HitAt[s.Step]) * s.Seconds);
+
+    // ---- heavy attacks -----------------------------------------------------
+
+    /// <summary>For how long the attack button has to stay down before it means a heavy attack, and how the weapon is raised: that far into its clip, in so many seconds.</summary>
+    private const float HoldsFor = 0.3f; internal const float RaisedAt = 0.14f, RaisedIn = 0.25f;
+    private float _holding, _wantHeavy;
+    private bool _full, _toldWhy;
+    /// <summary>The swing begun last. A server says a moment later what it hit.</summary>
+    internal Swing? Swung { get; private set; }
+    /// <summary>A heavy attack has all the charge it can take.</summary>
+    public event Action? Charged;
+
+    private void DrawHeavy()
+    {
+        var use = _fight.StartHeavy(); if (use == SkillUse.Busy) return;
+        _wantHeavy = 0; if (use != SkillUse.Started) { if (!_toldWhy) Refused?.Invoke(use); _toldWhy = true; return; }   // said once for each time the button goes down
+        _swing = _fight.CurrentSwing; _swingAge = 0; _swingDone = true; _full = false; _wantSwing = 0; _drawn = 2.5f; _busy = 0; _guardShown = false; Tell(Press.HeavyUp);
+        if (_swing!.Shot) { _target = Aimed((float)_fight.Range); Show("guard", 0.12f); } else Show("swing3", 0.08f, RaisedAt / RaisedIn);
+    }
+
+    /// <summary>Drawn back, the body can only shuffle, and turns with whoever the blow is meant for. A full charge is told by a burst, a sound and a steady pulse, never by a color alone.</summary>
+    private Vector3 StepHeavy(float dt, Vector3 move)
+    {
+        var before = _swingAge; _swingAge += dt; var shot = _swing!.Shot; if (!shot && before < RaisedIn && _swingAge >= RaisedIn) Pace(0);
+        if (shot && (_target is not { } t || !IsInstanceValid(t) || !t.Solid)) _target = Aimed((float)_fight.Range);
+        var way = (shot ? _target : Nearest(5.5f)) is { } foe ? foe.Position - Position : shot && _aim != Vector3.Zero ? _aim : move.LengthSquared() > 0.01f ? move : Facing; TurnToward(YawTo(way), 12, dt);
+        var charge = (float)_fight.HeavyCharge; bool Beat(float every) => (int)(_swingAge / every) != (int)(before / every);
+        if (charge < 1) { if (Beat(0.11f)) _effects.Charge(HandPosition(), Position, Tall, charge, false); }
+        else if (!_full) { _full = true; Flash(Gold, 0.7f); _effects.Charge(HandPosition(), Position, Tall, 1, true); Charged?.Invoke(); }
+        else if (Beat(0.4f)) _effects.Charge(HandPosition(), Position, Tall, 1, false);
+        return move * Shuffle;
+    }
+
+    private void LetHeavyGo(Vector3 move)
+    {
+        var full = _fight.HeavyCharge >= 1; if (_fight.LetHeavyGo() is not { } swing) { Lowered(); return; }
+        StartSwing(swing, move); Line?.Press(Press.HeavyGo, full ? 1 : 0);
+    }
+
+    /// <summary>Lower a heavy attack without striking: a page opened, or the ground is gone.</summary>
+    internal void LowerHeavy() { if (!_fight.HeavyHeld) return; _fight.LowerHeavy(); Tell(Press.HeavyDown); Lowered(); }
+    /// <summary>The body follows when the fight says that nothing is drawn back anymore.</summary>
+    private bool Lowered() { if (_swing is not { Held: true } || _fight.HeavyHeld) return false; _swing = null; _swingDone = true; _guardShown = false; _wantHeavy = 0; return true; }
 
     /// <summary>A bow is drawn on the move, slowly, and lets go where a blade would land.</summary>
     private Vector3 StepShot(float dt, Vector3 move)
     {
         var length = (float)_swing!.Seconds; _swingAge += dt; if (_target is { } t && (!IsInstanceValid(t) || !t.Solid)) _target = Aimed((float)_fight.Range);
         TurnToward(YawTo(_target is { } foe ? foe.Position - Position : _aim != Vector3.Zero ? _aim : Facing), 12, dt);
-        if (!_swingDone && _swingAge >= HitAt[_swing.Step] * length)
+        if (!_swingDone && _swingAge >= Arriving(_swing))
         {
             _swingDone = true; _guardShown = false; Show("swing2", 0.03f, 1.5f); var from = Position + Vector3.Up * 1.35f * Tall + Facing * 0.45f; var to = _target?.Middle ?? Ahead();
             var clear = Clear(from); LetFly(to - from); if (clear) Loosed?.Invoke(_swing, from, to - from, _target);   // never through a wall one stands against
@@ -349,10 +406,10 @@ public partial class Player : Actor
 
     private Vector3 StepSwing(float dt, Vector3 move)
     {
-        if (_swing!.Shot) return StepShot(dt, move);
-        var length = (float)_swing!.Seconds; var hit = HitAt[_swing.Step] * length;
+        if (_swing!.Held) return StepHeavy(dt, move); if (_swing.Shot) return StepShot(dt, move);
+        var length = (float)_swing.Seconds; var hit = Arriving(_swing);
         _swingAge += dt;
-        if (!_swingDone && _swingAge >= hit - 0.05f && _swingAge - dt < hit - 0.05f) _effects.Slash(this, _swing.Step, Tall, Trail);
+        if (!_swingDone && _swingAge >= hit - 0.05f && _swingAge - dt < hit - 0.05f) _effects.Slash(this, _swing.Step, Tall * (1 + 0.55f * (float)_swing.Charge), Trail);
         if (!_swingDone && _swingAge >= hit)
         {
             _swingDone = Arrives = true; var reached = new List<Creature>();
@@ -526,6 +583,7 @@ public partial class Player : Actor
     public void Take(Blow blow, Vector3 from)
     {
         _shoveWay = (Position - from) with { Y = 0 }; _shoveWay = _shoveWay.Normalized(); var stands = Evolution.StandsFast(_fight.Life) || _fight.Powers.SureFooted;
+        if (Lowered()) BrokeOff?.Invoke();
         switch (blow.Outcome)
         {
             case BlowOutcome.Parried: _shove = stands ? 0 : 1.5f; Show("parry", 0.02f); _busy = 0.35f; _guardShown = false; break;
@@ -565,7 +623,7 @@ public partial class Player : Actor
     /// <summary>A birthright puts the player somewhere else, in the middle of whatever they were doing.</summary>
     public void Carry(Vector3 at)
     {
-        _velocity = Vector3.Zero; _swing = null; _strike = null; _cast = null; _swingDone = true; _dodge = 0; _leap = 0; _shove = 0; _busy = 0;
+        _velocity = Vector3.Zero; _swing = null; _strike = null; _cast = null; _swingDone = true; _dodge = 0; _leap = 0; _shove = 0; _busy = 0; _fight.LowerHeavy();
         _floor = World.Floor(at); _grounded = at.Y - _floor < 0.45f; _air = 0; if (_grounded) at.Y = _floor; _top = at.Y;
         Position = at; Thaw();
     }
@@ -601,11 +659,9 @@ public partial class Player : Actor
     public void FloatPose() { Thaw(); Show("fall", 0.5f, 0.45f); }
     public void Touch() { Show("land", 0.10f); _busy = 0.3f; }
     /// <summary>Back on the ground in its own colors, whatever the change was doing.</summary>
-    public void Ground() { _swing = null; _strike = null; _cast = null; _swingDone = true; Model.Position = Vector3.Zero; Shine(Colors.White, 0); _velocity = Vector3.Zero; _drawn = 0; _shove = 0; }
+    public void Ground() { _fight.LowerHeavy(); _swing = null; _strike = null; _cast = null; _swingDone = true; Model.Position = Vector3.Zero; Shine(Colors.White, 0); _velocity = Vector3.Zero; _drawn = 0; _shove = 0; }
 
     public void Rise() { Down = false; Show("rise", 0); _busy = 1.6f; _drawn = 0; }
-
-    public Vector3 HandPosition(bool right = true) => Bones.GlobalTransform * Bones.GetBoneGlobalPose(Bones.FindBone(right ? "hand_R" : "hand_L")).Origin;
 
     private void Blink(float dt)
     {

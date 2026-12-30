@@ -70,12 +70,13 @@ def told(lines, start):
     return next(l[len(start):].strip() for l in lines if l.startswith(start))
 
 
-def whole(name, seconds, leaves, *options):
-    """A run with saves in the middle ends the same as one without, down to the last bit."""
+def whole(name, seconds, leaves, *options, catches=None):
+    """A run with saves in the middle ends the same as one without, down to the last bit. At least one of the saves has to say what the test is meant to catch."""
     def test(t):
         one = t.game(f"--play={seconds}", *options, folder=t.folder + "-whole")
-        for n, leave in enumerate(leaves):
-            t.game(f"--play={seconds}", f"--leave={leave}", *options, *(["--continue", "--away=0"] if n else []))
+        said = [l for n, leave in enumerate(leaves) for l in t.game(f"--play={seconds}", f"--leave={leave}", *options, *(["--continue", "--away=0"] if n else []))]
+        if catches:
+            t.must(any(catches in l for l in said), f"it was left at least once {catches}")
         two = t.game(f"--play={seconds}", "--continue", "--away=0", *options)
         t.same(one, two, "Played", "in parts it reports the same")
         t.same(one, two, "All of it", "and the soul, the life, the fight, every creature and the dice are the same")
@@ -266,7 +267,7 @@ TESTS = [
     ("server_map", server_map),
     whole("fights", 100, [13.5, 33, 61.2, 80]), whole("skills", 80, [7.7, 20, 31, 44.4, 60], "--spells"), whole("rebirths", 100, [14, 18, 24, 38, 50, 58, 80, 94], "--careless"),
     whole("rescues", 90, [10, 21, 40, 55], "--careless", "--rescue"), whole("rewind", 50, [6, 21, 33], "--gift=rewind", "--race=elf", "--spells"), whole("slime", 50, [9, 25, 38], "--gift=borrowed_time", "--race=slime", "--careless"),
-    whole("bow", 60, [8.3, 20, 37.7], "--weapon=bow"), ("before_things", before_things),
+    whole("bow", 60, [8.3, 20, 37.7], "--weapon=bow"), whole("heavies", 40, [9, 11.4, 13.8, 16.2, 18.6, 21], "--heavies=full", catches="while charging a heavy attack"), ("before_things", before_things),
     ("world", world), ("patch", patch), ("fight", fight), ("talk", talk), ("work", work), ("fallen", fallen), ("crash", crash), ("unreadable", unreadable), ("anew", anew), ("windows", windows),
 ]
 

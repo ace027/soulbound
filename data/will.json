@@ -49,6 +49,6 @@
   "imbuing": { "rank": 2, "will": 10, "seconds": 10, "alwaysRank": 5, "cutsFarMeters": 15, "cutSeconds": 0.4, "strikesCastersInSeconds": 0.3 },
   "hybrid": {
     "dividedFromRank": 2, "undividedRank": 3, "driveLost": 0.2, "stabilityLost": 0.10, "aboveWill": 0.5, "neverDivided": ["human"],
-    "carrySkill": "spellblade", "carryMost": 36, "artMost": 54, "unisonSkill": "unison", "unisonTimes": 1.5, "unisonControl": 1
+    "carrySkill": "spellblade", "carryMost": 36, "artMost": 54, "unisonSkill": "unison", "unisonTimes": 1.5, "unisonControl": 1, "levelsBelow": 5
   }
 }
