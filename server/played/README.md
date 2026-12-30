@@ -165,6 +165,40 @@ What isn't right yet:
 
 - Creatures come back one by one and even in sight. Whole groups that return unseen come with the large world, in part 7.
 
+## Talking to people
+
+The named people are the same for everybody, and each player has an acquaintance of their own with them. `Townsfolk.cs` says who can be spoken to, and `LiveTalk.cs` in the rules what a word does. The game played alone uses the same.
+
+- **Every word is a press** (`Press.Say`, with a `Say` in it): small talk, a request, a gift, a lesson, news, making amends. The server answers each one, and the life comes before the answer, so the page never shows something that isn't written down.
+- **Where somebody stands** follows from the hour of the world (`Rounds` in `Soulbound.World`, for the server and the game). The map file holds the three places of each person's day and the ways between them. A player speaks to them from 2 m away, and a talk may go on 2 m farther off.
+- **Nobody is held up.** The person goes on with their day while somebody talks to them. Several players can talk to one person at once, and none of them hears the others.
+- **The skill bar, sleeping skills and new spells** are presses as well (`Arrange`, `Sleep`, `Weave`). The pages stay open meanwhile and show the life as the server tells it again.
+
+The errand `talk` in `run-errands-test.py` lets two games talk to the same person at once, give a gift, move skills on the bar and take up a spell.
+
+What isn't right yet:
+
+- Fines are asked for by guards, and those come with attacks and patrols.
+
+## Companions and mounts
+
+`Companions.cs` holds the beasts that follow somebody. What one of them does is decided by `Heel` in `Soulbound.World`, for the server and the game played alone.
+
+- **Feeding a wild beast** is a press. Whoever feeds it first has it to themselves until they are done. The food is gone when it begins to eat, and the wait ends when the player walks off, strikes or is attacked.
+- **A tamed beast is gone for everybody,** and another one comes after the usual time. Wild beasts have names that no two of a world ever share, because players remember their friends by them. If the server stops between the two writings, the life counts: a beast that follows somebody is taken out of the world when they enter.
+- **What a companion bites** counts as its tamer's. It goes only for what is in its tamer's fight, and never crosses deep water.
+- **Creatures** pick a player by the usual rule, and then go for that player or for their companion, whichever is nearer. A blow reaches every companion that stands in its mark.
+- **Looking after them** (`Press.Tend`) works for one's own only: feed, bandage, revive from 6 m away, let go, saddle, call. The page waits for the life that follows.
+- **Riding** is as fast as `spec.taming` says, and the server checks steps against that. Almost every other press gets off first.
+- **What others see:** one companion of each player, or the beast that carries them.
+
+`CompanionTests.cs` kills the server 24 times right after somebody tamed a beast. The errand `beasts` in `run-errands-test.py` tames, rides and lets go of a boar in one game while another one watches.
+
+What isn't right yet:
+
+- Riders stand on their mount, because there is no riding pose yet.
+- Two players' companions walk through each other's tamers.
+
 ## The map
 
 `sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, what grows where, the stations and the stalls, the lamps, the river's deep stretch, where creatures live, and the numbers of the player's body and blows. `sunfields.solid` beside it holds the shapes of everything solid. The game writes it, so that nothing is copied by hand. After a change to the land, to where creatures live or to `Player.cs`:
@@ -287,7 +321,7 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
 - The help on the screen and the belt still show keys that do nothing here, such as weaving a new spell.
 - A picture that takes longer than a second to draw counts as a lost connection. The body is taken up again right after.
-- Left out: the pages for skills and weaving, people, quests, the dungeon, companions and mounts.
+- Left out: quests, the dungeon and attacks on people.
 - Test players aren't people. They guard on time or not by luck, and never plan together.
 
 ## What assumes one player

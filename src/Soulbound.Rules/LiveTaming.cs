@@ -29,9 +29,10 @@ public sealed partial class LiveCombat
     // ---- making friends --------------------------------------------------------------------
 
     /// <summary>The beast that is being fed from the hand.</summary>
-    public Foe? Courting => _courting is null ? null : _courted;
+    public Foe? Courting => _courting is null && !Mirrors ? null : _courted;
     /// <summary>How much of the wait is over, from 0 to 1.</summary>
-    public double CourtShare => _courting?.Share ?? 0;
+    public double CourtShare => _courting?.Share ?? (_courted is null ? 0 : _courtShown);
+    private double _courtShown;
     /// <summary>The wait is over, one way or the other, and this is what it taught.</summary>
     public event Action<Foe, Courted, EncounterSummary?>? CourtEnded;
 
@@ -190,5 +191,16 @@ public sealed partial class LiveCombat
     }
 
     public void GetOff() { Riding = false; _mountAt = 0; }
+
+    /// <summary>Show whom this player feeds and whether somebody carries them, as the region says.</summary>
+    /// <param name="share">How much of the wait is over.</param>
+    /// <param name="mountIn">Seconds until the mount is there, or 0.</param>
+    public void ShowBeasts(Foe? courted, double share, bool riding, double mountIn)
+    {
+        if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
+        _courted = courted; _courtShown = share; Riding = riding; _mountAt = mountIn > 0 ? Time + mountIn : 0;
+    }
+    /// <summary>Show how one of this player's beasts is, as the region says.</summary>
+    public void ShowBeast(TamedBeast beast, double health, bool mends) { if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight"); beast.Health = health; beast.MendsFor = mends ? 1 : 0; beast.Mends = 0; }
     private void ThrownOff() { _mountAt = 0; if (!Riding) return; Riding = false; Thrown?.Invoke(); }
 }

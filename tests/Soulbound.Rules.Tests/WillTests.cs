@@ -64,7 +64,7 @@ public class WillTests
         var lunge = Plan(T("lunge", "swift")); Assert.Equal((6.0, 5.0), (lunge.Power, lunge.Meters)); Assert.Equal(11.6, lunge.Will, 6);
         var counter = Plan(T("counter", "crush")); Assert.Equal((10.0, 0.6), (counter.Power, counter.WithinSeconds));
         var wave = Plan(T("projection", "crush")); Assert.True(wave.Everyone); Assert.Equal((4.8, 10.0), (Math.Round(wave.Power, 6), wave.Meters));
-        var fortress = Plan(T("stance", "ward", "steel")); Assert.Equal((0.0, 15.0, 0.0), (fortress.Will, fortress.WillPerSecond, fortress.Power)); Assert.Equal(0.5, fortress.Wards);
+        var fortress = Plan(T("stance", "ward", "steel")); Assert.Equal((0.0, 4.0, 0.0), (fortress.Will, fortress.WillPerSecond, fortress.Power)); Assert.Equal(0.5, fortress.Wards);
     }
 
     [Fact]

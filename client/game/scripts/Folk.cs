@@ -114,13 +114,10 @@ public sealed partial class Folk : Node3D
 public sealed partial class Person : Actor
 {
     /// <summary>How far off they are drawn, and how far their hair and face are.</summary>
-    private const float Seen = 60, Fine = 26, Stride = 1.35f;
-    /// <summary>When people leave for work, for the evening and for bed, in hours. Each is up to an hour later, so the street never empties at once.</summary>
-    private const double Rises = 6, Rests = 17.8, Sleeps = 21.6;
-    private (Vector2 At, float Facing) _day, _evening, _night;
-    private (double Leaves, Way By)[] _walks = [];
-    private double _late, _secondsPerHour;
+    private const float Seen = 60, Fine = 26, Stride = Soulbound.World.Rounds.Stride;
     private float _still;
+    /// <summary>Where they are at which hour. A server has the same.</summary>
+    public Soulbound.World.Rounds Rounds { get; private set; } = null!;
 
     /// <summary>Where they are while something else than their day leads them: the player, or the bell. Null when they go about their day.</summary>
     public Vector3? Led { get; set; }
@@ -139,7 +136,7 @@ public sealed partial class Person : Actor
     /// <summary>They are in a fight, where a creature takes their place, or haven't come back from it.</summary>
     public bool Away { get; set; }
     /// <summary>Where they sleep, or stand at night.</summary>
-    public Vector2 Bed => _night.At;
+    public Vector2 Bed => new(Rounds.Night.At.X, Rounds.Night.At.Y);
     /// <summary>In the middle of a blow.</summary>
     public bool Busy => _swinging > 0;
 
@@ -164,8 +161,9 @@ public sealed partial class Person : Actor
 
     public void Setup(World world, PersonDef def, string called, (Vector2, float) day, (Vector2, float) evening, (Vector2, float) night, int turn, Way[]? ways = null)
     {
-        Def = def; Called = called; Name = def.Id; _turn = turn; (_day, _evening, _night) = (day, evening, night); _late = turn * 0.37 % 1 * 0.9; _secondsPerHour = world.Days.DayMinutes * 60 / WorldClock.Hours;
-        _walks = [(Rises + _late, ways?[0] ?? Way.Between(world, _night.At, _day.At)), (Rests + _late, ways?[1] ?? Way.Between(world, _day.At, _evening.At)), (Sleeps + _late, ways?[2] ?? Way.Between(world, _evening.At, _night.At))];
+        Def = def; Called = called; Name = def.Id; _turn = turn;
+        ways ??= [Way.Between(world, night.Item1, day.Item1), Way.Between(world, day.Item1, evening.Item1), Way.Between(world, evening.Item1, night.Item1)];
+        Rounds = new(At(day), At(evening), At(night), [.. ways.Select(w => w.Route)], turn, world.Days.DayMinutes * 60 / WorldClock.Hours, def.Night == "home"); static Soulbound.World.Post At((Vector2 At, float Facing) p) => new(new(p.At.X, p.At.Y), p.Facing);
         Load(world, "human", "idle", "walk", "run"); Clothe(); Show("idle"); Visible = false;
     }
 
@@ -192,18 +190,7 @@ public sealed partial class Person : Actor
     }
 
     /// <summary>Where they are at an hour, which way they look, whether they are walking there, and whether they are indoors.</summary>
-    public (Vector2 At, float Yaw, bool Walks, bool Indoors) At(double hour)
-    {
-        var at = _night; var inside = Def.Night == "home";
-        for (var i = _walks.Length - 1; i >= 0; i--)
-        {
-            var (leaves, by) = _walks[i]; if (hour < leaves) continue;
-            var gone = (float)((hour - leaves) * _secondsPerHour) * Stride; at = i switch { 0 => _day, 1 => _evening, _ => _night };
-            if (gone < by.Length) { var (p, way) = by.After(gone); return (p, Mathf.Atan2(way.X, way.Y), true, false); }
-            inside = i == 2 && Def.Night == "home"; break;
-        }
-        return (at.At, Mathf.DegToRad(at.Facing), false, inside);
-    }
+    public (Vector2 At, float Yaw, bool Walks, bool Indoors) At(double hour) { var (at, yaw, walks, indoors) = Rounds.At(hour); return (new(at.X, at.Y), yaw, walks, indoors); }
 
     public void Step(float dt, double hour, Vector3 player, bool sneaks = false)
     {
@@ -232,17 +219,18 @@ public sealed partial class Person : Actor
 /// <summary>A way on foot around everything that was built, found once when the world is made.</summary>
 public sealed class Way : Soulbound.World.IWay
 {
-    System.Numerics.Vector2 Soulbound.World.IWay.After(float meters) { var at = After(meters).At; return new(at.X, at.Y); }
+    System.Numerics.Vector2 Soulbound.World.IWay.After(float meters) => Route.After(meters).At;
     public const float Gap = 0.45f;
     private const float Cell = 0.75f;
     private static (World World, AStarGrid2D Grid)? _town;
     private readonly Vector2[] _points;
-    public float Length { get; }
+    public Soulbound.World.Route Route { get; }
+    public float Length => Route.Length;
     /// <summary>False if there was no way around, and it goes straight.</summary>
     public bool Found { get; private init; } = true;
     public IReadOnlyList<Vector2> Points => _points;
 
-    private Way(IEnumerable<Vector2> points) { _points = [.. points]; for (var i = 1; i < _points.Length; i++) Length += _points[i - 1].DistanceTo(_points[i]); }
+    private Way(IEnumerable<Vector2> points) { _points = [.. points]; Route = new(_points.Select(p => new System.Numerics.Vector2(p.X, p.Y))); }
 
     /// <summary>A way that is known already.</summary>
     public static Way Along(IEnumerable<Vector2> points) => new(points);
@@ -284,9 +272,5 @@ public sealed class Way : Soulbound.World.IWay
     private static bool Clear(World world, Vector2 a, Vector2 b) { var n = Mathf.CeilToInt(a.DistanceTo(b) / 0.3f); for (var i = 1; i < n; i++) if (!world.Free(a.Lerp(b, i / (float)n), Gap)) return false; return true; }
 
     /// <summary>Where someone is after so many meters, and which way they go.</summary>
-    public (Vector2 At, Vector2 Way) After(float meters)
-    {
-        for (var i = 1; i < _points.Length; i++) { var part = _points[i - 1].DistanceTo(_points[i]); if (meters <= part && part > 1e-4f) return (_points[i - 1].Lerp(_points[i], meters / part), _points[i] - _points[i - 1]); meters -= part; }
-        return (_points[^1], Vector2.Down);
-    }
+    public (Vector2 At, Vector2 Way) After(float meters) { var (at, way) = Route.After(meters); return (new(at.X, at.Y), new(way.X, way.Y)); }
 }

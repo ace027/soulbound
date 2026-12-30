@@ -394,7 +394,7 @@ public abstract class BossFight
         else if (!busy && SignFor <= 0 && Target is { } t)
         {
             var to = Space.Flat(t.At - At); var gap = Space.Length(to); var near = Def.Keeps > 0 ? (float)Def.Keeps : 2.2f + Mind.Bulk * 0.6f;
-            if (gap > near + 0.5f) { way = to; want = (float)Def.Run; } else if (Def.Keeps > 0 && gap < near - 3) { way = -to; want = (float)Def.Run * 0.5f; } else { Mind.Turns(to, (float)Def.Turn, dt); }
+            if (gap > near + 0.5f) { way = to; want = (float)Def.Run; } else if (Def.Keeps > 0 && gap < near - 3) { way = -to; want = (float)Def.Run * 0.5f; Mind.Turns(to, (float)Def.Turn, dt); } else { Mind.Turns(to, (float)Def.Turn, dt); }
         }
         want *= Mind.Slowed; _speed = Space.Ease(_speed, want, 8, dt);
         if (want > 0) { var on = At + Space.Unit(way) * _speed * dt; if (Far(on, Middle) > Radius - Mind.Bulk) on = Middle + Space.Unit(Space.Flat(on - Middle)) * (Radius - Mind.Bulk); if (Space.Dot(way, Space.Flat((Target?.At ?? At) - At)) >= 0) Mind.Turns(way, (float)Def.Turn, dt); Mind.Goes(on - At); if (Mind.Mood is not Mood.Chase) Mind.Is(Mood.Chase); Mind.Looks("run"); }
