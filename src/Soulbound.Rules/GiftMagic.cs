@@ -60,6 +60,12 @@ public sealed partial class GiftPowers
     public double Flow(double leylineMeters = double.PositiveInfinity) => Hollow ? 0 : skills.Flow * (OnLeyline(leylineMeters) ? V("flow") : 1);
     /// <summary>Whether its map shows this leyline: all of the land it is in.</summary>
     public bool Shows(Leyline line, string land) => Is("leyline_child") && line.Land == land;
+    /// <summary>The leylines that its map shows while it stands here, each from one end to the other. Those of the Underdeep lie where the Underdeep does.</summary>
+    public IReadOnlyList<((double X, double Z) From, (double X, double Z) To)> Leylines(WorldGround ground, double x, double z)
+    {
+        if (!Is("leyline_child")) return []; var land = ground.LandAt(x, z); var down = z - ground.Flat(z); (double, double) End(MapSpot at) { var (ax, az) = ground.Middle(at); return (ax, az + down); }
+        return [.. ground.World.Leylines.Where(l => Shows(l, land)).Select(l => (End(l.From), End(l.To)))];
+    }
     /// <summary>Awakened, once a day and never in a fight, the leyline fills its whole Core.</summary>
     public bool Refills(double leylineMeters, bool inFight) => Woke("leyline_child") && !inFight && OnLeyline(leylineMeters) && Uses();
 

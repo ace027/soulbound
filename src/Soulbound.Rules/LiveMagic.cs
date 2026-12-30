@@ -52,9 +52,7 @@ public sealed partial class LiveCombat
     /// <summary>What a skill costs, in motes or in Will. An item pays with a charge instead.</summary>
     public double Price(string id) => IsCharge(id) ? 0 : IsSpell(id) ? MoteCost(id) : id == ShadowMeld ? Sneaky.MeldMotes : WillCost(id);
     public bool CanPay(string id) => IsCharge(id) ? ChargeUse(id) == ImbueUse.Ready : (TakesMotes(id) ? Life.Motes : Will) >= Price(id);
-    /// <summary>The motes that spells and techniques have cost since the fight began, for measurements.</summary>
-    public double MotesSpent { get; private set; }
-    private void Pay(string id) { if (TakesMotes(id)) MotesSpent += Price(id); if (IsSpell(id)) { Life.Motes -= MoteCost(id); _lastAspect = _c.Skills[id].Aspect; GiftPaid(id); } else if (TakesMotes(id)) Life.Motes -= Price(id); else Will -= WillCost(id); }
+    private void Pay(string id) { if (IsSpell(id)) { Life.Motes -= MoteCost(id); _lastAspect = _c.Skills[id].Aspect; GiftPaid(id); } else if (TakesMotes(id)) Life.Motes -= Price(id); else Will -= WillCost(id); }
 
     /// <summary>The spells that can be woven by hand, those of a higher magic rank included. One that isn't offered yet is left out.</summary>
     public IReadOnlyList<SkillDef> Weavable => [.. _c.Skills.Values.Where(s => s is { GameOnly: true, Offered: true } && IsWoven(s.Id))];

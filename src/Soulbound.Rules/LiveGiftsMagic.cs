@@ -94,5 +94,5 @@ public sealed partial class LiveCombat
     }
     private void ForgetMagic() { _smallWeave = _otherMeans = false; _cameToNothing = 0; }
 
-    private void KeepMagicGifts(Keeper k) { _smallWeave = k.It(_smallWeave); _otherMeans = k.It(_otherMeans); _cameToNothing = k.It(_cameToNothing); _givesBack = (k.Text(_givesBack.Aspect), k.It(_givesBack.Kept)); Gifts.KeepMagic(k); }
+    private void KeepMagicGifts(Keeper k) { _smallWeave = k.It(_smallWeave); _otherMeans = k.It(_otherMeans); _cameToNothing = k.It(_cameToNothing); _givesBack = (k.Text(_givesBack.Aspect), k.It(_givesBack.Kept)); _aroundWas = k.It(_aroundWas); Gifts.KeepMagic(k); }
 }

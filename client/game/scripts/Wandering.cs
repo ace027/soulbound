@@ -27,7 +27,7 @@ public partial class Main
     private void OpenMap(Journeys? journeys = null)
     {
         if (_world.Wide is not { } land || _chart is null || _map is not null) return; if (!MayEvolve || Dungeon.Under(_player.Position)) { _hud.Notice("bag.not_now"); return; } if (!_chart.IsCompletedSuccessfully) { _hud.Notice("map.wait"); return; }
-        Pause(true); AddChild(_map = new MapScreen()); _map.Closed += CloseMap; _map.Setup(_content, land, _chart.Result, _fight.Life, _player.Position, _player.Yaw, _hud.PlaceName, journeys); if (_bot is null) Hold(false);
+        Pause(true); AddChild(_map = new MapScreen()); _map.Closed += CloseMap; _map.Setup(_content, land, _chart.Result, _fight.Life, _player.Position, _player.Yaw, _hud.PlaceName, journeys, _fight.Gifts.Leylines(land.Earth, land.There(_player.Position.X, _player.Position.Z).X, land.There(_player.Position.X, _player.Position.Z).Z)); if (_bot is null) Hold(false);
     }
 
     private void CloseMap() { _map?.QueueFree(); _map = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
