@@ -236,33 +236,20 @@ public sealed partial class LiveCombat
         }
 
         var stats = LifeEngine.Derive(Life); var fx = _c.Config.Assumed.SkillEffects;
-<<<<<<< ground2
-        var damage = BlowOf(foe, stats, BoostOf("armor"));
-        var made = foe.Made(melee); damage *= Life.DamageTakenFrom(made);
-        if (made.Contains("fire") && LifeEngine.IsActive(Life, "fire_resistance")) damage *= 1 - fx.FireResistanceReduction;
-        if (made.Contains("ice") && LifeEngine.IsActive(Life, "cold_resistance")) damage *= 1 - fx.ColdResistanceReduction;
-=======
-        var blow = BlowOf(foe, stats, BoostOf("armor")); var damage = blow;
+        var made = foe.Made(melee); var blow = BlowOf(foe, stats, BoostOf("armor")); var damage = blow;
         var leaves = Leaves(foe, melee); var lingers = leaves is not null && Status.Effects[leaves.Status].Harms; var begins = lingers && !Guarding && !_own.Has(leaves!.Status);   // one that harms begins only on somebody who doesn't have it yet
-        string[] tags = lingers ? [.. foe.Def.Tags.Where(t => t != leaves!.Status)] : foe.Def.Tags;   // the blade isn't the poison on it
+        string[] tags = lingers ? [.. made.Where(t => t != leaves!.Status)] : made;   // the blade isn't the poison on it
         damage *= Life.DamageTakenFrom(tags);
         damage = Resisted(damage, foe, tags, !melee);
->>>>>>> body
         if (LifeEngine.IsActive(Life, "pain_tolerance")) damage *= 1 - fx.PainToleranceReduction;
         if (Guarding) damage *= Outfit.Shield(Life)?.GuardTaken ?? Live.GuardDamageTaken;
         damage *= GiftDamageFrom(foe, stats) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1) * (lingers && !begins ? 1 : 1 - (leaves?.Costs ?? 0)); var rest = begins ? damage / blow / (1 - leaves!.Costs) * leaves.Costs * PowerOf(foe) : 0;
         Wakens(tags); if (damage > 0 && Drinks(damage * (begins ? 1 / (1 - leaves!.Costs) : 1), tags, stats.MaxHp)) { Wake(); return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, 0, false); }
         if (!melee && damage > 0) Life.Bump(LiveCounters.SpellsTaken);
         damage -= WardTakes(damage); damage -= ShieldTakes(damage, stats.MaxHp); Wake();
-<<<<<<< ground2
         if (made.Contains("fire")) _result.FireDamage += damage;
-        if (made.Contains("ice")) _result.ColdDamage += damage;
-        var least = GiftKeepsStanding(foe, damage) ? 1 : 0;
-=======
-        if (foe.Def.Tags.Contains("fire")) _result.FireDamage += damage;
-        if (foe.Def.Tags.Contains("ice")) _result.ColdDamage += damage; if (tags.Contains("poison")) _result.PoisonDamage += damage;
+        if (made.Contains("ice")) _result.ColdDamage += damage; if (tags.Contains("poison")) _result.PoisonDamage += damage;
         var least = KeepsStanding(foe, damage) ? 1 : 0;
->>>>>>> body
         Life.Hp = Math.Max(least, Life.Hp - damage); if (damage > 0) ThrownOff();
         WearArmor(damage, stats.MaxHp);
         _result.DamageTaken += damage; _result.HitBy.Add(foe.Def.Id);
