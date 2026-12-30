@@ -60,7 +60,7 @@ With accounts (`--gate` or `--database`) a soul keeps its life here. `Keeping.cs
 
 - **The first birth** happens in the game's own screen, but the server throws the dice. What it dealt is written down before the player sees it, so nobody gets a second draw by leaving.
 - **What is kept:** the soul, the life, and how the body stands: its place, wounds, Will, waits, what it suffers from, how long it has lain fallen. Its traps go back into the bag. The creatures of the fight aren't kept.
-- **When it is written:** for everybody every 5 seconds, when somebody leaves, and at once after a gain such as a level, a skill, a title or a rare thing. The player is told of such a gain only when it is safe. So after a crash up to 5 seconds are lost, but never something that was celebrated.
+- **When it is written:** for everybody every 5 seconds, when somebody leaves, and at once after a gain such as a level, a skill, a title or a rare thing. The player is told of such a gain only when it is safe. So after a crash up to 5 seconds are lost, or 10 if the database was away before it, but never something that was celebrated.
 - **Only the newest hold may write.** Taking a soul gives it a number that only goes up. If the same soul enters somewhere else, the older place can't write any more and lets the body go.
 - **If the database is away,** it is tried again ten times a second. When the oldest change has waited for more than 5 seconds, the region stands still and says so on every screen. It goes on by itself.
 - **If the region starts again,** the games find it and ask for their bodies again. Everybody stands where they stood at the last writing.

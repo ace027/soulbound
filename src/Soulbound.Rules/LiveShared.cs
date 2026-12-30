@@ -11,6 +11,8 @@ public sealed class SharedFight
     public HashSet<Foe> Woken { get; } = [];
     /// <summary>The most players who hurt one of the creatures beaten in this fight.</summary>
     internal int Players { get; set; } = 1;
+    /// <summary>Beaten creatures that somebody else hurt as well. Whoever wants to be known for what they did alone gets nothing for these.</summary>
+    internal HashSet<Foe> Helped { get; } = [];
     /// <summary>This player's part of what each beaten creature left.</summary>
     internal Dictionary<Foe, Find> Parts { get; } = [];
     /// <summary>The beaten creatures of this fight that the region has settled.</summary>
@@ -25,7 +27,7 @@ public sealed class SharedFight
     internal HashSet<Foe> OthersWord { get; } = [];
     /// <summary>This player's fight ends right now. Whoever still kneels before them alone is let go first.</summary>
     public Action? Ending { get; set; }
-    internal void Clear() { Players = 1; Parts.Clear(); Settled.Clear(); Answers.Clear(); Kneeling.Clear(); OthersWord.Clear(); }
+    internal void Clear() { Players = 1; Helped.Clear(); Parts.Clear(); Settled.Clear(); Answers.Clear(); Kneeling.Clear(); OthersWord.Clear(); }
 }
 
 /// <summary>
@@ -44,7 +46,7 @@ public sealed partial class LiveCombat
     public EncounterSummary? Beaten(Foe foe, double own, double others, int players, Find? part)
     {
         if (!_foes.Contains(foe)) return part is null ? null : Owed(foe, own, others, players, part, foe.GaveUp);
-        if (OthersDecide(foe)) Shared!.OthersWord.Add(foe); _result.Killed.Remove(foe); _result.TotalDamage += others; Shared!.Players = Math.Max(Shared.Players, players); Shared.Settled.Add(foe);
+        if (OthersDecide(foe)) Shared!.OthersWord.Add(foe); _result.Killed.Remove(foe); _result.TotalDamage += others; Shared!.Players = Math.Max(Shared.Players, players); if (players > 1) Shared.Helped.Add(foe); Shared.Settled.Add(foe);
         if (part is not null) { _result.Killed.Add(foe); Shared.Parts[foe] = part; }
         return null;
     }
@@ -64,7 +66,7 @@ public sealed partial class LiveCombat
         var fallen = Fallen; var level = Life.LifeLevel;
         var result = new FightResult { PlayerDamage = own, TotalDamage = own + others, FinalHp = LifeEngine.Derive(Life).MaxHp }; (foe.Spared ? result.Spared : result.Killed).Add(foe);
         var summary = Encounters.Apply(_c, Life, result, [foe], new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = players, OthersWord = othersWord ? [foe] : new HashSet<Foe>() }, 1, _rng);
-        summary.NewTitles.AddRange(Titles.AfterFight(Life, result.Killed, level)); summary.Loot.Add(part); summary.TooHeavy = Take(part);
+        summary.NewTitles.AddRange(Titles.AfterFight(Life, players > 1 ? [] : result.Killed, level)); summary.Loot.Add(part); summary.TooHeavy = Take(part);
         if (fallen) Life.Hp = 0;
         return summary;
     }

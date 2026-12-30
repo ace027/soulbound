@@ -60,9 +60,10 @@ def said(log, what): found = re.search(what, (logs / f"{log}.log").read_text());
 
 try:
     server("gate-server", "gate", "serve", "--port", str(args.port + 1), "--region", f"127.0.0.1:{args.port}", "--state", f"{logs}/state"); first = region("region-1"); time.sleep(3)
-    codes, threads = together([("Ada", "human", 36, "ada-1"), ("Brom", "elf", 36, "brom-1")])
+    codes, threads = together([("Ada", "human", 39, "ada-1"), ("Brom", "elf", 39, "brom-1")])
     time.sleep(17); first.kill(); first.wait(); second = region("region-2"); print("The region server was killed and started again", flush=True)
-    time.sleep(9); db.kill(); print("The database fell over", flush=True); time.sleep(8); db.start(); print("It is back", flush=True)
+    time.sleep(9); db.kill(); print("The database fell over", flush=True); time.sleep(11); db.start()   # everybody is written every 5 s, and what then waits for 5 s stops the region
+    print("It is back", flush=True)
     for t in threads: t.join()
     time.sleep(1); second.send_signal(signal.SIGINT); second.wait(20); text = (logs / "region-2.log").read_text()
     must("Ada joined" in text and "Brom joined" in text, "both games found the new server by themselves"); must("stood still 1 times" in text, "the region waited for the database once"); must("everything is safe" in text, "everything was written down when the server stopped")
