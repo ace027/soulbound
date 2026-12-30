@@ -110,7 +110,7 @@ public partial class TalkScreen
 
     private void Put(HeldQuest q, WayDef w, MannerDef m)
     {
-        var (use, works, earned) = _fight.Say(q, w, m); if (use != QuestUse.Done) { Manners(q, w); return; }
+        var (use, works, earned) = _fight.Say(q, w, m); if (use != QuestUse.Done) { Manners(q, w); HeldBack(m); return; }
         Decided?.Invoke(); Tell(Quest(q.Id, $"{(works ? "yes" : "no")}.{w.Id}")); if (earned is not null) Gained?.Invoke(earned); QuestTouched?.Invoke(); Refreshed(); _head.Text = "";
         if (_backTo is not null) Main(); else Offer(("leave", Say("leave"), null, true, () => Closed?.Invoke()));
     }

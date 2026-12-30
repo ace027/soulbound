@@ -65,6 +65,15 @@ public sealed partial class LiveCombat
     /// <param name="own">Out of the player's own motes, and not out of an item or a spell that was somebody else's.</param>
     private void OathWeaves(string id, bool own) { if (!Vows.Any || Mirrors) return; Finishes(OathAct.Weave, [.. _c.AspectsOf(id)]); if (own) OathCounts(OathCount.SpellCast); }
 
+    /// <summary>A lie, whether or not it is believed. A promise that is broken has its warning on the page where it is given up, and one that runs out of time has none.
+    /// Words are chosen on a page, where the clock of a fight stands still, so the next lie may follow at once.</summary>
+    private bool OathStopsWords(MannerDef manner)
+    {
+        if (manner.Kind != "lie" || !Vows.Any) return false;
+        var warned = Vows.Warns(OathAct.Lie); foreach (var id in warned) OathWarned?.Invoke(id); if (warned.Count > 0) return true;
+        Broken(Vows.Does(OathAct.Lie)); return false;
+    }
+
     /// <summary>Food and spells are fine, and so is what only gives motes or strength.</summary>
     private bool OathStops(UseDef use) => use.Meal is null && !OnFoes(use) && (use.Health > 0 || use.Ends.Any(_own.Has)) && HeldBack(OathAct.HealingItem, false);
 

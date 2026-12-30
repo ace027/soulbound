@@ -14,7 +14,7 @@
     {"id": "open_hand", "bonus": 0.5, "tags": ["unarmed"], "intents": ["swift", "crush"], "brokenBy": "armed_blow", "needs": "hands", "opens": {"skill": "empty_hand", "number": 482, "counts": "unarmed_kill", "times": 100}},
     {"id": "gentle_path", "bonus": 0.5, "tags": ["mercy", "social"], "brokenBy": "kill", "halves": ["pacifists_grace"]},
     {"id": "iron_body", "bonus": 0.5, "tags": ["defense"], "intents": ["steel"], "brokenBy": "healing_item", "needs": "healing_items", "opens": {"skill": "iron_ascetic", "number": 167, "days": 10}},
-    {"id": "true_word", "bonus": 0.5, "tags": ["honesty"], "brokenBy": "lie", "needs": "speech", "opens": {"skill": "oathkeeper", "number": 147, "counts": "promise_kept", "times": 5}, "waits": "lies and promises, which come with the people skills"},
+    {"id": "true_word", "bonus": 0.5, "tags": ["honesty"], "brokenBy": "lie", "needs": "speech", "opens": {"skill": "oathkeeper", "number": 147, "counts": "promise_kept", "times": 5}},
     {"id": "null_oath", "bonus": 0.5, "intents": ["any"], "brokenBy": "weave", "needs": "magic", "notWith": ["weavers_oath", "one_flame"], "opens": {"skill": "spellbreaker", "number": 483, "counts": "weave_cut", "times": 30}},
     {"id": "weavers_oath", "bonus": 0.5, "tags": ["aspects"], "brokenBy": "technique", "needs": "will", "notWith": ["null_oath"], "opens": {"skill": "pure_weaver", "number": 484, "counts": "spell_cast", "times": 500}},
     {"id": "lone_road", "bonus": 0.25, "tags": ["any"], "brokenBy": "joined", "notWith": ["sworn_service", "shield_oath"], "opens": {"skill": "lone_wolf", "number": 485, "days": 10}, "waits": "parties and joining a faction"},

@@ -61,6 +61,7 @@ public sealed partial class LiveCombat
     {
         if (MaySay(q, w) is not QuestUse.Done and var why) return (why, false, null);
         var p = Quests.Voice(_c, w.With!); var named = _c.People.ById.ContainsKey(p.Id); if (named) p = People.Now(Life, p.Id); if (named && !People.Listens(Life, p, manner) || !Manners(q, w).Contains(manner)) return (QuestUse.NotHere, false, null);
+        if (OathStopsWords(manner)) return (QuestUse.Oath, false, null);
         var chance = Chance(p, Request(q, w), manner); var works = _rng.NextDouble() * 100 < chance || GiftTries(chance / 100.0); HasTried(q.Tried, w.Id, manner, works); if (works) Won(p, manner.Kind);
         // A lie or a threat costs what it always does, with those who have a faction to tell. A band on the road has none.
         if (named) { if (manner.Kind == "threat") Wronged(p, "threat", Watched?.Invoke() == true); else if (manner.Kind == "lie" && !works) Wronged(p, "lie", true); }
@@ -148,7 +149,7 @@ public sealed partial class LiveCombat
     private QuestResult Over(HeldQuest q, EndingDef? ending)
     {
         Life.Quests.Held.Remove(q); var (end, standing) = Quests.Settle(Life, Quests.Def(Life, q), q.Ways, ending, q.Promised, q.For is not null);
-        if (Life.Belongings is { } own) own.Coin += end.Coin; else end = end with { Coin = 0 }; Tell(standing); if (MadeUpBy(q) is { } wrong) MadeRight(wrong); return Told(end with { For = q.For });
+        if (q.Promised) OathCounts(OathCount.PromiseKept); if (Life.Belongings is { } own) own.Coin += end.Coin; else end = end with { Coin = 0 }; Tell(standing); if (MadeUpBy(q) is { } wrong) MadeRight(wrong); return Told(end with { For = q.For });
     }
 
     /// <summary>Give a quest up. A promise that is broken costs more, and its giver takes it for a lie.</summary>
@@ -162,7 +163,7 @@ public sealed partial class LiveCombat
         var def = Quests.Def(Life, q); var giver = Quests.Giver(Life, def); Life.Quests.Held.Remove(q); q.Health = 0;
         // Work that was to make up for something only leaves that as it was.
         if (q.For is not null) { if (MadeUpBy(q) is { } wrong) wrong.Job = null; return Told(new QuestResult(def, QuestEnding.Failed) { For = q.For }); }
-        if (q.Promised) Wronged(giver, "promise", true, QuestValues.Broken); else Tell(Reputation.Deed(Life, giver.Faction, QuestValues.Failed));
+        if (q.Promised) { Finishes(OathAct.Lie); Wronged(giver, "promise", true, QuestValues.Broken); } else Tell(Reputation.Deed(Life, giver.Faction, QuestValues.Failed));
         return Told(new QuestResult(def, q.Promised ? QuestEnding.Broken : QuestEnding.Failed));
     }
 

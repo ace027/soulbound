@@ -37,6 +37,38 @@ public class LiveOathTests
         var (bare, quiet) = Play(["open_hand"]); Assert.Equal(SkillUse.Started, bare.StartHeavy()); Assert.NotNull(bare.LetHeavyGo()); Assert.Empty(quiet.Warned); Assert.Empty(quiet.Broken);
     }
 
+    private static (LiveCombat F, Told Told, HeldQuest Quest) Promising(string id, bool promise)
+    {
+        var (f, told) = Play(["true_word"]); foreach (var s in f.Life.Standings.Values) s.Now = 30; f.Life.Quests.Board.Add(id); Assert.Equal(QuestUse.Done, f.Take(Content.Quests.ById[id], promise)); return (f, told, Quests.Holds(f.Life, id)!);
+    }
+
+    [Fact]
+    public void ALieIsHeldBackOnceAndTheNextOneBreaksTheTrueWord()
+    {
+        var (f, told) = Play(["true_word"]); var who = Content.People.ById["posy_millard"]; var asked = new RequestDef { Id = "a_favor", Size = "great" }; var lie = Content.People.Manners.Single(m => m.Kind == "lie"); var plain = Content.People.Manners.First(m => m.Kind is null);
+        Assert.Equal(TalkUse.Oath, f.Ask(who, asked, lie).Use); Assert.Equal(["true_word"], told.Warned); Assert.False(f.Asked(who, asked)); Assert.Empty(f.Life.Wrongs);   // nothing was said, so the day's try is still there
+        Assert.Equal(TalkUse.Done, f.Ask(who, asked, plain).Use); Assert.Empty(told.Broken);
+        Assert.Equal(TalkUse.Done, f.Ask(who, new RequestDef { Id = "another", Size = "great" }, lie).Use); Assert.Equal(["true_word"], told.Broken); Assert.True(f.Life.Oathbreaker);   // while they talk the clock of a fight stands still
+        var (free, quiet) = Play(["open_hand"]); Assert.Equal(TalkUse.Done, free.Ask(who, asked, lie).Use); Assert.Empty(quiet.Warned);
+    }
+
+    [Fact]
+    public void ABrokenPromiseBreaksTheTrueWordAndAnOrdinaryQuestMayBeGivenUp()
+    {
+        var (f, told, quest) = Promising("fence", promise: true); f.GiveUp(quest); Assert.Equal(["true_word"], told.Broken); Assert.Empty(told.Warned);
+        var (kept, quiet, other) = Promising("fence", promise: false); kept.GiveUp(other); Assert.Empty(quiet.Broken); Assert.False(kept.Life.Oathbreaker);
+    }
+
+    [Fact]
+    public void OnlyAKeptPromiseCountsTowardOathkeeper()
+    {
+        foreach (var promise in new[] { true, false })
+        {
+            var (f, _, quest) = Promising("fence", promise); var def = Content.Quests.ById["fence"]; Assert.Equal(QuestUse.Done, f.Use(quest, def.Steps[quest.Step].Ways.Single(w => w.Id == "turnips"), "far_meadow_edge")); Assert.NotNull(f.Choose(quest, def.Endings.Single(e => e.Id == "hide")));
+            Assert.Equal(promise ? 1 : 0, f.Life.Vows.Kept.Single().Count);
+        }
+    }
+
     [Fact]
     public void ASpellOnATechniqueIsAWeaveAsWell()
     {
@@ -141,8 +173,8 @@ public class LiveOathTests
     [Fact]
     public void WhatWaitsCanNotBeSworn()
     {
-        var (f, _) = Play([]); Assert.Equal(OathRefusal.Waits, f.Swear("true_word")); Assert.Equal(OathRefusal.Waits, f.Swear("shield_oath")); Assert.Equal(OathRefusal.None, Play([], shared: new SharedFight()).F.Swear("shield_oath")); Assert.Equal(OathRefusal.Choose, f.Swear("one_flame")); Assert.Equal(OathRefusal.Choose, f.Swear("one_flame", "water")); Assert.Equal(OathRefusal.None, Play([], ["tide_bolt"]).F.Swear("one_flame", "water"));
-        var (busy, _) = Play([]); busy.Engage(Foe()); Assert.Equal(OathRefusal.NotFree, busy.Swear("open_hand")); Assert.Equal((8, 9), (Oaths.Offered(Content, false).Count(), Oaths.Offered(Content, true).Count()));
+        var (f, _) = Play([]); Assert.Equal(OathRefusal.Waits, f.Swear("lone_road")); Assert.Equal(OathRefusal.Waits, f.Swear("shield_oath")); Assert.Equal(OathRefusal.None, Play([], shared: new SharedFight()).F.Swear("shield_oath")); Assert.Equal(OathRefusal.Choose, f.Swear("one_flame")); Assert.Equal(OathRefusal.Choose, f.Swear("one_flame", "water")); Assert.Equal(OathRefusal.None, Play([], ["tide_bolt"]).F.Swear("one_flame", "water"));
+        var (busy, _) = Play([]); busy.Engage(Foe()); Assert.Equal(OathRefusal.NotFree, busy.Swear("open_hand")); Assert.Equal((9, 10), (Oaths.Offered(Content, false).Count(), Oaths.Offered(Content, true).Count()));
     }
 
     [Fact]
