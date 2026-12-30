@@ -26,7 +26,7 @@ public partial class Main
         if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
         if (_link is null) Pause(true); else _hud.Visible = false; _speaker = who; var to = who.Position - _player.Position; who.Face(_player.Position); if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z));
         LookAtSpeaker(Chest(who));
-        AddChild(_talk = new TalkScreen { World = _world.Seed, Sacred = Sacred(who.Position), Elsewhere = _link is null ? null : SaysThere }); _talk.Closed += CloseTalk; _talk.Decided += () => { if (Playing) Save(Now(), wait: true); }; _talk.Gained += OnGained; _talk.Trade += () => { CloseTalk(); OpenBag(shop: true, outside: who.Def.Outside); }; _talk.Tasks += () => { CloseTalk(); OpenQuests(QuestScreen.Shows.Gate); }; _talk.QuestTouched += QuestTouched; _talk.Attacks += () => { CloseTalk(); Strike(who); }; _talk.SetsOut += () => { CloseTalk(); SetOut(who); }; _talk.Setup(_content, _fight, who.Def, who.Called);
+        AddChild(_talk = new TalkScreen { World = _world.Seed, Sacred = Sacred(who.Position), Elsewhere = _link is null ? null : SaysThere }); _talk.Closed += CloseTalk; _talk.Decided += () => { if (Playing) Save(Now(), wait: true); }; _talk.Gained += OnGained; _talk.Trade += () => { CloseTalk(); OpenBag(shop: true, outside: who.Def.Outside); }; _talk.Tasks += () => { CloseTalk(); OpenQuests(QuestScreen.Shows.Gate, who.Def.Home); }; _talk.Needs += () => { CloseTalk(); OpenQuests(QuestScreen.Shows.Town, who.Def.Home); }; _talk.QuestTouched += QuestTouched; _talk.Attacks += () => { CloseTalk(); Strike(who); }; _talk.SetsOut += () => { CloseTalk(); SetOut(who); }; _talk.Setup(_content, _fight, who.Def, who.Called);
         if (_bot is null) Hold(false);
     }
 

@@ -9,7 +9,7 @@ namespace Soulbound.Game;
 /// <summary>The board in the square, the gate trader's list, and the quests the player holds: one page, with the names on the left and the one picked on the right.</summary>
 public partial class QuestScreen : CanvasLayer
 {
-    public enum Shows { Board, Gate, Held }
+    public enum Shows { Board, Gate, Held, Town }
 
     private ContentSet _content = null!;
     private LiveCombat _fight = null!;
@@ -34,7 +34,7 @@ public partial class QuestScreen : CanvasLayer
     public void Setup(ContentSet content, LiveCombat fight, Shows shows)
     {
         _content = content; _fight = fight; _shows = shows; Layer = 4; Ui.Fill(this, new ColorRect { Color = new Color("05070d") with { A = 0.72f } }); _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
-        var title = Hud.Text(Hud.Title, 30, Hud.Ink); title.Text = Say($"title.{Word}"); Ui.Pin(_all, title, 0.5f, 0, new Vector2(-520, 48), new Vector2(700, 40)); Ui.Pin(_all, Ui.Para(Say($"intro.{Word}"), Hud.Dim), 0.5f, 0, new Vector2(-520, 92), new Vector2(1040, 24));
+        var title = Hud.Text(Hud.Title, 30, Hud.Ink); title.Text = Say($"title.{Word}", Areas.PlaceName(content, Town)); Ui.Pin(_all, title, 0.5f, 0, new Vector2(-520, 48), new Vector2(700, 40)); Ui.Pin(_all, Ui.Para(Say($"intro.{Word}"), Hud.Dim), 0.5f, 0, new Vector2(-520, 92), new Vector2(1040, 24));
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; _names = Hud.Stack<VBoxContainer>(8); _names.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; scroll.AddChild(_names); _left = scroll; Ui.Pin(_all, scroll, 0.5f, 0, new Vector2(-520, 130), new Vector2(400, 500));
         _card = Hud.Stack<VBoxContainer>(10); var panel = Ui.Panel(_card); _right = panel; Ui.Pin(_all, panel, 0.5f, 0, new Vector2(-100, 130), new Vector2(620, 420));
         Ui.Pin(_all, _shut = Ui.Button(Say("close"), false, () => Closed?.Invoke()), 0.5f, 0, new Vector2(340, 44), new Vector2(180, 42)); Lay();
@@ -52,8 +52,10 @@ public partial class QuestScreen : CanvasLayer
 
     private string Word => _shows.ToString().ToLowerInvariant();
     private string Say(string key, params object[] with) => Ui.Word(_content, $"quest.{key}", with);
-    private string Of(string id, string key) => _content.Text("quest", id, key);
-    private IEnumerable<string> Ids => _shows switch { Shows.Held => Life.Quests.Held.Select(q => q.Id), Shows.Gate => Life.Quests.Board.Where(id => _content.Quests.ById[id] is { Small: true } q && Quests.Outside(_content, q)), _ => Life.Quests.Board };
+    private string Of(string id, string key) => Quests.Words(Life, id, key);
+    /// <summary>Whose people ask.</summary>
+    public string Town { get; init; } = People.TownHome;
+    private IEnumerable<string> Ids => _shows switch { Shows.Held => Life.Quests.Held.Select(q => q.Id), Shows.Gate => Quests.In(Life, Town).Where(id => Quests.Of(Life, id) is { Small: true } q && Quests.Outside(_content, q)), _ => Quests.In(Life, Town) };
 
     public void Close() { if (_sure) { _sure = false; Lay(); } else Closed?.Invoke(); }
 
@@ -63,13 +65,13 @@ public partial class QuestScreen : CanvasLayer
         Choices.Clear(); var ids = Ids.ToList(); _picked = ids.Contains(_picked!) ? _picked : ids.FirstOrDefault(); if (ids.Count == 0) { _card.AddChild(Ui.Para(Say($"none.{Word}"), Hud.Ink, 16)); return; }
         foreach (var id in ids)
         {
-            var def = _content.Quests.ById[id]; var may = Quests.MayTake(Life, def); var name = Hud.Text(Hud.Title, 17, _shows == Shows.Held || may == QuestUse.Done ? Hud.Ink : Hud.Dim); name.Text = Of(id, "name");
+            var def = Quests.Of(Life, id); var may = Quests.MayTake(Life, def); var name = Hud.Text(Hud.Title, 17, _shows == Shows.Held || may == QuestUse.Done ? Hud.Ink : Hud.Dim); name.Text = Of(id, "name");
             var sub = Hud.Text(Hud.Strong, 12, Hud.Dim); sub.Text = $"{(def.Small ? Say("small") : _content.Name("quest_kind", def.Kind))}  ·  {Giver(def)}{(_shows != Shows.Held && may != QuestUse.Done ? "  ·  " + Say($"mark.{TalkScreen.Word(may)}") : "")}";
             var b = new Button { CustomMinimumSize = new Vector2(384, 56), MouseDefaultCursorShape = Control.CursorShape.PointingHand }; var on = id == _picked;
             b.AddThemeStyleboxOverride("normal", Ui.Box(new Color("121828"), on ? Hud.Gold : new Color("26304c"), 10, 12, 6)); b.AddThemeStyleboxOverride("hover", Ui.Box(new Color("1a2236"), Hud.Gold, 10, 12, 6)); b.AddThemeStyleboxOverride("pressed", Ui.Box(new Color("121828"), Hud.Gold, 10, 12, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(10));
             var rows = Hud.Stack<VBoxContainer>(0, name, sub); Ui.Fill(b, rows, 8); Ui.Grow(b, rows, 14); b.Pressed += () => { _picked = id; _sure = false; Lay(); Choices[id].GrabFocus(); }; _names.AddChild(b); Choices[id] = b;
         }
-        Card(_content.Quests.ById[_picked!]);
+        Card(Quests.Of(Life, _picked!));
     }
 
     private string? Owed(HeldQuest? held) => held?.For is { } to ? Say("owed", People.Name(_content, People.Now(Life, to), World)) : null;
@@ -100,11 +102,11 @@ public partial class QuestScreen : CanvasLayer
     /// <summary>What there is to do now for a quest, one line for each way that is open.</summary>
     internal static IEnumerable<string> Lines(ContentSet c, LifeState l, HeldQuest q)
     {
-        if (Quests.Choosing(l, q)) { var def = Quests.Def(l, q); foreach (var at in def.Endings.Select(e => e.At is null ? Ui.Word(c, "quest.see", c.Strings.GetValueOrDefault($"person.{Quests.EndsWith(def, e)}.name", "")) : Ui.Word(c, "quest.decide")).Distinct()) yield return at; yield break; }
+        if (Quests.Choosing(l, q)) { var def = Quests.Def(l, q); foreach (var at in def.Endings.Select(e => e.At is null ? Ui.Word(c, "quest.see", c.Strings.GetValueOrDefault($"person.{Quests.EndsWith(def, e)}.name") ?? (def.From is null ? "" : People.Name(c, People.Now(l, Quests.EndsWith(def, e)), l.World?.Seed ?? 0))) : Ui.Word(c, "quest.decide")).Distinct()) yield return at; yield break; }
         foreach (var w in Quests.Open(l, q))
         {
             var (done, of) = Quests.Progress(l, q, w); var left = Quests.MinutesLeft(l, q, w);
-            yield return c.Text("quest", q.Id, $"way.{w.Id}") + (w.Night ? " " + Ui.Word(c, "quest.at_night") : "") + (of > 1 ? $"  {done}/{of}" : "") + (double.IsFinite(left) ? "  " + Ui.Word(c, "quest.left", Clock(left)) : "");
+            yield return Quests.Words(l, q.Id, $"way.{w.Id}") + (w.Night ? " " + Ui.Word(c, "quest.at_night") : "") + (of > 1 ? $"  {done}/{of}" : "") + (double.IsFinite(left) ? "  " + Ui.Word(c, "quest.left", Clock(left)) : "");
         }
     }
 

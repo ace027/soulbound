@@ -86,7 +86,7 @@ public sealed partial class Folk : Node3D
     public void StepTowns(Vector3 at, LifeState life)
     {
         if (_world.Towns is not { } towns || _world.Wide is null) return; var begun = Time.GetTicksUsec();
-        if (_all.Count > _own.Count && towns.Close(at, Goes) is var near && _all.FindLast(p => p.Def.Home != near && !p.Away && !_own.Contains(p)) is { } gone) Remove(gone);
+        if (_all.Count > _own.Count && towns.Close(at, Goes) is var near && _all.FindLast(p => p.Def.Home != near && !p.Away && p.Led is null && !_own.Contains(p)) is { } gone) Remove(gone);
         else if (towns.Close(at, Comes) is { } town && towns.Day(town) is { } day && day.All.FirstOrDefault(d => _all.TrueForAll(p => p.Def.Id != Townsfolk.Id(town, d.Post.Id))) is { } next) Put(town, day, next, life);
         else return; Longest = Math.Max(Longest, (Time.GetTicksUsec() - begun) / 1e3);
     }

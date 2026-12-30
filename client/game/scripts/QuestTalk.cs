@@ -17,6 +17,10 @@ public partial class TalkScreen
     public event Action? SetsOut;
     /// <summary>The gate trader's small tasks.</summary>
     public event Action? Tasks;
+    /// <summary>In a town without a board the clerk knows who needs something.</summary>
+    public event Action? Needs;
+    /// <summary>What is on offer where they live.</summary>
+    private IReadOnlyList<string> Today => Quests.In(Life, _who.Home == People.TownHome || _content.People.Towns.Towns.Exists(t => t.Id == _who.Home) ? _who.Home : People.TownHome);
 
     /// <summary>Talk to a whole band about one thing.</summary>
     public void SetupBand(ContentSet content, LiveCombat fight, HeldQuest q, WayDef w)
@@ -27,10 +31,10 @@ public partial class TalkScreen
     /// <summary>A choice that is made at a place, with nobody else there to talk to.</summary>
     public void SetupPlace(ContentSet content, LiveCombat fight, HeldQuest q, string at)
     {
-        var def = Quests.Def(fight.Life, q); Lay(content, fight, Quests.Giver(content, def), content.Text("quest", q.Id, "name")); _onlyQuest = true; _role.Text = ""; _feels.Text = _traits.Text = ""; Choice(q, def.Endings.Where(e => e.At == at)); Step(0);
+        var def = Quests.Def(fight.Life, q); Lay(content, fight, Quests.Giver(fight.Life, def), Quests.Words(fight.Life, q.Id, "name")); _onlyQuest = true; _role.Text = ""; _feels.Text = _traits.Text = ""; Choice(q, def.Endings.Where(e => e.At == at)); Step(0);
     }
 
-    private string Quest(string id, string key) => _content.Strings.TryGetValue($"quest.{id}.{key}", out var s) ? s : key;
+    private string Quest(string id, string key) => Quests.Words(Life, id, key);
     private bool IsHere(string person) => person == _who.Id;
 
     /// <summary>Everything this person has to do with quests now, the most pressing first.</summary>
@@ -50,8 +54,9 @@ public partial class TalkScreen
                 if (w.Does == "talk" && IsHere(w.With!)) { var use = _fight.MaySay(q, w); yield return ($"quest.{q.Id}.{w.Id}", Quest(q.Id, $"talk.{w.Id}"), use == QuestUse.TriedToday ? Say("ask.today") : name, use == QuestUse.Done, () => { _backTo = Main; Manners(q, w); }); }
             }
         }
-        foreach (var id in Life.Quests.Board) if (_content.Quests.ById[id] is var def && def.Giver == _who.Id && Quests.MayTake(Life, def) == QuestUse.Done) yield return ($"take.{id}", Say("quest.work"), Quest(id, "name"), true, () => Work(def));
-        if (_who.Role == "gate_trader" && Life.Quests.Board.Any(id => _content.Quests.ById[id] is { Small: true } t && Quests.Outside(_content, t))) yield return ("tasks", Say("quest.tasks"), null, true, () => Tasks?.Invoke());
+        foreach (var id in Today) if (Quests.Of(Life, id) is var def && def.Giver == _who.Id && Quests.MayTake(Life, def) == QuestUse.Done) yield return ($"take.{id}", Say("quest.work"), Quest(id, "name"), true, () => Work(def));
+        if (_who.Role == "gate_trader" && Today.Any(id => Quests.Of(Life, id) is { Small: true } t && Quests.Outside(_content, t))) yield return ("tasks", Say("quest.tasks"), null, true, () => Tasks?.Invoke());
+        if (_who.Id == Townsfolk.Id(_who.Home, "clerk")) yield return ("needs", Say("quest.needs"), null, true, () => Needs?.Invoke());
     }
 
     private IEnumerable<(string, string, string?, bool, Action)> LessonLines()

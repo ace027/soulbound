@@ -9,7 +9,7 @@ public sealed class ErrandGround
     private readonly WorldLife? _life;
     private readonly ErrandReach _r;
     private readonly ulong _seed;
-    private readonly Dictionary<string, Dictionary<string, (double X, double Z)>> _towns = [];
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Dictionary<string, (double X, double Z)>>> _towns = [];
 
     public ErrandGround(ContentSet content, WorldGround ground, WorldLife? life) { _c = content; _g = ground; _life = life; _r = content.Quests.Towns.Reach; _seed = ground.World.Facts.Seed; }
 
@@ -22,8 +22,9 @@ public sealed class ErrandGround
     /// <summary>Whether this town has ground for it. On a small island there can be too little.</summary>
     public bool Has(Errand e) => e.Def.Spots.Values.All(s => Of(e.Town).ContainsKey($"{e.Def.Id}.{s.At}"));
 
-    /// <summary>The middle of every place around a town, by the errand and which of its places it is.</summary>
-    public IReadOnlyDictionary<string, (double X, double Z)> Of(string town) { lock (_towns) return _towns.TryGetValue(town, out var known) ? known : _towns[town] = Find(town); }
+    /// <summary>The middle of every place around a town, by the errand and which of its places it is. The first time takes a moment, so a game asks for it beside the play, and then only looks whether it is <see cref="Known"/>.</summary>
+    public IReadOnlyDictionary<string, (double X, double Z)> Of(string town) => _towns.GetOrAdd(town, t => new(() => Find(t))).Value;
+    public bool Known(string town) => _towns.TryGetValue(town, out var it) && it.IsValueCreated;
 
     private Dictionary<string, (double X, double Z)> Find(string town)
     {

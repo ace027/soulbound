@@ -194,6 +194,8 @@ public static class Quests
     /// <summary>A quest of Dawnwick, or an errand of another town in this life's world.</summary>
     public static QuestDef Of(LifeState l, string id) => Find(l, id) ?? throw new KeyNotFoundException(id);
     internal static QuestDef? Find(LifeState l, string id) => l.Content.Quests.ById.GetValueOrDefault(id) ?? (l.World is { } w ? l.Towns.Errands(l.Content, w.Seed).GetValueOrDefault(id) : null);
+    /// <summary>Everything the people of the other towns could ask for in this life's world.</summary>
+    public static IEnumerable<QuestDef> Everywhere(LifeState l) => l.World is { } w ? l.Towns.Errands(l.Content, w.Seed).Values : [];
     /// <summary>What is written about it: "name", "ask", "way.beat" and so on.</summary>
     public static string Words(LifeState l, QuestDef q, string key) => q.From is null ? l.Content.Strings.GetValueOrDefault($"quest.{q.Id}.{key}", key) : Errands.Words(l, q, key);
     public static string Words(LifeState l, string id, string key) => Words(l, Of(l, id), key);

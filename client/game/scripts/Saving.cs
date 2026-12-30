@@ -88,6 +88,7 @@ public partial class Main
         var game = new SavedGame { SavedAtUtc = DateTime.UtcNow, Soul = _soul, Life = _fight.Life };
         game.Parts["play"] = Keeper.Save(_content, SavedGame.PlayFormat, Keep); game.Parts["looks"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepLooks);
         if (_herds is not null) game.Parts["wild"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepWild);
+        if (ErrandsThere) game.Parts["errands there"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepErrands);
         if (_lairs.Count > 0 || _paidAt.Count > 0) game.Parts["lairs"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepLairs);
         if (_sprung.Count > 0) game.Parts["camps"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepCamps);
         if (_dens.Count > 0) game.Parts["dens"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepDens);
@@ -184,6 +185,7 @@ public partial class Main
         try
         {
             if (_herds is not null && !life.World!.Moved && game.Parts.TryGetValue("wild", out var wild)) Keeper.Load(_content, wild, SavedGame.PlayFormat, KeepWild);   // before the rest, so that all of them are in their places
+            if (_errandLand is not null && !life.World!.Moved && game.Parts.TryGetValue("errands there", out var errands)) Keeper.Load(_content, errands, SavedGame.PlayFormat, KeepErrands);
             if (_world.Wide is not null && !life.World!.Moved && game.Parts.TryGetValue("dens", out var dens)) Keeper.Load(_content, dens, SavedGame.PlayFormat, KeepDens);
             Keeper.Load(_content, game.Parts["play"], SavedGame.PlayFormat, Keep); Keeper.Load(_content, game.Parts["looks"], SavedGame.PlayFormat, KeepLooks);
             if (!_moved && game.Parts.TryGetValue("lairs", out var lairs)) Keeper.Load(_content, lairs, SavedGame.PlayFormat, KeepLairs);

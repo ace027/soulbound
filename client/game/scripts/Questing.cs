@@ -38,7 +38,7 @@ public partial class Main
         _fight.QuestMoved += q => { if (_talk is null) TellQuest(q); };
         _fight.QuestOver += OnQuestOver;
         _fight.QuestFoesLeave += (q, group, away) => { foreach (var c in FoesOf(q.Id, group)) if (away) c.SendOff(); else c.Provoke(); };
-        foreach (var q in _fight.Life.Quests.Held) PutFoes(q); if (_fight.Life.Quests.Raid is not null) PutRaiders(); BeginPatrols(); if (_fight.Life.Quests.BoardDay < 0) LookAtBoard();   // a life that comes back has its board, and the day is not known yet
+        BeginErrands(); foreach (var q in _fight.Life.Quests.Held) PutFoes(q); if (_fight.Life.Quests.Raid is not null) PutRaiders(); BeginPatrols(); if (_fight.Life.Quests.BoardDay < 0) LookAtBoard();   // a life that comes back has its board, and the day is not known yet
     }
 
     private IEnumerable<Creature> FoesOf(string quest, string? group = null) => _creatures.Where(c => c.Foe.ForQuest is { } mark && mark.StartsWith(group is null ? $"{quest}:" : $"{quest}:{group}:"));
@@ -46,15 +46,19 @@ public partial class Main
     /// <summary>The foes of a quest stand where it says, and nowhere else. They come after all that always lives here, in the order the quests were taken, so that a save finds them again.</summary>
     private void PutFoes(HeldQuest q)
     {
-        var def = Quests.Def(_fight.Life, q);
-        foreach (var group in def.Foes)
-            for (var i = 0; i < group.Count; i++)
-            {
-                var mark = $"{q.Id}:{group.Id}:{i}"; var at = QuestSpots[group.At] + Vector2.FromAngle(i * Mathf.Tau / Math.Max(1, group.Count)) * (group.Count > 1 ? 2.4f : 0);
-                var c = Spawn(Kind.Of(group.Creature), _world.Clear(_world.On(at.X, at.Y), 1.2f), i * 2.1f); c.Serve(foe => { foe.ForQuest = mark; foe.Empty = _fight.Life.Quests.Emptied.Contains(mark); }, group.Waits);
-                if (Quests.Choosing(_fight.Life, q) || q.Parts.Any(p => p == $"{group.Id}:{i}" || p == $"{group.Id}:{i}:let_go")) c.Vanish();
-            }
+        var def = Quests.Def(_fight.Life, q); if (def.From is not null) return;   // those come and go with the player: see StepErrands
+        foreach (var group in def.Foes) PutGroup(q, group, QuestSpots[group.At]);
         InOrder();
+    }
+
+    private void PutGroup(HeldQuest q, QuestFoes group, Vector2 middle)
+    {
+        for (var i = 0; i < group.Count; i++)
+        {
+            var mark = $"{q.Id}:{group.Id}:{i}"; var at = middle + Vector2.FromAngle(i * Mathf.Tau / Math.Max(1, group.Count)) * (group.Count > 1 ? 2.4f : 0);
+            var c = Spawn(Kind.InTheWild(group.Creature), _world.Clear(_world.On(at.X, at.Y), 1.2f), i * 2.1f, level: group.Level); c.Serve(foe => { foe.ForQuest = mark; foe.Empty = _fight.Life.Quests.Emptied.Contains(mark); }, group.Waits);
+            if (Quests.Choosing(_fight.Life, q) || q.Parts.Any(p => p == $"{group.Id}:{i}" || p == $"{group.Id}:{i}:let_go")) c.Vanish();
+        }
     }
 
     /// <summary>What always lives here first, then the foes of each quest, then a raid, those who came for a bounty, the people of the town who are in a fight, and last the wild groups that are awake.</summary>
@@ -69,12 +73,13 @@ public partial class Main
 
     private void OnQuestOver(QuestResult end)
     {
-        var name = _content.Text("quest", end.Quest.Id, "name"); GD.Print($"Quest {end.Quest.Id}: {end.How}, {end.Ending ?? "no choice"}, {end.Coin} coin.");
+        var name = Quests.Words(_fight.Life, end.Quest, "name"); GD.Print($"Quest {end.Quest.Id}: {end.How}, {end.Ending ?? "no choice"}, {end.Coin} coin.");
         if (end.How != QuestEnding.Finished) { _hud.Notice($"quest.over.{end.How.ToString().ToLowerInvariant()}", name); return; }
-        var lines = new List<string> { Ui.Word(_content, "quest.over.finished", name) }; if (end.Coin > 0) lines.Add(Ui.Word(_content, "quest.coin", end.Coin)); if (end.For is null && end.Quest.Small) lines.Add(_content.Text("quest", end.Quest.Id, "thanks")); _hud.Found(lines);
+        var lines = new List<string> { Ui.Word(_content, "quest.over.finished", name) }; if (end.Coin > 0) lines.Add(Ui.Word(_content, "quest.coin", end.Coin)); if (end.For is null && end.Quest.Small) lines.Add(Quests.Words(_fight.Life, end.Quest, "thanks")); _hud.Found(lines);
     }
 
-    private void TellQuest(HeldQuest q) { if (QuestScreen.Lines(_content, _fight.Life, q).FirstOrDefault() is { } line) _hud.Found([$"{_content.Text("quest", q.Id, "name")}: {line}"]); }
+    private string Named(HeldQuest q) => Quests.Words(_fight.Life, q.Id, "name");
+    private void TellQuest(HeldQuest q) { if (QuestScreen.Lines(_content, _fight.Life, q).FirstOrDefault() is { } line) _hud.Found([$"{Named(q)}: {line}"]); }
 
     // ---- the board --------------------------------------------------------------------------
 
@@ -85,10 +90,10 @@ public partial class Main
     private static readonly Vector2 BoardAt = Land.Town + new Vector2(-7.0f, -13.6f);
     private (string Word, Action Use)? OfferBoard() => _bot is null && _fight.AtPeace && _player.Position.DistanceTo(_world.On(BoardAt.X, BoardAt.Y)) < 4 && new Vector2(_player.Position.X, _player.Position.Z).DistanceTo(BoardAt) is var gap && gap < SpotReach && !(_folk.Near(_player.Position) is { } who && who.Position.DistanceTo(_player.Position) < gap) ? ("quest.board", () => OpenQuests(QuestScreen.Shows.Board)) : null;
 
-    private void OpenQuests(QuestScreen.Shows shows)
+    private void OpenQuests(QuestScreen.Shows shows, string town = People.TownHome)
     {
         if (_quests is not null) return; if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        LookAtBoard(); Pause(true); AddChild(_quests = new QuestScreen { World = _world.Seed, Soul = _soul }); _quests.Closed += CloseQuests; _quests.Changed += QuestTouched; _quests.Setup(_content, _fight, shows); if (_bot is null) Hold(false);
+        LookAtBoard(); Pause(true); AddChild(_quests = new QuestScreen { World = _world.Seed, Soul = _soul, Town = _content.People.Towns.Towns.Exists(t => t.Id == town) ? town : People.TownHome }); _quests.Closed += CloseQuests; _quests.Changed += QuestTouched; _quests.Setup(_content, _fight, shows); if (_bot is null) Hold(false);
     }
 
     private void CloseQuests() { _quests?.QueueFree(); _quests = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
@@ -103,6 +108,9 @@ public partial class Main
     // ---- places and bands ----------------------------------------------------------------------
 
     private readonly Dictionary<string, Vector3> _spots = [];
+    /// <summary>The middle of a place a quest names. Null as long as nobody has looked where that is.</summary>
+    private Vector2? MiddleOf(HeldQuest q, string at) => Quests.Def(_fight.Life, q) is { From: not null } def ? ErrandAt(def, at) : QuestSpots[at];
+    private Vector3? SpotFor(HeldQuest q, string at) => Quests.Def(_fight.Life, q) is { From: not null } def ? ErrandSpotOn(def, at) : SpotAt(at);
     /// <summary>The closest free ground to a place. It is looked for once, when the physics engine knows the land.</summary>
     private Vector3 SpotAt(string id) { if (_spots.TryGetValue(id, out var known)) return known; var spot = FindSpot(id); if (Engine.GetPhysicsFrames() > 2) _spots[id] = spot; return spot; }
     private Vector3 FindSpot(string id) { var at = QuestSpots[id]; for (var i = 0; i < 900; i++) { var p = at + Vector2.FromAngle(i * 2.4f) * 0.22f * Mathf.Sqrt(i); if (!_world.Free(p, 0.6f)) continue; at = p; break; } var land = _world.On(at.X, at.Y); return land with { Y = _world.Floor(land + Vector3.Up * 0.5f) }; }
@@ -123,14 +131,14 @@ public partial class Main
         _questOffer = ""; if (_bot is not null || !_fight.AtPeace || Dungeon.Under(_player.Position)) return null;
         foreach (var (at, q, w) in QuestPlaces())
         {
-            if (w?.Does == "bring" || SpotAt(at).DistanceTo(_player.Position) > SpotReach) continue;
-            if (w is null) { _questOffer = Ui.Word(_content, "quest.place", _content.Text("quest", q.Id, "name")); return ("quest.key", () => Decide(q, at)); }
-            var may = _fight.MayUse(q, w, at); _questOffer = _content.Text("quest", q.Id, $"at.{at}") + (may == QuestUse.Done ? "" : $"  ({Ui.Word(_content, $"talk.quest.{TalkScreen.Word(may)}")})"); return ("quest.key", () => DoAt(q, w, at));
+            if (w?.Does == "bring" || SpotFor(q, at) is not { } spot || spot.DistanceTo(_player.Position) > SpotReach) continue;
+            if (w is null) { _questOffer = Ui.Word(_content, "quest.place", Named(q)); return ("quest.key", () => Decide(q, at)); }
+            var may = _fight.MayUse(q, w, at); _questOffer = Quests.Words(_fight.Life, q.Id, $"at.{at}") + (may == QuestUse.Done ? "" : $"  ({Ui.Word(_content, $"talk.quest.{TalkScreen.Word(may)}")})"); return ("quest.key", () => DoAt(q, w, at));
         }
         // A band that minds its own business can be spoken to.
         foreach (var q in _fight.Life.Quests.Held)
             foreach (var w in Quests.Open(_fight.Life, q))
-                if (w is { Does: "talk", Foes: { } group } && FoesOf(q.Id, group).Any(c => c.Solid && !c.Angry && c.Position.DistanceTo(_player.Position) < BandReach)) { _questOffer = _content.Text("quest", q.Id, $"talk.{w.Id}"); return ("quest.key", () => OpenBand(q, w)); }
+                if (w is { Does: "talk", Foes: { } group } && FoesOf(q.Id, group).Any(c => c.Solid && !c.Angry && c.Position.DistanceTo(_player.Position) < BandReach)) { _questOffer = Quests.Words(_fight.Life, q.Id, $"talk.{w.Id}"); return ("quest.key", () => OpenBand(q, w)); }
         return null;
     }
     private string _questOffer = "";
@@ -138,7 +146,7 @@ public partial class Main
     private void DoAt(HeldQuest q, WayDef w, string at)
     {
         if (_fight.Use(q, w, at) is not QuestUse.Done and var why) { _hud.Notice($"talk.quest.{TalkScreen.Word(why)}"); return; }
-        var here = SpotAt(at); _effects.Ring(here + Vector3.Up * 0.6f, 1.4f, new Color("ffe08a"), 0.6f); if (Playing) Save(Now(), wait: true);
+        var here = SpotFor(q, at) ?? _player.Position; _effects.Ring(here + Vector3.Up * 0.6f, 1.4f, new Color("ffe08a"), 0.6f); if (Playing) Save(Now(), wait: true);
     }
 
     private void OpenCard(Action<TalkScreen> lay, bool always = false, Vector3? speaker = null)
@@ -158,7 +166,7 @@ public partial class Main
     // ---- who comes along ---------------------------------------------------------------------------
 
     /// <summary>The person this quest brings somewhere, while they are on their way.</summary>
-    private Person? Leads(HeldQuest q) => q.Health <= 0 || Quests.Choosing(_fight.Life, q) ? null : Quests.Open(_fight.Life, q).FirstOrDefault(w => w.Does == "bring") is { } w ? _folk.All.First(p => p.Def.Id == w.With) : null;
+    private Person? Leads(HeldQuest q) => q.Health <= 0 || Quests.Choosing(_fight.Life, q) ? null : Quests.Open(_fight.Life, q).FirstOrDefault(w => w.Does == "bring") is { } w ? _folk.All.FirstOrDefault(p => p.Def.Id == w.With) : null;
 
     private void StepQuests(float dt)
     {
@@ -169,11 +177,11 @@ public partial class Main
         if (_world.Below is null) LookAtBoard(); var here = new Vector2(_player.Position.X, _player.Position.Z);
         foreach (var q in life.Quests.Held.ToList())
         {
-            foreach (var via in Quests.Open(life, q).Select(w => w.Via).OfType<string>()) if (QuestSpots[via].DistanceTo(here) < ViaReach && _world.Below is null) _fight.CameBy(q, via);
+            foreach (var via in Quests.Open(life, q).Select(w => w.Via).OfType<string>()) if (MiddleOf(q, via)?.DistanceTo(here) < ViaReach && _world.Below is null) _fight.CameBy(q, via);
             if (Leads(q) is { Away: false } who) Walk(q, who, dt);
             foreach (var group in Quests.Def(life, q).Foes) if (group.Waits && FoesOf(q.Id, group.Id).Any(c => c.Angry)) foreach (var c in FoesOf(q.Id, group.Id)) if (c.Solid && !c.Angry && !c.Foe.GaveUp && !c.Heading) c.Provoke();
         }
-        StepMarks(dt); StepRaid(dt);
+        StepErrands(dt); StepMarks(dt); StepRaid(dt);
     }
 
     /// <summary>Somebody walks behind the player at their pace, waits while there is a fight, and is there when the player is.</summary>
@@ -193,7 +201,7 @@ public partial class Main
         // Raiders go for whoever is weaker. A player who stands closer keeps them busy.
         if (_strikesAt <= _fight.Time) foreach (var c in FoesOf(q.Id)) if (c.Free && c.Position.DistanceTo(at) < 2.4f) { _strikesAt = _fight.Time + _content.Config.Assumed.Combat.CreatureAttackIntervalSeconds; c.Swing(at); var harm = _fight.StrikesCompanion(q, c.Foe); _effects.Number(who.Head, $"-{Math.Max(1, harm):0}", new Color("ff9d7a"), 0.8f); if (q.Health <= 0) return; }
         foreach (var c in FoesOf(q.Id)) c.Orders = c.Foe.Fights && c.Position.DistanceTo(at) < 14 && !_world.Safe(at) ? at : null;
-        if (Quests.Open(_fight.Life, q).First(w => w.Does == "bring") is var w && new Vector2(at.X, at.Z).DistanceTo(QuestSpots[w.At[0]]) < ArriveReach && _fight.AtPeace) { _fight.Arrive(q); if (Playing) Save(Now(), wait: true); }
+        if (Quests.Open(_fight.Life, q).First(w => w.Does == "bring") is var w && MiddleOf(q, w.At[0])?.DistanceTo(new Vector2(at.X, at.Z)) < ArriveReach && _fight.AtPeace) { _fight.Arrive(q); if (Playing) Save(Now(), wait: true); }
     }
 
     /// <summary>Setting out begins with a word: the first time the player talks to them after taking the quest, or right away if they are beside them.</summary>
@@ -207,9 +215,9 @@ public partial class Main
     /// <summary>A light over every place that matters now, and over whoever the player should see.</summary>
     private void StepMarks(float dt)
     {
-        var wanted = new Dictionary<string, Vector3>(); foreach (var (at, _, _) in QuestPlaces()) wanted[at] = SpotAt(at) + Vector3.Up * 2.1f;
+        var wanted = new Dictionary<string, Vector3>(); foreach (var (at, q, _) in QuestPlaces()) if (SpotFor(q, at) is { } spot) wanted[$"{q.Id}/{at}"] = spot + Vector3.Up * 2.1f;
         foreach (var id in QuestPeople()) if (_folk.All.FirstOrDefault(p => p.Def.Id == id) is { Visible: true } who) wanted["person:" + id] = who.Head + Vector3.Up * 0.75f;
-        foreach (var id in _fight.Life.Quests.Board) if (_content.Quests.ById[id] is var def && Quests.MayTake(_fight.Life, def) == QuestUse.Done && !wanted.ContainsKey("person:" + def.Giver) && _folk.All.FirstOrDefault(p => p.Def.Id == def.Giver) is { Visible: true } giver && People.Speaks(_fight.Life, giver.Def)) wanted["offer:" + def.Giver] = giver.Head + Vector3.Up * 0.75f;
+        foreach (var id in Quests.In(_fight.Life, TownHere)) if (Quests.Of(_fight.Life, id) is var def && Quests.MayTake(_fight.Life, def) == QuestUse.Done && !wanted.ContainsKey("person:" + def.Giver) && _folk.All.FirstOrDefault(p => p.Def.Id == def.Giver) is { Visible: true } giver && People.Speaks(_fight.Life, giver.Def)) wanted["offer:" + def.Giver] = giver.Head + Vector3.Up * 0.75f;
         foreach (var q in _fight.Life.Quests.Held) if (!Quests.Choosing(_fight.Life, q)) foreach (var c in FoesOf(q.Id)) if (c.Solid && c.Visible && !c.Angry) wanted["foe:" + c.Foe.ForQuest] = c.Middle + Vector3.Up * (c.Bulk + 1.0f);
         foreach (var id in _marks.Keys.Where(k => !wanted.ContainsKey(k)).ToList()) { _marks[id].Light.QueueFree(); _marks.Remove(id); }
         foreach (var (id, at) in wanted)
@@ -236,12 +244,21 @@ public partial class Main
         var life = _fight.Life; var here = _player.Position; if (RaidNote() is { } raid) yield return raid; if (PatrolNote() is { } hunt) yield return hunt;
         foreach (var q in life.Quests.Held)
         {
-            var at = new List<Vector3>(); at.AddRange(QuestPlaces().Where(p => p.Quest == q).Select(p => SpotAt(p.At))); at.AddRange(FoesOf(q.Id).Where(c => c.Solid && !Quests.Choosing(life, q)).Select(c => c.Position));
-            var people = (Quests.Choosing(life, q) ? Quests.Def(life, q).Endings.Where(e => e.At is null).Select(e => Quests.EndsWith(Quests.Def(life, q), e)) : Quests.Open(life, q).SelectMany(w => w.Who.Where(who => !q.Parts.Contains($"{w.Id}:{who}")).Append(w.Does == "bring" && q.Health > 0 ? null : w.With))).OfType<string>();
-            foreach (var id in people) if (_folk.All.FirstOrDefault(p => p.Def.Id == id) is { } who && !who.At(_world.Sky.Hour).Indoors) at.Add(who.Position);
+            var ways = Quests.Open(life, q).ToList(); var at = Places(q, ways.Take(1)); if (at.Count == 0) at = Places(q, ways);   // the line speaks of the first way, so it tells where that one leads
+            if (at.Count == 0 && Quests.Def(life, q).From is { } from && _towns.Middle(from.Town) is { } town) at.Add(_world.On(town.X, town.Y));   // whoever it is about lives there
             var line = QuestScreen.Lines(_content, life, q).First(); if (q.Health > 0) line += "  " + Ui.Word(_content, "quest.health", Math.Ceiling(q.Health / (_content.Quests.Rules.CompanionHealth * Quests.TierOf(life, Quests.Def(life, q))) * 100));
             if (at.Count > 0 && _world.Below is null) { var to = at.MinBy(p => p.DistanceTo(here)) - here; line += $"  ·  {Ui.Word(_content, "quest.far", Math.Round((to with { Y = 0 }).Length()), Ui.Word(_content, $"way.{Compass(to)}"))}"; }
-            yield return (_content.Text("quest", q.Id, "name"), line);
+            yield return (Named(q), line);
+        }
+
+        List<Vector3> Places(HeldQuest q, IEnumerable<WayDef> open)
+        {
+            var all = new List<Vector3>(); var def = Quests.Def(life, q); var ways = open.ToList(); var choosing = Quests.Choosing(life, q);
+            foreach (var p in QuestPlaces()) if (p.Quest == q && (p.Way is null || ways.Contains(p.Way)) && SpotFor(q, p.At) is { } spot) all.Add(spot);
+            foreach (var group in def.Foes) if (ways.Exists(w => w.Foes == group.Id)) { var there = FoesOf(q.Id, group.Id).ToList(); all.AddRange(there.Where(c => c.Solid).Select(c => c.Position)); if (there.Count == 0 && MiddleOf(q, group.At) is { } camp) all.Add(_world.On(camp.X, camp.Y)); }
+            foreach (var id in (choosing ? def.Endings.Where(e => e.At is null).Select(e => Quests.EndsWith(def, e)) : ways.SelectMany(w => w.Who.Where(who => !q.Parts.Contains($"{w.Id}:{who}")).Append(w.Does == "bring" && q.Health > 0 ? null : w.With))).OfType<string>())
+                if (_folk.All.FirstOrDefault(p => p.Def.Id == id) is { } who && !who.At(_world.Sky.Hour).Indoors) all.Add(who.Position);
+            return all;
         }
     }
 
