@@ -8,8 +8,9 @@ using Soulbound.Server;
 
 // The played region of the two-player test, for this machine only.
 // dotnet run -c Release --project server/played-server -- --port 7777 --seed 1
-// "--gate 7700" opens a gate on that port, so that players have to sign in, see server/accounts/README.md. Its accounts are gone at the end, unless "--database" says where to keep them. With "--database" alone, a gate that runs by itself lets them in, and "--gate-at 7700" tells it who stands where, for the chat.
-// "--also gust_step,ember_bolt,bow,blink" gives every new life these skills, first weapon or birthright as well, to try them.
+// "--gate 7700" opens a gate on that port, so that players have to sign in, see server/accounts/README.md. Its accounts and lives are gone at the end, unless "--database" says where to keep them. With "--database" alone, a gate that runs by itself lets them in, and "--gate-at 7700" tells it who stands where, for the chat.
+// With accounts a soul that has never lived chooses its first life, and every life goes on where it was left. Without them everybody gets a trained test life.
+// "--also gust_step,ember_bolt,bow,blink" gives every test life these skills, first weapon or birthright as well, to try them.
 // "--weaken 20" leaves the first player 1 health at 20 s, to see a fall.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var region = new PlayedRegion(ContentSet.Load(Machine.DataDir()), Map.Load(), ulong.Parse(opts.GetValueOrDefault("seed", "1"))) { Also = opts.GetValueOrDefault("also", "").Split(',', StringSplitOptions.RemoveEmptyEntries) };
@@ -20,8 +21,8 @@ foreach (var spells in new[] { ["ember_bolt"], ["tide_bolt"], region.Also.ToArra
 Console.WriteLine($"Warmed up in {clock.Elapsed.TotalSeconds:0.0} s.");
 var data = Machine.DataDir(); var signIn = opts.ContainsKey("gate") || opts.ContainsKey("database");
 IKept? accounts = !signIn ? null : opts.GetValueOrDefault("database") is { } where ? await PostgresAccounts.Open(where) : new PassingAccounts();
-using var server = new UdpServer(region, int.Parse(opts.GetValueOrDefault("port", "7777")), accounts is null ? null : accounts.Look); var stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };
-Console.WriteLine($"The Sunfields for two, on 127.0.0.1:{server.Port}. Nobody outside this machine can join. Ctrl+C ends it, and {(accounts is PostgresAccounts ? "only accounts are saved" : "nothing is saved")}.");
+using var server = new UdpServer(region, int.Parse(opts.GetValueOrDefault("port", "7777")), accounts); var stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };
+Console.WriteLine($"The Sunfields for two, on 127.0.0.1:{server.Port}. Nobody outside this machine can join. Ctrl+C ends it, and {(accounts is PostgresAccounts ? "everybody's life is kept in the database" : "nothing is kept")}.");
 Action<(Guid, float, float)[]>? stand = null; var state = opts.GetValueOrDefault("state") ?? GateLine.Folder;
 if (accounts is not null && opts.GetValueOrDefault("gate") is { } door)
 {
@@ -30,13 +31,13 @@ if (accounts is not null && opts.GetValueOrDefault("gate") is { } door)
     stand = places => gate.Chat.Stand("sunfields", places);
 }
 else if (accounts is not null && opts.GetValueOrDefault("gate-at") is { } at) stand = new RegionLine("127.0.0.1", int.Parse(at), Certificate.In(state), Certificate.Pass(state), "sunfields").Stand;
-var known = 0; var adrift = 0; var weaken = double.Parse(opts.GetValueOrDefault("weaken", "0"));
+region.Joined += f => Console.WriteLine($"{region.Now:0.0} s: {f.Name} joined"); server.Host.Unread += (name, e) => Console.WriteLine($"{region.Now:0.0} s: {name}'s soul can't be read, so it is left as it is: {e.Message}");
+var adrift = 0; var weaken = double.Parse(opts.GetValueOrDefault("weaken", "0"));
 var t = server.Run(() => !stop && (seconds <= 0 || region.Now < seconds), () =>
 {
     if (stand is not null && region.Steps % 20 == 0) stand(server.Host.Places());
     if (weaken > 0 && region.Now >= weaken && region.Fighters is [{ Fight.InFight: true } first, ..]) { first.Life.Hp = 1; weaken = 0; }
-    if (region.Fighters.Count > known) Console.WriteLine($"{region.Now:0.0} s: {region.Fighters[known++].Name} joined");
-    var now = region.Fighters.Count(f => f.Adrift); if (now != adrift) Console.WriteLine($"{region.Now:0.0} s: {(now > adrift ? "somebody lost the connection" : "somebody is back")}"); adrift = now;
+    var now = region.Fighters.Count(f => f.Adrift && !f.Gone); if (now != adrift) Console.WriteLine($"{region.Now:0.0} s: {(now > adrift ? "somebody lost the connection" : "somebody is back")}"); adrift = now;
 });
 string Mark(bool good) => good ? "pass" : "**miss**";
 var report = $"""
@@ -51,9 +52,10 @@ var report = $"""
     | Sent to each player | {t.KilobytesEach:0.0} kB a second | 60 kB | {Mark(t.KilobytesEach <= 60)} |
 
     99% of updates began within {t.P99Late:0.0} ms of their time, the latest {t.WorstLate:0.0} ms.
+    {(accounts is null ? "Nobody signed in, so nobody was kept." : $"The region stood still {server.Halted} times to wait for the database{(server.Unkept ? ", and **the last changes are not safe**" : ", and everything is safe")}.")}
     The slowest: {string.Join("; ", t.Slow.Select(s => $"{s.Ms:0.0} ms at {s.At:0.0} s, {s.Compiling:0.0} of them compiling{(s.Told.Length > 0 ? $" ({s.Told})" : "")}"))}.
     Bodies put back: {(region.RefusedSteps == 0 ? "none" : string.Join(", ", region.RefusedWhy.Select(w => $"{w.Value} {w.Key}")))}.
 
     """;
 Console.WriteLine(report); if (opts.GetValueOrDefault("out") is { } file) File.WriteAllText(file + ".md", report);
-return t.P99 <= 25 && t.Worst <= 100 && t.KilobytesEach <= 60 ? 0 : 1;
+return t.P99 <= 25 && t.Worst <= 100 && t.KilobytesEach <= 60 && !server.Unkept ? 0 : 1;

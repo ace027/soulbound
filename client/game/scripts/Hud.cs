@@ -74,7 +74,7 @@ public partial class Hud : CanvasLayer
     }
 
     private string Ui(string key) => _content.Strings.TryGetValue($"ui.{key}", out var s) ? s : key;
-    private string Ui(string key, params object[] with) => string.Format(Ui(key), with);
+    private string Ui(string key, params object[] with) => with.Length == 0 ? Ui(key) : string.Format(Ui(key), with);   // without values the text stays as it is, for callers that fill it in themselves
 
     // ---- every frame ---------------------------------------------------------
 

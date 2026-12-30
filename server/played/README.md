@@ -17,7 +17,7 @@ godot --path client/game -- --join=127.0.0.1:7777 --name=Brom --race=elf
 
 The first plays thousands of fights over a made-up network in about half a minute, and the same seeds always give the same report. The next two belong together: the server in real time, and two test players on it. Results: [two-players.md](../../reports/two-players.md) and [two-players-server.md](../../reports/two-players-server.md).
 
-**It listens on 127.0.0.1 only.** Nobody outside this machine can join. Letting anyone else in needs Dyllan's yes. With `--gate 7700` players sign in first and everything is encrypted, see [accounts](../accounts/README.md). Nothing is ever saved: every soul here is made up on joining and gone when the server stops.
+**It listens on 127.0.0.1 only.** Nobody outside this machine can join. Letting anyone else in needs Dyllan's yes. With `--gate 7700` players sign in first and everything is encrypted, see [accounts](../accounts/README.md). With `--join` nothing is saved: every soul is made up on joining and gone when the server stops. With accounts a soul's life is kept, see [below](#keeping-a-life).
 
 | Folder | What is in it |
 |---|---|
@@ -53,6 +53,32 @@ Whoever did at least 20% of all damage to a creature gets its whole experience a
 After a second of silence the body is nobody's. It stays and can be hit until its fight is over, for a minute at most, then it is gone until its player returns. Whoever comes back gets the same body, hurt as it was. A fallen body keeps its real hour. A game that crashed knows nothing, so it hears its whole life again.
 
 Someone who has fallen can be helped up by the other one: stand within 2 m for a second. It takes a Revival potion, and everybody begins with one here.
+
+## Keeping a life
+
+With accounts (`--gate` or `--database`) a soul keeps its life here. `Keeping.cs` has the parts, `Host.cs` uses them, and [`Souls.cs`](../accounts/Souls.cs) says what a place that keeps souls must do.
+
+- **The first birth** happens in the game's own screen, but the server throws the dice. What it dealt is written down before the player sees it, so nobody gets a second draw by leaving.
+- **What is kept:** the soul, the life, and how the body stands: its place, wounds, Will, waits, what it suffers from, how long it has lain fallen. Its traps go back into the bag. The creatures of the fight aren't kept.
+- **When it is written:** for everybody every 5 seconds, when somebody leaves, and at once after a gain such as a level, a skill, a title or a rare thing. The player is told of such a gain only when it is safe. So after a crash up to 5 seconds are lost, or 10 if the database was away before it, but never something that was celebrated.
+- **Only the newest hold may write.** Taking a soul gives it a number that only goes up. If the same soul enters somewhere else, the older place can't write any more and lets the body go.
+- **If the database is away,** it is tried again ten times a second. When the oldest change has waited for more than 5 seconds, the region stands still and says so on every screen. It goes on by itself.
+- **If the region starts again,** the games find it and ask for their bodies again. Everybody stands where they stood at the last writing.
+- **A soul that can't be read,** or that a newer version wrote, is left as it is. Nobody can enter with it, and the game says why.
+
+Try it with the real programs. The script starts a database, the gate, the region and two games, kills the region and later the database, and compares what each player had seen with what is there afterwards. It takes about a minute:
+
+```
+python3 server/played-server/run-life-test.py --godot $GODOT
+```
+
+What isn't right yet:
+
+- A life that is over stays over. The Drift and the next birth come with a later step of this part.
+- Others may see a new level over somebody's head a moment before it is safe.
+- Each soul is written by itself. The load test (part 8) will show whether many have to be written together.
+- Whoever leaves and comes back finds the time a creature didn't see them counted anew, as with any other creature.
+- The soul light of a joined game is that of a fresh soul.
 
 ## The map
 
