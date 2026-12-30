@@ -387,11 +387,12 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **At the end of a life:** `Complete` comes just before `SoulEngine.EndLife`, and what it returns goes into `EndedLife`. Unbroken Oath carries those boosts into the next life.
 - **What waits:** six oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. The six oath skills themselves (#482 to #487) are in `OathSkills.cs`; `Opened` names the one that an oath opens.
 
-## Awakening of birthrights (rules only)
+## Awakening of birthrights
 
-`GiftAwakening.cs` holds how a birthright awakens into its stronger form, and what that form does. Nothing in the played game or the simulator uses it yet. The deeds and numbers are first values that nobody has played, in `data/birthrights.json` (`deed`, `awakenedValues`, `awakening`).
+`GiftAwakening.cs` holds how a birthright awakens into its stronger form, and what that form does. The 21 birthrights of the played game use it, alone and on the shared server; `LiveGifts.cs` is where a fight, a move or a visit reaches it. The deeds and numbers are first values that nobody has played, in `data/birthrights.json` (`deed`, `awakenedValues`, `awakening`).
 
-- **For whoever connects this:** `GiftRecord` is saved with the life (format 19). Call `Stirred` whenever the birthright does something and `Pass` with the time, so that each in-game day gives mastery. Won fights go to `FightWon`, everything else that a deed counts to `Did`. Ask `Awakens` afterwards: it is true once in a life.
+- **For whoever connects another one:** `GiftRecord` is saved with the life (format 19). `LiveCombat.PracticeGift` is for everything the birthright does, so each in-game day gives mastery. Won fights go to `FightWon` by themselves, everything else that a deed counts to `GiftDid`. A foe that gave up and was let go counts as beaten.
+- **When it happens:** `dotnet run -c Release --project src/Soulbound.Sim -- --awakenings gifts.json --seeds 20 --bots 100` lets simulated lives bear every birthright at once and tells in which hour each awakens. The file comes from the test players: `dotnet run -c Release --project server/played-bots -- gifts --seeds 1-20 --hunts 12 --out gifts`, which also compares fights with a birthright awake and not. What it takes for granted stands in `Awakenings.cs`.
 - **Different ones:** a deed names in `each` what has to be a different one, and in `of` what a world may have too little of. Then all that this world has is enough. A test goes through 400 worlds.
 - **Another player** who was beaten counts once in a life, and so do the people of deeds with others.
 - **The stronger forms** of the 21 birthrights that the game has are asked for one by one, such as `BreathsPerFight` or `Joins`. Before it awakens, each answers with what the birthright does already.

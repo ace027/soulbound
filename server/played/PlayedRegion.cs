@@ -345,7 +345,7 @@ public sealed class PlayedRegion
         var on = foe is null ? null : Beasts.Find(b => b.Foe == foe); var e = new Event(EventKind.Said, on?.Number ?? -1, (float)amount, (float)what, 0, id); Tell(f, e);
         // A reaction is seen by everybody near: another player's mark may be a part of it.
         if (what == Soulbound.Rules.Said.Reaction && on is not null) foreach (var o in Fighters) if (o != f && o.Here && !o.Adrift && Vector3.Distance(o.Feet, on.Feet) < SeenMeters) Tell(o, e);
-        if (what is Soulbound.Rules.Said.Learned or Soulbound.Rules.Said.Earned or Soulbound.Rules.Said.Titled) Tell(f, new Event(EventKind.Life, 0));
+        if (what is Soulbound.Rules.Said.Learned or Soulbound.Rules.Said.Earned or Soulbound.Rules.Said.Titled or Soulbound.Rules.Said.Awoke) Tell(f, new Event(EventKind.Life, 0));
     }
 
     /// <summary>What the land does to a player. It comes for one of them, and only that one's game shows it.</summary>

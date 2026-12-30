@@ -4,6 +4,7 @@ Up to eight players share one region with the rules of the played game, on a ser
 
 ```
 dotnet run -c Release --project server/played-bots -- trials --seeds 1-20 --times 5 --out reports/two-players
+dotnet run -c Release --project server/played-bots -- gifts --seeds 1-20 --hunts 12 --out gifts
 dotnet run -c Release --project server/played-server -- --port 7777 --seconds 305 --out reports/two-players-server
 dotnet run -c Release --project server/played-bots -- play --server 127.0.0.1:7777 --seconds 300 --players 2
 ```
@@ -15,7 +16,7 @@ godot --path client/game -- --join=127.0.0.1:7777 --name=Ada --race=human
 godot --path client/game -- --join=127.0.0.1:7777 --name=Brom --race=elf
 ```
 
-The first plays thousands of fights over a made-up network in about half a minute, and the same seeds always give the same report. The next two belong together: the server in real time, and two test players on it. Results: [two-players.md](../../reports/two-players.md) and [two-players-server.md](../../reports/two-players-server.md).
+The first plays thousands of fights over a made-up network in about half a minute, and the same seeds always give the same report. The second lets one player hunt with each birthright, as it is from birth and awake; `--blows 3` makes the creatures strike three times as hard. The next two belong together: the server in real time, and two test players on it. Results: [two-players.md](../../reports/two-players.md) and [two-players-server.md](../../reports/two-players-server.md).
 
 **It listens on 127.0.0.1 only.** Nobody outside this machine can join. Letting anyone else in needs Dyllan's yes. With `--gate 7700` players sign in first and everything is encrypted, see [accounts](../accounts/README.md). With `--join` nothing is saved: every soul is made up on joining and gone when the server stops. With accounts a soul's life is kept, see [below](#keeping-a-life).
 
@@ -34,6 +35,7 @@ The first plays thousands of fights over a made-up network in about half a minut
 - **A swing says which one of the chain it is,** and whether it answers a block. The server checks that it was allowed, with a tenth of a second of leeway for a chain that ran out.
 - **Spells and arrows:** the player's game says when one leaves the hand, which way and toward whom. The server knows when it is ready, takes the motes, flies it (`Soulbound.World/Flight.cs`, the same sums as in the game) past creatures as that player saw them, and decides what it does. In the game it is only a picture.
 - **Birthrights that move the body:** the player's game knows the ground and says where the body went. The server checks how far that may be, that the anchor was there, or that the player really came through that place at that time.
+- **Awakened birthrights** grow, awaken and are told here, not in the player's game. `Legs.cs` follows a glide, a run along a wall and the crawl of a fallen body, and gives each a little room for what the messages leave out. The bound beast of Beast Friend waits until companions come to the shared world.
 - **The ground:** the server builds the same land as the game from the same numbers (`Soulbound.World/Terrain.cs`) and knows every wall, tree, box and floor. It works out by itself how far somebody fell and what that costs, how deep they swim, and when their breath ends.
 - **Lightning, falling rock, heat and cold** come by the server's dice, for one player at a time. Only that player's game shows them. Friends side by side should see the same lightning one day.
 - **Battle Cry** shakes the creature, so it strikes everybody more softly. Every player near enough gains what the one who cried gains. Two cries never add up.

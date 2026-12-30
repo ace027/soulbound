@@ -112,7 +112,8 @@ public sealed partial class LiveCombat
         }
         if (k.Since(18)) { KeepGeneral(k); _result.PoisonDamage = k.It(_result.PoisonDamage); }
         if (k.Since(20)) KeepSenses(k);
-        if (k.Since(21)) KeepWays(k);
+        if (k.Since(21)) KeepGifts(k);
+        if (k.Since(22)) KeepWays(k);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
@@ -144,8 +145,8 @@ public sealed partial class LiveCombat
 
     private static Technique Keep(Keeper k, Technique? t)
     {
-        var id = k.Text(t?.Id!); var seconds = k.It(t?.Seconds ?? 0); var ready = k.It(t?.ReadyAt ?? 0); var charge = k.Since(19) ? k.It(t?.Charge) : null;
-        t ??= new Technique(id, seconds) { ReadyAt = ready, Charge = charge }; t.Landed = k.It(t.Landed); t.Critical = k.It(t.Critical); if (k.Since(16)) t.Times = k.It(t.Times);
+        var id = k.Text(t?.Id!); var seconds = k.It(t?.Seconds ?? 0); var ready = k.It(t?.ReadyAt ?? 0); var charge = k.Since(19) ? k.It(t?.Charge) : null; var sooner = k.Since(21) ? k.It(t?.Sooner ?? 1) : 1;
+        t ??= new Technique(id, seconds) { ReadyAt = ready, Charge = charge, Sooner = sooner }; t.Landed = k.It(t.Landed); t.Critical = k.It(t.Critical); if (k.Since(16)) t.Times = k.It(t.Times);
         return t;
     }
 
@@ -192,7 +193,7 @@ public sealed partial class LiveCombat
         StopHandling(); StopEnchanting(); CurrentSwing = null; CurrentTechnique = null; Guarding = false; _taking = null; _gathering = _work = null; _foragedAt = null; _repairing = null; _workLeft = 0; _busyUntil = Math.Min(_busyUntil, Time);
         _foes.Clear(); _patches.Clear(); _trail = null; _trailUntil = 0; _trailAt = null; _trailMet = []; _result = new(); _ambushed = _windSpent = _instinctUsed = false; _bonusUsed.Clear(); Shared?.Clear();
         _ailing.Clear(); _shaken.Clear(); _watches.Clear(); _provoked.Clear(); _hurtAt.Clear(); _lost.Clear(); _gaveUp.Clear(); _wronged.Clear(); _snared.Clear(); _cameForMe.Clear(); _unwarned.Clear(); _taughtByTrap.Clear(); _lessons.Clear(); _unseen.Forget();
-        _lastStriker = _duel = _caught = _courted = _purse = null; Marked = null; _courting = null; _robbing = null; _pocket = null; Alarmed = false; GeneralAlone(); foreach (var a in _own.Running.Values) { a.By = null; }
+        _lastStriker = _duel = _caught = _courted = _purse = null; Marked = null; _courting = null; _robbing = null; _pocket = null; Alarmed = false; GeneralAlone(); GiftsAlone(); foreach (var a in _own.Running.Values) { a.By = null; }
     }
 
     /// <summary>Time went by outside the game while the player lay fallen. The hour in which they can be brought back is a real one, so it kept running. Nothing else did.</summary>
