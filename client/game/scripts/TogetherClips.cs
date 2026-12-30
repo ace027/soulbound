@@ -77,11 +77,11 @@ public partial class Main
         {
             var parts = what.Split(':'); float? seconds = parts.Length > 1 ? float.Parse(parts[1], CultureInfo.InvariantCulture) : null; var seat = int.Parse(Asked("--seat") ?? throw new ArgumentException("--seat=1 or --seat=2 says which of the two this is."));
             _tryGifts = true; _playFor = 1e9; _bot = new Bot((ulong)(seat == 1 ? 3 : 8), good: parts[0] == "two-guard"); await Frame(); BeginTogether("the server");
-            _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!, parts[0] switch { "two-steam" => ["ember_bolt", "tide_bolt"], "two-trade" => ["iron", "oak", "leather"], _ => [] }, parts[0] switch { "two-gather" => new(-72, 103), "two-trade" => new(27.5f, 181), "two-turn" => new(-18, -22), _ => null });
+            _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!, parts[0] switch { "two-steam" => ["ember_bolt", "tide_bolt"], "two-trade" => ["iron", "oak", "leather"], "two-weak" => ["weak_point"], _ => [] }, parts[0] switch { "two-gather" => new(-72, 103), "two-trade" => new(27.5f, 181), "two-turn" or "two-weak" => new(-18, -22), _ => null });
             if (parts[0] == "two-gather") _errand = Picks(); if (parts[0] == "two-trade") _errand = seat == 1 ? Buys() : Forges(); _hurries = parts[0] != "two-reborn"; RenderingServer.RenderLoopEnabled = false;
             await (parts[0] switch
             {
-                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 10, Falls()), "two-coin" => Both(seconds ?? 7, Wins()), "two-steam" => Both(seconds ?? 20, Steams()), "two-gather" => Both(seconds ?? 8, Peaceful()), "two-trade" => Both(seconds ?? 11, Peaceful()), "two-reborn" => Both(seconds ?? 20, LetsGo()),
+                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-weak" => Both(seconds ?? 9, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 10, Falls()), "two-coin" => Both(seconds ?? 7, Wins()), "two-steam" => Both(seconds ?? 20, Steams()), "two-gather" => Both(seconds ?? 8, Peaceful()), "two-trade" => Both(seconds ?? 11, Peaceful()), "two-reborn" => Both(seconds ?? 20, LetsGo()),
                 "two-heroes" => Both(seconds ?? 12, SideBySide(), aside: true), "two-stand" => Both(seconds ?? 8, WhereTheyWere(), aside: true),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
