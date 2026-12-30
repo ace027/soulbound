@@ -152,7 +152,7 @@ public sealed record Map
     /// <summary>What stands in the rooms of a den.</summary>
     private static IEnumerable<(Hull, Matrix4x4)> Stands(DenGround den, Solids known, TownKit kit)
     {
-        if (den.Shrine is { } shrine) foreach (var part in Shrine(known, shrine, DenGround.ShrineSize)) yield return part; if (den.Chest is { } chest) foreach (var part in kit.Parts(TownKit.Chest, chest, MathF.PI)) yield return part;
+        if (den.Shrine is { } shrine) foreach (var part in Shrine(known, shrine, DenGround.ShrineSize)) yield return part; if (den.Chest is { } chest) foreach (var part in kit.Parts(TownKit.Chest, chest, MathF.PI)) yield return part; foreach (var (at, yaw) in den.Riddles) foreach (var part in kit.Parts(TownKit.Chest, at, yaw)) yield return part;
     }
 
     /// <summary>The stones around the doors of its dungeons, and the boulders at its caves.</summary>

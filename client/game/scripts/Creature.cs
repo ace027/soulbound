@@ -219,7 +219,7 @@ public sealed partial class Creature : Actor, IBody
     void IBody.Lay(Move move, V3 at, float yaw) => Lay(move, at.Seen(), yaw);
     private void Lay(Move move, Vector3 at, float yaw) { var floor = Position.Y; _mark.Lay(move.Shape, at, yaw, move.Length, move.Width, new Color(move.Tint), move.Star, _den is null ? World.Height : (_, _) => floor); }
     void IBody.Begins(Move move) => Begins(move);
-    void IBody.Springs(IRival at) { if (LifeEngine.IsActive(_fight.Life, "danger_sense")) Sprung?.Invoke(this); }
+    void IBody.Springs(IRival at) { if (LifeEngine.IsActive(_fight.Life, "danger_sense") || _fight.Holds("danger_sense")) Sprung?.Invoke(this); }
     /// <summary>It springs an ambush, and the player feels where it comes from.</summary>
     public Action<Creature>? Sprung { get; init; }
     /// <summary>It let its blow go, whether that reaches anybody or not.</summary>

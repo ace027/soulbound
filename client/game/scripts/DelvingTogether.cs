@@ -19,12 +19,13 @@ public partial class Main
     {
         if (_world.Wide is null) return; Dungeon.Beside ??= _doors.Dens; var here = _doors.Dens.At(_player.Position.X, _player.Position.Z);
         if (here != _denHere) DigTogether(here); if (_den is not { } den) return;
-        den.Told = _denNews.GetValueOrDefault(here); den.Step(dt, _world.Age, _player.Position); _hud.Place(DenName); var place = _denDoor!.Place; if (_where is not null) _fight.Enter(den.Inner(Lifted(_where.At(place.X, place.Z))));
+        den.Told = _denNews.GetValueOrDefault(here); den.Step(dt, _world.Age, _player.Position, _fight.Powers.BlowsShowSooner()); Slowed(den); if (den.Caught(_player.Position) is { } line && line != _caught && !_fight.Dodging) { _caught = line; _effects.Shake = Mathf.Max(_effects.Shake, 0.5f); }   // what it takes is the server's to say
+        _hud.Place(DenName); var place = _denDoor!.Place; if (_where is not null) _fight.Enter(den.Inner(Lifted(_where.At(place.X, place.Z))));
     }
 
     private void DigTogether(int den)
     {
-        LeaveDen(); _denHere = den; if (den < 0) return; _denDoor = _doors.To(den); _denSolid = Engine.GetPhysicsFrames() + 2; AddChild(_den = new Den { Others = _creatures, Told = _denNews.GetValueOrDefault(den) }); _den.Setup(_content, _world, _effects, _doors.Dens[den], new DenState(_world.Days.DayMinutes)); _growing.Open(_den.Finds);
+        LeaveDen(); _denHere = den; if (den < 0) return; _denDoor = _doors.To(den); _denSolid = Engine.GetPhysicsFrames() + 2; AddChild(_den = new Den { Others = _creatures, Clock = () => _link!.Age + _link.Time, Told = _denNews.GetValueOrDefault(den) }); _den.Setup(_content, _world, _effects, _doors.Dens[den], new DenState(_world.Days.DayMinutes)); _growing.Open(_den.Finds);
         _hud.Notice(_den.Told is { Dark: true, Days: var days } ? days > 1 ? "core.returns" : "core.returns_soon" : "den.entered", _den.Dark ? $"{_den.Told!.Value.Days}" : DenName); _delved++;
     }
 
@@ -32,7 +33,7 @@ public partial class Main
     {
         if (_den is not { } den) return _fight.InFight || Dungeon.Under(_player.Position) || DoorHere is not { } door ? null : (door.Place.Kind switch { PlaceKind.Dungeon or PlaceKind.Knot => "enter.dungeon", PlaceKind.CaveMouth => IsFoot(door) ? "enter.up" : "enter.down", _ => "enter.cave" }, () => _travel = 0);
         if (den.Shrine is { } rest && _fight.AtPeace && _fight.LeyTo is null && _leyFor <= 0 && _player.Position.DistanceTo(rest) < 3.4f) return ("ley.key", () => OpenShrine(""));
-        return den.Offer(_player.Position, _fight.InFight, () => _travel = 0, _ => { }, what => _link!.Press(Press.Delve, (int)what));
+        return den.Offer(_player.Position, _fight.InFight, () => _travel = 0, _ => { }, (what, how) => _link!.Press(Press.Delve, (int)what, how));
     }
 
     /// <summary>The body stands on the other side of a door that isn't the old ruin's.</summary>

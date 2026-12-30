@@ -25,6 +25,8 @@ public partial class QuestScreen : CanvasLayer
     internal SoulPage? Page { get; private set; }
     /// <summary>A quest was taken or given up. It is saved before it is shown.</summary>
     public event Action? Changed;
+    /// <summary>Crossroads took the last choice back, and this quest stands at its branch again.</summary>
+    public event Action<HeldQuest>? TookBack;
     /// <summary>What can be pressed now, for the tests.</summary>
     internal Dictionary<string, Button> Choices { get; } = [];
     internal Button? ToSoul { get; private set; }
@@ -60,7 +62,9 @@ public partial class QuestScreen : CanvasLayer
     private string Word => _shows.ToString().ToLowerInvariant();
     private string Say(string key, params object[] with) => Ui.Word(_content, $"quest.{key}", with);
     private string Of(string id, string key) => _content.Text("quest", id, key);
-    private IEnumerable<string> Ids => _shows switch { Shows.Held => Life.Quests.Held.Select(q => q.Id), Shows.Gate => Life.Quests.Board.Where(id => _content.Quests.ById[id] is { Small: true } q && Quests.Outside(_content, q)), _ => Life.Quests.Board };
+    private IEnumerable<string> Ids => _shows switch { Shows.Held => Life.Quests.Held.Select(q => q.Id).Concat(MayUndo is not QuestUse.NotHere and not QuestUse.TooLate ? [Life.GiftRecord.Choice!.Quest.Id] : Array.Empty<string>()), Shows.Gate => Life.Quests.Board.Where(id => _content.Quests.ById[id] is { Small: true } q && Quests.Outside(_content, q)), _ => Life.Quests.Board };
+
+    private QuestUse MayUndo => _fight.Gifts.MayTakeBack();
 
     public void Close() { if (_sure) { _sure = false; Lay(); } else Closed?.Invoke(); }
 
@@ -86,6 +90,7 @@ public partial class QuestScreen : CanvasLayer
 
     private void Card(QuestDef def)
     {
+        if (_shows == Shows.Held && Quests.Holds(Life, def.Id) is null) { Undo(def); return; }
         var name = Hud.Text(Hud.Title, 24, Hud.Ink); name.Text = Of(def.Id, "name"); _card.AddChild(name); _card.AddChild(Ui.Para($"{Giver(def)}: \"{Of(def.Id, "ask")}\"", Hud.Ink, 16)); var held = Quests.Holds(Life, def.Id);
         _card.AddChild(Ui.Header(Say(held is null ? "ways" : Quests.Choosing(Life, held) ? "ending" : "now"), Hud.Gold));
         if (held is null) foreach (var w in def.Steps[0].Ways) _card.AddChild(Ui.Para("·  " + Of(def.Id, $"way.{w.Id}"), new Color("dde3f0"), 15));
@@ -101,6 +106,15 @@ public partial class QuestScreen : CanvasLayer
         }
         var may = Quests.MayTake(Life, def); if (may != QuestUse.Done) { _card.AddChild(Ui.Para(Say($"why.{TalkScreen.Word(may)}", _content.Name("faction", Quests.Giver(_content, def).Faction)), Hud.Dim, 15)); return; }
         Add("take", Say("take"), true, () => Does(new(QuestAct.Take, def.Id))); Add("promise", Say("promise"), false, () => Does(new(QuestAct.Promise, def.Id))); _card.AddChild(Ui.Para(Say("promise.means"), Hud.Dim, 13));
+    }
+
+    /// <summary>The last choice, as long as it can still be taken back.</summary>
+    private void Undo(QuestDef def)
+    {
+        var choice = Life.GiftRecord.Choice!; var may = MayUndo; var name = Hud.Text(Hud.Title, 24, Hud.Ink); name.Text = Of(def.Id, "name"); _card.AddChild(name); _card.AddChild(Ui.Para(Say("undo.what"), Hud.Ink, 16));
+        var paid = choice.Goods.Select(g => $"{_content.Name("material", g.Key)} {g.Value}").Prepend(Say("coin", choice.Coin)); _card.AddChild(Ui.Para(Say("undo.costs", string.Join(", ", paid)), new Color("dde3f0"), 15));
+        if (may != QuestUse.Done) { _card.AddChild(Ui.Para(Say($"undo.why.{TalkScreen.Word(may)}"), Hud.Dim, 15)); return; }
+        var b = Ui.Button(Say(_sure ? "undo.sure" : "undo"), true, () => { if (!_sure) { _sure = true; Lay(); Choices["undo"].GrabFocus(); return; } _sure = false; if (_fight.TakeBack() == QuestUse.Done) { TookBack?.Invoke(choice.Quest); Changed?.Invoke(); } Lay(); }); _card.AddChild(b); Choices["undo"] = b;
     }
 
     /// <summary>What there is to do now for a quest, one line for each way that is open.</summary>
