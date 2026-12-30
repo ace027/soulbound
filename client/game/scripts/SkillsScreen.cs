@@ -81,6 +81,8 @@ public partial class SkillsScreen : CanvasLayer
     {
         Upright = true; _inRow = 2; Across(306, -282); _card.CustomMinimumSize = new Vector2(604, 124); _card.OffsetLeft = -632; _card.OffsetRight = -28; _card.OffsetTop = -274; _card.OffsetBottom = -150; Carry.OffsetTop = -112; Carry.OffsetBottom = -70; Rest.OffsetLeft = 252; Rest.OffsetRight = 462; Rest.OffsetTop = -66; Rest.OffsetBottom = -24; Hides.OffsetLeft = 476; Hides.OffsetRight = 632; Hides.OffsetTop = -66; Hides.OffsetBottom = -24; Lay(null);
     }
+    /// <summary>For a film: the words about a skill large enough for a phone, and one part of them stands out: 1 how, 2 what.</summary>
+    internal void Larger(int part) { _what.AddThemeFontSizeOverride("font_size", 22); _how.AddThemeFontSizeOverride("font_size", 22); _name.AddThemeFontSizeOverride("font_size", 27); _card.OffsetTop = -430; _what.Modulate = new Color(1, 1, 1, part == 2 ? 1 : 0.45f); _how.Modulate = part == 1 ? new Color(1.45f, 1.45f, 1.45f) : new Color(1, 1, 1, 0.6f); Scroll.OffsetBottom = -440; }
     /// <summary>Everything above the words of a skill. It scrolls once there is more than fits.</summary>
     internal ScrollContainer Scroll { get; private set; } = null!;
     internal Control Card => _card;

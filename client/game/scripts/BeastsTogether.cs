@@ -88,7 +88,7 @@ public sealed partial class PetSeen : Actor
     /// <summary>How high it carries its rider.</summary>
     public float Back => Kind.Middle * Kind.Scale + 0.12f;
 
-    public void Setup(Kind kind, World world, PetView v) { Kind = kind; Told = v; Load(world, kind.Model, [.. new HashSet<string>([.. kind.Rests, kind.Stand, kind.RunClip, "walk"])]); Model.Scale = Vector3.One * kind.Scale * (v.Place == PetView.Mount ? 1 : 0.92f); Show(kind.Stand, 0); }
+    public void Setup(Kind kind, World world, PetView v) { Kind = kind; Told = v; Load(world, kind.Model, [.. new HashSet<string>([.. kind.Rests, kind.Stand, kind.RunClip, "walk"])]); Model.Scale = Vector3.One * kind.Scale * (v.Place == PetView.Mount ? 1 : 0.92f); if (kind.StandIn is { } color) PaintPlain(new Color(color)); Show(kind.Stand, 0); }
 
     public void Follow(PetView v, double heard, double time, float dt)
     {
