@@ -65,7 +65,7 @@ public partial class Main
         // The dark.
         _world.Hold = new SkyNow(0, Weather.Clear, Weather.Clear, 1); foreach (var c in _creatures) { if (c.Room < 0 && c.Position.DistanceTo(field) < 70) c.MoveTo(field + new Vector3(200, 0, 0)); c.Forget(); } _fight.Advance(10); _fight.Advance(20); Whole(); Only("parry"); await Run(0.4f); await Save("night"); Only("night_vision"); await Run(0.4f); await Save("night-seen"); Check("somebody sees in the dark", _fight.Powers.SeesInDark);
 
-        OpenSkills(); Teach(life, ["keen_hearing"]); _skills!.Close(); OpenSkills(); _skills!.Open["keen_hearing"].GrabFocus(); Check($"the Skills page can hide them: {_skills.Hides.Text}. {_skills.Told}", _skills.Hides.Visible && _skills.Hides.Text == "Hide the signs"); _skills.Hides.EmitSignal(BaseButton.SignalName.Pressed); Check("and shows them again", SignChoice.Hidden && _skills.Hides.Text == "Show the signs"); await Save("page"); _skills.Close();
+        OpenSkills(); Teach(life, ["keen_hearing"]); _skills!.Close(); OpenSkills(); _skills!.At("keen_hearing").GrabFocus(); Check($"the Skills page can hide them: {_skills.Hides.Text}. {_skills.Told}", _skills.Hides.Visible && _skills.Hides.Text == "Hide the signs"); _skills.Hides.EmitSignal(BaseButton.SignalName.Pressed); Check("and shows them again", SignChoice.Hidden && _skills.Hides.Text == "Show the signs"); await Save("page"); _skills.Close();
         SignChoice.Hidden = hid; GD.Print(bad == 0 ? "All of the senses work." : $"{bad} failed."); return bad == 0 ? 0 : 1;
     }
 }
