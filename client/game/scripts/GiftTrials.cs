@@ -175,6 +175,24 @@ public partial class Main
                     var q = Branch(_fight.Life); await Decide(q); Check($"both ways are shown: {string.Join(" / ", Lines())}", Lines().Count(l => l.Contains("standing with")) == 2 && Ui.Spilling(_talk!).Count == 0); _talk!.Choices["end.tell"].EmitSignal(BaseButton.SignalName.Pressed); CloseTalk(); await Run(0.1f);
                     OpenQuests(QuestScreen.Shows.Held); Check($"a choice it showed counts: {_fight.Awakening.Done}, and stays made", _fight.Awakening.Done == 1 && !_quests!.Choices.ContainsKey(q.Id)); CloseQuests(); break;
                 }
+                case "familiar_face":
+                {
+                    var liked = _content.Factions.Factions[0].Id; var other = _content.Factions.Factions[1].Id; _soul.Legacy[liked] = 5; var again = Holding(def.Id); foreach (var s in again.Standings.Values) s.Now = 0; again.BelongTo(_soul); BeginLife(again); await Run(0.3f); _soul.Legacy.Remove(liked);
+                    Check($"{liked} remembers the soul and stands at {Reputation.TierOf(again, liked)}, {other} at {Reputation.TierOf(again, other)}", (Reputation.TierOf(again, liked), Reputation.TierOf(again, other)) == (Tier.Trusted, Tier.Wary)); break;
+                }
+                case "steady_forge" or "masterwork_spark":
+                {
+                    await Open(60, 40, 0); Teach(_fight.Life, ["smithing"]); var forge = def.Id == "steady_forge"; if (!forge) _fight.Life.Skills["smithing"].Level = 9; var l = _fight.Life; var works = _content.Recipes.Values.Where(r => r.Craft == "smithing" && r.Luck && Crafting.Knows(l, r) && !Crafting.TooHard(l, r)).ToList();
+                    var work = forge ? works.First(r => Crafting.Risky(l, r)) : works.MaxBy(r => _fight.Gifts.Chances(r).Where(w => w.Quality == GiftPowers.Masterwork).Sum(w => w.Chance))!; var made = 0;
+                    while (made < 200 && stirred == "") { made++; foreach (var (id, count) in work.Takes) l.Belongings!.Goods[id] = count; _fight.StartWork(work.Id, 1); for (var i = 0; i < 4000 && _fight.Work is not null; i++) _fight.Advance(1); }
+                    Check(forge ? $"the {made}th piece is ruined, and all of it is still there" : $"the {made}th piece is a masterwork: {_fight.Awakening.Done}", stirred == def.Id && (forge ? work.Takes.All(t => l.Belongings!.Goods.GetValueOrDefault(t.Id) == t.Count) : _fight.Awakening.Done == 1)); break;
+                }
+                case "living_workshop":
+                {
+                    await Open(60, 40, 0); var l = _fight.Life; var blade = new Gear { Kind = "sword", Material = "iron", By = Maker.Self }; l.Belongings!.Bag.Add(blade); _fight.Gifts.Made(blade); l.PlayMinutes += 3 * _content.Config.Spec.Time.InGameDayRealMinutes; await Run(1.2f); OpenBag();
+                    var plain = Things.Name(_content, blade); _bag!.Open.Last(o => o.Name == plain).On.EmitSignal(BaseButton.SignalName.Pressed); var may = _bag.Actions.ContainsKey("name"); if (may) { _bag.Actions["name"].EmitSignal(BaseButton.SignalName.Pressed); _bag.Naming!.Text = "Dawn's Edge"; _bag.Actions["ok"].EmitSignal(BaseButton.SignalName.Pressed); } await Frame(); await Frame();
+                    Check($"a sword carried for three days is level {_fight.Gifts.Known(blade).Level} and can be named: {string.Join(", ", _bag.Open.Select(o => o.Name).Take(5))}", may && _fight.Gifts.Known(blade) == (1, "Dawn's Edge") && _bag.Open.Any(o => o.Name == "Dawn's Edge") && Ui.Spilling(_bag).Count == 0); CloseBag(); break;
+                }
                 case "slow_hourglass":
                     await Open(60, 40, 0); var ward = LiveSeconds(); Check($"a battle cry lasts {ward:0.0} s", Math.Abs(ward - 1.3 * _content.Config.Assumed.LiveCombat.BattleCryLastsSeconds) < 0.01); break;
                 case "hundred_hands":

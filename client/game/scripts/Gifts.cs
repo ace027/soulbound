@@ -38,6 +38,7 @@ public sealed partial class Gifts : Node3D
         AddChild(_grudge = Gem(0.16f, new Color("ff5a4a"))); AddChild(_anchorMark = Gem(0.20f, new Color("9fe6ff")));
         if (fight.Holds("keen_nose"))
             AddChild(_scent = new MultiMeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Meshes.Diamond(0.11f, Look.Of("toon", ("base_color", new Color("ff9a3c")), ("glow", 0.9f))), InstanceCount = TrailMarks, VisibleInstanceCount = 0 }, CustomAabb = new Aabb(-2000, -200, -2000, 4000, 400, 4000) });
+        fight.Welcomed += who => hud.Found(who.Select(f => hud.Word("gift.remembers", fight.Life.Content.Name("faction", f)))); fight.PieceGrew += (g, level) => hud.Found([hud.Word("gift.grew", fight.Gifts.Known(g).Name ?? Things.Name(fight.Life.Content, g), level)]);
         fight.GiftStirred += Stirred; fight.GiftAwoke += id => { hud.Awoke(id); effects.Ring(player.Position + Vector3.Up, 3, new Color("ffcf6a"), 1.1f, 0); GD.Print($"{id} awakens."); };
         fight.Around = meters => [.. creatures.Where(c => c.Solid && !c.Hidden && (c.Angry || c.Hostile) && Mathf.Abs(c.Position.Y - player.Position.Y) < 3 && Gap(c) <= meters).OrderBy(Gap).Select(c => c.Foe)];
         float Gap(Creature c) => c.Position.DistanceTo(player.Position) - c.Bulk;

@@ -139,14 +139,16 @@ public sealed partial class LiveCombat
 
     /// <summary>The piece a kit is being used on, and how far along that is.</summary>
     public Gear? Repairing => _repairing;
-    public double RepairShare => _repairing is null ? 0 : Math.Clamp(1 - (_repairedAt - Time) / (Spec.Crafting.RepairMinutes * 60), 0, 1);
+    /// <summary>How long a repair kit takes this player. A Mender is quick.</summary>
+    public double RepairSeconds => Gifts.MendSeconds is > 0 and var quick ? quick : Spec.Crafting.RepairMinutes * 60;
+    public double RepairShare => _repairing is null ? 0 : Math.Clamp(1 - (_repairedAt - Time) / RepairSeconds, 0, 1);
 
     /// <summary>Use a repair kit on a piece, anywhere in peace. The kit is spent when it is done, not before.</summary>
     public ItemUse RepairWithKit(Gear g)
     {
         if (!AtPeace || Stuck) return ItemUse.NotNow; if (Life.Belongings is not { } own || !own.All.Contains(g)) return ItemUse.NotHere;
         if (g.Condition >= 1) return ItemUse.NoNeed; if (Crafting.Kit(_c, g) is not { } kit || !own.Goods.ContainsKey(kit.Id)) return ItemUse.NotForSale;
-        StopGathering(); StopWork(); _repairing = g; _repairedAt = Time + Spec.Crafting.RepairMinutes * 60;
+        StopGathering(); StopWork(); _repairing = g; _repairedAt = Time + RepairSeconds;
         return ItemUse.Done;
     }
 

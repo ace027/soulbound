@@ -41,7 +41,7 @@ public sealed partial class LiveCombat
     private void AdvancePieces(double seconds)
     {
         if (Mirrors || !Holds("living_workshop") || Math.Floor(Time) == Math.Floor(Time - seconds)) return;
-        foreach (var piece in Gifts.Ages()) { var (level, _) = Gifts.Known(piece); PracticeGift(); PieceGrew?.Invoke(piece, level); if (level >= (int)Value("levels")) GiftDid("living_workshop"); }
+        foreach (var piece in Gifts.Ages()) { var (level, _) = Gifts.Known(piece); PracticeGift(); GiftStirred?.Invoke("living_workshop"); PieceGrew?.Invoke(piece, level); if (level >= (int)Value("levels")) GiftDid("living_workshop"); }
         if (Life.Belongings?.Worn.Any(g => !g.Broken && Gifts.Known(g).Level > 0) == true) GiftStirs();
     }
     /// <summary>The player gives a piece that has a level its name.</summary>

@@ -174,5 +174,5 @@ public sealed partial class GiftPowers
     public bool Names(Gear g, string name) { name = name.Trim(); if (!Is("living_workshop") || Piece(g) is not { Level: > 0 } p || name.Length == 0 || name.Length > V("letters")) return false; p.Name = name; return true; }
     public (int Level, string? Name) Known(Gear g) => Is("living_workshop") && Piece(g) is { } p ? (p.Level, p.Name) : (0, null);
     /// <summary>How much better the piece does what it does, for its maker: a weapon's damage, armor's protection.</summary>
-    public double Better(Gear g) => Outfit.Better(life, g);
+    public double Better(Gear g) => Is("living_workshop") && !g.Broken ? 1 + V("perLevel") * Known(g).Level : 1;
 }

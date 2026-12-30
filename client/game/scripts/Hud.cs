@@ -331,7 +331,7 @@ public partial class Hud : CanvasLayer
     public void Became(string form) => _told.Enqueue((Ui("chronicle"), _content.Name("form", form), Ui("earned", _content.Text("form", form, "condition")), $"{_content.Text("form", form, "gains")}\n{EvolutionScreen.Now(_content, form)}"));
 
     /// <summary>The birthright has awakened, and what it does from now on.</summary>
-    public void Awoke(string birthright) => _told.Enqueue((Ui("gift.awoke"), _content.Name("birthright", birthright), Ui("earned", _content.Text("birthright", birthright, "deed")), _content.Text("birthright", birthright, "awakened")));
+    public void Awoke(string birthright) => _told.Enqueue((Ui("gift.awoke"), _content.Name("birthright", birthright), Ui("earned", _content.Text("birthright", birthright, "deed")), BirthrightCards.Awakened(_content, birthright)));
 
     /// <summary>What this life was born holding, said once as it begins.</summary>
     public void BornHolding(string birthright) => _told.Enqueue((Ui("chronicle"), Ui("birth.held", _content.Name("birthright", birthright)), "", BirthrightCards.Effect(_content, birthright)));

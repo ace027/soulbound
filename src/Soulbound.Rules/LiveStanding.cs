@@ -16,7 +16,7 @@ public sealed partial class LiveCombat
 
     private FactionRules Factions => _c.Factions.Rules;
 
-    private void Tell(List<(string Faction, double By)> changed) { if (changed.Count == 0) return; StandingChanged?.Invoke(changed); LooksAtName(); GiftNamed(changed); }
+    internal void Tell(List<(string Faction, double By)> changed) { if (changed.Count == 0) return; StandingChanged?.Invoke(changed); LooksAtName(); GiftNamed(changed); }
 
     /// <summary>The life has a new title: earned, or a mark of shame. The first one it earns is on show at once, and a mark always is.</summary>
     public event Action<string>? Titled;
