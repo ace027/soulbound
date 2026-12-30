@@ -65,8 +65,10 @@ public sealed partial class WorldGround
     /// </summary>
     public static WorldGround Of(LandSet set, SeededWorld world)
     {
-        var most = set.Rules.Ground.LongestWalk; var size = 1.0; var g = new WorldGround(set, world, size);
-        for (var i = 0; i < 4 && g.LongestWalk > most; i++) g = new WorldGround(set, world, size *= .985 * most / g.LongestWalk);
+        var most = set.Rules.Ground.LongestWalk; var size = 1.0; List<int> cliffs = []; var g = new WorldGround(set, world, size, cliffs);
+        for (var i = 0; i < 4 && g.LongestWalk > most; i++) g = new WorldGround(set, world, size *= .985 * most / g.LongestWalk, cliffs);
+        // how high a trail comes down to the sea is only known once all ways are laid, so a jetty that ended on a cliff looks for another shore
+        for (var i = 0; i < 12 && g.OnCliffs() is { Count: > 0 } more; i++) { cliffs.AddRange(more); g = new WorldGround(set, world, size, cliffs); }
         if (Depths.Of(world) is { } below) g.LayUnder(new WorldGround(set, below, size)); return g;
     }
 
@@ -111,9 +113,9 @@ public sealed partial class WorldGround
         return most / _rules.MetersPerMinute;
     }
 
-    private WorldGround(LandSet set, SeededWorld world, double size)
+    private WorldGround(LandSet set, SeededWorld world, double size, List<int>? cliffs = null)
     {
-        _world = world; _rules = set.Rules.Ground; _w = world.Width; _h = world.Height; _grid = new(_w, _h); _seed = SeedDraw.Bits(world.Facts.Seed, "ground", 0);
+        _world = world; _cliffs = cliffs ?? []; _rules = set.Rules.Ground; _w = world.Width; _h = world.Height; _grid = new(_w, _h); _seed = SeedDraw.Bits(world.Facts.Seed, "ground", 0);
         Cell = world.MinutesPerCell * _rules.MetersPerMinute * size;
         _land = [.. world.LandOf.Select(l => l != SeededWorld.NoLand)]; var shore = _grid.Distance(i => _land[i]);
         _base = new double[_grid.Cells]; _rough = new double[_grid.Cells];
@@ -136,7 +138,7 @@ public sealed partial class WorldGround
         foreach (var o in world.Outposts) places.Add(Settle(o.Id, PlaceKind.Outpost, o.Land, set[o.Copies].Tiers[(int)AreaKind.Wilds], o.At, 34));
         for (var i = 0; i < world.Mouths.Count; i++) places.Add(Settle($"{(world.IsDepths ? Foot : Mouth)}{i + 1}", PlaceKind.CaveMouth, world.Mouths[i].Land, set[world.Mouths[i].Land].Tiers[(int)AreaKind.Wilds], world.Mouths[i].Mouth, 12));
         for (var i = 0; i < world.Caves.Count; i++) if (!world.Outposts.Any(o => o.At == world.Caves[i].Mouth)) places.Add(Settle($"caves.{i + 1}", PlaceKind.Caves, world.Caves[i].Land, set[world.Caves[i].Land].Tiers[(int)AreaKind.Wilds], world.Caves[i].Mouth, 9));
-        if (places.Find(p => p.Kind == PlaceKind.Boss && !world.IsDepths && !_land[Index(SpotAt(p.X, p.Z))]) is { } sea) RingLair(sea, places.First(p => p.Kind == PlaceKind.Haven && p.Land == sea.Land));
+        if (places.Find(p => p.Kind == PlaceKind.Boss && !world.IsDepths && !_land[Index(SpotAt(p.X, p.Z))]) is { } sea && places.First(p => p.Kind == PlaceKind.Haven && p.Land == sea.Land) is var port) RingLair(sea, port.X, port.Z);
         PlanBoats(places); Places = places; _own = [.. places];
 
         Ways = LayWays(); Settle(); Fords = FindFords(); Moor(); LongestWalk = Farthest();
@@ -273,7 +275,7 @@ public sealed partial class WorldGround
                 foreach (var (dx, dz) in ((double, double)[])[(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7), (.6, 0), (-.6, 0), (0, .6), (0, -.6), (.42, .42), (-.42, .42), (.42, -.42), (-.42, -.42), (.3, 0), (-.3, 0), (0, .3), (0, -.3)]) wet = Math.Max(wet, Washed(px + dx * radius, pz + dz * radius, Smooth(_base, px, pz)));
                 if (off + 60 * wet < least) { least = off + 60 * wet; best = (px, pz); }
             }
-        return new(id, kind, land, tier, best.X, best.Z, radius) { Height = _land[Index(at)] ? Math.Max(3, Smooth(_base, best.X, best.Z)) : 1.5 };
+        return new(id, kind, land, tier, best.X, best.Z, radius) { Height = _land[Index(at)] ? Math.Max(3, Lies(best.X, best.Z)) : 1.5 };
     }
 
     /// <summary>How many meters too close to a river a spot lies. The deeper the river runs below, the wider its valley.</summary>
@@ -282,6 +284,9 @@ public sealed partial class WorldGround
         var most = 0.0; foreach (var s in Near(Square(x, z))) if (s.Water) { var (d, t) = From(s, x, z); most = Math.Max(most, 14 + Math.Clamp((height - s.Ha - (s.Hb - s.Ha) * t - 12) * .5, 0, Valley - 14) - Math.Max(0, d - (s.Wa + (s.Wb - s.Wa) * t))); }
         return most;
     }
+
+    /// <summary>How high the land lies there. In a narrow tunnel of the Underdeep the rock beside it doesn't count, or the floor would rise to the roof.</summary>
+    private double Lies(double x, double z) => _world.IsDepths && Index(SpotAt(x, z)) is var i && _land[i] ? Math.Min(Smooth(_base, x, z), _base[i] + 3) : Smooth(_base, x, z);
 
     private int Index(MapSpot at) => at.Y * _w + at.X;
 
@@ -365,7 +370,7 @@ public sealed partial class WorldGround
         // where ways part or cross each cuts the corner in its own way, so they rise less there and still meet
         for (var i = 0; i < cells.Length; i++) if (edges[i].Count(e => steps.Contains((cells[i], cells[e.To]))) > 2) { for (var k = 0; k < edges[i].Count; k++) { var (to, rise) = edges[i][k]; edges[i][k] = (to, Math.Min(rise, steep * Cell * .4)); for (var b = 0; b < edges[to].Count; b++) if (edges[to][b].To == i) edges[to][b] = (i, Math.Min(edges[to][b].Rise, steep * Cell * .4)); } }
         double[] land = new double[cells.Length], fixedAt = new double[cells.Length]; Array.Fill(fixedAt, double.NaN);
-        for (var i = 0; i < cells.Length; i++) { var (x, z) = Middle(cells[i]); land[i] = Math.Max(2.5, Smooth(_base, x, z)); if (_level.TryGetValue(cells[i], out var water)) fixedAt[i] = water + Bank; }
+        for (var i = 0; i < cells.Length; i++) { var (x, z) = Middle(cells[i]); land[i] = Math.Max(2.5, Lies(x, z)); if (_level.TryGetValue(cells[i], out var water)) fixedAt[i] = water + Bank; }
         foreach (var r in _waters) for (var k = 1; k < r.Length; k++)
             {
                 int a = r[k - 1], b = r[k], c = a / _w * _w + b % _w, d = b / _w * _w + a % _w; if (c == a || c == b) continue;   // a way may slip between two cells of a river that lie corner to corner

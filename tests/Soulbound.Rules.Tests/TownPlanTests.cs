@@ -20,7 +20,7 @@ public class TownPlanTests
     [Fact]
     public void EveryTownHasWhatItNeedsAndNothingStandsInTheWay()
     {
-        Parallel.ForEach(Enumerable.Range(1, Count).Concat([92, 109, 217]).Distinct(), seed =>   // in these three a town of the mountains has no level ground near its gate
+        Parallel.ForEach(Enumerable.Range(1, Count).Concat([92, 109, 217, 357]).Distinct(), seed =>   // in the first three a town of the mountains has no level ground near its gate, in the last a road runs along the wall
         {
             var g = Ground(seed);
             foreach (var p in TownPlan.In(g))

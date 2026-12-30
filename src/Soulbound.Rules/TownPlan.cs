@@ -95,7 +95,9 @@ public sealed class TownPlan
         }
         Fill(0, 360);
 
-        void Set(string what, double turn, double reach) { var (dx, dz) = At(turn); double x = Place.X + dx * WallAt, z = Place.Z + dz * WallAt; if (what == Arch || Dry(x, z, 1.5)) _all.Add(new(what, x, z, dx, dz, reach)); }
+        void Set(string what, double turn, double reach) { var (dx, dz) = At(turn); double x = Place.X + dx * WallAt, z = Place.Z + dz * WallAt; if (what == Wall && Slants(x, z, dx, dz)) return; if (what == Arch || Dry(x, z, 1.5)) _all.Add(new(what, x, z, dx, dz, reach)); }
+        // A way that runs along the ring for a while before it goes through needs a wider gap there.
+        bool Slants(double x, double z, double dx, double dz) { for (var along = -4; along <= 4; along += 2) if (Reach(x - dz * along, z + dx * along) < 1.7) return true; return false; }
         void Fill(double a, double b)
         {
             var arc = (b - a) * WallAt * Math.PI / 180; var pieces = (int)Math.Ceiling(arc / Piece - .05); for (var i = 0; i < pieces; i++) Set(Wall, a + (b - a) * (i + .5) / pieces, 4);   // a river keeps its way through, and nobody comes in by it unseen

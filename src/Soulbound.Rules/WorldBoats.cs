@@ -35,6 +35,11 @@ public sealed partial class WorldGround
     private readonly List<(string Id, WorldPlace From, WorldPlace To, WorldPlace A, WorldPlace? B, int[] Water)> _drafts = [];
 
     private readonly List<(WorldPlace At, double X, double Z)> _seaward = [];
+    private const double HighestJetty = 10; private const int Elsewhere = 5;   // meters, and how many cells away from such a cliff to look
+    private readonly List<int> _cliffs;
+
+    /// <summary>The cells of the shore whose jetties lie too high, because the trail there can't come down far enough from a river's bridge or a mountain.</summary>
+    private List<int> OnCliffs() => [.. Boats.SelectMany(b => b.Lair ? new[] { b.A } : [b.A, b.B]).Where(j => j.Height > HighestJetty).Select(j => Index(SpotAt(j.X, j.Z)))];
 
     /// <summary>The world's boats. Every jetty has a trail to its town.</summary>
     public IReadOnlyList<BoatWay> Boats { get; private set; } = [];
@@ -51,9 +56,9 @@ public sealed partial class WorldGround
     /// <summary>Where three wrecks lie, along the inner edge of the ring, so that one can walk past them from rock to rock.</summary>
     public IReadOnlyList<LairRock> LairWrecks { get; private set; } = [];
 
-    private void RingLair(WorldPlace lair, WorldPlace town)
+    private void RingLair(WorldPlace lair, double towardX, double towardZ)
     {
-        double dx = town.X - lair.X, dz = town.Z - lair.Z, way = Math.Max(1, Off(dx, dz)); dx /= way; dz /= way; double Share(string what, int n) => SeedDraw.Share(_world.Facts.Seed, what, n);
+        double dx = towardX - lair.X, dz = towardZ - lair.Z, way = Math.Max(1, Off(dx, dz)); dx /= way; dz /= way; double Share(string what, int n) => SeedDraw.Share(_world.Facts.Seed, what, n);
         // a turn of 20 degrees at a time and a small one after it need no sine, so every machine gets the same ring
         LairRock At(int steps, double lean, double far, double radius, double top)
         {
@@ -82,6 +87,14 @@ public sealed partial class WorldGround
     {
         var towns = places.Where(p => p.Kind == PlaceKind.Haven).ToDictionary(p => p.Land); var shore = _grid.Distance(i => _land[i]); var bodies = Bodies();
         var sail = new double[_grid.Cells]; for (var i = 0; i < sail.Length; i++) sail[i] = _land[i] ? 0 : 1 + 30 * Math.Max(0, 3 - shore[i]);
+        // the ground of a place on the shore reaches out into the water, and so do that of the hand-made patch and the rocks of the lair
+        foreach (var p in places.Append(Patch))
+        {
+            var reaches = (p == Patch ? _rules.Patch.Fades : p.Radius * 2.4 + 30) + .5 * Cell; var at = SpotAt(p.X, p.Z); var cells = (int)(reaches / Cell) + 1;
+            for (var y = Math.Max(0, at.Y - cells); y <= Math.Min(_h - 1, at.Y + cells); y++) for (var x = Math.Max(0, at.X - cells); x <= Math.Min(_w - 1, at.X + cells); x++) if (y * _w + x is var i && !_land[i] && Middle(i) is var (cx, cz) && Off(cx - p.X, cz - p.Z) is var off && off < reaches) sail[i] += 160 - 120 * off / reaches;
+        }
+        // where a river runs out into the sea it lies between banks of its own
+        foreach (var i in _level.Keys) for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) if (!_land[i] && i % _w + dx is >= 0 and var x && x < _w && i / _w + dy is >= 0 and var y && y < _h && !_land[y * _w + x]) sail[y * _w + x] += 40;
         var walk = new double[_grid.Cells]; for (var i = 0; i < walk.Length; i++) { var (x, z) = Middle(i); walk[i] = !_land[i] ? 0 : 1 + 20 * _world.Ground[i]; }
 
         var hill = new double[_grid.Cells]; for (var i = 0; i < hill.Length; i++) if (_land[i]) for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) if (i % _w + dx is >= 0 and var x && x < _w && i / _w + dy is >= 0 and var y && y < _h) hill[i] = Math.Max(hill[i], Math.Max(0, _base[y * _w + x] - 4));
@@ -98,7 +111,7 @@ public sealed partial class WorldGround
             {
                 if (!_land[i] || !double.IsFinite(far[i])) continue; int x = i % _w, y = i / _w; if (x < 2 || y < 2 || x >= _w - 2 || y >= _h - 2) continue; var cost = far[i] + hill[i]; if (cost >= least) continue;   // rather a flat beach than a cliff
                 var wet = -1; foreach (var j in (int[])[i - 1, i + 1, i - _w, i + _w]) if (!_land[j] && bodies[j] == body && (wet < 0 || shore[j] > shore[wet] || shore[j] == shore[wet] && Cells(j, wanted) < Cells(wet, wanted))) wet = j; if (wet < 0 || (cost += pull * over[wet]) >= least || _level.ContainsKey(i) || ((int[])[i - 1, i + 1, i - _w, i + _w]).Any(_level.ContainsKey)) continue;
-                var (px, pz) = Middle(i); if (Off(px - Patch.X, pz - Patch.Z) < _rules.Patch.Fades + 20 || places.Exists(p => Off(p.X - px, p.Z - pz) < p.Radius + Quiet * Cell)) continue; least = cost; best = (i, wet);
+                var (px, pz) = Middle(i); if (Off(px - Patch.X, pz - Patch.Z) < _rules.Patch.Fades + 20 || places.Exists(p => Off(p.X - px, p.Z - pz) < p.Radius + Quiet * Cell) || _cliffs.Exists(c => Cells(c, i) < Elsewhere)) continue; least = cost; best = (i, wet);
             }
             return best;
         }
@@ -116,7 +129,8 @@ public sealed partial class WorldGround
         if (_lair is { } lair && towns.GetValueOrDefault(lair.Land) is { } harbor)
         {
             var end = Index(SpotAt(lair.X, lair.Z)); if (Shore(harbor, bodies[end], end, .3) is not { } a) return; var water = _grid.Cheapest(sail, [a.Wet], until: [end]).To(end);
-            if (water[0] == a.Wet) _drafts.Add(("boat.lair", harbor, lair, Land($"{Jetty}lair", harbor, a.Dry, a.Wet), null, water));
+            if (water[0] != a.Wet) return; var (hx, hz) = water.Select(Middle).Last(p => Off(p.X - lair.X, p.Z - lair.Z) > LairFades); RingLair(lair, hx, hz);   // the large rock is on the side from which the boat comes
+            _drafts.Add(("boat.lair", harbor, lair, Land($"{Jetty}lair", harbor, a.Dry, a.Wet), null, water));
         }
     }
 
