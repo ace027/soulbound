@@ -19,7 +19,7 @@ public partial class Main
 
     private IEnumerable<Creature> OfHerd(int number) => _creatures.Where(c => c.Mind.Herd == number);
 
-    private void BeginWild() { _paidAt.Clear(); _herds = _world.Wide is { } land && !_tryWide ? new Herds(_content, land.Life) : null; _lookIn = 0; if (_herds is not null) foreach (var model in Kind.Wild.Select(k => k.Model).Distinct()) Actor.Scene(model); }
+    private void BeginWild() { _paidAt.Clear(); _herds = _world.Wide is { } land && !_tryWide ? new Herds(_content, land.Life) : null; _lookIn = 0; if (_herds is { } herds) BeginCamps(_world.Wide!, herds); if (_herds is not null) foreach (var model in Kind.Wild.Select(k => k.Model).Distinct()) Actor.Scene(model); }
 
     private void StepWild(float dt)
     {
@@ -31,7 +31,7 @@ public partial class Main
         }
         if ((_lookIn -= dt) > 0 || _world.Below is not null) return; _lookIn = LookEvery;
         var at = _world.Wide!.There(_player.Position.X, _player.Position.Z); _whoIsNear[0] = at; var woke = false;
-        _herds.Look(_world.Age, _whoIsNear, Busy, (g, left) => { var since = Time.GetTicksUsec(); PutHerd(g, left); var took = (Time.GetTicksUsec() - since) / 1000.0; if (_tryWild) _wakes.Add((g.Creature, left, took)); woke = true; }, g => { foreach (var c in OfHerd(g.Number).ToList()) { _creatures.Remove(c); c.QueueFree(); } DropLairs(); });
+        _herds.Look(_world.Age, _whoIsNear, Busy, (g, left) => { var since = Time.GetTicksUsec(); PutHerd(g, left); var took = (Time.GetTicksUsec() - since) / 1000.0; if (_tryWild) _wakes.Add((g.Creature, left, took)); woke = true; }, g => { foreach (var c in OfHerd(g.Number).ToList()) { _creatures.Remove(c); c.QueueFree(); } LiftSnares(g); DropLairs(); });
         if (woke) InOrder();
     }
 
@@ -48,6 +48,7 @@ public partial class Main
     /// <summary>They stand a few steps apart around the middle of their ground.</summary>
     private void PutHerd(WorldGroup g, int many)
     {
+        LaySnares(g);
         var middle = _world.Wide!.Here(g.X, g.Z); var kind = Kind.InTheWild(g.Creature);
         for (var i = 0; i < many; i++) { var (off, yaw) = Herds.Stands(g, kind, i); var at = middle + off.Seen(); PutLair(Spawn(kind, kind.Swims ? _world.On(at.X, at.Y) : _world.Clear(_world.On(at.X, at.Y), kind.Bulk), yaw, of: g, nth: i)); }
     }

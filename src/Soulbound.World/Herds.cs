@@ -43,6 +43,8 @@ public sealed class Herds
 
     public IReadOnlyCollection<int> Awake => _awake;
     public WorldGroup this[int number] => _all[number];
+    /// <summary>Told when a beaten group is whole again, just before it is woken.</summary>
+    public Action<WorldGroup>? Returned { get; set; }
     /// <summary>How many of a group are left.</summary>
     public int Left(int number) => _losses.TryGetValue(number, out var lost) ? lost.Left : _all[number].Count;
     /// <summary>When it is whole again, in seconds of the world. Null if it is.</summary>
@@ -70,7 +72,7 @@ public sealed class Herds
             for (var i = x - 1; i <= x + 1; i++) for (var j = z - 1; j <= z + 1; j++) if (_squares.TryGetValue((i, j), out var here)) foreach (var g in here)
                     {
                         if (_awake.Contains(g.Number) || Off(g, p.X, p.Z) > Wakes) continue;
-                        if (Returns(g.Number, now, Nearest(g, players))) _losses.Remove(g.Number);
+                        if (Returns(g.Number, now, Nearest(g, players)) && _losses.Remove(g.Number)) Returned?.Invoke(g);
                         _awake.Add(g.Number); wake(g, Left(g.Number));
                     }
         }

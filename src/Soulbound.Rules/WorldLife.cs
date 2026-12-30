@@ -31,6 +31,20 @@ public sealed class FillRules
     public double PeacefulFind { get; set; }
     /// <summary>Fish of the sea. All others live in rivers.</summary>
     public string[] SeaFish { get; set; } = [];
+    public SnareRules Snares { get; set; } = new();
+}
+
+/// <summary>Whose camps have snares around them. Distances are in meters.</summary>
+public sealed class SnareRules
+{
+    public string Creature { get; set; } = "";
+    /// <summary>So many together are a camp. Fewer have no snares.</summary>
+    public int Least { get; set; }
+    public int[] Count { get; set; } = [0, 0];
+    /// <summary>How far from the middle of the camp they lie.</summary>
+    public double[] Around { get; set; } = [0, 0];
+    public double Apart { get; set; }
+    public double FromWay { get; set; }
 }
 
 /// <summary>Creatures of one kind that stand together. The number is the same for the same seed on every machine.</summary>
@@ -40,6 +54,10 @@ public sealed record WorldGroup(int Number, string Creature, int Level, int Coun
 /// <summary>A spot where something can be gathered.</summary>
 /// <param name="OneSpot">Its area has no other spot of it.</param>
 public sealed record WorldFind(int Number, string Material, bool OneSpot, string Land, string Area, double X, double Z);
+
+/// <summary>A snare around the camp of a <see cref="WorldGroup"/>.</summary>
+/// <param name="Nth">Which of that camp's it is, from 0.</param>
+public sealed record WorldSnare(int Group, int Nth, double X, double Z);
 
 /// <summary>Who stands where in a world and what grows where, above ground. Towns, dungeons and the hand-made patch have their own people and things, so nothing is put there, and a boss has its lair to itself.</summary>
 public sealed class WorldLife
@@ -52,11 +70,13 @@ public sealed class WorldLife
     private readonly ContentSet _c; private readonly WorldGround _g; private readonly FillRules _r; private readonly ulong _seed;
     private readonly Dictionary<string, List<MapSpot>> _cells = []; private readonly Dictionary<string, (double Near, double Far)> _span = [];
     private readonly List<BoatLanding> _jetties;
-    private readonly List<WorldGroup> _groups = []; private readonly List<WorldFind> _finds = [];
+    private readonly List<WorldGroup> _groups = []; private readonly List<WorldFind> _finds = []; private readonly List<WorldSnare> _snares = [];
     private int _extra = Extra;
 
     public IReadOnlyList<WorldGroup> Groups => _groups;
     public IReadOnlyList<WorldFind> Finds => _finds;
+    /// <summary>The snares of all camps, in the order of <see cref="Groups"/>. None is on a road, at a gate or by a shrine.</summary>
+    public IReadOnlyList<WorldSnare> Snares => _snares;
 
     /// <summary>How long a beaten group stays away. Everything that brings one back asks here.</summary>
     public static double ReturnsAfterMinutes(ContentSet c, string creature)
@@ -79,8 +99,8 @@ public sealed class WorldLife
             if (world.LandOf[i] >= world.Heart) continue; var land = world.Lands[world.LandOf[i]]; var spot = new MapSpot(i % world.Width, i / world.Width); var area = world.AreaAt(land.Id, spot).Id; var far = WorldGenerator.Far(land.Haven, spot);
             _cells[area].Add(spot); _span[area] = _span.TryGetValue(area, out var s) ? (Math.Min(s.Near, far), Math.Max(s.Far, far)) : (far, far);
         }
-        PlaceGroups(); PlaceFinds(); if (ground.Deep is not { } deep) return;
-        var below = new WorldLife(content, deep); _groups.AddRange(below._groups.Select(g => g with { Number = g.Number + DeepNumbers, Z = g.Z + ground.DeepFrom })); _finds.AddRange(below._finds.Select(f => f with { Number = f.Number + DeepNumbers, Z = f.Z + ground.DeepFrom }));
+        PlaceGroups(); PlaceFinds(); PlaceSnares(); if (ground.Deep is not { } deep) return;
+        var below = new WorldLife(content, deep); _groups.AddRange(below._groups.Select(g => g with { Number = g.Number + DeepNumbers, Z = g.Z + ground.DeepFrom })); _finds.AddRange(below._finds.Select(f => f with { Number = f.Number + DeepNumbers, Z = f.Z + ground.DeepFrom })); _snares.AddRange(below._snares.Select(s => s with { Group = s.Group + DeepNumbers, Z = s.Z + ground.DeepFrom }));
     }
 
     private double Draw(string stream, int square, int nth) => SeedDraw.Share(_seed, stream, (long)square * 64 + nth);
@@ -188,6 +208,23 @@ public sealed class WorldLife
             if (AreaOn(x, z) is { } a && (a.Id == area || cells != _cells[area]) && good(x, z, a)) return (x, z, a);
         }
         return null;
+    }
+
+    private void PlaceSnares()
+    {
+        var r = _r.Snares; var seen = new Dictionary<(int, int), IReadOnlyList<WorldThing>>(); IReadOnlyList<WorldThing> Things(int i, int j) => seen.TryGetValue((i, j), out var known) ? known : seen[(i, j)] = WorldScenery.In(_g, i, j);
+        // between trees and rocks nobody would see it
+        bool Open(double x, double z) { int i = (int)Math.Floor((x - _g.Patch.X) / WorldScenery.Square), j = (int)Math.Floor((z - _g.Patch.Z) / WorldScenery.Square); for (var a = i - 1; a <= i + 1; a++) for (var b = j - 1; b <= j + 1; b++) foreach (var t in Things(a, b)) if (t.Solid > 0 && Off(t.X - x, t.Z - z) < t.Solid + 1.2) return false; return true; }
+        foreach (var g in _groups.Where(g => g.Creature == r.Creature && g.Count >= r.Least))
+        {
+            var many = r.Count[0] + (int)(Draw("snare.many", g.Number, 0) * (r.Count[1] - r.Count[0] + 1)); var laid = new List<(double X, double Z)>();
+            for (var t = 0; t < 400 && laid.Count < many; t++)
+            {
+                double Side(string stream) => (SeedDraw.Share(_seed, stream, (long)g.Number * 1024 + t) * 2 - 1) * r.Around[1]; double dx = Side("snare.x"), dz = Side("snare.z"), x = g.X + dx, z = g.Z + dz;
+                if (Off(dx, dz) < r.Around[0] || Off(dx, dz) > r.Around[1] || laid.Exists(l => Off(l.X - x, l.Z - z) < r.Apart) || !_g.Standable(x, z) || _g.WayGap(x, z) < r.FromWay || _g.Places.Any(p => Off(p.X - x, p.Z - z) < p.Radius + r.FromWay) || !Open(x, z)) continue;
+                _snares.Add(new(g.Number, laid.Count, x, z)); laid.Add((x, z));
+            }
+        }
     }
 
     // ---- things to gather --------------------------------------------------------

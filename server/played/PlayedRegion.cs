@@ -151,6 +151,8 @@ public sealed class PlayedRegion
 
     /// <summary>"held:ember_bolt" sets that spell into the weapon, on the first place of the skill bar.</summary>
     public const string Held = "held:";
+    /// <summary>"took:runesmith" lets that form lie behind it.</summary>
+    public const string TookForm = "took:";
     /// <summary>"ready:power_strike" gives that skill at its full mastery and used, ready to become another one.</summary>
     public const string Ripe = "ready:";
     public LifeState NewLife(string race)
@@ -166,8 +168,9 @@ public sealed class PlayedRegion
             else if (Content.Quests.ById.ContainsKey(id)) life.Quests.Held.Add(new HeldQuest { Id = id });
             else if (Outfit.FirstWeapons(Content).Find(g => g.Kind == id) is { } weapon) life.Belongings.Main = weapon;
             else if (id.StartsWith(Held) && Content.WeaveOf(id[Held.Length..]) is not null) { Imbued.Give(life.Belongings.Main!, id[Held.Length..], "crystal", Content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
+            else if (id.StartsWith(TookForm) && Content.Imbuing.Runes.Forms.Contains(id[TookForm.Length..])) life.FormsTaken.Add(id[TookForm.Length..]);
             else if (id.StartsWith(Ripe) && Content.Skills.ContainsKey(id[Ripe.Length..])) { life.Skills[id[Ripe.Length..]] = new SkillState { Id = id[Ripe.Length..], Level = 10, Points = 1e6, UsesGroup = 1, LastUsedMinute = life.ClockMinutes }; life.Growth.Finishers[id[Ripe.Length..]] = 2; }
-            else throw new ArgumentException($"{id} is no skill, birthright, quest, material, thing to use, first weapon, \"held:\" with a spell or \"ready:\" with a skill");
+            else throw new ArgumentException($"{id} is no skill, birthright, quest, material, thing to use, first weapon, \"held:\" with a spell, \"ready:\" with a skill or \"took:\" with a form that carves runes");
         return life;
     }
 
