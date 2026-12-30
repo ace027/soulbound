@@ -38,7 +38,7 @@ public class SkillTests
             Region = new PlayedRegion(Given.Content, (Given.Boar with { Count = beasts }).On(Given.Map), 1) { Also = also }; Boar = Region.Beasts[0]; _presses = new int[players];
             Who = [.. Enumerable.Range(0, players).Select(i => Region.Join($"P{i}", Region.NewLife("human"), Boar.At + new Vector2(i * 1.5f, -from)))];
         }
-        public Input Press(Press what, int who = 0, byte other = Input.Nobody, string skill = "", Vector2 to = default) { Region.Step(); var p = new Input(++_presses[who], what, Region.Now, other, skill, to); var f = Who[who]; f.Hear(Region.Now, new Spot(Region.Now, what == Soulbound.Played.Press.Gift && to != default ? to : f.At, f.Yaw), f.Moved, [p]); return p; }
+        public Input Press(Press what, int who = 0, ushort other = Input.Nobody, string skill = "", Vector2 to = default) { Region.Step(); var p = new Input(++_presses[who], what, Region.Now, other, skill, to); var f = Who[who]; f.Hear(Region.Now, new Spot(Region.Now, what == Soulbound.Played.Press.Gift && to != default ? to : f.At, f.Yaw), f.Moved, [p]); return p; }
         /// <summary>Nobody moves, and the messages keep coming.</summary>
         public void Pass(double seconds, Func<bool>? until = null) { for (var end = Region.Now + seconds; Region.Now < end && until?.Invoke() != true;) { Region.Step(); foreach (var f in Who) f.Stands(Region.Now); } }
         public int Refused(Press what) => Region.RefusedPresses.GetValueOrDefault(what);

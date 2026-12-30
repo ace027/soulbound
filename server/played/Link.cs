@@ -270,7 +270,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     }
 
     /// <summary>The player began something, right now.</summary>
-    public int Press(Press what, int other = 0, string skill = "", Vector2 to = default) { _unheard.Add(new Input(++_lastPress, what, Time, (byte)other, skill, to)); _hurry = true; return _lastPress; }
+    public int Press(Press what, int other = 0, string skill = "", Vector2 to = default) { _unheard.Add(new Input(++_lastPress, what, Time, (ushort)other, skill, to)); _hurry = true; return _lastPress; }
 
     /// <summary>The player does something with their things. What comes of it, <see cref="EventKind.Answer"/> says, with the number of this press.</summary>
     public int Press(Chore c) => Press(Played.Press.Chore, (int)c.What, c.Id, new(c.Count, c.Place));
