@@ -27,6 +27,10 @@ public sealed class DenState(double dayMinutes)
     public bool ChestOpen(double age) => _opened >= 0 && (Dark || Day(age) <= _opened);
     public bool OpenChest(double age) { if (ChestOpen(age)) return false; _opened = Day(age); return true; }
 
+    /// <summary>The chest of a puzzle, which holds something as often as the other. Nobody lives in that room, so what it lost is what somebody took.</summary>
+    public bool Taken(int room, double age) => _rooms.TryGetValue(room, out var r) && (Dark || Day(age) <= r.Day);
+    public bool Take(int room, double age) { if (Taken(room, age)) return false; _rooms[room] = (1, Day(age)); return true; }
+
     /// <summary>Break the core: not twice, and never past somebody who still guards it.</summary>
     public bool Shatter(bool guarded) => !Dark && !guarded && (Dark = true);
 
