@@ -72,7 +72,7 @@ public sealed partial class LiveCombat
         if (_handled is not { } trap) return;
         if (!AtPeace || Stuck) { StopHandling(); return; }
         if (Time < _handledAt) return;
-        _handled = null;
+        _handled = null; if (Mirrors) return;   // the region says when it lies there
         if (_lifting) { _traps.Remove(trap); var find = new Find(); find.Add(trap.Material, 1); TrapTaken?.Invoke(trap, Take(find)); return; }
         if (Life.Belongings?.Goods.ContainsKey(trap.Material) != true) return;
         // One more than the player can keep an eye on: the oldest falls apart, so none that was forgotten far away stands in the way of new ones.
@@ -112,6 +112,9 @@ public sealed partial class LiveCombat
 
     /// <summary>The land has changed, so nothing lies where it did. Every trap is back in the bag.</summary>
     public void GatherTraps() { StopHandling(); foreach (var t in _traps) if (Life.Belongings is { } own) own.Goods[t.Material] = own.Goods.GetValueOrDefault(t.Material) + 1; _traps.Clear(); }
+
+    /// <summary>In a mirror: these of the player's traps lie in the ground, as the region says.</summary>
+    public void Lies(IEnumerable<LaidTrap> traps) { if (!Mirrors) throw new InvalidOperationException("only a mirror is told where its traps lie"); _traps.Clear(); _traps.AddRange(traps); }
 
     private void KeepTraps(Keeper k)
     {

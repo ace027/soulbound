@@ -63,6 +63,8 @@ public sealed class FightOptions
     public bool Daytime { get; init; } = true;
     /// <summary>The player plus allies. Allies split the foes' attention and add their own damage.</summary>
     public int PartySize { get; init; } = 1;
+    /// <summary>Of those who gave up, the ones whose fate was another player's word, or nobody's. They bring neither karma nor a deed of mercy.</summary>
+    public IReadOnlySet<Foe> OthersWord { get; init; } = new HashSet<Foe>();
     /// <summary>Weapon quality or damage (Numbers tab, Items). 1 is a Standard weapon.</summary>
     public double WeaponMultiplier { get; init; } = 1;
     /// <summary>The dice critical hits fall by. Null: no blow rolls for one.</summary>

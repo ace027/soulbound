@@ -2,6 +2,7 @@ using System.Globalization;
 using Soulbound.Accounts;
 using Soulbound.Gates;
 using Soulbound.Played;
+using Soulbound.Rules;
 using Soulbound.Server;
 
 // The played region of the two-player test, for this machine only.
@@ -10,7 +11,7 @@ using Soulbound.Server;
 // "--also gust_step,ember_bolt,bow,blink" gives every new life these skills, first weapon or birthright as well, to try them.
 // "--weaken 20" leaves the first player 1 health at 20 s, to see a fall.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var region = new PlayedRegion(PlayedRegion.Rules(Machine.DataDir()), Map.Load(), ulong.Parse(opts.GetValueOrDefault("seed", "1"))) { Also = opts.GetValueOrDefault("also", "").Split(',', StringSplitOptions.RemoveEmptyEntries) };
+var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var region = new PlayedRegion(ContentSet.Load(Machine.DataDir()), Map.Load(), ulong.Parse(opts.GetValueOrDefault("seed", "1"))) { Also = opts.GetValueOrDefault("also", "").Split(',', StringSplitOptions.RemoveEmptyEntries) };
 try { region.NewLife("human"); } catch (ArgumentException e) { Console.Error.WriteLine($"--also: {e.Message}"); return 2; }   // else nobody could join, and nothing would say why
 var data = Machine.DataDir(); var signIn = opts.ContainsKey("gate") || opts.ContainsKey("database");
 IKept? accounts = !signIn ? null : opts.GetValueOrDefault("database") is { } where ? await PostgresAccounts.Open(where) : new PassingAccounts();

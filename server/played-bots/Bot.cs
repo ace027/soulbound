@@ -12,6 +12,8 @@ public sealed class Bot(ulong seed, bool good = false)
     private Seen? _seen;
     private bool _dodges;
     private double _giftAt;
+    /// <summary>Whom it means to strike down although they kneel, by creature and turn. Three of four it lets go.</summary>
+    private readonly Dictionary<(int, int), bool> _betrays = [];
 
     /// <summary>It stands and does nothing, for the tests.</summary>
     public bool Idle { get; set; }
@@ -46,7 +48,7 @@ public sealed class Bot(ulong seed, bool good = false)
     {
         var want = new Want { Help = -1 }; if (Idle || me.Down) return want;
         Seen? foe = null; var best = 999f;
-        foreach (var b in link.Beasts) { if (!b.Solid || !b.Angry && !b.Foe.Def.AttacksFirst(me.Fight.Life)) continue; var d = Vector2.Distance(b.At, me.At) - (b.Angry ? 50 : 0); if (d < best) { best = d; foe = b; } }
+        foreach (var b in link.Beasts) { if (!b.Solid || b.GaveUp || !b.Angry && !b.Foe.Def.AttacksFirst(me.Fight.Life)) continue; var d = Vector2.Distance(b.At, me.At) - (b.Angry ? 50 : 0); if (d < best) { best = d; foe = b; } }
         var other = Array.Find(link.Sight!.Fighters, f => f.Number != link.You);
         if (other is { Name: not null, Health: <= 0 } && link.Own.Potions > 0 && !link.Beasts.Exists(b => b.Angry && b.View.Target == link.You))
         {
@@ -54,6 +56,13 @@ public sealed class Bot(ulong seed, bool good = false)
             return want;
         }
         want.Take = Drinks && me.Fight.Life.Hp < 0.5 * LifeEngine.Derive(me.Fight.Life).MaxHp; if (link.Time > _giftAt && me.Fight.InFight) { want.Gift = true; _giftAt = link.Time + 5; }
+        // Whoever kneels before it, once nothing else is after it.
+        if (link.Beasts.Find(b => (link.Own.Answers >> b.View.Number & 1) != 0) is { } kneels && !link.Beasts.Exists(b => b.Angry && b.View.Target == link.You))
+        {
+            var key = (kneels.View.Number, kneels.View.Turn); if (!_betrays.TryGetValue(key, out var cruel)) _betrays[key] = cruel = _luck.NextDouble() < 0.25; var off = kneels.At - me.At; var near = off.Length() - kneels.Kind.Bulk;
+            if (near > (cruel ? 1.55f + (float)me.Fight.Reach : Fighter.MercyMeters - 0.5f)) want.Move = Flat.Unit(off); else if (cruel) want.Attack = true; else want.Spare = kneels; if (cruel) want.Betray = kneels;
+            return want;
+        }
         if (foe is null) return want;
         var life = me.Fight.Life; if (!me.Fight.InFight && !link.Beasts.Exists(b => b.Angry) && life.Hp < 0.8 * LifeEngine.Derive(life).MaxHp) return want;   // catch a breath first
         var to = foe.At - me.At; var gap = to.Length();

@@ -108,7 +108,7 @@ public sealed partial class Mind
     {
         _body.Shown = true;
         if (Mood == Mood.Yield) { if (_timer <= 0) _body.Pace(0); _speed = 0; TurnToward(to, 3, dt); Walk(_shoveWay * _shove * dt); }
-        else { Run(-to, dt); if (gap > Kind.GiveUp) foreach (var r in _around.Rivals) r.Fight.GotAway(Foe); }
+        else { Run(-to, dt); if (gap > Kind.GiveUp) _around.GotAway(this); }
         _body.Settle(dt);
     }
 

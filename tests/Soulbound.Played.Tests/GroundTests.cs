@@ -135,6 +135,48 @@ public class GroundTests
         }
     }
 
+    [Theory, InlineData(true), InlineData(false)]
+    public void AHikeWithJumpsOverHillsIsNeverRefused(bool told)
+    {
+        // A body as the game moves it, sixty times a second with a long frame now and then, that often jumps again the moment it lands.
+        // Now and then such a jump was refused, because the server had not heard of the rock it landed on. The game tells of a landing at once now. Where that message is lost, the server works it out.
+        var body = Given.Map.Player; var jumps = 0; var refused = new List<string>();
+        for (var seed = 1; seed <= 60; seed++)
+        {
+            var random = new Random(seed); float Any(float from, float to) => from + (to - from) * (float)random.NextDouble(); Vector2 Somewhere() => Flat.Facing(Any(0, MathF.Tau));
+            Vector2 at; do at = Given.Map.Middle + new Vector2(Any(-1, 1), Any(-1, 1)) * (Given.Map.PlayRadius * 0.6f); while (Land.Water(at.X, at.Y) > Land.Height(at.X, at.Y) - 1 || Land.Under(Land.On(at) with { Y = 99 }) > Land.On(at).Y + 0.1f);
+            var w = new Walker(at); var region = w.Region; var began = region.Now; var time = began; var road = new Queue<(double At, Spot Spot, Input[] Presses)>(); var unheard = new List<Input>(); var sent = 0.0; var number = 0;
+            float y = w.Who.Height, eased = y, air = 0, run = body.Run, turns = 2, waits = Any(0, 2); var stands = true; var stood = true; var way = Somewhere(); var speed = Vector2.Zero;
+            while (time < began + 60 && region.RefusedSteps == 0)
+            {
+                var dt = random.Next(200) == 0 ? Any(0.05f, 0.2f) : 1 / 60f; time += dt; var tells = false;
+                if ((turns -= dt) < 0) { turns = Any(0.5f, 4); way = Somewhere(); run = random.Next(2) == 0 ? body.Run : body.Sprint; }
+                if ((waits -= dt) < 0 && stands) { waits = random.Next(3) == 0 ? 0 : Any(0.4f, 3); air = body.JumpSpeed; stands = false; jumps++; unheard.Add(new Input(++number, Press.Jump, time)); tells = true; }
+                speed = Vector2.Lerp(speed, way * run, 1 - MathF.Exp(-(stands ? 14 : 3.5f) * dt)); var to = at + speed * dt; var floor = Land.Under(new(to.X, y, to.Y));
+                // It turns back from water, from the end of the land, and from whatever the real feet would run into.
+                if (Land.Water(to.X, to.Y) > floor - 0.5f || Given.Map.Within(to) != to || Land.Under(new(to.X, y + 1.4f, to.Y)) > y + 0.42f || stands && floor > y + 0.3f || !Land.Passes(new(at.X, y, at.Y), new(to.X, MathF.Max(y, floor), to.Y), 1)) { way = Somewhere(); speed = default; to = at; floor = Land.Under(new(at.X, y, at.Y)); }
+                at = to; if (stands && floor < eased - 0.45f) stands = false;
+                if (stands) y = eased += (floor - eased) * (1 - MathF.Exp(-22 * dt)); else { air -= body.Gravity * dt; y += air * dt; if (y <= floor && air < 0) { y = eased = floor; stands = true; air = 0; } }
+                if (stands != stood) { stood = stands; tells |= told; }
+                if (tells || time - sent >= 0.05 - 1e-6) { sent = time; road.Enqueue((time + 0.04 + Any(0, 0.02f), new Spot(time, at, 0, y), [.. unheard])); }
+                while (region.Now + PlayedRegion.Seconds <= time)
+                {
+                    region.Step(); while (road.TryPeek(out var m) && m.At <= region.Now) { road.Dequeue(); w.Who.Hear(region.Now, m.Spot, w.Who.Moved, m.Presses); unheard.RemoveAll(p => p.Number <= w.Who.LastInput); }
+                }
+            }
+            if (region.RefusedSteps > 0 && !region.RefusedWhy.ContainsKey("a wall")) refused.Add($"{w.Why} after {time - began:0.0} s with seed {seed}");   // this body has no width, so it can touch a wall that the real one keeps away from
+        }
+        Assert.Equal("", string.Join("; ", refused)); Assert.True(jumps > 1500, $"Only {jumps} jumps");
+    }
+
+    [Fact]
+    public void WhoeverLandsOnARimMayJumpFromItButNotFromTheAir()
+    {
+        var (on, beside, roof) = Roof(); var way = Vector2.Normalize(beside - on); float held = 0, free = 1; for (var i = 0; i < 20; i++) { var half = (held + free) / 2; var p = Vector2.Lerp(on, beside, half); if (Land.Under(new(p.X, roof, p.Y)) > roof - 1) held = half; else free = half; }
+        var rim = Vector2.Lerp(on, beside, held); Assert.NotNull(Lands(0.2f)); Assert.Null(Lands(0.8f));
+        float? Lands(float past) { var legs = new Legs(Land, Given.Map.Player, 1); var at = rim + way * past; legs.Stand(at, roof + 0.4f); return legs.Touch(at, 1); }
+    }
+
     [Fact]
     public void WhoeverIsRefusedInTheAirComesDownAndDoesNotGlide()
     {

@@ -4,9 +4,9 @@ namespace Soulbound.Played;
 
 /// <summary>
 /// Hurt: Player did A damage to the creature. Healed: it is whole again, and nothing before counts. Left: it died and left A coin and N things. Share: Player got A coin and N things of that. Over: a fight ended for Player with A experience, N kills and B coin.
-/// Blow: a creature's blow on Player came to N (a <see cref="BlowOutcome"/>) and did A damage. Raised: player A helped Player up.
+/// Blow: a creature's blow on Player came to N (a <see cref="BlowOutcome"/>) and did A damage. Raised: player A helped Player up. GaveUp: the creature was nearly beaten by Player. LetGo: it left alive by the word of Player, or of nobody, and handed over A coin.
 /// </summary>
-public enum What : byte { Hurt, Healed, Left, Share, Over, Blow, Raised }
+public enum What : byte { Hurt, Healed, Left, Share, Over, Blow, Raised, GaveUp, LetGo }
 
 /// <summary>One line. Turn is how often a creature has stood up in its place, so two boars from the same spot aren't mixed up.</summary>
 public readonly record struct Line(double At, What What, int Beast, int Turn, int Player = -1, double A = 0, int N = 0, double B = 0);
@@ -32,7 +32,7 @@ public sealed class Journal
                 case What.Healed: foreach (var key in wounds.Keys.Where(k => k.Beast == l.Beast).ToList()) wounds.Remove(key); break;
                 case What.Hurt: wounds[(l.Beast, l.Player)] = wounds.GetValueOrDefault((l.Beast, l.Player)) + l.A; break;
                 case What.Over: banked[l.Player] += l.B; counted[l.Player] += l.N; break;
-                case What.Left:
+                case What.Left or What.LetGo:
                     var own = wounds.Where(w => w.Key.Beast == l.Beast).ToDictionary(w => w.Key.Player, w => w.Value); var all = own.Values.Sum();
                     var due = own.Where(o => o.Value >= share * all).Select(o => o.Key).ToList(); if (due.Count == 0) due = [own.MaxBy(o => o.Value).Key];
                     var got = new List<Line>(); for (var k = i + 1; k < Lines.Count && !(Lines[k].What == What.Healed && Lines[k].Beast == l.Beast); k++) if (Lines[k].What == What.Share && Lines[k].Beast == l.Beast) got.Add(Lines[k]);
@@ -41,7 +41,7 @@ public sealed class Journal
                     if (got.Count > 0 && got.Sum(g => g.A) != l.A) wrong.Add($"{who}: left {l.A} coin, and {got.Sum(g => g.A)} were paid");
                     if (got.Count > 0 && got.Sum(g => g.N) != l.N) wrong.Add($"{who}: left {l.N} things, and {got.Sum(g => g.N)} were paid");
                     if (got.Count > 1 && got.Max(g => g.A) - got.Min(g => g.A) > got.Count - 1) wrong.Add($"{who}: coin wasn't shared evenly");
-                    foreach (var g in got) { coin[g.Player] += g.A; kills[g.Player]++; }
+                    foreach (var g in got) { coin[g.Player] += g.A; if (l.What == What.Left) kills[g.Player]++; }
                     break;
             }
         }
