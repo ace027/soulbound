@@ -135,7 +135,7 @@ public partial class TalkScreen
     {
         Does(new(QuestAct.Say, q.Id, w.Id, How: m.Id), (a, _) =>
         {
-            if (!a.Done) { if (Quests.Holds(Life, q.Id) is { } still && Quests.Open(Life, still).Contains(w)) { Manners(still, w); if (a.Use != QuestUse.TriedToday) _note.Text = Say($"quest.{Word(a.Use)}"); } else Closed?.Invoke(); return; }
+            if (!a.Done) { if (Quests.Holds(Life, q.Id) is { } still && Quests.Open(Life, still).Contains(w)) { Manners(still, w); if (a.Use == QuestUse.Oath) HeldBack(m); else if (a.Use != QuestUse.TriedToday) _note.Text = Say($"quest.{Word(a.Use)}"); } else Closed?.Invoke(); return; }
             Decided?.Invoke(); Tell(Quest(q.Id, $"{(a.Works ? "yes" : "no")}.{w.Id}")); if (a.Earned is { } earned) Gained?.Invoke(earned); QuestTouched?.Invoke(); Refreshed(); _head.Text = "";
             if (_backTo is not null) Main(); else Offer(("leave", Say("leave"), null, true, () => Closed?.Invoke()));
         });

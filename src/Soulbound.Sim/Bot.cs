@@ -143,7 +143,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     internal void StartLife(BotAgent bot)
     {
         var race = bot.ForceFirstRace is { } forced && bot.Soul.Lives == 0 ? _c.Races[forced] : SoulEngine.DrawRace(_c, bot.Soul, bot.Rng, _world?.On.Karma == true);
-        bot.Life = LifeEngine.Create(_c, race, bot.Clock, bot.Soul);
+        bot.Life = LifeEngine.Create(_c, race, bot.Clock, bot.Soul); bot.Life.Bump(Counters.OathsFulfilled);   // bots swear nothing, so the oath an Ascetic needs is taken as kept
         if (race.Elements.Length > 0) LifeEngine.ChooseElement(bot.Life, race.Elements[bot.Rng.Next(race.Elements.Length)]);   // in the game the player chooses
         bot.Region = Birthplace; bot.Body = (new(), new()); bot.DispersedThisLife = 0; bot.RevivedThisLife = 0; bot.XpAtHours.Clear(); bot.PressOnUntil = 0;
         bot.Life.CurrentRegion = bot.Region; bot.Life.VisitedRegions.Add(bot.Region);

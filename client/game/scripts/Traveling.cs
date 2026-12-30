@@ -57,7 +57,7 @@ public partial class Main
     private void OpenShrine(string here)
     {
         string[] all = [LiveCombat.Wayshrine, .. _world.Wide!.Towns.Select(t => t.Place.Id)];
-        List<(string, string)> to = [.. all.Where(id => id != here && _fight.Visited(id)).Select(id => (id, ShrineName(_content, id)))]; OpenMap(new Journeys(to, _fight.LeyMotes, _fight.LeySeconds, Follow));
+        List<(string, string)> to = [.. all.Where(id => id != here && _fight.Visited(id)).Select(id => (id, ShrineName(_content, id)))]; OpenMap(new Journeys(to, _fight.LeyMotes, _fight.LeySeconds, Follow, OpenOaths));
     }
 
     private void Follow(string to)

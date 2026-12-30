@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What asking for a skill came to.</summary>
-public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater, NoCharge, ItemBroken, NoBlock, OutOfBreath }
+public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater, NoCharge, ItemBroken, NoBlock, OutOfBreath, Oath }
 
 /// <summary>A strike in the making. It is paid for when it starts and lands once. A spell is only paid for once it leaves the hand.</summary>
 public sealed record Technique(string Id, double Seconds)
@@ -64,7 +64,7 @@ public sealed partial class LiveCombat
     /// <summary>A foe that lost its nerve to a Battle Cry hits softer until the cry fades.</summary>
     public bool Shaken(Foe foe) => foe.ShakenUntil > FoesTime;
 
-    private bool WorksHere(string id) => IsStrike(id) || IsWoven(id) || IsFlare(id) || IsShout(id) || LeavesTrail(id) || IsStance(id) || id is BattleCry or TacticalRetreat or GustStep or ManaShield or ShadowMeld;
+    private bool WorksHere(string id) => IsStrike(id) || IsWoven(id) || IsFlare(id) || IsShout(id) || LeavesTrail(id) || IsStance(id) || id is BattleCry or TacticalRetreat or GustStep or ManaShield or ShadowMeld or GuardiansVow;
     /// <summary>A blow by hand: a technique, or a spell that works by touch.</summary>
     private bool IsStrike(string id) => _c.Skills[id] is { Category: "active", Power: > 0, Target: not "area" } s && (s.System == "will" || s.System == "magic" && s.Tags.Contains("melee"));
     public double WillCost(string id) => PriceOfWill(id);
@@ -85,6 +85,7 @@ public sealed partial class LiveCombat
         if (id == GustStep) return Gust();
         if (id == ManaShield) return RaiseShield();
         if (id == ShadowMeld) return Meld();
+        if (id == GuardiansVow) return SpeakVow();
         if (LeavesTrail(id)) return LayTrail(id, charge);
         if (FormOf(id) is { } form) return StartForm(form, reached);
         if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy;
@@ -93,8 +94,9 @@ public sealed partial class LiveCombat
         var foes = reached.Where(f => f.Alive && (id != BattleCry || _foes.Contains(f)) && (!shout || Cows(id, f))).ToList();
         if (foes.Count == 0) return SkillUse.NoTarget;
         if (charge is null && !CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
+        if (IsSpell(id) ? OathStopsWeave(id) : id == BattleCry || shout ? OathStopsTechnique(strikes: false) : OathStopsStrike(id)) return SkillUse.Oath;
 
-        DoesHarm(); LowerGuard(); if (charge is null) Pay(id); CurrentSwing = null; BeginBlow(); var times = Ends(id, charge); if (times <= 0 || Fallen) return SkillUse.CameApart;
+        DoesHarm(); LowerGuard(); if (charge is null) Pay(id); CurrentSwing = null; BeginBlow(); var times = Ends(id, charge); if (times <= 0 || Fallen) return SkillUse.CameApart; if (IsSpell(id)) OathWeaves(id, charge is null);
         var strikes = id != BattleCry && !shout && !IsFlare(id); var sooner = charge is null && strikes && !IsSpell(id) && _way.FreeSwift() ? 1 - (_c.Will.Intents["swift"].Sooner) : 1; if (sooner < 1) GiftStirred?.Invoke("momentum");
         var seconds = (id == BattleCry || shout ? Live.BattleCrySeconds : StrikeSeconds(id)) * sooner / _own.Acts(Status);
         _busyUntil = Time + seconds;

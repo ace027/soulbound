@@ -22,7 +22,7 @@ public sealed partial class LiveCombat
     /// <summary>Do it, if it can be done. The caller knows who and what is close enough.</summary>
     public QuestReply Do(QuestAsk a)
     {
-        var no = new QuestReply(QuestUse.NotHere); if (!_c.Quests.ById.TryGetValue(a.Quest, out var def)) return no;
+        var no = new QuestReply(QuestUse.NotHere); if (Quests.Find(Life, a.Quest) is not { } def) return no;
         if (a.What is QuestAct.Take or QuestAct.Promise) return new(Take(def, a.What == QuestAct.Promise));
         if (a.What == QuestAct.TakeBack) return Life.GiftRecord.Choice?.Quest.Id == a.Quest ? new(TakeBack()) : no;
         if (Quests.Holds(Life, a.Quest) is not { } q) return no;

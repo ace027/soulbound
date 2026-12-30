@@ -290,6 +290,9 @@
           "harsh": {
             "type": "boolean"
           },
+          "forest": {
+            "type": "boolean"
+          },
           "rich": {
             "type": "array",
             "items": {

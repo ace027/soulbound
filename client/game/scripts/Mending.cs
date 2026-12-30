@@ -86,7 +86,7 @@ public partial class Main
     /// <summary>A refusal is said in words.</summary>
     private void OnReached(string id, ItemUse came)
     {
-        if (came is ItemUse.Done) return;
+        if (came is ItemUse.Done or ItemUse.Oath) return;   // an oath has said its own words
         _effects.Number(Over(), Refusal(_content, _fight, id, came), new Color("d5def2"), 0.45f);
     }
 
@@ -94,6 +94,6 @@ public partial class Main
     internal static string Refusal(ContentSet c, LiveCombat fight, string id, ItemUse came) => came switch
     {
         ItemUse.NotYet => Ui.Word(c, "belt.not_yet", $"{Math.Ceiling(fight.PotionReadyIn):0}"), ItemUse.NoHelp => Ui.Word(c, "belt.no_help"), ItemUse.NoNeed => Ui.Word(c, "belt.no_need"),
-        ItemUse.NotNow when c.Materials[id].Use is { OnlyInPeace: true } && fight.InFight => Ui.Word(c, "belt.peace"), _ => Ui.Word(c, "belt.busy"),
+        ItemUse.Oath => Ui.Word(c, "belt.oath"), ItemUse.NotNow when c.Materials[id].Use is { OnlyInPeace: true } && fight.InFight => Ui.Word(c, "belt.peace"), _ => Ui.Word(c, "belt.busy"),
     };
 }

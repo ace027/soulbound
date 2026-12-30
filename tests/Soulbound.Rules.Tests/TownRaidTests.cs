@@ -70,6 +70,14 @@ public class TownRaidTests(Xunit.Abstractions.ITestOutputHelper o)
         foreach (var post in new[] { "guard_1", "guard_3", "guard_4", "guard_5" }) f.Dies(People.Now(l, Townsfolk.Id(town, post)), false, []); var raid = f.BeginRaid(3, town, 1); Assert.Equal([Townsfolk.Id(town, "guard_6")], raid.Defenders); Assert.Single(raid.Guards);
     }
 
+    /// <summary>Whoever saves another town has saved the lives of its own guards, not of Dawnwick's.</summary>
+    [Fact]
+    public void TheGuardsOfThatTownAreTheOnesWhoAreSaved()
+    {
+        var town = Towns(3).First(); var l = Life(3); var f = Play(l); var raid = f.BeginRaid(3, town, Enumerable.Range(0, 60).First(d => Raids.ByAChampion(Content, 3, town, d))); var lead = Raider(Rules.Champion); while (lead.Alive) { if (f.StartSwing() is not null) f.SwingLands(lead); f.Advance(0.1); l.Hp = LifeEngine.Derive(l).MaxHp; }
+        Assert.True(f.EndRaid([lead])!.Defended); Assert.Equal(1, l.Counter(FormDeeds.TownsSaved)); Assert.Equal(raid.Defenders.Order(StringComparer.Ordinal), l.Deeds.Today.Order(StringComparer.Ordinal)); Assert.Equal(4, l.Counter(FormDeeds.LivesSaved));
+    }
+
     [Fact]
     public void ARaidThatIsOnComesBackWithTheLife()
     {

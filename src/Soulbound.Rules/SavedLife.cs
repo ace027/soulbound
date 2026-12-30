@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 25;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what skills have grown into, 17 the general skills that world knows and what skills have to remember, 18 what was put into its things, 19 its oaths and what its birthright remembers, 20 the time it was away, 21 what it learned of Battle Will, 22 the spells that techniques carry, 23 its golems, 24 who made its things, 25 its four bars and the skills that were looked at
+    public const byte Format = 26;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what skills have grown into, 17 the general skills that world knows and what skills have to remember, 18 what was put into its things, 19 its oaths and what its birthright remembers, 20 the time it was away, 21 what it learned of Battle Will, 22 the spells that techniques carry, 23 its golems, 24 who made its things, 25 its four bars and the skills that were looked at, 26 what the deeds of forms need
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -54,6 +54,7 @@ public static class SavedLife
         w.Write(l.Will.Carries.Count); foreach (var (on, spell) in l.Will.Carries.OrderBy(c => c.Key, StringComparer.Ordinal)) { w.Write(on); w.Write(spell); }
         var golems = Keeper.Save(l.Content, Format, l.GolemRecord.Keep); w.Write(golems.Length); w.Write(golems);
         w.Write((byte)l.Bars.Now); foreach (var bar in l.Bars.Laid) Write(w, bar); Write(w, l.Bars.Looked);
+        var deeds = Keeper.Save(l.Content, Format, l.Deeds.Keep); w.Write(deeds.Length); w.Write(deeds);
     }
 
     private static void Write(BinaryWriter w, Dictionary<string, double> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }
@@ -186,6 +187,8 @@ public static class SavedLife
         Keeper.Load(c, r.ReadBytes(r.ReadInt32()), format, l.GolemRecord.Keep);
         if (format < 25) return l;
         l.Bars.Now = Math.Min((int)r.ReadByte(), SavedBars.Most - 1); foreach (var bar in l.Bars.Laid) for (var n = r.ReadInt32(); n > 0; n--) bar.Add(r.ReadString()); Fill(l.Bars.Looked);
+        if (format < 26) return l;
+        Keeper.Load(c, r.ReadBytes(r.ReadInt32()), format, l.Deeds.Keep);
         return l;
     }
 
