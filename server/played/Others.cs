@@ -81,8 +81,11 @@ public sealed class Others(PlayedRegion region)
     private void TellDoors()
     {
         if (_doors.Count == 0) { _told.Clear(); return; }
-        foreach (var d in _doors) foreach (var f in region.Fighters) if (f.Here && !f.Adrift && _told.Add((d, f))) region.Tell(f, d.Told(region.Now));
+        foreach (var d in _doors) foreach (var f in region.Fighters) if (f.Here && !f.Adrift && Near(d, f) && _told.Add((d, f))) region.Tell(f, d.Told(region.Now));
     }
+    /// <summary>In a whole world only those are told who could see them, and whoever comes near while they are open.</summary>
+    private static bool Near(DoorPair d, Fighter f) => Math.Min(Vector2.Distance(d.A.Down(), f.At), Vector2.Distance(d.B.Down(), f.At)) < Seen;
+    private const float Seen = 100;
     /// <summary>They play on with a game that has just started and knows nothing yet.</summary>
     internal void Returned(Fighter f) => _told.RemoveWhere(t => t.Item2 == f);
 
