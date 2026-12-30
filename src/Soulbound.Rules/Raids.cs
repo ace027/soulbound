@@ -144,6 +144,7 @@ public sealed partial class LiveCombat
     {
         if (Life.Quests.Raid is not { } raid || !foe.Alive || raid.Guards[guard] <= 0) return 0;
         var harm = Math.Min(foe.Hp, Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[RaidValues.GuardTier].Power, GuardsLevel(guard), Formulas.Mitigation(Spec.Combat, foe.Armor, foe.Lf)) * Variance());
+        var low = Sparing.BelowHp * foe.MaxHp; if (foe.Hp >= low && foe.Hp - harm < low) foe.StillToChoose = true;   // it gives up to a player, never to a guard
         foe.Hp -= harm; raid.ByGuards += harm; Wake(foe); return harm;
     }
 

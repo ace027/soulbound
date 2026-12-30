@@ -241,7 +241,7 @@ public partial class Main
     private bool StandsStill(float dt, Intent want)
     {
         if (_still <= 0) return false;
-        _still -= dt; var acts = want.Move != Vector3.Zero || want.Attack || want.Guard || want.Dodge || want.Jump || want.Use || want.Gift || want.Skill > 0;
+        _still -= dt; var acts = want.Move != Vector3.Zero || want.Attack || want.Heavy || want.Guard || want.Dodge || want.Jump || want.Use || want.Gift || want.Skill > 0;
         if (acts || _still <= 0) { _still = 0; HoldStill(false); _stillNote!.QueueFree(); _stillNote = null; return false; }
         _stillText.Text = Ui.Word(_content, "save.still", Mathf.CeilToInt(_still)); var foe = Focus(); _camera.Follow(dt, _world, _player.Position, foe?.Position, 0); _hud.Refresh(0, _fight, foe);
         return true;
@@ -257,7 +257,7 @@ public partial class Main
     /// <summary>The player closes the game. A second time closes it whatever is being asked.</summary>
     private void Leave()
     {
-        if (Playing) { Save(Now(), wait: true); if (Asked("--save") is not null) GD.Print($"Left with {Told()}"); }
+        if (Playing) { Save(Now(), wait: true); if (Asked("--save") is not null) { GD.Print($"Left with {Told()}"); if (_fight.HeavyHeld) GD.Print($"Left while charging a heavy attack: {_fight.HeavyCharge:P0}"); } }
         if (_asking is null && _bot is null && Playing && _fallen is not null && !_fight.LifeOver) { Ask(() => Ui.Word(_content, "close.hour", FallenScreen.Clock(_fight.RevivalSecondsLeft)), "close.close"); return; }
         if (_asking is null && _bot is null && _store?.Trouble is { } why) { Ask(() => Ui.Word(_content, "close.trouble", why), "close.anyway"); return; }
         Closing.Quit(GetTree());

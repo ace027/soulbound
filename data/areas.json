@@ -23,7 +23,21 @@
       "fromWay": 25, "strongFromWay": 60, "fromWalls": 150, "returnMinutes": {"lesser": 10, "common": 10, "elite": 20, "champion": 40}, "returnsUnseen": 60,
       "crowd": 4, "returnMinutesAtLeast": {"lesser": 3, "common": 3, "elite": 6, "champion": 12},
       "findSquare": 145, "peacefulFind": 40, "seaFish": ["herring", "sea_bass"],
-      "snares": {"creature": "goblin_raider", "least": 2, "count": [2, 3], "around": [5, 11], "apart": 4, "fromWay": 8}
+      "snares": {"creature": "goblin_raider", "least": 2, "count": [2, 3], "around": [5, 11], "apart": 4, "fromWay": 8},
+      "aroundHome": [
+        {"creature": "goblin_raider", "level": 1, "count": 1, "x": -10, "z": 0},
+        {"creature": "dire_boar", "level": 1, "count": 1, "x": -50, "z": -330},
+        {"creature": "goblin_raider", "level": 1, "count": 2, "x": 120, "z": -310},
+        {"creature": "bandit", "level": 2, "count": 1, "x": -210, "z": -240},
+        {"creature": "bandit", "level": 2, "count": 1, "x": -100, "z": 80},
+        {"creature": "dire_boar", "level": 2, "count": 1, "x": 240, "z": -180},
+        {"creature": "goblin_raider", "level": 3, "count": 2, "x": -310, "z": -170},
+        {"creature": "dire_boar", "level": 3, "count": 1, "x": -320, "z": -40},
+        {"creature": "bandit", "level": 3, "count": 2, "x": 320, "z": 0},
+        {"creature": "goblin_raider", "level": 4, "count": 2, "x": -270, "z": 130},
+        {"creature": "dire_boar", "level": 4, "count": 1, "x": 320, "z": 130},
+        {"creature": "bandit", "level": 4, "count": 2, "x": 240, "z": 230}
+      ]
     }
   },
   "lands": [

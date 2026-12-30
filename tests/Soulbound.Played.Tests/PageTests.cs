@@ -57,6 +57,15 @@ public class PageTests
     }
 
     [Fact]
+    public void ATechniqueCarriesASpellAndLetsItGo()
+    {
+        var t = new Alone(); const string crush = "tech:strike:crush"; t.Asks(Press.Weave, crush, 1); var set = $"{crush} ember_bolt"; Assert.False(t.Asks(Press.Weave, set, 2));   // not without Spellblade
+        t.Who.Life.Skills["spellblade"] = new SkillState { Id = "spellblade" }; Assert.True(t.Asks(Press.Weave, set, 2)); Assert.Equal("ember_bolt", t.Who.Fight.CarriedBy(crush));
+        foreach (var no in new[] { "", " ", crush, $"{crush} parry", $"{crush} no_such_spell", "nothing ember_bolt", "ember_bolt ember_bolt", $"{set} tide_bolt" }) Assert.False(t.Asks(Press.Weave, no, 2), no); Assert.Equal("ember_bolt", t.Who.Fight.CarriedBy(crush));
+        Assert.True(t.Asks(Press.Weave, $"{crush} ", 2)); Assert.Null(t.Who.Fight.CarriedBy(crush));
+    }
+
+    [Fact]
     public void NothingOfThatInAFight()
     {
         var t = new Alone(boar: true); t.Who.Do(() => t.Who.Fight.Engage(t.Region.Beasts[0].Foe)); Assert.False(t.Who.Fight.AtPeace); var bar = t.Who.Fight.SkillBar.ToList();

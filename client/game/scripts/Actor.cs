@@ -48,6 +48,9 @@ public abstract partial class Actor : Node3D
         _clips.Play(clip, blend); if (!_loops.Contains(clip)) _clips.Seek(0, false);
     }
 
+    /// <summary>How many seconds of the current clip have been shown.</summary>
+    protected float ClipAt => (float)_clips.CurrentAnimationPosition;
+
     /// <summary>Change how fast the current clip plays.</summary>
     protected void Pace(float speed) { _pace = speed; _clips.SpeedScale = speed * _rate; }
 
@@ -121,6 +124,9 @@ public abstract partial class Actor : Node3D
         var at = Basis.Inverse() * _lag; if (frozen) at.X += _shaking * Mathf.Cos(_hold * 60 * Mathf.Pi);   // from side to side, sixty times a second
         _aside = at != Vector3.Zero; _stage.Position = at;
     }
+
+    /// <summary>Where a hand is, for a body that has hands.</summary>
+    public Vector3 HandPosition(bool right = true) => Bones.GlobalTransform * Bones.GetBoneGlobalPose(Bones.FindBone(right ? "hand_R" : "hand_L")).Origin;
 
     protected static float YawTo(Vector3 d) => Mathf.Atan2(d.X, d.Z);
     protected void TurnToward(float yaw, float rate, float dt) => Yaw += Mathf.Clamp(Mathf.AngleDifference(Yaw, yaw), -rate * dt, rate * dt);
