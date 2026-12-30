@@ -45,7 +45,7 @@ public sealed partial class LiveCombat
             LifeEngine.PassHazardTime(Life, seconds); if (Fallen) Dangers?.Clear(); else Dangers?.Advance(seconds, Outside with { InFight = InFight, Prepared = Outside.Prepared || PreparedFor > 0 });
         }
         if (before > Life.Hp) { var damage = before - Life.Hp; Life.Hp = before; Suffers(damage, _lastHazard); LandHurt?.Invoke(damage); if (_struckBy is { } hazard) OutlivesHazard(hazard); }
-        _struckBy = null; PassNight();
+        _struckBy = null; PassNight(); PassDeeds(seconds);
     }
 
     /// <summary>Harm that no creature does and no guard, armor or shield stops.</summary>

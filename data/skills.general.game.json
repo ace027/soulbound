@@ -1053,6 +1053,62 @@
       "unlock": null,
       "source": "designer",
       "target": "single"
+    },
+    {
+      "id": "empty_hand",
+      "number": 482,
+      "tier": "unique",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "unarmed",
+        "combat"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "pure_weaver",
+      "number": 484,
+      "tier": "unique",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "magic",
+        "discipline"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "guardians_vow",
+      "number": 486,
+      "tier": "unique",
+      "category": "active",
+      "system": "none",
+      "tags": [
+        "defense"
+      ],
+      "power": 0,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "purity",
+      "number": 487,
+      "tier": "unique",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "magic",
+        "meditation"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
     }
   ]
 }
