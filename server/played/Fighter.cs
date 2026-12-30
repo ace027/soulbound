@@ -439,7 +439,7 @@ public sealed class Fighter : IRival
             case Press.Ask: worked = Quiet && Fight.Asks(p.Skill); if (worked) _region.Tell(this, new Event(EventKind.Life, 0)); break;
             case Press.Title: worked = Titles.Show(Life, p.Skill); break;
             case Press.Held: var held = p.Skill.Split('|'); Fight.HeldBackThere(held[0], held[1..]); break;
-            case Press.Swear: var sworn = At.Length() > Life.Content.Config.Spec.Leylines.VisitMeters || !Quiet || !Life.Content.Oaths.ById.ContainsKey(Oaths.IdOf(p.Skill)) ? OathRefusal.NotFree : Fight.Swear(Oaths.IdOf(p.Skill), Oaths.ChosenIn(p.Skill)); if (sworn == OathRefusal.None) _region.Tell(this, new Event(EventKind.Life, 0)); Says(p, (int)sworn); break;
+            case Press.Swear: var sworn = !_region.Passages.AtShrine(this) || !Quiet || !Life.Content.Oaths.ById.ContainsKey(Oaths.IdOf(p.Skill)) ? OathRefusal.NotFree : Fight.Swear(Oaths.IdOf(p.Skill), Oaths.ChosenIn(p.Skill)); if (sworn == OathRefusal.None) _region.Tell(this, new Event(EventKind.Life, 0)); Says(p, (int)sworn); break;
             case Press.Call: if (Fight.Fallen && Known >= _callsAgain) { _callsAgain = Known + CallSeconds; _region.Calls(this); } break;
             case Press.Help:
                 var who = _region.Fighters.Find(f => f.Number == p.Other); worked = who is not null && (Reaches(who) || Repairs(who)); if (worked) { _helping = (who!, Known + (who!.Fight.Fallen ? HelpSeconds : Fight.Gifts.MendSeconds)); Shows(Doing.Help); }
