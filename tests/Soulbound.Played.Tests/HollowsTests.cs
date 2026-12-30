@@ -119,6 +119,6 @@ public class HollowsTests
     public void WhoeverRestsAtTheShrineBelowCanLeaveByIt()
     {
         var den = Enumerable.Range(0, Dens.Count).FirstOrDefault(d => Dens[d].Shrine is not null, -1); Assert.True(den >= 0); var t = new Test(); t.Ada.Fight.Visit(LiveCombat.Wayshrine); t.Enters(t.Ada, den); t.Goes(t.Ada, Dens[den].Shrine!.Value + new Vector3(2, 0, -2)); t.Run(0.2); t.Ada.Life.Motes = 100;
-        t.Region.Ways.Do(t.Ada, new Input(1, Press.Travel, t.Region.Now, Skill: Ways.Ley + LiveCombat.Wayshrine)); Assert.Equal((int)WayNews.Follows, t.Heard.Last(h => h.What.Kind == EventKind.Way).What.Who); t.Run(C.Config.Spec.Leylines.Seconds + 1); Assert.InRange(t.Ada.At.Length(), 0, 5);
+        t.Region.Passages.Do(t.Ada, new Input(1, Press.Travel, t.Region.Now, Skill: Passages.Ley + LiveCombat.Wayshrine)); Assert.Equal((int)WayNews.Follows, t.Heard.Last(h => h.What.Kind == EventKind.Way).What.Who); t.Run(C.Config.Spec.Leylines.Seconds + 1); Assert.InRange(t.Ada.At.Length(), 0, 5);
     }
 }

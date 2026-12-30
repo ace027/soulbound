@@ -22,7 +22,7 @@ public partial class Main
     private (string Word, Action Use)? OfferBoat()
     {
         if (!_fight.AtPeace || _boats.At(_player.Position) is not { } at) return null; var to = Areas.PlaceName(_content, at.Back ? at.Way.From : at.Way.To); var fare = _fight.Fare(at.Way, at.Back);
-        _offered = (_fight.Life.Belongings?.Coin ?? 0) < fare ? Ui.Word(_content, "boat.poor", fare) : fare == 0 ? Ui.Word(_content, "boat.back", to) : Ui.Word(_content, "boat.key", to, fare); return ("boat", () => { if (_link is null) Embark(at.Way, at.Back); else _link.Press(Press.Travel, skill: Ways.Boat); });
+        _offered = (_fight.Life.Belongings?.Coin ?? 0) < fare ? Ui.Word(_content, "boat.poor", fare) : fare == 0 ? Ui.Word(_content, "boat.back", to) : Ui.Word(_content, "boat.key", to, fare); return ("boat", () => { if (_link is null) Embark(at.Way, at.Back); else _link.Press(Press.Travel, skill: Passages.Boat); });
     }
 
     private void Embark(BoatWay way, bool back)
