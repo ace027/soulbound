@@ -18,7 +18,7 @@ public class OathSkillTests
     [Fact]
     public void OnlyTheirOathsOpenThem()
     {
-        Assert.Equal(Six, C.GeneralSkills.Skills.Where(s => s.Oath is not null).Select(s => s.Id)); Assert.All(Six, id => { var s = C.GeneralSkills.ById[id]; Assert.True(OathSkills.Opens(C, s)); Assert.False(C.Growth.ById.ContainsKey(id)); Assert.False(C.Skills.ContainsKey(id)); });
+        Assert.Equal(Six, C.GeneralSkills.Skills.Where(s => s.Oath is not null).Select(s => s.Id)); Assert.All(Six, id => { var s = C.GeneralSkills.ById[id]; Assert.True(OathSkills.Opens(C, s)); Assert.False(C.Growth.ById.ContainsKey(id)); Assert.True(!C.Skills.TryGetValue(id, out var played) || played.Unlock is null && !Awakening.IsDrawn(C, played)); });
         // No world draws one, and no other skill grows into one.
         for (var seed = 0UL; seed < 20; seed++) Assert.Empty(Awakening.Draw(C, C.Lands.Facts(seed)).Intersect(Six)); Assert.DoesNotContain(C.Growth.Evolutions.Select(e => e.To).Concat(C.Growth.Fusions.Select(f => f.To)), Six.Contains);
         void Wrong(Action<ContentSet> does, string says) { var c = ContentSet.Load(TestData.DataDir); does(c); Assert.Contains(ContentValidator.Validate(c), e => e.StartsWith("general skill ", StringComparison.Ordinal) && e.Contains(says)); }

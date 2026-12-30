@@ -156,7 +156,7 @@ public sealed partial class LiveCombat
         if (Stuck || Rooted || Dodging || Time < _busyUntil && CurrentSwing is null) return SkillUse.Busy;
         if (!InFight) return SkillUse.NoTarget;
         if (RetreatReadyIn > 0) return SkillUse.NotReady;
-        if (!CanPay(TacticalRetreat)) return SkillUse.NotEnoughWill;
+        if (!CanPay(TacticalRetreat)) return SkillUse.NotEnoughWill; if (OathStopsTechnique(strikes: false)) return SkillUse.Oath;
         LowerGuard(); Pay(TacticalRetreat); CurrentSwing = null; CountUse(TacticalRetreat);
         _busyUntil = Time + Number(TacticalRetreat, "seconds"); _untouchableUntil = Time + Number(TacticalRetreat, "untouchableSeconds"); _retreatReadyAt = Time + Number(TacticalRetreat, "againSeconds");
         return SkillUse.Started;
@@ -172,8 +172,8 @@ public sealed partial class LiveCombat
     {
         if (Stuck || Rooted || Dodging || Time < _busyUntil) return SkillUse.Busy;
         if (Resting(GustStep)) return SkillUse.NotReady;
-        if (!CanPay(GustStep)) return SkillUse.NotEnoughMotes;
-        LowerGuard(); Pay(GustStep); CurrentSwing = null; if (ComesApart(GustStep)) return SkillUse.CameApart; CountUse(GustStep);
+        if (!CanPay(GustStep)) return SkillUse.NotEnoughMotes; if (OathStopsWeave(GustStep)) return SkillUse.Oath;
+        LowerGuard(); Pay(GustStep); CurrentSwing = null; if (ComesApart(GustStep)) return SkillUse.CameApart; OathWeaves(GustStep, true); CountUse(GustStep);
         _busyUntil = Time + Number(GustStep, "seconds"); _gustReadyAt = Time + Live.DodgeCooldownSeconds;   // no oftener than a dodge
         return SkillUse.Started;
     }
@@ -187,8 +187,8 @@ public sealed partial class LiveCombat
     private SkillUse RaiseShield()
     {
         if (Stuck || Dodging || Time < _busyUntil) return SkillUse.Busy;
-        if (!CanPay(ManaShield)) return SkillUse.NotEnoughMotes;
-        LowerGuard(); Pay(ManaShield); CurrentSwing = null; if (ComesApart(ManaShield)) return SkillUse.CameApart; CountUse(ManaShield);
+        if (!CanPay(ManaShield)) return SkillUse.NotEnoughMotes; if (OathStopsWeave(ManaShield)) return SkillUse.Oath;
+        LowerGuard(); Pay(ManaShield); CurrentSwing = null; if (ComesApart(ManaShield)) return SkillUse.CameApart; OathWeaves(ManaShield, true); CountUse(ManaShield);
         _busyUntil = Time + Number(ManaShield, "seconds"); _shieldUntil = Time + Lasts(Number(ManaShield, "lastsSeconds"));   // again renews it, and never adds up
         return SkillUse.Started;
     }

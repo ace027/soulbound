@@ -84,8 +84,8 @@ public sealed partial class LiveCombat
     private SkillUse LayTrail(string id, string? charge)
     {
         if (Stuck || Dodging || Time < _busyUntil) return SkillUse.Busy;
-        if (charge is null && !CanPay(id)) return SkillUse.NotEnoughMotes;
-        LowerGuard(); if (charge is null) Pay(id); CurrentSwing = null; var times = Ends(id, charge); if (times <= 0 || Fallen) return SkillUse.CameApart;
+        if (charge is null && !CanPay(id)) return SkillUse.NotEnoughMotes; if (OathStopsWeave(id)) return SkillUse.Oath;
+        LowerGuard(); if (charge is null) Pay(id); CurrentSwing = null; var times = Ends(id, charge); if (times <= 0 || Fallen) return SkillUse.CameApart; OathWeaves(id, charge is null);
         _busyUntil = Time + Live.CastSeconds; _trailFromItem = charge is not null; Used(id, _trailFromItem); _patches.RemoveAll(IsTrail);
         _trail = id; _trailUntil = Time + Grown(id)!.Skill.Trail!.Seconds; _trailTimes = times * PowerOfSpell(_c.Skills[id], _trailFromItem); _trailAt = null; _trailMet = [];
         return SkillUse.Started;

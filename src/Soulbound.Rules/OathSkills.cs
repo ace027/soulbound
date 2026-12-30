@@ -1,6 +1,6 @@
 namespace Soulbound.Rules;
 
-// Skill Catalog, "Oath skills" (482 to 487): what the six skills do that only an oath opens (Oaths.cs). Nothing in the played game or the simulator uses this yet.
+// Skill Catalog, "Oath skills" (482 to 487): what the six skills do that only an oath opens (Oaths.cs). The played game asks in LiveOaths.cs, and nothing in the simulator does.
 
 /// <summary>The blocks that only the skills of oaths have.</summary>
 public sealed partial class GeneralSkillDef
@@ -77,6 +77,8 @@ public sealed partial class GeneralPowers
 
     /// <summary>It vows to stand in for an ally, or takes that back. The vow holds until it has been kept or the fight is over. Returns whether it stands now, or null without the skill or once a death save has fired for it in this fight.</summary>
     public bool? Vows(bool saved) => saved || Skills.All(s => s.StandsIn is null) ? null : _vowed = !_vowed;
+    /// <summary>For whoever keeps a fight, or mirrors one.</summary>
+    internal bool VowStands { get => _vowed; set => _vowed = value; }
     public bool Vowed => _vowed && Skills.Any(s => s.StandsIn is not null);
 
     /// <summary>

@@ -164,7 +164,7 @@ public sealed partial class LiveCombat
         if (!MayBite(beast, foe)) return null;
         beast.NextBite = Time + Tames.BiteSeconds; _lastBlow = Time; if (BondSkill is { } id && _bonusUsed.Add(id)) CountUse(id); if (Life.VowKeeper) return 0;
         var damage = Pack.Bite(foe.Armor, foe.Lf) * Variance(); if (IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
-        foe.Hp -= damage; _result.TotalDamage += damage; Remembers(foe); if (!foe.Alive) _result.Killed.Add(foe); NearlyBeaten(foe); Wrong(foe, false);
+        foe.Hp -= damage; _result.TotalDamage += damage; Remembers(foe); if (!foe.Alive) { _result.Killed.Add(foe); OathKills(foe, false); } NearlyBeaten(foe); Wrong(foe, false);
         return damage;
     }
 

@@ -353,7 +353,7 @@ public static class Loot
 }
 
 /// <summary>Why something can't be done with an item.</summary>
-public enum ItemUse { Done, NotNow, NotHere, TooPoor, TooHeavy, NotForSale, NoNeed, CantHold, NoHelp, NotYet }
+public enum ItemUse { Done, NotNow, NotHere, TooPoor, TooHeavy, NotForSale, NoNeed, CantHold, NoHelp, NotYet, Oath }
 
 /// <summary>A town merchant: Common materials, Standard gear and shards, at the listed price, and a tenth more for those the town doesn't trust. They pay everyone two fifths of the listed price.</summary>
 public static class Merchant
