@@ -34,7 +34,7 @@ public partial class Main
     private void BeginReactions()
     {
         foreach (var seen in _patchesSeen.Values) seen.QueueFree(); _patchesSeen.Clear(); _reached.Clear();
-        if (_link is null) _fight.Ground = new Around(this);
+        if (_link is null) _fight.Ground = new Around(this); _fight.TellsApart = foe => (Math.Max(0, _creatures.FindIndex(c => c.Foe == foe)), _link?.Time ?? _fight.Time);
         _fight.Reacted += OnReacted; _fight.Burst += OnBurst;
         _fight.Backlashed += damage => { _effects.Number(Over(), $"-{Math.Max(1, damage):0}", new Color("ff8a6a"), 0.8f); _effects.Word(Over() + Vector3.Up * 0.5f, _hud.Word("skill.backlash"), new Color("ff8a6a"), 0.45f); _player.Flash(new Color("ff8a6a"), 0.5f); _effects.Shake = Math.Max(_effects.Shake, 0.5f); };
     }

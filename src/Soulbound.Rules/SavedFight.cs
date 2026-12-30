@@ -107,6 +107,7 @@ public sealed partial class LiveCombat
             });
         }
         if (k.Since(18)) { KeepGeneral(k); _result.PoisonDamage = k.It(_result.PoisonDamage); }
+        if (k.Since(19)) KeepSenses(k);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)

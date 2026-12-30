@@ -30,6 +30,8 @@ public sealed partial class Creature : Actor, IBody
     public float Bulk => Kind.Bulk;
     /// <summary>How many degrees from the way it faces a point lies: 0 is right in front, 180 right behind.</summary>
     public float OffFace(Vector3 at) => Space.Off(Yaw, (at - Position).Plain());
+    /// <summary>The same, and to which side: above 0 or below.</summary>
+    public float AroundFace(Vector3 at) => Space.Around(Yaw, (at - Position).Plain());
     public Vector3 Middle => Position + Vector3.Up * Kind.Middle;
     public bool Solid => Mind.Solid;
     public bool Angry => Mind.Angry;

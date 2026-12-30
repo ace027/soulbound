@@ -35,10 +35,12 @@ public static class Space
     public static float Between(float from, float to) { var off = (to - from) % Tau; return 2 * off % Tau - off; }
     public static float Turn(float yaw, float to, float rate, float dt) => yaw + Math.Clamp(Between(yaw, to), -rate * dt, rate * dt);
     /// <summary>How many degrees off the way it faces something lies: 0 is right in front, 180 right behind.</summary>
-    public static float Off(float yaw, Vector3 way)
+    public static float Off(float yaw, Vector3 way) => MathF.Abs(Around(yaw, way));
+    /// <summary>The same, and to which side: above 0 where angles grow, below 0 on the other.</summary>
+    public static float Around(float yaw, Vector3 way)
     {
         way = Flat(way); if (LengthSquared(way) < 1e-6f) return 0;
-        var f = Facing(yaw); return MathF.Atan2(MathF.Abs(f.Z * way.X - f.X * way.Z), f.X * way.X + f.Z * way.Z) * (180 / MathF.PI);
+        var f = Facing(yaw); return MathF.Atan2(f.Z * way.X - f.X * way.Z, f.X * way.X + f.Z * way.Z) * (180 / MathF.PI);
     }
 
     public static float Toward(float from, float to, float by) => MathF.Abs(to - from) <= by ? to : from + MathF.Sign(to - from) * by;
