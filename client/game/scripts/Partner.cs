@@ -36,6 +36,11 @@ public sealed partial class Partner : Actor
     internal string Plate => _plate.Text;
 
     public float Tall => _body.Tall;
+    /// <summary>They charge a heavy attack: whether it is full, whether it is time for the next sign, and whether it became full just now.</summary>
+    public event Action<bool, bool, bool>? Gathers;
+    private const float PulseEvery = 0.25f;
+    private float _chargeAge;
+    private bool _full;
     /// <summary>A projection left the hand, a Surge began, or they took a stance or left it.</summary>
     public event Action<string>? Waved;
     public event Action? Surged;
@@ -62,7 +67,7 @@ public sealed partial class Partner : Actor
         _lift = Mathf.Lerp(_lift, lift, 1 - Mathf.Exp(-18 * dt)); var ease = 1 - Mathf.Exp(-16 * dt); var stand = Position - Vector3.Up * _lift;
         Position = (!_seen || off > 4 ? on : stand.Lerp(on, ease)) + Vector3.Up * _lift; if (_seen) TurnToward(v.Yaw, 16, dt); else Yaw = v.Yaw; _seen = true;
         _speed = Mathf.Lerp(_speed, v.Velocity.Length(), ease); _busy -= dt; Act(v, (float)(time - v.Since), content);
-        if (_sword is not null) _sword.Visible = v.Doing is Doing.Guard or Doing.Swing or Doing.Strike || _armed > time && v.Doing != Doing.Cast; if (v.Doing is Doing.Guard or Doing.Swing or Doing.Strike or Doing.Dodge) _armed = time + 2.5;
+        if (_sword is not null) _sword.Visible = v.Doing is Doing.Guard or Doing.Swing or Doing.Strike or Doing.Charge || _armed > time && v.Doing != Doing.Cast; if (v.Doing is Doing.Guard or Doing.Swing or Doing.Strike or Doing.Charge or Doing.Dodge) _armed = time + 2.5;
         // Many names in one place would cover each other. Far off only the name is left, unless they are hurt.
         var near = v.Health < v.MostHealth / 2 || (GetViewport().GetCamera3D() is { } eye ? eye.GlobalPosition.DistanceTo(Position) : 0) < Close;
         _plate.Text = v.Name + (!near ? "" : "\n" + Ui.Word(content, "together.plate", content.Name("race", v.Race), v.Level, $"{Math.Ceiling(v.Health):0}", $"{v.MostHealth:0}")) + (v.Health <= 0 ? "\n" + Ui.Word(content, "together.down") : v.Adrift ? "\n" + Ui.Word(content, "together.adrift") : "") + (v.Ails == 0 ? "" : "\n" + string.Join(" ", Suffering.Read(content, v.Ails).Ails.Select(a => $"{Marks.Sign(a)} {content.Name("effect", a)}")));
@@ -78,7 +83,7 @@ public sealed partial class Partner : Actor
     private void Act(FighterView v, float age, ContentSet content)
     {
         var threw = _doing == Doing.Cast && v.Doing == Doing.Nothing;
-        var began = v.Doing != _doing || v.Since != _since; var rose = _doing == Doing.Down && v.Doing != Doing.Down; _doing = v.Doing; _since = v.Since;
+        var began = v.Doing != _doing || v.Since != _since; var rose = _doing == Doing.Down && v.Doing != Doing.Down; _doing = v.Doing; _since = v.Since; if (v.Doing == Doing.Charge) Gathers?.Invoke(v.Step > 0, (int)(age / PulseEvery) != (int)(_chargeAge / PulseEvery), v.Step > 0 && !_full); _full = v.Doing == Doing.Charge && v.Step > 0; _chargeAge = age;
         if (rose) { Show("rise", 0); _busy = 1.6f; return; }
         if (began)
             switch (v.Doing)
@@ -86,6 +91,7 @@ public sealed partial class Partner : Actor
                 case Doing.Swing: Show($"swing{v.Step + 1}", 0.05f); return;
                 case Doing.Strike: var look = Blow(v, content); Show(look.Clip, 0.06f, look.TopOfClip / look.Wind); return;
                 case Doing.Cast: Show("guard", 0.12f); return;
+                case Doing.Charge: Show("swing3", 0.08f, Player.RaisedAt / Player.RaisedIn); return;
                 case Doing.Leap: Show(v.Skill == "tactical_retreat" ? "dodge" : "sprint", 0.04f, 1.6f); return;
                 case Doing.Raise: Show(v.Skill is "light_flare" or "radiant_burst" ? "parry" : "guard", 0.08f, 0.6f); return;
                 case Doing.Cry: Show("parry", 0.05f, 0.55f); return;
@@ -94,6 +100,7 @@ public sealed partial class Partner : Actor
                 case Doing.Down: Show("down", 0.08f); return;
             }
         if (threw) { Show("swing2", 0.03f, 1.5f); _busy = 0.32f; return; }
+        if (v.Doing == Doing.Charge && age >= Player.RaisedIn) Pace(0);
         if (v.Doing == Doing.Strike && age >= Blow(v, content).Wind) Pace(1);
         if (v.Doing is Doing.Guard or Doing.Help) { Show("guard", 0.05f); return; }
         if (v.Doing != Doing.Nothing || _busy > 0) return;

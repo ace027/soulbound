@@ -76,6 +76,22 @@ public class RaidTests
     }
 
     [Fact]
+    public void ARaiderBroughtLowByAGuardChoosesAtThePlayersNextBlow()
+    {
+        int gaveUp = 0, on = 0;
+        for (var n = 1UL; n <= 200; n++)
+        {
+            var l = NewLife(); l.CurrentRegion = "sunfields"; l.Belongings = new Belongings(); var f = new LiveCombat(Content, l, Content.Regions["sunfields"], new SavedLuck(n)); f.BeginRaid(1, 1); var told = 0; f.FightsOn += _ => told++;
+            var foe = new Foe { Def = Content.Creatures["goblin_raider"], Level = 1, Lf = 1, Hp = 200.5, MaxHp = 1000, Raids = true }; f.Engage(foe);
+            Assert.True(f.GuardStrikes(0, foe) > 0); Assert.True(foe.Hp < 200); Assert.False(foe.GaveUp); Assert.Equal(0, told);   // never to a guard
+            Once(f, foe); if (foe.GaveUp) { gaveUp++; continue; }
+            Assert.Equal(1, told); on++; Once(f, foe); Assert.False(foe.GaveUp); Assert.Equal(1, told);
+        }
+        Assert.InRange(on, 40, 80); Assert.Equal(200, gaveUp + on);
+        static void Once(LiveCombat f, Foe foe) { for (var i = 0; i < 100 && f.CurrentSwing is null && f.StartSwing() is null; i++) f.Advance(0.1); f.SwingLands(foe); f.Advance(1); }
+    }
+
+    [Fact]
     public void WhoeverWasAwayHasNotDefendedIt()
     {
         var l = NewLife(); var f = Play(l); var foes = Foes(f.BeginRaid(1, 1)); foreach (var foe in foes) Hit(f, foe); f.AwayFromRaid(); Assert.False(f.EndRaid(foes)!.Defended); Assert.Equal(0, l.Counter(Counters.TownsDefended));

@@ -48,7 +48,7 @@ public sealed class FallsSpec
     public Dictionary<string, double> CreatureShare { get; set; } = new();
 }
 
-/// <summary>What strains a body on the move: stamina and breath. Attacks, dodges and guarding cost none of it, and neither does sprinting outside a fight.</summary>
+/// <summary>What strains a body on the move: stamina and breath. Light attacks, dodges and guarding cost none of it, and neither does sprinting outside a fight.</summary>
 public sealed class Exertion
 {
     private readonly LifeState _life;
@@ -88,6 +88,16 @@ public sealed class Exertion
         if (Exhausted) return false;
         _sinceStrain = 0; Spend(Spec.Stamina.StrainPerSecond * seconds); return true;
     }
+
+    /// <summary>Spend some at once. A body that isn't exhausted always can, and may be afterwards.</summary>
+    public bool Exert(double stamina)
+    {
+        if (Exhausted) return false;
+        _sinceStrain = 0; Spend(stamina); return true;
+    }
+
+    /// <summary>The body is tense: nothing is spent, but nothing comes back either.</summary>
+    public void Tense() => _sinceStrain = 0;
 
     private void Spend(double stamina)
     {
