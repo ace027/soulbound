@@ -396,7 +396,7 @@ public partial class Player : Actor
         if (cry) { _busy = (float)_fight.Life.Content.Config.Assumed.LiveCombat.BattleCrySeconds; Show("parry", 0.05f, 0.55f); Cried?.Invoke(reached); return true; }
         if (flare) { _busy = (float)_fight.Life.Content.Config.Assumed.Combat.PlayerAttackIntervalSeconds; Show("parry", 0.05f, 0.7f); Flared?.Invoke(id, reached); return true; }
         if (_fight.LeavesTrail(id)) { _busy = 0.12f; Show("guard", 0.08f); Trailed?.Invoke(id); return true; }
-        if (woven) { _cast = _fight.CurrentTechnique; _castAge = 0; _strike = null; _busy = 0; _target = _fight.Mends(id) ? null : Aimed(BoltMeters); if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero && !_fight.Mends(id)) Yaw = YawTo(_aim); Show("guard", 0.12f); return true; }
+        if (woven) { Weaves(id); return true; }
         _strike = _fight.CurrentTechnique; _strikeAge = 0; _target = target; _busy = 0; Yaw = YawTo(target!.Position - Position);
         var tint = _fight.IsSpell(id) ? Aspects.Tint(_fight.Life.Content.Skills[id].Aspect) : Gold; _glow = tint;
         _look = Quick(StrikeLook.Of(_strike!)); if (_look.False is { } trick) Show(trick.Clip, 0.05f, 0.10f / trick.Seconds); else Show(_look.Clip, 0.06f, _look.TopOfClip / _look.Wind); Flash(tint, 0.45f);
@@ -468,6 +468,12 @@ public partial class Player : Actor
     /// <summary>A point at chest height above the ground ahead, so a spell thrown at nobody follows the slope.</summary>
     private Vector3 Ahead() { var at = Position + Facing * 12; return at with { Y = Mathf.Clamp(World.Floor(at), Position.Y - 4, Position.Y + 4) + 1.1f }; }
 
+    /// <summary>A spell takes shape in the hand: one from the bar, or one that Spell Thief gives back.</summary>
+    internal void Weaves(string id)
+    {
+        _cast = _fight.CurrentTechnique; _castAge = 0; _strike = null; _busy = 0; _wantSwing = 0; _drawn = 2.5f; _swing = null; _swingDone = true; _target = _fight.Mends(id) ? null : Aimed(BoltMeters);
+        if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero && !_fight.Mends(id)) Yaw = YawTo(_aim); Show("guard", 0.12f);
+    }
     private void BreakOff() { if (_cast is null) return; _cast = null; _guardShown = false; BrokeOff?.Invoke(); }
 
     private float BoltMeters => (float)_fight.Life.Content.Config.Assumed.LiveCombat.BoltMeters;

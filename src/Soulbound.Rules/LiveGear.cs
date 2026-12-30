@@ -62,8 +62,8 @@ public sealed partial class LiveCombat
 
     // ---- spells ------------------------------------------------------------------------
 
-    /// <summary>How well a spell holds together, from 0 to 1: its weave, less what armor takes, and less while magic and Will pull the soul two ways and there is much Will. What isn't there is the chance that the cast goes wrong.</summary>
-    public double StabilityOf(string id) => (_c.Skills[id].Weave ?? Grown(id)?.Skill.Weave) is { } w ? _arts.StabilityOf(w, Will / MaxWill, -Outfit.Fizzle(Life)) : Math.Clamp(1 - Outfit.Fizzle(Life), 0, 1);
+    /// <summary>How well a spell holds together, from 0 to 1: its weave and what the birthright adds, less what armor takes, and less while magic and Will pull the soul two ways and there is much Will. What isn't there is the chance that the cast goes wrong.</summary>
+    public double StabilityOf(string id) => _c.WeaveOf(id) is { } w ? _arts.StabilityOf(w, Will / MaxWill, Gifts.Steadied(w) - Outfit.Fizzle(Life)) : Math.Clamp(1 - Outfit.Fizzle(Life), 0, 1);
 
     /// <summary>Whether a spell holds together now: what becomes of its power, and 0 if it came apart. One that goes wrong can hurt its caster. The dice are only thrown where they could fall badly.</summary>
     private double CastEnds(string id)
@@ -71,7 +71,7 @@ public sealed partial class LiveCombat
         if (Mirrors || !IsSpell(id)) return 1;
         var end = _c.Magic.EndOf(StabilityOf(id), _rng.NextDouble); if (end == CastEnd.Clean) return 1;
         var power = (Grown(id) is null ? SkillPlans.Of(_c, _c.Skills[id]) : PlanOf(_c.Skills[id]))?.Total ?? 0; if (end == CastEnd.Backfire && power <= 0) end = CastEnd.Fizzle;   // nothing in it that could strike back
-        if (end != CastEnd.Overload) Fizzled?.Invoke();
+        end = GiftEnds(end, MoteCost(id)); if (end != CastEnd.Overload) Fizzled?.Invoke();
         if (_c.Magic.Backlash(Life, power, end) is > 0 and var damage) { Backlashed?.Invoke(damage); Suffers(damage, DeathCause.Weave); }
         return _c.Magic.Lands(end);
     }
