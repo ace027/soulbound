@@ -3,7 +3,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Title, HeavyUp, HeavyGo, HeavyDown, Ask, Quest, Steal, Delve, Travel }
+public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Title, HeavyUp, HeavyGo, HeavyDown, Ask, Quest, Steal, Order, Doors, Door, Delve, Travel }
 
 /// <summary>Something a player began, at the moment they saw on their own screen.</summary>
 /// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; for a swing, which one of the chain it is; for <see cref="Press.HeavyGo"/>, 1 if the charge was full in the player's own game; the <see cref="ImprintKind"/> for <see cref="Press.Carry"/>; or which first weapon, for <see cref="Press.Born"/>.</param>
@@ -236,7 +236,7 @@ public sealed class Fighter : IRival
     {
         (double At, Action What)? first = null;
         void Or(double at, Action what) { if (first is null || at < first.Value.At) first = (at, what); }   // of two at the same moment the first one asked for comes first
-        if (_presses.Count > 0 && _presses.Exists(p => p.Press.What is Press.Gift or Press.Jump && p.At <= _presses[0].At)) Or(_presses[0].At, NextPress);   // the step of the same moment already stands where the birthright led, or is already in the air
+        if (_presses.Count > 0 && _presses.Exists(p => p.Press.What is Press.Gift or Press.Door or Press.Jump && p.At <= _presses[0].At)) Or(_presses[0].At, NextPress);   // the step of the same moment already stands where the birthright led, or is already in the air
         if (_steps.TryPeek(out var step)) Or(step.At, () => StepTo(_steps.Dequeue()));
         if (_presses.Count > 0) Or(_presses[0].At, NextPress);
         if (_swing is { Swing.Shot: false } s) Or(s.HitAt, SwingHits);   // an arrow waits for the hand that lets it go
@@ -369,6 +369,11 @@ public sealed class Fighter : IRival
                 break;
             case Press.Loose: worked = LetFly(p); break;
             case Press.Gift: worked = UseGift(p); busy = !worked && Fight.StolenSpell is not null; break;
+            case Press.Order: worked = _region.Others.Calls(this, p.Skill, _region.Beasts.Find(b => b.Number == p.Other)); if (worked) { _swing = null; _strike = null; Shows(Doing.Cry); } break;
+            case Press.Doors: worked = !Fight.Fallen && _region.Others.Opens(this, At + Flat.Facing(Yaw) * DoorPair.Beyond, p.To); break;
+            case Press.Door:
+                worked = !Fight.Fallen && _region.Others.Through(this, p.Other, p.To); if (!worked) break; var ran = Velocity.Length() * (float)Math.Clamp(Known - _been[^1].At, 0, Patience);
+                At = p.To; _legs.Stand(At, _region.Map.Land.Under(new(At.X, Height, At.Y))); _been.Add(Stands(At, Yaw)); _path.Clear(); _swing = null; _strike = null; Loose(1.2f + ran); break;
             case Press.Take:
                 var took = ItemUse.NotHere; if (Life.Content.Materials.ContainsKey(p.Skill) && Fight.UseOf(p.Skill) is { Trap: false } does) { IReadOnlyList<Foe> reached = []; Do(() => took = Fight.Use(p.Skill, m => reached = Near(m))); if (took == ItemUse.Done && does.Boost == "smoke") _region.Smokes(this, reached, does.Lasts); } worked = took == ItemUse.Done; busy = took == ItemUse.NotNow;
                 if (worked && !Fight.Fallen) { _swing = null; _strike = null; Shows(Doing.Raise); }
@@ -404,7 +409,7 @@ public sealed class Fighter : IRival
             case Press.Title: worked = Titles.Show(Life, p.Skill); break;
             case Press.Call: if (Fight.Fallen && Known >= _callsAgain) { _callsAgain = Known + CallSeconds; _region.Calls(this); } break;
             case Press.Help:
-                var who = _region.Fighters.Find(f => f.Number == p.Other); worked = who is not null && Reaches(who); if (worked) { _helping = (who!, Known + HelpSeconds); Shows(Doing.Help); }
+                var who = _region.Fighters.Find(f => f.Number == p.Other); worked = who is not null && (Reaches(who) || Repairs(who)); if (worked) { _helping = (who!, Known + (who!.Fight.Fallen ? HelpSeconds : Fight.Gifts.MendSeconds)); Shows(Doing.Help); }
                 break;
             default: worked = false; break;
         }
@@ -554,10 +559,13 @@ public sealed class Fighter : IRival
 
     private bool Reaches(Fighter who) => who != this && who.Here && who.Fight.Fallen && !who.Fight.LifeOver && !Fight.Fallen && Potions > 0 && Vector2.Distance(who.At, At) <= HelpMeters;
 
+    /// <summary>A Mender with the right kit stands beside a hurt body of stone or metal, and nobody is after either of them.</summary>
+    private bool Repairs(Fighter who) => who != this && who.Here && !who.Fight.Fallen && !Fight.Fallen && Fight.AtPeace && who.Fight.AtPeace && who.Life.Hp < LifeEngine.Derive(who.Life).MaxHp && Fight.KitFor(who.Life.Race) is not null && Vector2.Distance(who.At, At) <= HelpMeters;
+
     private void HelpUp()
     {
-        var who = _helping!.Value.Who; _helping = null; Shows(Doing.Nothing); if (!Reaches(who)) return;
-        var up = false; who.Do(() => up = who.Fight.Revive()); if (!up) return;
+        var who = _helping!.Value.Who; _helping = null; Shows(Doing.Nothing); if (Repairs(who)) { if (Fight.Mends(who.Fight)) foreach (var each in new[] { who, this }) _region.Tell(each, new Event(EventKind.Life, 0)); return; } if (!Reaches(who)) return;
+        var up = false; who.Do(() => up = who.Fight.Revive(Fight.RevivesWith)); if (!up) return; Fight.HelpedUp(who.Name);
         var bag = Life.Belongings!.Goods; var used = bag.Keys.First(id => Life.Content.Materials[id].Use?.Revives > 0); if (--bag[used] == 0) bag.Remove(used); _region.Tell(this, new Event(EventKind.Life, 0));
         who.Shows(Doing.Nothing); who._free = Slack; _region.Raised(who, this);
     }

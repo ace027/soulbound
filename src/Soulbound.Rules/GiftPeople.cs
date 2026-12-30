@@ -19,6 +19,8 @@ public sealed partial class GiftPowers
 
     private double _doorsAt = double.NegativeInfinity;
     private bool Hunted => life.Patrol is not null || Patrols.Hunter(life) is not null;
+    /// <summary>Not while there is a bounty on it.</summary>
+    public bool MayOpenDoors => Is("threshold") && !Hunted;
     private double DoorSeconds => gift.Record.Awakened ? Strong("seconds") : V("seconds");
     private bool DoorsReady(double now) => Is("threshold") && !Hunted && now >= _doorsAt + V("waitSeconds");
 
@@ -32,17 +34,6 @@ public sealed partial class GiftPowers
 
     // ---- Honeyed Words -----------------------------------------------------------------------------------------
 
-    /// <summary>What stalls and repairs cost it, as <see cref="GeneralPowers.Buys"/>. With Honeyed Words those who are wary ask no more than of somebody they trust.</summary>
-    public double Buys => skills.Buys * (Is("silver_tongue") && Reputation.TierOf(life, Reputation.TownRuler) == Tier.Wary ? 1 / (1 + _c.Factions.Rules.Wary) : 1);
-    /// <summary>What a person thinks of it, as <see cref="People.Regard"/>. With Honeyed Words everybody starts out with a better opinion.</summary>
-    public int Regard(PersonDef p) => People.Regard(life, p) + (Is("silver_tongue") ? (int)V("regard") : 0);
-    public Feeling Feels(PersonDef p) => People.FeelsAt(_c, Regard(p));
-    /// <summary>The chance of a request, as <see cref="GeneralPowers.Chance"/>, with what this person thinks of it.</summary>
-    public int Chance(PersonDef p, RequestDef request, MannerDef manner)
-    {
-        if (!Is("silver_tongue") || manner.Kind == "threat") return skills.Chance(p, request, manner); var r = _c.People.Rules.Request; int For(Feeling f) => f switch { Feeling.CloseFriend => r.CloseFriend, Feeling.Friend => r.Friend, _ => 0 };
-        return People.Chance(life, p, request, manner, skills.Persuades(manner.Kind) + For(Feels(p)) - For(People.Feels(life, p)));
-    }
     /// <summary>The chance in percent to talk this foe out of the fight, as <see cref="GeneralPowers.TalksDown"/>. Awakened, once a day also without the skill Silver Tongue, or while that has to wait.</summary>
     public int? TalksDown(Foe foe, double meters, double since = double.PositiveInfinity)
     {
@@ -118,7 +109,7 @@ public sealed partial class GiftPowers
     public const string Masterwork = "masterwork";
     /// <summary>Throw the dice for one piece of work.</summary>
     /// <returns>Its quality, or null if it is ruined.</returns>
-    public string? Rolls(Recipe work, Random rng) { var ways = Chances(work); if (ways.Count == 1) return ways[0].Quality; var at = rng.NextDouble(); foreach (var (quality, chance) in ways) if ((at -= chance) < 0) return quality; return ways[^1].Quality; }
+    public string? Rolls(Recipe work, Random rng) { if (!Is("steady_forge") && !Is("masterwork_spark")) return Crafting.Roll(life, work, rng); var ways = Chances(work); if (ways.Count == 1) return ways[0].Quality; var at = rng.NextDouble(); foreach (var (quality, chance) in ways) if ((at -= chance) < 0) return quality; return ways[^1].Quality; }
     /// <summary>What ruined work leaves. With a Steady Forge all that went into it, crystals too.</summary>
     public IEnumerable<(string Id, int Count)> Scrap(Recipe work) => Is("steady_forge") ? work.Takes.Select(t => (t.Id, t.Count)) : Crafting.Scrap(_c, work);
 
@@ -168,6 +159,8 @@ public sealed partial class GiftPowers
         foreach (var p in gift.Record.Pieces) if ((int)Math.Min(V("levels"), Math.Floor((life.PlayMinutes - p.Since) / (V("days") * SoulQuests.DayMinutes(_c)) + 1e-9)) is var level && level > p.Level) { p.Level = level; grown.Add(p.Piece); }
         return grown;
     }
+    /// <summary>A name without anything that isn't a letter, a digit or one of the few signs that names have.</summary>
+    public static string Clean(string name) => string.Join(' ', new string([.. name.Where(ch => char.IsLetterOrDigit(ch) || ch is ' ' or '\'' or '-' or ',' or '.' or '!')]).Split(' ', StringSplitOptions.RemoveEmptyEntries));
     /// <summary>Its bearer names a piece that has a level. The caller has checked the words, as those of the chat.</summary>
     public bool Names(Gear g, string name) { name = name.Trim(); if (!Is("living_workshop") || Piece(g) is not { Level: > 0 } p || name.Length == 0 || name.Length > V("letters")) return false; p.Name = name; return true; }
     public (int Level, string? Name) Known(Gear g) => Is("living_workshop") && Piece(g) is { } p ? (p.Level, p.Name) : (0, null);

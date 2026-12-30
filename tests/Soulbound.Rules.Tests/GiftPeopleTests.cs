@@ -17,18 +17,6 @@ public partial class GiftPowersTests
     }
 
     [Fact]
-    public void HoneyedWordsMakeAGoodStart()
-    {
-        void Stand(One x, double at) { foreach (var s in x.Life.Standings.Values) s.Now = at; }
-        var one = With("silver_tongue"); var other = Other(); var p = C.People.ById["hollis_furrow"]; Stand(one, 0); Stand(other, 0); Assert.Equal(1 + C.Factions.Rules.Wary, 1 / one.Now.Buys, 9); Assert.Equal(1, other.Now.Buys); Stand(one, 30); Assert.Equal(1, one.Now.Buys); Stand(one, -40); Assert.Equal(1, one.Now.Buys);
-        Stand(one, 0); Assert.Equal(People.Regard(other.Life, p) + 3, one.Now.Regard(p)); Assert.Equal(Feeling.Stranger, one.Now.Feels(p));
-        // Whoever anybody else would still have to win over is a friend already.
-        foreach (var x in new[] { one, other }) while (People.Regard(x.Life, p) < C.People.Rules.Friend - 3) People.Remember(x.Life, p, C.People.Rules.Memories.MinBy(m => m.Value <= 0 ? 99 : m.Value).Key);
-        Assert.Equal((Feeling.Friend, People.Feels(other.Life, p)), (one.Now.Feels(p), other.Now.Feels(p))); Assert.Equal(Feeling.Stranger, other.Now.Feels(p));
-        var small = new RequestDef { Id = "x", Size = "small" }; var ask = new MannerDef { Id = "a" }; var threat = new MannerDef { Id = "t", Kind = "threat" }; Assert.Equal(Math.Min(95, other.Now.Chance(p, small, ask) + C.People.Rules.Request.Friend), one.Now.Chance(p, small, ask)); Assert.Equal(other.Now.Chance(p, small, threat), one.Now.Chance(p, small, threat));
-    }
-
-    [Fact]
     public void AnAwakenedHoneyedTongueEndsAFight()
     {
         var foe = new Foe { Def = C.Creatures["bandit"], Level = 1, Lf = 1, Hp = 10, MaxHp = 10 }; var one = Awake("silver_tongue"); var r = C.People.Rules.Request; Assert.Equal(r.Start - r.Size["real"], one.Now.TalksDown(foe, 10)); Assert.Null(one.Now.TalksDown(foe, 10.1)); Assert.Null(With("silver_tongue").Now.TalksDown(foe, 1)); Assert.Null(Other().Now.TalksDown(foe, 1));
