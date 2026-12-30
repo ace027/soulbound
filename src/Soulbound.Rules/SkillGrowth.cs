@@ -96,7 +96,7 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
 
     /// <summary>The total mastery of a system. A skill that was used up keeps counting, so growing never costs a rank.</summary>
     public int RankPoints(string system) =>
-        life.Skills.Values.Where(s => Holds(s.Id) && _c.Skills[s.Id].System == system).Sum(s => s.Level) + record.UsedUp.Where(u => _c.Skills[u.Key].System == system).Sum(u => u.Value.Mastery);
+        LifeEngine.Masteries(life.Skills.Values.Where(s => Holds(s.Id) && _c.Skills[s.Id].System == system)) + record.UsedUp.Where(u => _c.Skills[u.Key].System == system).Sum(u => u.Value.Mastery);
     public int Rank(string system) => LifeEngine.OfSoul(life, system, Formulas.Rank(_c.Config.Spec.Ranks, RankPoints(system), record.RankDeeds.Contains(system)));
 
     /// <summary>The rank a skill asks for in its system. 0 for skills that belong to none.</summary>

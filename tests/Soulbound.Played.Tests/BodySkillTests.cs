@@ -24,7 +24,8 @@ public class BodySkillTests
             var table = new Table(Given.Stubborn, With(kind), Network.Usual, 3, also); for (ulong i = 0; i < 2; i++) table.Sit($"Bot {i}", "human", 30 + i, false);
             var seen = new HashSet<string>(); var shown = new HashSet<string>(); var waits = leaves is not null && also.Length == 0;   // some of these are rare, so it goes on until one has come
             table.Run(waits ? 2000 : 200, () => { var foe = table.Region.Beasts[0].Foe; if (foe.Hp < foe.MaxHp / 2) foe.Hp = foe.MaxHp; foreach (var f in table.Region.Fighters) { if (f.Life.Hp < f.Most() / 2 && !f.Fight.Fallen) f.Life.Hp = f.Most(); foreach (var a in f.Fight.OwnAils) seen.Add(a.Effect); } foreach (var s in table.Seats) if (s.Link?.Fight is { } mirror) foreach (var a in mirror.OwnAils) shown.Add(a.Effect); return waits && table.Region.Now > 200 && shown.Contains(leaves!); });
-            Assert.Equal(0, table.Different); Assert.All(table.Seats, s => Assert.InRange(s.PlacedBack, 0, 1)); if (waits) { Assert.Contains(leaves!, seen); Assert.Contains(leaves!, shown); }
+            // Everybody is put in their place once at the start. Somebody put to sleep may have begun a lunge before they heard of it, and that is taken back.
+            Assert.Equal(0, table.Different); Assert.All(table.Seats, s => Assert.InRange(s.PlacedBack, 0, leaves == "sleep" ? 2 : 1)); if (waits) { Assert.Contains(leaves!, seen); Assert.Contains(leaves!, shown); }
         }
     }
 }

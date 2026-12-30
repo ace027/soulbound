@@ -85,6 +85,8 @@ public partial class Main
 
             await Once(new Intent { Weave = true }); Check("weaving opens", await Until(() => _weaving is not null)); if (_weaving is null) return; var spell = _weaving.Open.First(o => !o.Value.Disabled && !_fight.Life.Skills.ContainsKey(o.Key)).Key; Press(_weaving.Open[spell], spell); await Wait(0.1); if (_weaving is not null && _fight.Learning != spell) Press(_weaving.Open.GetValueOrDefault(spell), spell);
             Check($"{spell} is taken up", await Until(() => _fight.Learning == spell)); await Wait(0.3); Check("and the page closes", _weaving is null); CloseWeaving();
+            await Once(new Intent { Weave = true }); await Until(() => _weaving is not null); _weaving?.Turn(); Check("it turns to the techniques", _techniques is not null && _weaving is null); if (_techniques is null) return; var made = _techniques.Made.Id; Press(_techniques.Take, made);
+            Check($"{made} is tried out", await Until(() => _fight.Trying == made)); await Wait(0.3); Check("and that page closes too", _techniques is null); CloseTechniques();
         }
         else if (asked == "beasts")
         {

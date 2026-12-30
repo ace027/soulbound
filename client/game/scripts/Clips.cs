@@ -100,7 +100,7 @@ public partial class Main
             if (i == 0) first = Engine.GetProcessFrames();
             if (heal) { Heal(); if ((frames - i) * dt > 1.5f) foreach (var c in _creatures) if (c.Angry && c.Foe.Alive) c.Foe.Hp = Math.Max(c.Foe.Hp, c.Foe.MaxHp * 0.7); }   // a staged fight lasts until just before the cut
             if (i >= 0) Tick(dt, want?.Invoke() ?? new Intent());
-            _hud.Visible = hud && _change is null && _tree is null && _fallen is null && _drift is null && _talk is null && _bag is null && _start is null && _weaving is null && _skills is null && _arming is null && _quests is null && _craft is null && _tending is null && _map is null; each(Math.Clamp(i / (float)Math.Max(1, frames - 1), 0, 1)); Watch(i, i * dt); if (every > 1) RenderingServer.RenderLoopEnabled = i <= 0 || i % every == 0; await Frame();
+            _hud.Visible = hud && _change is null && _tree is null && _fallen is null && _drift is null && _talk is null && _bag is null && _start is null && _weaving is null && _techniques is null && _skills is null && _arming is null && _quests is null && _craft is null && _tending is null && _map is null; each(Math.Clamp(i / (float)Math.Max(1, frames - 1), 0, 1)); Watch(i, i * dt); if (every > 1) RenderingServer.RenderLoopEnabled = i <= 0 || i % every == 0; await Frame();
         }
         GD.Print($"CLIP {first} {Engine.GetProcessFrames() - 1}");
     }
