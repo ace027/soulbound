@@ -49,6 +49,19 @@ public class TalkTests
     }
 
     [Fact]
+    public void AnOathHoldsALieBackOnceAndTheirGameHearsOfIt()
+    {
+        var t = new Meeting(); var f = t.Who[0]; Assert.Equal(OathRefusal.None, f.Life.Vows.Swear("true_word", true)); var lie = new Say(SayKind.Ask, Baker.Id, C.People.Requests[0].Id, C.People.Manners.Single(m => m.Kind == "lie").Id);
+        (bool Done, string[] Said) Lies(int number)
+        {
+            var (what, words, which) = Townsfolk.Put(lie); t.Heard.Clear(); f.Stands(t.Region.Now, new Input(number, Press.Say, t.Region.Now, what, words, which)); t.Pass(0.1); var told = t.Heard.Where(h => h.To == f).Select(h => h.Heard).ToList(); Assert.Contains(told, e => e.Kind == EventKind.Life);
+            return (Townsfolk.Read(told.Single(e => e.Kind == EventKind.Reply && e.Who == number)).Done, [.. told.Where(e => e.Kind == EventKind.Said && e.Text.Contains("true_word")).Select(e => $"{(Said)(int)e.B}")]);
+        }
+        var (done, said) = Lies(1); Assert.False(done); Assert.Equal(["OathWarned"], said); Assert.False(f.Fight.Asked(Baker, C.People.Requests[0]));
+        (done, said) = Lies(2); Assert.True(done); Assert.Equal(["OathBroken"], said); Assert.True(f.Life.Oathbreaker);
+    }
+
+    [Fact]
     public void AGiftLeavesTheBag()
     {
         var t = new Meeting(); var f = t.Who[0]; var id = C.Materials.Values.First(m => m.Sold && Math.Ceiling(C.People.Rules.GiftWorth / f.Fight.GiftWorth(m.Id, 1)) is <= 20).Id; var need = (int)Math.Ceiling(C.People.Rules.GiftWorth / f.Fight.GiftWorth(id, 1) - 1e-9); f.Life.Belongings!.Goods[id] = need;
