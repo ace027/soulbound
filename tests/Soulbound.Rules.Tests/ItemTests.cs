@@ -153,10 +153,11 @@ public class ItemTests
     }
 
     [Fact]
-    public void ASkillThatStaggersIsNeverWithstood()
+    public void ABruiserCantStandFirmAgainstASkillThatStaggers()
     {
         var f = With(Piece("warhammer", "iron"), skills: "power_strike"); var foe = Endless("death_knight"); f.Engage(foe); f.FillWill(); Assert.True(f.Staggers("power_strike"));
         Assert.Equal(SkillUse.Started, f.StartSkill("power_strike", [foe])); f.Advance(0.4); var next = foe.NextAttack; f.TechniqueLands(foe); Assert.True(foe.NextAttack > next || foe.NextAttack >= f.Time + 0.5);
+        Assert.Equal(TestData.Config.Assumed.LiveCombat.StaggerSeconds, f.StrikeThrew); Assert.Equal(0, foe.Withstood); Assert.Equal([false, false, true], Thrown(foe, 3)); Assert.Equal(1, foe.Ailing!.Controls);   // the hammer's own last blow never asks the timer
     }
 
     [Fact]

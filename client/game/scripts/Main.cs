@@ -333,11 +333,13 @@ public partial class Main : Node3D
     private static readonly Color Gilt = new("ffc24a"), Roar = new("ff9a5c");
 
     /// <summary>A skill's strike: the heaviest thing a hand can do, so it looks it.</summary>
-    private void OnStruckHard(Creature by, double damage, string skill) => OnStruckHard(by, damage, skill, _player);
-    private void OnStruckHard(Creature by, double damage, string skill, Player? striker)
+    private void OnStruckHard(Creature by, double damage, string skill) => OnStruckHard(by, damage, skill, _fight.StrikeThrew, _player);
+    /// <param name="threw">For how many seconds it threw the foe off balance. A server only says whether it did.</param>
+    private void OnStruckHard(Creature by, double damage, string skill, double threw, Player? striker)
     {
         var at = by.Middle - (by.Position - _player.Position).Normalized() * Math.Min(by.Bulk, 0.5f);
-        by.Hurt(_player.Position, 2); if (by.Foe.Alive && _fight.Staggers(skill)) { by.Stagger(); _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.staggered"), Gilt, 0.45f); }
+        by.Hurt(_player.Position, 2); if (by.Foe.Alive && threw > 0) { by.Stagger((float)threw); _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.staggered"), Gilt, 0.45f); }
+        else if (by.Foe.Fights && _fight.Staggers(skill)) _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.withstood"), Colors.LightGray, 0.45f);
         if (skill == "ember_touch") _effects.Sparks(at, Vector3.Up, Aspects.Tint("fire"), 14, 4);
         Critical(by);
         _effects.Ring(at, 2.3f, Gilt, 0.4f); _effects.Wave(by.Position, 2.8f, Gilt, 0.45f); _effects.Sparks(at, _player.Facing, new Color("ffe9a8"), 34, 11);

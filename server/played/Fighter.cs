@@ -432,20 +432,21 @@ public sealed class Fighter : IRival
         foreach (var b in reached)
         {
             var damage = 0.0; Do(() => damage = Fight.SwingLands(b.Foe, Flat.Off(b.Yaw, place - b.At))); if (damage <= 0) continue;
-            Struck(b, damage, swing.Step, "", place, Fight.SwingThrew, counter: swing.Counter);
+            Struck(b, damage, swing.Step, "", place, Fight.SwingThrew ? _region.Content.Config.Assumed.LiveCombat.StaggerSeconds : 0, counter: swing.Counter);
         }
     }
 
     private void StrikeHits()
     {
         var (b, _, skill) = _strike!.Value; _strike = null; var (place, yaw) = Now(); if (!Hits(b, place, yaw, _region.Map.Player.SwingReach + (float)Fight.Reach)) return;
-        var damage = 0.0; Do(() => damage = Fight.TechniqueLands(b.Foe, Flat.Off(b.Yaw, place - b.At))); if (damage > 0) Struck(b, damage, 2, skill, place, Fight.Staggers(skill));
+        var damage = 0.0; Do(() => damage = Fight.TechniqueLands(b.Foe, Flat.Off(b.Yaw, place - b.At))); if (damage > 0) Struck(b, damage, 2, skill, place, Fight.StrikeThrew);
     }
 
     /// <summary>Something of theirs hurt a creature. It feels it, and the player hears of it.</summary>
-    private void Struck(Beast b, double damage, int step, string skill, Vector2 from, bool staggers = false, float push = 0, bool counter = false, bool? critical = null)
+    /// <param name="thrown">For how many seconds that threw it off balance.</param>
+    private void Struck(Beast b, double damage, int step, string skill, Vector2 from, double thrown = 0, float push = 0, bool counter = false, bool? critical = null)
     {
-        _region.Tell(this, new Event(EventKind.Hit, b.Number, (float)damage, step, (critical ?? Fight.CriticalBlow ? 1 : 0) + (staggers ? 2 : 0) + (counter ? 4 : 0), skill)); b.Hurt(this, from, step, push); if (staggers) b.Thrown(Known);
+        _region.Tell(this, new Event(EventKind.Hit, b.Number, (float)damage, step, (critical ?? Fight.CriticalBlow ? 1 : 0) + (thrown > 0 ? 2 : 0) + (counter ? 4 : 0), skill)); b.Hurt(this, from, step, push); if (thrown > 0) b.Thrown(Known, thrown);
     }
 
     /// <summary>A creature's blow lands, and what the player was doing at that moment decides what comes of it.</summary>

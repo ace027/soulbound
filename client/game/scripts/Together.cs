@@ -188,7 +188,7 @@ public partial class Main
                 else if (spell is null) OnStruck(by, e.A, step, (how & 2) != 0, (how & 4) != 0, null);
                 else if (_fight.IsWoven(spell.Id)) OnBolt(by, spell, e.A, at);
                 else if (spell.Id == "light_flare") { _effects.Number(by.Middle + Vector3.Up * 0.5f, $"{Math.Max(1, e.A):0}", Aspects.Tint("light"), 0.9f); Critical(by); }
-                else OnStruckHard(by, e.A, spell.Id, null);
+                else OnStruckHard(by, e.A, spell.Id, how & 2, null);
                 break;
             case EventKind.Said when (Said)(int)e.B == Said.Effect && e.Who >= 0 && !NewOn(e.Who, e.Text): break;   // its sign was quicker
             case EventKind.Said: _fight.Say((Said)(int)e.B, e.Text, e.A, e.Who >= 0 && e.Who < _link!.Beasts.Count ? _link.Beasts[e.Who].Foe : null); break;
