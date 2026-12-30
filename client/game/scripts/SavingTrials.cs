@@ -46,7 +46,7 @@ public partial class Main
                 await Continue(); await Wait(0.3); GD.Print($"Dealt: {Cards(_first!.Dealt!)}"); Must(_first.Choices.Count == 3 && _first.Page == 4, "the cards are back"); await Hit(_first.Choices[2]); await Hit(_first.Begin!); await Until(() => _first is null); await Weapon(0);
                 Must(_soul.FirstWords.Count == 3 && _fight.Life.Birthright is not null, $"born holding {_fight.Life.Birthright?.Id}, and the answers are kept"); await Wait(1); await Snap("born"); break;
 
-            // ---- a world of its own, with "--worlds" ----
+            // ---- a world of its own ----
             case "world": case "world-again":
                 await Back(); GD.Print($"World: {_fight.Life.World!.Seed:x16}, towns {string.Join(" ", _world.Wide!.Earth.Places.Where(p => p.Kind == PlaceKind.Haven).Select(p => p.Id))}, wide ground {_world.Height(1500, 900):0.000} {_world.Height(-2100, -1700):0.000}");
                 if (step == "world-again") { Must(!_moved && Math.Abs(_player!.Position.Y - _world.Height(_player.Position.X, _player.Position.Z)) < 0.8f, $"stands where it was, on the ground: {_player.Position}"); break; }
