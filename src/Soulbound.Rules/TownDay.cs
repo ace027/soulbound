@@ -134,7 +134,7 @@ public sealed class TownDay
 
     private IEnumerable<(TheftPlace, double, double)> Put(IReadOnlyList<TheftPlace> wares)
     {
-        var homes = _plan.Things.Where(TownPlan.IsHome).ToList(); var inn = _plan.Things.First(t => t.What == "inn"); var taken = All.SelectMany(p => new[] { p.Day, p.Evening, p.Night }).Select(s => (s.X, s.Z)).ToList();
+        var homes = _plan.Things.Where(TownPlan.IsHome).ToList(); var inn = _plan.Things.First(t => t.What == "inn"); var taken = All.SelectMany(p => new[] { p.Day, p.Evening, p.Night }).Select(s => (s.X, s.Z)).ToList(); var benches = _plan.Things.Where(t => t.What is Crafting.Forge or Crafting.Workbench or Crafting.BrewingTable or Crafting.CookingFire).ToList();
         foreach (var w in wares)
         {
             // Goods lie at the side of what they belong to, a box stands behind it.
@@ -143,9 +143,10 @@ public sealed class TownDay
                 "market" => Beside(All.First(p => p.Post.Id == "trader").Day), "stall" => Beside(Stall), "forge" => Around(Thing(Crafting.Forge)), "healer" => Around(Thing(Crafting.BrewingTable)), "workbench" => Around(Thing(Crafting.Workbench)), "inn" => Around(inn),
                 "hall" => Around(homes.Count == 0 ? inn : homes[0]), "clerk" => Around(homes.Count < 2 ? inn : homes[1]), _ => throw new InvalidOperationException($"Nobody knows where '{w.By}' is in a town."),
             };
+            // Far enough from people and from places to work at that nobody means one and gets the other.
             for (var i = 0; ; i++)
             {
-                if (i == 1500) throw new InvalidOperationException($"No room for {w.Id} near {x:0}, {z:0}."); var (dx, dz) = TownPlan.At(i * 137.5 % 360); var far = .2 * Math.Sqrt(i); double ax = x + dx * far, az = z + dz * far; if (!Clear(ax, az, .6) || taken.Exists(o => TownPlan.Off(o.X - ax, o.Z - az) < 1.4) || !Reached(ax, az)) continue;
+                var apart = i < 1000 ? 2.7 : 1.4; if (i == 2500) throw new InvalidOperationException($"No room for {w.Id} near {x:0}, {z:0}."); var (dx, dz) = TownPlan.At(i * 137.5 % 360); var far = .2 * Math.Sqrt(i); double ax = x + dx * far, az = z + dz * far; if (!Clear(ax, az, .6) || taken.Exists(o => TownPlan.Off(o.X - ax, o.Z - az) < apart) || benches.Exists(t => TownPlan.Off(t.X - ax, t.Z - az) < 3.3) || !Reached(ax, az)) continue;
                 taken.Add((ax, az)); yield return (w, ax, az); break;
             }
             TownThing Thing(string what) => _plan.Things.First(t => t.What == what);
