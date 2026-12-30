@@ -40,13 +40,20 @@ public sealed class ErrandGround
             }
         foreach (var def in _c.Quests.Towns.Errands)
         {
-            if (def.Spots.Count == 0) continue; var stream = SeedDraw.Bits(_seed, $"errand.{town}.{def.Id}", 0); (double X, double Z)? at = null; var fits = spots.Where(p => def.Spots.Values.Where(s => s.At == "out").All(s => _g.Standable(p.X + s.X, p.Z + s.Z))).Select((p, n) => (Spot: p, By: SeedDraw.Bits(stream, "spot", (long)Math.Round((p.X - home.X) / Step) * 1000 + (long)Math.Round((p.Z - home.Z) / Step)))).OrderBy(p => p.By).Select(p => p.Spot).ToList();
+            if (def.Spots.Count == 0) continue; var stream = SeedDraw.Bits(_seed, $"errand.{town}.{def.Id}", 0); Dictionary<string, (double X, double Z)>? at = null; var fits = spots.Where(p => def.Spots.Values.Where(s => s.At == "out").All(s => _g.Standable(p.X + s.X, p.Z + s.Z))).Select((p, n) => (Spot: p, By: SeedDraw.Bits(stream, "spot", (long)Math.Round((p.X - home.X) / Step) * 1000 + (long)Math.Round((p.Z - home.Z) / Step)))).OrderBy(p => p.By).Select(p => p.Spot).ToList();
+            var roles = def.Spots.Values.Select(s => s.At).Where(a => a != "out").Distinct().OrderByDescending(a => a, StringComparer.Ordinal).ToList();
             // On narrow ground they lie closer together, then farther out, and at last beyond the haven's own area.
             foreach (var (apart, to, own) in ((double, double, bool)[])[(_r.Apart, _r.To, true), (Close, _r.To, true), (Close, _r.To * 1.5, true), (Close, _r.To * 1.5, false)])
-                if (fits.Where(p => p.Off <= to && p.Wild >= apart && (p.Own || !own) && !taken.Exists(o => Off(o.X - p.X, o.Z - p.Z) < apart)).Select(p => ((double, double)?)(p.X, p.Z)).FirstOrDefault() is { } fit) { at = fit; break; }
-            if (at is not { } goal) continue; taken.Add(goal); found[$"{def.Id}.out"] = goal;
-            foreach (var role in def.Spots.Values.Select(s => s.At).Where(a => a != "out").Distinct().OrderByDescending(a => a, StringComparer.Ordinal))
-                if (OnTheWay(home, goal, role, def) is { } way) { taken.Add(way); found[$"{def.Id}.{role}"] = way; }
+            {
+                // Where nobody could walk there in two ways is no goal for somebody who has to be brought there.
+                foreach (var p in fits.Where(p => p.Off <= to && p.Wild >= apart && (p.Own || !own) && !taken.Exists(o => Off(o.X - p.X, o.Z - p.Z) < apart)).Take(roles.Count == 0 ? 1 : 12))
+                {
+                    var all = new Dictionary<string, (double X, double Z)> { ["out"] = (p.X, p.Z) }; taken.Add((p.X, p.Z)); foreach (var role in roles) if (OnTheWay(home, (p.X, p.Z), role, def) is { } way) { taken.Add(way); all[role] = way; }
+                    if (all.Count > roles.Count) { at = all; break; } taken.RemoveRange(taken.Count - all.Count, all.Count);
+                }
+                if (at is not null) break;
+            }
+            foreach (var (role, spot) in at ?? []) found[$"{def.Id}.{role}"] = spot;
         }
         return found;
 
@@ -61,13 +68,14 @@ public sealed class ErrandGround
         // Halfway along the straight line to the goal, or well to the side of that.
         (double X, double Z)? OnTheWay(WorldPlace home, (double X, double Z) goal, string role, ErrandDef def)
         {
-            double dx = goal.X - home.X, dz = goal.Z - home.Z, far = Off(dx, dz); dx /= far; dz /= far; var walls = home.Radius + 25; var side = SeedDraw.Share(_seed, $"errand.{town}.{def.Id}.side", 0) < .5 ? 1 : -1; (double X, double Z)? best = null; var least = double.MaxValue; var middle = Math.Max(walls, far * .6);
+            double dx = goal.X - home.X, dz = goal.Z - home.Z, far = Off(dx, dz); dx /= far; dz /= far; var walls = home.Radius + 25; var side = SeedDraw.Share(_seed, $"errand.{town}.{def.Id}.side", 0) < .5 ? 1 : -1; var middle = Math.Max(walls, far * .6); var may = new List<(double Worth, double X, double Z)>();
             for (var along = walls; along <= far - 45; along += 9) for (var over = -20; over <= 20; over++)
                 {
-                    var off = over * 9.0; if (role == "between" ? Math.Abs(off) > 27 : Math.Abs(off) < 80) continue; var worth = Math.Abs(along - middle) + (role == "between" ? 2 * Math.Abs(off) : Math.Abs(Math.Abs(off) - 100) + (off * side > 0 ? 0 : 60)); if (worth >= least) continue;
-                    double x = home.X + dx * along - dz * off, z = home.Z + dz * along + dx * off; if (Lies(x, z, 40, def, role) && Joined((x, z), goal)) { least = worth; best = (x, z); }
+                    var off = over * 9.0; if (role == "between" ? Math.Abs(off) > 27 : Math.Abs(off) < 80) continue; var worth = Math.Abs(along - middle) + (role == "between" ? 2 * Math.Abs(off) : Math.Abs(Math.Abs(off) - 100) + (off * side > 0 ? 0 : 60));
+                    may.Add((worth, home.X + dx * along - dz * off, home.Z + dz * along + dx * off));
                 }
-            return best;
+            var tries = 0; foreach (var (_, x, z) in may.OrderBy(m => m.Worth)) if (Lies(x, z, Close, def, role)) { if (Joined((x, z), goal)) return (x, z); if (++tries == 20) break; }
+            return null;
         }
     }
 
@@ -90,7 +98,7 @@ public sealed class ErrandGround
     private bool Joined((double X, double Z) a, (double X, double Z) b)
     {
         const double Step = 6; if (Straight(a.X, a.Z, b.X, b.Z)) return true; var seen = new HashSet<(int, int)> { (0, 0) }; var open = new PriorityQueue<(int X, int Z), (double, int)>(); open.Enqueue((0, 0), (0, 0));
-        while (seen.Count < 4000 && open.TryDequeue(out var at, out _)) foreach (var (dx, dz) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
+        while (seen.Count < 1500 && open.TryDequeue(out var at, out _)) foreach (var (dx, dz) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
             {
                 var to = (X: at.X + dx, Z: at.Z + dz); double x = a.X + to.X * Step, z = a.Z + to.Z * Step; if (!seen.Add(to) || !Straight(x - dx * Step, z - dz * Step, x, z)) continue; var left = Off(b.X - x, b.Z - z); if (left < Step * 1.5 && Straight(x, z, b.X, b.Z)) return true; open.Enqueue(to, (left, seen.Count));
             }
