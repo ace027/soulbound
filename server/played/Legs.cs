@@ -45,7 +45,7 @@ internal sealed class Legs(Terrain land, BodyNumbers body, float tall)
     /// <summary>It stands here now, whatever was before.</summary>
     public void Stand(Vector2 at, float? height = null)
     {
-        Floor = land.Under(new(at.X, height ?? land.Height(at.X, at.Y), at.Y)); Height = Top = Math.Max(Floor, height ?? Floor); Aloft = Height > Floor + Near; _climbs = Near; _air = null; Wade(at, true); if (Deep) Aloft = false;
+        Floor = land.Under(new(at.X, height ?? land.Height(at.X, at.Y), at.Y)); Height = Top = Math.Max(Floor, height ?? Floor); Aloft = Height > Floor + Near; _climbs = Near; _air = null; _held = null; _clung = 0; Wade(at, true); if (Deep) Aloft = false;
     }
 
     /// <summary>What it leaves the ground from. A body that stands counts from the ground itself, or the room left for uneven steps would lift it twice.</summary>
@@ -71,10 +71,26 @@ internal sealed class Legs(Terrain land, BodyNumbers body, float tall)
     /// <returns>How far it came down.</returns>
     public float Refused(double at)
     {
-        if (!Aloft) return 0; if (!_spared) { _spared = true; _air = (at + 0.3, Height - Near, 0, 0); return 0; }
+        if (!Aloft) return 0; if (!_spared) { _spared = true; if (_held is not null) _held = (at + 0.3, Height - Near); _air = (at + 0.3, Height - Near, 0, 0); return 0; }
         var fell = Top - Floor; Height = Top = Floor; Aloft = _spared = false; _air = null; _climbs = Near; return fell;
     }
     private bool _spared;
+
+    /// <summary>How fast this body glides down, in meters a second, or null if it only falls. For a birthright that has awakened.</summary>
+    public double? Glides { get; set; }
+    /// <summary>For how many seconds of a flight it can run along a wall.</summary>
+    public double Clings { get; set; }
+    /// <summary>What a glide or a wall can have held the body up from: where it was, and never higher than it can have been. A glide may begin at any moment, so this follows every fall.</summary>
+    private (double At, float From)? _held;
+    private double _clung, _then;
+    /// <summary>A body this close to a wall can run along it.</summary>
+    private const float Beside = 0.9f;
+
+    private bool AtWall(Vector2 at, float height)
+    {
+        var middle = new Vector3(at.X, height + 0.9f * tall, at.Y); for (var i = 0; i < 8; i++) { var (z, x) = MathF.SinCos(i * MathF.PI / 4); if (!land.Clear(middle, middle + new Vector3(x, 0, z) * Beside)) return true; }
+        return false;
+    }
 
     /// <summary>From one place to the next.</summary>
     /// <param name="height">How high the feet are, or not a number for somebody who says no more than that they are on the ground.</param>
@@ -94,12 +110,20 @@ internal sealed class Legs(Terrain land, BodyNumbers body, float tall)
             if (air is { Speed: > 0 } left && (float)(at - left.At) is >= 0 and < Fresh and var since && (stands ? floor : Edge(to, height)) is { } off) air = left with { From = MathF.Max(left.From, MathF.Min(off, height - left.Speed * since + body.Gravity * since * since / 2)) };
             if (!stands && !Aloft) { var edge = (At: at, From, Speed: 0f, Early: 0f); if (air is not { } jump || Risen(edge, 0) > Risen(jump, (float)(at - jump.At))) air = edge; }
             var most = air is { } a ? Risen(a, (float)Math.Max(0, at - a.At)) : float.NegativeInfinity;
+            if (!stands && (Glides is not null || Clings > 0))
+            {
+                // It comes down no faster than a glide would, so it glides or runs along a wall, and a fall begins anew from here.
+                var dt = Math.Max(0, at - _then); var from1 = _held ??= Aloft ? (_then, Height) : (air?.At ?? _then, From); var held = float.NegativeInfinity; var slow = Height - height <= (Glides ?? 0) * 1.3 * dt + 0.02 && !Climbs(at);
+                if (Glides is { } falls) held = from1.From - (float)(falls * Math.Max(0, at - from1.At)); else if (slow && AtWall(to, height) && (_clung += dt) <= Clings + Fresh) held = from1.From;
+                var real = Math.Max(held, most - Near); most = Math.Max(most, held + Near);
+                if (height <= most) { _held = (at, Math.Min(height, real)); if (slow && held > float.NegativeInfinity) { air = (at, _held.Value.From, -(float)(Glides ?? 0), 0); Top = height; } }
+            }
             if (!stands && height > most && Edge(to, height) is { } edges) { floor = edges; stands = true; }
             if (stands) { if (up > climbs && height > Math.Max(most, Deep ? Height + 1 : most)) return new("too steep"); } else if (height > most) return new("in the air");
         }
         if (!carried && !land.Passes(new(from.X, Height, from.Y), new(to.X, height, to.Y), tall)) return new("a wall");
 
-        var top = Math.Max(Top, height); var stood = !Aloft && !Deep; var fell = 0f; _climbs = up > climbs ? Near : Math.Min(Near, climbs - Math.Max(0, up)); Height = height; Floor = floor;
+        _then = at; var top = Math.Max(Top, height); var stood = !Aloft && !Deep; var fell = 0f; _climbs = up > climbs ? Near : Math.Min(Near, climbs - Math.Max(0, up)); Height = height; Floor = floor;
         if (swims) { if (Aloft && !Deep) fell = top - level; Aloft = _spared = false; _air = null; Top = height; }
         else if (height > floor + Near) { Aloft = true; _air = air; Top = top; }
         else
@@ -108,6 +132,7 @@ internal sealed class Legs(Terrain land, BodyNumbers body, float tall)
             if (carried) fell = 0; else if (!stood && Aloft || stood && -up > Near + far * Rise) fell = top - Math.Max(floor, level);
             Aloft = _spared = false; Top = height; if (air is { Speed: > 0 }) _air = air; if (!Climbs(at)) _air = null;   // on the way up a slope can rise as fast as the body does
         }
+        if (!Aloft) { _held = null; _clung = 0; }
         return new(null, Math.Max(0, fell), Math.Max(0, Wade(to, false)));
     }
 
