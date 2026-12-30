@@ -90,7 +90,7 @@ public sealed class Thefts(PlayedRegion region)
         {
             if (!f.Here || f.Gone) { _hands.Remove(f); continue; }
             var far = h.Pocket is { } p ? region.Folk.At(p) is not { } at || Vector3.Distance(at, f.Feet) > Rules.PocketMeters + Follows + Leeway : h.Purse is { } b ? !b.Solid || Gap(f, b) > Rules.PocketMeters + Follows + Leeway : Vector2.Distance(f.At, h.At) > Snares.Stays;
-            if (far || region.Raids.Busy) f.Fight.StopStealing(); if (f.Fight.Stealing) continue; _hands.Remove(f); region.Tell(f, new Event(EventKind.Stopped, 3));
+            if (far || region.Raids.Busy) f.Fight.StopStealing(); if (f.Fight.Stealing) continue; _hands.Remove(f); region.Tell(f, new Event(EventKind.Stopped, 4));
         }
     }
 
