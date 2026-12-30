@@ -3,11 +3,11 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Quest }
+public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Quest, Title }
 
 /// <summary>Something a player began, at the moment they saw on their own screen.</summary>
 /// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; for a swing, which one of the chain it is; the <see cref="ImprintKind"/> for <see cref="Press.Carry"/>; or which first weapon, for <see cref="Press.Born"/>.</param>
-/// <param name="Skill">Which skill, for <see cref="Press.Skill"/>, or what is taken from the belt, for <see cref="Press.Take"/>, or which trap is laid, or what a <see cref="Press.Chore"/> is done with, or what is to be made, or the form to become, or what an imprint is about, or the birthright to be born with, or the skill that may become what it is ready for.</param>
+/// <param name="Skill">Which skill, for <see cref="Press.Skill"/>, or what is taken from the belt, for <see cref="Press.Take"/>, or which trap is laid, or what a <see cref="Press.Chore"/> is done with, or what is to be made, or the form to become, or what an imprint is about, or the birthright to be born with, or the skill that may become what it is ready for, or the body chosen of several for <see cref="Press.Reborn"/>, or the title to show.</param>
 /// <param name="To">Which way a spell or an arrow leaves, or where a birthright takes the body, or where a trap is laid, or how many (X) of which piece (Y) for a chore and for work.</param>
 public readonly record struct Input(int Number, Press What, double At, byte Other = 0, string Skill = "", Vector2 To = default)
 {
@@ -369,6 +369,7 @@ public sealed class Fighter : IRival
             case Press.Grow: worked = Calm; if (worked) { string? into = null; Do(() => into = Fight.Grow(p.Skill)); worked = into is not null; if (worked) _region.Grew(this, p.Skill, into!); } break;
             case Press.LetGo: Fight.LetGo(); break;
             case Press.Awake: break;
+            case Press.Title: worked = Titles.Show(Life, p.Skill); break;
             case Press.Call: if (Fight.Fallen && Known >= _callsAgain) { _callsAgain = Known + CallSeconds; _region.Calls(this); } break;
             case Press.Help:
                 var who = _region.Fighters.Find(f => f.Number == p.Other); worked = who is not null && Reaches(who); if (worked) { _helping = (who!, Known + HelpSeconds); Shows(Doing.Help); }

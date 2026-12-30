@@ -88,7 +88,7 @@ internal sealed class UnlockTracker
                 if (!LifeEngine.Knows(l, skill.Id) && l.CanLearn(skill) && LifeEngine.RuleHolds(l, skill.Unlock, skill))
                 {
                     l.Skills[skill.Id] = new SkillState { Id = skill.Id, LastUsedMinute = l.ClockMinutes };
-                    l.SkillsUnlocked++; l.EarnedThisLife.Add(skill.Id); granted.Add(skill.Id);
+                    l.SkillsUnlocked++; l.EarnedThisLife.Add(skill.Id); granted.Add(skill.Id); l.SoulSkills?.Learned(l, skill.Id);
                     NoteOwned(l, index);
                 }
                 left = _pending[word] & ~((2UL << bit) - 1);   // only what comes later, including what this grant just added

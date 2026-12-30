@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>"--soul-trial=FOLDER": lives, dies and is reborn with the soul light on, says whether the light followed, and saves a few pictures. "--only=play" or "--only=death" does half of it, and "--only=drift" takes one picture of the Drift. Needs "--fixed-fps 60", and "--headless" leaves out the pictures.</summary>
+/// <summary>"--soul-trial=FOLDER": lives, dies and is reborn with the soul light on, says whether the light followed, and saves a few pictures. "--only=play", "--only=death" or "--only=quests" does a part of it: the last one is about soul quests, the page of the soul and what its skills change in the Drift. and "--only=drift" takes one picture of the Drift. Needs "--fixed-fps 60", and "--headless" leaves out the pictures.</summary>
 public partial class Main
 {
     private string? _soulTrial;
@@ -37,7 +38,7 @@ public partial class Main
         RenderingServer.RenderLoopEnabled = false; _world.Hold = new SkyNow(10, Weather.Clear, Weather.Clear, 1); await Run(0.2f);
 
         var only = Array.Find(OS.GetCmdlineUserArgs(), a => a.StartsWith("--only="))?[7..];
-        if (only is null or "play") await Play(); if (only is null or "death") await Die(); if (only == "drift") { Live("melee", 30); Live("magic", 50); Live("cruelty", 12); EnterDrift(); await Wait(16); await Save("drift"); }
+        if (only is null or "play") await Play(); if (only is null or "death") await Die(); if (only is null or "quests") await Remember(); if (only == "drift") { Live("melee", 30); Live("magic", 50); Live("cruelty", 12); EnterDrift(); await Wait(16); await Save("drift"); }
         GD.Print(bad == 0 ? "The soul light did as it should." : $"{bad} checks failed."); return bad;
 
         void Live(string tag, int times) { for (var i = 0; i < times; i++) LifeEngine.AddEvent(_fight.Life, [tag], 5, 1, $"{tag}-{i}", 1, 1); }
@@ -61,6 +62,26 @@ public partial class Main
             Press(Key.L); await Run(0.1f); Check("L puts the look away", !_player.Aura.Shown && !SquareLook.Wide); await Save("5-look-off"); Press(Key.L); await Run(0.1f); Check("L brings it back", _player.Aura.Shown && SquareLook.Wide);
             var own = _player.Aura.Tint; var tried = new HashSet<Color>(); for (var i = 0; i < 9; i++) { Press(Key.K); await Run(0.05f); tried.Add(_player.Aura.Tint); }
             Check($"K tries on {tried.Count} colors and comes back to its own", tried.Count == 6 && Apart(own, _player.Aura.Tint) < 0.03f); _tryGifts = true;
+        }
+
+        // What a soul remembers: nothing is told of hidden quests, a finished one is, and the soul's own skills change the Drift.
+        async Task Remember()
+        {
+            void Hit(Button b) => b.EmitSignal(BaseButton.SignalName.Pressed); bool Fits(Node page) { var spills = Ui.Spilling(page); foreach (var s in spills) GD.Print($"     too small: {string.Join(" / ", s.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text))}"); return spills.Count == 0; }
+            if (_drift is not null) throw new InvalidOperationException("still in the Drift"); foreach (var c in _creatures) c.Forget(); Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _fight.Advance(30); await Run(0.4f);
+            _soul.Story.Tally.Clear(); _soul.Story.Known.Clear(); _soul.Story.Done.Clear(); _soul.Story.Skills.Clear(); OpenQuests(QuestScreen.Shows.Held); await Run(0.2f); Check("a new soul's quests lead nowhere else", _quests is { ToSoul: null }); CloseQuests();
+
+            // Nine long lives are behind it, and this is the tenth.
+            _soul.Lives = _soul.Story.CountedLives = 9; _soul.EssenceBank = 5000; SoulQuests.Note(_soul.Story, SoulTally.Lives, "humanoid", 9); _soul.Story.Skills.UnionWith(["wanderers_soul", "deathwalker", "sovereign_soul", "ouroboros", "eternal_flame"]); _soul.Story.Known.UnionWith(_content.Skills.Values.Where(s => s is { Tier: "basic" or "advanced" or "unique" }).Select(s => s.Id));
+            var life = _fight.Life; life.PlayMinutes = 200; life.Skills["devourer"] = new SkillState { Id = "devourer" }; life.Bump(Counters.Kills); var boar = _creatures[3]; Stand(boar.Position + new Vector3(0, 0, -2), 0); boar.Provoke(); await Run(60, () => { _fight.Life.Hp = Math.Min(_fight.Life.Hp, 1); return new Intent(); }, () => _fallen is not null); await Wait(1); _fight.LetGo(); await Wait(6, () => _drift is not null); var drift = _drift!; await Wait(18);
+            Check($"the tenth life finishes the long road: {string.Join(", ", drift.Soul.Finished.Select(q => q.Id))}", drift.Soul.Finished.Any(q => q.Id == "the_long_road")); Check($"the death leaves more: {drift.Soul.Death}, and {drift.Soul.DeathAgain}", drift.Soul.DeathAgain is not null); await Save("9-drift-finished");
+            Hit(drift.ToPage!); await Wait(0.2f); var rows = drift.Page!.Rows; foreach (var row in rows) GD.Print($"     {row}"); var hidden = _content.Soul.Quests.Where(q => SoulQuests.State(_content, _soul.Story, q) == SoulQuestState.Hidden).ToList();
+            Check($"its page has {rows.Count} panels and says nothing of {hidden.Count} hidden quests", hidden.Count > 5 && !rows.Any(r => hidden.Any(q => r.Contains(_content.Text("soul_quest", q.Id, "hint")) || r.Contains(_content.Text("soul_quest", q.Id, "deed"))))); Check("everything on it fits", Fits(drift.Page)); await Save("10-soul-page"); Hit(drift.Page.Shut); await Wait(0.1f); Check("it closes", drift.Page is null);
+            var free = drift.Soul.EssenceLeft; Check($"Ouroboros offers {drift.Soul.Offers.Count(o => o.Imprint.Kind == ImprintKind.AnyEcho)} skills, folded away", drift.Fold is not null); Hit(drift.Fold!); await Wait(0.2f); Check("every imprint fits", Fits(drift)); await Save("11-reclaim");
+            drift.Pick(new(ImprintKind.UniqueEcho, "devourer")); drift.Pick(new(ImprintKind.AnyEcho, "ember_touch")); Check("both echoes are free", drift.Soul.Chosen.Count == 2 && drift.Soul.EssenceLeft == free); drift.BeReborn(); await Wait(0.3f);
+            Check($"three bodies stand to choose: {string.Join(", ", drift.Bodies.Keys)}", drift.Bodies.Count == 3 && drift.Reborn is null); Check("their words fit", Fits(drift)); await Save("12-bodies"); var body = drift.Bodies.Keys.Last(); Hit(drift.Bodies[body]); await Wait(1); Check($"it takes the {body}", drift.Reborn?.Race.Id == body); await Wait(1.5f); await Save("13-born");
+            drift.PickBirthright(); drift.Wake(); await Wait(3, () => _drift is null); TakeAny(); await Wait(0.2f); life = _fight.Life; Check($"it wakes a {life.Race.Id} with {string.Join(", ", life.Skills.Values.Select(s => $"{s.Id} {s.Level}"))}", _drift is null && life.Race.Id == body && life.Skills["devourer"].Level == 1 && life.Skills["ember_touch"].Level == 3);
+            _fight.Advance(30); await Run(0.4f); OpenQuests(QuestScreen.Shows.Held); await Run(0.2f); Check("the page of quests leads to the soul now", _quests?.ToSoul is not null); Hit(_quests!.ToSoul!); await Run(0.2f); var known = _quests.Page!.Rows; Check($"and an old soul remembers how skills are earned: {known.Count} panels", known.Count > 30); Check("they fit", Fits(_quests)); await Save("14-old-soul"); Hit(_quests.Page.Shut); CloseQuests(); Check("everything is closed", _quests is null);
         }
 
         async Task Die()
