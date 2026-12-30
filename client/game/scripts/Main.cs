@@ -472,7 +472,7 @@ public partial class Main : Node3D
     private void DriftForTheBot(float dt)
     {
         _idle += dt; var drift = _drift!;
-        if (drift.Reborn is not null) { drift.PickBirthright(); drift.Wake(); }
+        if (drift.Reborn is not null) { if (!_hurries && (_reads += dt) < 3.4f) { if (_reads > 1.8f) drift.PickBirthright(); return; } drift.PickBirthright(); drift.Wake(); }
         else if (drift.Bodies.Count > 0) drift.Embody(drift.Bodies.Keys.First());
         else if (_idle > 3) { drift.ChooseFirst(); drift.BeReborn(); }
     }

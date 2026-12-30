@@ -36,9 +36,10 @@ public partial class Main
         }, () =>
         {
             t += Step(); if (!began) { began = true; return new Intent { Sneak = true }; }
-            if (fed < 0) { boar.Yaw = 0.4f; if (boar.Position.DistanceTo(home) > 0.6f) boar.MoveTo(home); }
-            if (fed < 0 && _player.Position.DistanceTo(boar.Position) > 2.3f) return new Intent { Move = Toward(boar.Position) * 0.6f };
-            if (fed < 0 && t > 4.6f) { fed = t; return new Intent { Use = true }; }
+            if (fed < 0) { if (boar.Angry || boar.Wary) boar.Forget(); boar.Yaw = 0.4f; if (boar.Position.DistanceTo(home) > 0.6f) boar.MoveTo(home); }
+            if (fed < 0 && _player.Position.DistanceTo(boar.Position) > 2.9f) return new Intent { Move = Toward(boar.Position) * 0.6f };
+            if (fed < 0 && _fight.Courting is not null) fed = t;
+            if (fed < 0 && t > 4 && boar.Calmly) return new Intent { Use = true };
             return new Intent();
         }, show: true, heal: false);
     }
@@ -128,7 +129,7 @@ public partial class Main
     {
         _chance = new SavedLuck(3); Live("human", false); Light(16); WellThoughtOf(); foreach (var c in _creatures.Where(c => c.Room < 0).ToList()) { _creatures.Remove(c); c.QueueFree(); }
         LookAtBoard(); OnBoard("third"); _fight.Take(_content.Quests.ById["third"], false); QuestTouched(); await Prepare(0.3f); var band = FoesOf("third").ToList(); var near = band[0]; var to = new Vector3(0, 0, -1); var from = near.Position + to * 9; Stand(_world.On(from.X, from.Z), 0); _camera.Distance = 3.8f; _camera.Pitch = -0.16f; _camera.Yaw = 0.4f; var t = 0f; var opened = -1f;
-        await Film(seconds, _ => { t += Step(); if (_talk is not null) { if (opened < 0) { opened = t; } near.Yaw = YawOf(-Toward(near.Position)); Fit(); if (t > opened + 4 && opened < 900) { PushTalk("warm"); opened = 999; } } else Follow(YawOf(Toward(near.Position)), 0.4f); }, () => _hud.Offered is not null && _talk is null && opened < 0 && near.Position.DistanceTo(_player.Position) < 4 ? new Intent { Use = true } : near.Position.DistanceTo(_player.Position) > 3.4f && opened < 0 ? WalkTo(near.Position) : new Intent(), show: true, heal: false);
+        await Film(seconds, _ => { t += Step(); if (_talk is not null) { if (opened < 0) { opened = t; } foreach (var c in band) { c.Yaw = YawOf(-Toward(c.Position)); c.Rotation = new Vector3(0, c.Yaw, 0); } /* the world stands still while they talk */ Fit(); if (t > opened + 4 && opened < 900) { PushTalk("warm"); opened = 999; } } else Follow(YawOf(Toward(near.Position)), 0.4f); }, () => _hud.Offered is not null && _talk is null && opened < 0 && near.Position.DistanceTo(_player.Position) < 4 ? new Intent { Use = true } : near.Position.DistanceTo(_player.Position) > 3.4f && opened < 0 ? WalkTo(near.Position) : new Intent(), show: true, heal: false);
     }
 
     /// <summary>The bell of a raid, the goblins on the north road, and the fight before the gate. "Bell" is the beginning of it, up to the first of them on the road.</summary>
@@ -136,9 +137,9 @@ public partial class Main
     {
         Live("human", true); WellThoughtOf(); foreach (var c in _creatures.Where(c => c.Room < 0).ToList()) { _creatures.Remove(c); c.QueueFree(); }
         _bellRungOn = _raidOver = -1; var day = RaidRules.EveryDays - 1; var hours = _world.Days.DayMinutes * 60 / WorldClock.Hours; double At(double h) { var none = WorldClock.AgeAt(_world.Days, 0); var first = (int)Math.Floor((none / (_world.Days.DayMinutes * 60) * WorldClock.Hours + _world.Days.StartHour) / WorldClock.Hours); return none + (day - first) * _world.Days.DayMinutes * 60 + h * hours; }
-        var comes = Raids.Hour(_content, _world.Seed, day); var rings = Raids.BellHour(_content, _world.Seed, day); Light(bell ? rings - 0.02 : comes); var stand = Land.Town + new Vector2(1.5f, -84); Stand(_world.On(stand.X, stand.Y), Mathf.Pi); _camera.Distance = 4.4f; _camera.Pitch = -0.16f; _camera.Yaw = Mathf.Pi + 0.4f; var t = 0f; var rung = false; var jumped = false; var bot = new Bot(7);
+        var comes = Raids.Hour(_content, _world.Seed, day); var rings = Raids.BellHour(_content, _world.Seed, day); Light(bell ? rings - 0.02 : comes); var stand = Land.Town + new Vector2(1.5f, -84); Stand(_world.On(stand.X, stand.Y), Mathf.Pi); _camera.Distance = 4.4f; _camera.Pitch = -0.16f; _camera.Yaw = Mathf.Pi + 0.6f; var t = 0f; var rung = false; var jumped = false; var bot = new Bot(7);
         _world.Age = At(Raids.BellHour(_content, _world.Seed, day)) + 1; if (!bell) { Light(rings + 0.01); await Prepare(12); _world.Age = At(comes) + 0.5; Light(comes + 0.01); await Prepare(17); } else { _world.Age = At(Raids.BellHour(_content, _world.Seed, day)) - 1.2; for (var i = 0; i < RaidRules.Guards.Length; i++) { Guard(i).Led = _world.On(Posts[i].X, Posts[i].Y); Guard(i).LedYaw = Mathf.Pi; } await Prepare(0.2f); }
-        await Film(seconds, _ => { t += Step(); if (bell && !rung && t > 1) { rung = true; _world.Age = At(rings) + 0.5; Light(rings + 0.01); } if (bell && !jumped && t > seconds * 0.5f) { jumped = true; _world.Age = At(comes) + 0.5; Light(comes + 0.01); } var foe = Raiders.Where(c => c.Solid && c.Foe.Alive).MinBy(c => c.Position.DistanceTo(_player.Position)); Follow(foe is null || foe.Position.DistanceTo(_player.Position) > 20 ? Mathf.Pi : YawOf(Toward(foe.Position)), 0.45f, 1.4f); }, () =>
+        await Film(seconds, _ => { t += Step(); if (bell && !rung && t > 1) { rung = true; _world.Age = At(rings) + 0.5; Light(rings + 0.01); } if (bell && !jumped && t > seconds * 0.5f) { jumped = true; _world.Age = At(comes) + 0.5; Light(comes + 0.01); } var foe = Raiders.Where(c => c.Solid && c.Foe.Alive).MinBy(c => c.Position.DistanceTo(_player.Position)); Follow(foe is null || foe.Position.DistanceTo(_player.Position) > 20 ? Mathf.Pi : YawOf(Toward(foe.Position)), 0.6f, 1.4f); }, () =>
         {
             foreach (var c in Raiders) if (c.Foe.Alive && t < seconds - 2) c.Foe.Hp = Math.Max(c.Foe.Hp, c.Foe.MaxHp * 0.45);
             if (bell) return new Intent(); var foe = Raiders.Where(c => c.Solid && c.Foe.Fights).MinBy(c => c.Position.DistanceTo(_player.Position)); if (foe is null) return new Intent(); if (!foe.Angry && foe.Position.DistanceTo(_player.Position) > 2.4f) return new Intent { Move = Toward(foe.Position) }; if (!foe.Angry) foe.Provoke(); return bot.Think(_player, _creatures, _fight);
