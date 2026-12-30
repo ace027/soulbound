@@ -119,7 +119,7 @@ public partial class Main
         foreach (var (_, what) in _piles.All) { h.Add(what.Gear.Count); foreach (var (id, n) in what.Goods) { h.Add(id); h.Add(n); } }
         foreach (var (id, known) in l.People) { h.Add(id); h.Add(known.Memories.Count); h.Add(known.Told.Count); h.Add(known.Asked.Count); h.Add(known.GiftDay); }
         h.Add(l.Quests.Held.Count); foreach (var q in l.Quests.Held) { h.Add(q.Id); h.Add(q.Step); h.Add(q.Parts.Count); h.Add(q.Tried.Count); } foreach (var (id, n) in l.Quests.Done) { h.Add(id); h.Add(n); } h.Add(l.Lesson); h.Add(l.Quests.Raid is null); h.Add(l.Dead.Count); h.Add(l.Wrongs.Count); h.Add(l.Patrol is null);
-        h.Add(_fight.Pack.Friends); foreach (var b in _fight.Pack.All) { h.Add(b.Who); h.Add(b.FedToday); h.Add(b.FellAt); }
+        h.Add(_fight.Pack.Friends); foreach (var b in _fight.Pack.All) { h.Add(b.Who); h.Add(b.FedToday); h.Add(b.FellAt); } foreach (var g in _fight.Life.GolemRecord.All) { h.Add(g.Who); h.Add(g.BrokeAt); h.Add(g.Dark); }
         h.Add(_fight.Traps.Count); h.Add(_dungeon.State.ChestOpen); h.Add(_dungeon.State.Dark); foreach (var (id, den) in _dens) { h.Add(id); h.Add(den.Dark); h.Add(den.ChestOpen(_world.Age)); } h.Add(_den is null); h.Add(_fight.Fallen); h.Add(_fight.LifeOver);
         return h.ToHashCode();
     }
@@ -196,7 +196,7 @@ public partial class Main
             GD.PrintErr($"The place could not be put back, so this life wakes at the wayshrine: {e.Message}{(_tryBosses is null ? "" : e.StackTrace)}"); CloseFallen(); BeginLife(life, again: true); _moved = true;
         }
         if (Asked("--save") is not null) GD.Print($"Back with {Told()}");
-        KnowTheLand(); _fight.PassedWhileAway(_away ?? (DateTime.UtcNow - game.SavedAtUtc).TotalSeconds); _milestones = _newlyPlaced ? 0 : Milestones(); _sinceSaved = 0; if (life.World!.Moved) life.World = life.World with { Land = WorldGround.Version };
+        if (!_moved) CoresAgain(); KnowTheLand(); _fight.PassedWhileAway(_away ?? (DateTime.UtcNow - game.SavedAtUtc).TotalSeconds); _milestones = _newlyPlaced ? 0 : Milestones(); _sinceSaved = 0; if (life.World!.Moved) life.World = life.World with { Land = WorldGround.Version };
         WakeOnPlanks(); _dungeon.Visible = Dungeon.In(_player.Position); _world.Below = _dungeon.Visible ? _dungeon.Power : _den?.Power; HandOverCrystals(); FindStation(); _camera.Snap(_player.Position, _world); _hud.Refresh(0, _fight, Focus());
         GD.Print($"Back as {Evolution.Name(_fight.Life)}, life {_soul.Lives + 1}, level {_fight.Life.LifeLevel}, {_fight.Life.Hp:0.0} HP, {_fight.Will:0} Will, at {_player.Position}, in a fight {_fight.InFight}, fallen {_fight.Fallen}");
         if (_fight.LifeOver && _fallen is not { Dark: false }) EnterDrift(game.Parts.GetValueOrDefault("draw"));

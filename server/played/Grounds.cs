@@ -144,6 +144,7 @@ public sealed class Grounds(PlayedRegion region)
         // Whoever comes back finds what they had begun, but nobody has gone on with it.
         var fight = f.Fight; fight.StopWork(); fight.StopGathering(); fight.Gathered += (_, found, left, sum) => { Gathered(f, found, left); Taught(f, sum); };
         fight.Foraged += (found, left) => Found(f, Finding.Gathered, "", found, left);
+        fight.Talked += (foe, works) => { if (region.Beasts.Find(b => b.Foe == foe) is not { } b) return; if (works) region.TalkedDown(b, f); else region.Tell(f, new Event(EventKind.Stopped, 5, b.Number)); };
         fight.Made += done => { Found(f, done.Quality is null ? Finding.Ruined : Finding.Made, done.Recipe.Id, done.Got, new Find()); Taught(f, done.Summary); };
         fight.WorkStopped += (r, why) => { region.Tell(f, new Event(EventKind.Stopped, 1, (int)why, Text: r.Id)); region.Tell(f, new Event(EventKind.Life, 0)); };
         fight.EnchantingStopped += () => region.Tell(f, new Event(EventKind.Stopped, 1, (int)WorkUse.NotNow));

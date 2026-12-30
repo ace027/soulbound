@@ -14,6 +14,8 @@ public sealed class WaysAssumed
     public double TrackMeters { get; set; } = 15;
     public double TrackStep { get; set; } = 2;
     public double FollowMeters { get; set; } = 30;
+    /// <summary>The same for a trail that leads home after a chase, which is never far.</summary>
+    public double FollowHomeMeters { get; set; } = 15;
     public double FollowWithin { get; set; } = 3;
 }
 

@@ -22,6 +22,8 @@ public sealed partial class LiveCombat
 
     /// <summary>The beasts that follow this life, and its friends.</summary>
     public Pack Pack => Life.Pack;
+    /// <summary>A golem is finished.</summary>
+    public event Action<Golem>? GolemStands;
     /// <summary>A companion had enough, or nobody revived it.</summary>
     public event Action<TamedBeast>? BeastLeft;
     private TamingSpec Tames => Spec.Taming;
@@ -128,11 +130,19 @@ public sealed partial class LiveCombat
     /// <summary>Let a companion carry, or the one that carries go along instead.</summary>
     public bool Saddle(TamedBeast beast) { if (!AtPeace) return false; GetOff(); return Pack.Saddle(beast); }
 
+    /// <summary>The skill that leads golems, the better one.</summary>
+    private string? GolemSkill => _c.Golems.Skills.LastOrDefault(Life.Skills.ContainsKey);
+    /// <summary>What a golem needs, done in peace: fuel, a kit, a new Crystal, or to be taken apart.</summary>
+    public GolemUse Refuel(Golem g) => AtPeace ? Pack.Golems.Refuel(g) : GolemUse.NotNow;
+    public GolemUse Mend(Golem g) => Pack.Golems.Mend(g, AtPeace);
+    public GolemUse Relight(Golem g) => Pack.Golems.Relight(g, AtPeace);
+    public int TakeApart(Golem g) { if (AtPeace && Pack.Steed == g) GetOff(); return Pack.Golems.TakeApart(g, AtPeace); }
+
     private void AdvanceTaming(double seconds)
     {
         while (_hurtAt.Count > 0 && Time - _hurtAt.GetAt(0).Value >= Tames.CalmAfterHurtSeconds) _hurtAt.RemoveAt(0);
         Pack.Advance(); var rests = !InFight && Time - Math.Max(_lastBlow, _beastHurtAt) >= Spec.Healing.RestAfterSeconds;
-        foreach (var b in Pack.All)
+        foreach (var b in Pack.All)   // a golem doesn't rest back to health
         {
             if (b.FellAt is not null) continue; if (InFight) b.MendsFor = 0;
             var mends = Math.Min(seconds, b.MendsFor); b.Health = Math.Min(1, b.Health + mends * b.Mends + (rests ? All.Pacing.RestHpRegenPerSecond * seconds : 0)); b.MendsFor -= mends;
@@ -144,29 +154,29 @@ public sealed partial class LiveCombat
     // ---- fighting beside them ----------------------------------------------------------------------
 
     /// <summary>One of them went down.</summary>
-    public event Action<TamedBeast>? BeastFell;
+    public event Action<Follower>? BeastFell;
 
     /// <summary>A companion never goes for somebody of the town who didn't come at the player. That blow is the player's alone.</summary>
     public bool HoldsBack(Foe foe) => foe.Person is not null && !_cameForMe.Contains(foe) || !Concerns(foe);
 
     /// <summary>It is ready to bite again. It leaves alone whoever gave up, because what happens to them is up to the player, and whoever a bite would wake.</summary>
-    public bool MayBite(TamedBeast beast, Foe foe) => !Fallen && foe.Fights && !Sleeps(foe) && !HoldsBack(foe) && Time >= beast.NextBite && _foes.Contains(foe) && Pack.Fights(beast);
+    public bool MayBite(Follower beast, Foe foe) => !Fallen && foe.Fights && !Sleeps(foe) && !HoldsBack(foe) && Time >= beast.NextBite && _foes.Contains(foe) && Pack.Fights(beast);
 
     /// <summary>A companion reaches a foe in the fight, and this is what it does. Null when it can't bite yet. What it does counts as the player's act, but teaches the player nothing about striking. A vow-keeper's only holds a foe's eye.</summary>
-    public double? Bites(TamedBeast beast, Foe foe)
+    public double? Bites(Follower beast, Foe foe)
     {
         if (!MayBite(beast, foe)) return null;
-        beast.NextBite = Time + Tames.BiteSeconds; _lastBlow = Time; if (BondSkill is { } id && _bonusUsed.Add(id)) CountUse(id); if (Life.VowKeeper) return 0;
+        beast.NextBite = Time + Tames.BiteSeconds; _lastBlow = Time; if ((beast is Golem ? GolemSkill : BondSkill) is { } id && _bonusUsed.Add(id)) CountUse(id); if (Life.VowKeeper) return 0;
         var damage = Pack.Bite(foe.Armor, foe.Lf) * Variance(); if (IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         var before = foe.Hp; foe.Hp -= damage; _result.TotalDamage += damage; Remembers(foe); if (!foe.Alive) _result.Killed.Add(foe); NearlyBeaten(foe, before); Wrong(foe, false);
         return damage;
     }
 
     /// <summary>A creature's blow reaches a companion. It hurts like the same blow would hurt its tamer, who can't guard for it.</summary>
-    public double Bitten(Foe foe, TamedBeast beast)
+    public double Bitten(Foe foe, Follower beast)
     {
-        if (!foe.Fights || HelplessFor(foe) > 0 || beast.FellAt is not null || Pack.MaxHp <= 0) return 0; var ails = foe.Ailing; if (GoesWide(ails)) return 0;
-        var damage = BlowOf(foe, LifeEngine.Derive(Life)) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1); _lastBlow = _beastHurtAt = Time; Pack.Hurt(beast, damage); if (beast.FellAt is not null) { if (Pack.Bound(beast)) _way.CompanionFell(); BeastFell?.Invoke(beast); }
+        if (!foe.Fights || HelplessFor(foe) > 0 || beast.Down || Pack.MaxHpOf(beast) <= 0) return 0; var ails = foe.Ailing; if (GoesWide(ails)) return 0;
+        var damage = BlowOf(foe, beast is Golem golem ? Pack.Golems.Defends(golem) : LifeEngine.Derive(Life)) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1); _lastBlow = _beastHurtAt = Time; Pack.Hurt(beast, damage); if (beast.Down) { if (beast is TamedBeast own && Pack.Bound(own)) _way.CompanionFell(); BeastFell?.Invoke(beast); }
         return damage;
     }
 
@@ -185,7 +195,7 @@ public sealed partial class LiveCombat
     /// <param name="open">There is room for it: open sky, and dry ground.</param>
     public MountUse Call(bool open)
     {
-        if (Pack.Mount is null) return MountUse.NoMount; if (InFight) return MountUse.InFight; if (!Pack.Carries) return MountUse.WontCarry;
+        if (Pack.Steed is null) return MountUse.NoMount; if (InFight) return MountUse.InFight; if (!Pack.Carries) return MountUse.WontCarry;
         if (Fallen || Riding || _mountAt > 0 || Stuck) return MountUse.NotNow; if (!open || Deep) return MountUse.NoRoom;
         LowerHeavy(); _mountAt = Time + Tames.MountCallSeconds; return MountUse.Started;
     }
@@ -201,6 +211,6 @@ public sealed partial class LiveCombat
         _courted = courted; _courtShown = share; Riding = riding; _mountAt = mountIn > 0 ? Time + mountIn : 0;
     }
     /// <summary>Show how one of this player's beasts is, as the region says.</summary>
-    public void ShowBeast(TamedBeast beast, double health, bool mends) { if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight"); beast.Health = health; beast.MendsFor = mends ? 1 : 0; beast.Mends = 0; }
+    public void ShowBeast(Follower one, double health, bool mends) { if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight"); one.Health = health; if (one is TamedBeast beast) { beast.MendsFor = mends ? 1 : 0; beast.Mends = 0; } }
     private void ThrownOff() { _mountAt = 0; if (!Riding) return; Riding = false; Thrown?.Invoke(); }
 }
