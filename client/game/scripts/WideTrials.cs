@@ -22,7 +22,7 @@ public partial class Main
         if (Asked("--wide-shots") is { } folder) { await WideShots(folder); Closing.Quit(GetTree(), 0); return; }
 
         // Solid ground counts from the engine's next step on, so it waits a little longer.
-        async Task Go(Vector2 to, bool wait = true) { _player.Place(_world.On(to.X, to.Y), 0); _camera.Snap(_player.Position, _world); var since = 0; while (since < 4) { since = !wait || far.Ready(_player.Position) ? since + 1 : 0; await Frame(); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); } _player.Place(_world.On(to.X, to.Y), 0); }
+        async Task Go(Vector2 to, bool wait = true) { _player.Place(_world.On(to.X, to.Y), 0); _camera.Snap(_player.Position, _world); var since = 0; while (since < 4) { since = !wait || far.Solid(_player.Position) ? since + 1 : 0; await Frame(); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); } _player.Place(_world.On(to.X, to.Y), 0); }
         // Walks a line as somebody would who keeps to the road. Says how long that took, the worst that happened, and how far it got.
         async Task<(bool Arrived, double Minutes, float Deep, float Sunk, float Gone)> Walk(IReadOnlyList<Vector2> line)
         {
@@ -34,8 +34,8 @@ public partial class Main
                 {
                     if ((left -= dt) < 0) { Ahead(line[i]); GD.Print($"     stuck at {Here()}, ground {_world.Height(Here().X, Here().Y):0.0}, feet {_player.Position.Y:0.0}, on the way to {line[i]}"); return (false, time / 60, deep, sunk, gone); }
                     var way = (line[i] - Here()).Normalized(); var before = Here(); _player.Step(dt, new Intent { Move = new Vector3(way.X, 0, way.Y) }); time += dt; gone += Here().DistanceTo(before);
-                    deep = Math.Max(deep, _world.Water(_player.Position) - _player.Position.Y); sunk = Math.Max(sunk, _world.Height(Here().X, Here().Y) - _player.Position.Y); if (sunk > 2) { GD.Print($"     fell through at {Here()}, piece {far.Ready(_player.Position)}, step {steps}"); return (false, time / 60, deep, sunk, gone); }
-                    if (++steps % 8 != 0) continue; _camera.Snap(_player.Position, _world); await Frame(); while (!far.Ready(_player.Position + new Vector3(way.X, 0, way.Y) * 24)) await Frame(); if (steps % 32 == 0) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+                    deep = Math.Max(deep, _world.Water(_player.Position) - _player.Position.Y); sunk = Math.Max(sunk, _world.Height(Here().X, Here().Y) - _player.Position.Y); if (sunk > 2) { GD.Print($"     fell through at {Here()}, piece {far.Solid(_player.Position)}, step {steps}"); return (false, time / 60, deep, sunk, gone); }
+                    if (++steps % 8 != 0) continue; _camera.Snap(_player.Position, _world); await Frame(); while (!far.Solid(_player.Position + new Vector3(way.X, 0, way.Y) * 24)) await Frame(); if (steps % 32 == 0) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
                 }
             }
             return (true, time / 60, deep, sunk, gone);
@@ -71,7 +71,7 @@ public partial class Main
         if (Array.Exists(OS.GetCmdlineUserArgs(), a => a == "--only-joins")) { Closing.Quit(GetTree(), bad == 0 ? 0 : 1); return; }
         foreach (var way in all ? earth.Ways : [longest, .. trails]) await Try($"{(way.Road ? "road" : "trail")} from {way.From} to {way.To}", Line(way), way.Road ? 50 : 60);
         // Away from the way nobody falls through the land either.
-        foreach (var p in earth.Places.Where(p => p.Kind is PlaceKind.Haven or PlaceKind.Boss)) { var at = land.Here(p.X, p.Z); await Go(at); for (var i = 0; i < 90; i++) { _player.Step(1 / 60f, new Intent { Move = Vector3.Right.Rotated(Vector3.Up, i * 0.05f), Sprint = true }); if (i % 8 != 0) continue; await Frame(); while (new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Any(w => !far.Ready(_player.Position + w * 6))) await Frame(); } var gap = Math.Abs(_player.Position.Y - _world.Height(_player.Position.X, _player.Position.Z)); Check(gap < 0.8f, $"stands on the ground at {p.Id}, {gap:0.00} m off"); }
+        foreach (var p in earth.Places.Where(p => p.Kind is PlaceKind.Haven or PlaceKind.Boss)) { var at = land.Here(p.X, p.Z); await Go(at); for (var i = 0; i < 90; i++) { _player.Step(1 / 60f, new Intent { Move = Vector3.Right.Rotated(Vector3.Up, i * 0.05f), Sprint = true }); if (i % 8 != 0) continue; await Frame(); while (new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Any(w => !far.Solid(_player.Position + w * 6))) await Frame(); } var gap = Math.Abs(_player.Position.Y - _world.Height(_player.Position.X, _player.Position.Z)); Check(gap < 0.8f, $"stands on the ground at {p.Id}, {gap:0.00} m off"); }
         GD.Print($"{far.Count} pieces, {far.Spent / Math.Max(1, far.Count):0.0} ms for each beside the game. {(bad == 0 ? "Everything works." : $"{bad} went wrong.")}"); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }
 

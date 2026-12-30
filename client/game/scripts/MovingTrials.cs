@@ -31,7 +31,7 @@ public partial class Main
         double Full() => LifeEngine.Derive(_fight.Life).MaxHp;
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); Hour(12); await Run(0.3f);
         var boar = _creatures.First(c => c.Kind == Kind.Boar && c.Room < 0); var field = boar.Position;
-        // The boar faces away from north, so from the south it is seen from behind.
+        // The boar faces away from south, so from the north it is seen from behind.
         void Fresh(float x, float z) { _fight.Sneak(false); _fight.Advance(20); _fight.Advance(20); _fight.Life.Hp = Full(); foreach (var c in _creatures.Where(c => c.Room < 0 && c != boar && c.Position.DistanceTo(field) < 60)) c.MoveTo(c.Position + new Vector3(120, 0, 0)); boar.Reset(); boar.MoveTo(field); boar.Yaw = 0; Stand(field + new Vector3(x, 0, z), 0); }
         Vector3 To() => ((boar.Position - _player.Position) with { Y = 0 }).Normalized();
 

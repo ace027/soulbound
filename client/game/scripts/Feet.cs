@@ -25,7 +25,7 @@ public sealed partial class Feet : CharacterBody3D
     /// <summary>Move flat across the world from one standing place toward another. On the ground, small steps are climbed. Returns where it got to, at the height it started from or stepped up to.</summary>
     public Vector3 Walk(Vector3 from, Vector3 by, bool grounded)
     {
-        by.Y = 0; GlobalPosition = from + Vector3.Up * (_tall / 2 + Skin);
+        by.Y = 0; var still = grounded && by.LengthSquared() < 1e-8f; GlobalPosition = from + Vector3.Up * (_tall / 2 + Skin);
         var raised = 0f;
         if (grounded) { var y = GlobalPosition.Y; MoveAndCollide(Vector3.Up * StepUp)?.Dispose(); raised = GlobalPosition.Y - y; }
         for (var i = 0; i < 4 && by.LengthSquared() > 1e-8f; i++)
@@ -36,6 +36,8 @@ public sealed partial class Feet : CharacterBody3D
         }
         using var under = grounded ? MoveAndCollide(Vector3.Down * (raised + StepUp)) : null;
         var at = GlobalPosition - Vector3.Up * (_tall / 2 + Skin);
+        // The round foot is pressed a little down the slope with every frame. Somebody who stands still stays where they are.
+        if (still && ((at - from) with { Y = 0 }).LengthSquared() < 0.0025f) at = new Vector3(from.X, at.Y, from.Z);
         Floor = Under(at, out var steep);
         steep = steep && !(under?.GetNormal().Y >= Steepest);   // between two boards the look down can meet an upright end; the foot itself stands well
         // The edge of something too high to step onto, or a slope too steep to stand on: stay where we were.

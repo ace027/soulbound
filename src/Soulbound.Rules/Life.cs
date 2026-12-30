@@ -43,6 +43,8 @@ public sealed class LifeState
     internal (IReadOnlySet<string> Tags, int FormVersion, int TopN)? TopAffinitiesCache { get; set; }
     public HashSet<string> VisitedRegions { get; } = new();
     public Dictionary<string, int> SitesFound { get; } = new();
+    /// <summary>Whether this life has found a place.</summary>
+    public bool HasFound(Findable place) => ContextsSeen.ContainsKey(Formulas.Context("discover", place.Id, place.Land));
     public double Hp { get; set; }
     public double Motes { get; set; }
     /// <summary>The spell being learned by casting it over and over. Only the played game teaches spells this way.</summary>
@@ -63,6 +65,8 @@ public sealed class LifeState
     public int RaceSkills { get; set; } = 1;   // the locked skill is granted at birth
     public List<StageReach> StageLog { get; } = [];
     public string CurrentRegion { get; set; } = "";
+    /// <summary>The same region with the numbers it has in this world, while the life is played. Not saved: whoever runs the world says where the life is.</summary>
+    internal RegionDef? Here { get; set; }
     public bool VowKeeper { get; set; }
     /// <summary>The Peaceful Vow was taken while somebody hunted this life. It gives no shelter from guards and patrols until that is over.</summary>
     public bool VowUnderHunt { get; set; }
@@ -265,7 +269,7 @@ public static class LifeEngine
     /// <summary>Played time in a kind of land, for the races with a deed that asks for it (Numbers tab, days in deeds: "alongside").</summary>
     private static void CountTimeHere(LifeState l, double minutes)
     {
-        if (!l.Race.CountsTimeInPlaces || !l.Content.Regions.TryGetValue(l.CurrentRegion, out var here)) return;
+        if (!l.Race.CountsTimeInPlaces || (l.Here?.Id == l.CurrentRegion ? l.Here : l.Content.Regions.GetValueOrDefault(l.CurrentRegion)) is not { } here) return;
         if (here.Terrain == "tundra") l.Bump(Counters.MinutesInTundra, minutes);
         if (l.Element is { } e && here.Aether.GetValueOrDefault(e, 1) > 1) l.Bump(Counters.MinutesInElement, minutes);
     }

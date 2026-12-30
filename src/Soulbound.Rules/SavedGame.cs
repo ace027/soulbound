@@ -65,7 +65,7 @@ public sealed class SavedGame
         foreach (var id in soul.PendingEchoes) Has(c.Skills.ContainsKey(id), id);
         if (soul.PendingBirthright is { } echo) Has(c.Birthrights.ContainsKey(echo), echo); if (soul.PendingTitle is { } title) Has(c.Titles.ContainsKey(title), title);
         if (life is null) return;
-        Has(c.Regions.ContainsKey(life.CurrentRegion), life.CurrentRegion);
+        Has(Areas.Knows(c, life.CurrentRegion), life.CurrentRegion);
         foreach (var form in life.FormsTaken.Append(life.FormId)) Has(form == life.Race.Id || life.Race.Forms.Exists(f => f.Id == form), form);
         foreach (var id in life.Skills.Keys) Has(c.Skills.ContainsKey(id), id); if (life.Learning is { } spell) Has(c.Skills.ContainsKey(spell), spell);
         foreach (var g in life.Belongings?.All ?? []) { Has(c.Gear.ContainsKey(g.Kind), g.Kind); Has(c.Materials.ContainsKey(g.Material), g.Material); Has(c.Config.Spec.Items.Quality.ContainsKey(g.Quality), g.Quality); }

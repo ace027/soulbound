@@ -91,7 +91,7 @@ public sealed partial class WideWorld : Node3D
     }
 
     /// <summary>Whether the ground here is solid by now.</summary>
-    public bool Ready(Vector3 at) { var k = Of(new Vector2(at.X, at.Z)); var key = new Key(0, k.X, k.Y); return Handmade(key) || _pieces.TryGetValue(key, out var p) && p.Body is not null; }
+    public bool Solid(Vector3 at) { var k = Of(new Vector2(at.X, at.Z)); var key = new Key(0, k.X, k.Y); return Handmade(key) || _pieces.TryGetValue(key, out var p) && p.Body is not null; }
 
     /// <summary>What stands in one square, once that square is there.</summary>
     public IReadOnlyList<WorldThing>? Things(int column, int row) { var k = new Key(0, column, row); return _rim.TryGetValue(k, out var rim) ? rim.Things : _pieces.TryGetValue(k, out var p) ? p.Made?.Things : null; }

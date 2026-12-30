@@ -115,9 +115,48 @@ public class ItemTests
     {
         double Through(string kind, double armor) => Chain(With(Piece(kind, "iron")), Endless(armor: armor)).Damage / Chain(With(Piece(kind, "iron")), Endless(armor: 0)).Damage;
         Assert.Equal(1 / 1.4, Through("sword", 40), 6); Assert.Equal(1 / 1.3, Through("warhammer", 40), 6);
-        var f = With(Piece("warhammer", "iron")); var foe = Endless(); f.Engage(foe); List<bool> thrown = [];
+        var f = With(Piece("warhammer", "iron")); var foe = Endless("bandit"); f.Engage(foe); List<bool> thrown = [];
         for (var i = 0; i < 3; i++) { var swing = f.StartSwing()!; var before = foe.NextAttack; f.SwingLands(foe); Assert.Equal(swing.Staggers, foe.NextAttack > before); thrown.Add(swing.Staggers); f.Advance(swing.Seconds + 1e-9); }
         Assert.Equal([false, false, true], thrown);
+    }
+
+    /// <summary>Which finishing blows of a hammer throw a creature, when nothing else happens to it.</summary>
+    private static List<bool> Thrown(Foe foe, int chains, Action<int>? before = null)
+    {
+        var f = With(Piece("warhammer", "iron")); f.Engage(foe); List<bool> thrown = [];
+        for (var i = 0; i < chains * 3; i++)
+        {
+            if (i % 3 == 2) before?.Invoke(i / 3);
+            var swing = f.StartSwing()!; var next = foe.NextAttack; f.SwingLands(foe); if (swing.Staggers) { thrown.Add(f.SwingThrew); Assert.NotEqual(f.SwingThrew, f.SwingWithstood); } else Assert.False(f.SwingThrew || f.SwingWithstood);
+            Assert.Equal(f.SwingThrew, foe.NextAttack > next); f.Advance(swing.Seconds + 1e-9);
+        }
+        return thrown;
+    }
+
+    [Theory]
+    [InlineData("dire_boar", 2)]
+    [InlineData("thunderhorn_stag", 3)]
+    [InlineData("death_knight", 3)]
+    [InlineData("bandit", 1)]
+    public void ABruiserStandsFirmAgainstSomeFinishingBlows(string id, int every) => Assert.Equal(Enumerable.Range(1, 6).Select(n => n % every == 0), Thrown(Endless(id), 6));
+
+    [Fact]
+    public void ABruiserThatStandsOpenIsAlwaysThrownAndCountsAnew()
+    {
+        var foe = Endless("thunderhorn_stag"); Assert.Equal([false, true, false, false, true], Thrown(foe, 5, n => foe.Open = n == 1));
+    }
+
+    [Fact]
+    public void EveryoneWhoFightsABruiserWearsItDown()
+    {
+        var foe = Endless(); Assert.Equal([false], Thrown(foe, 1)); Assert.Equal([true], Thrown(foe, 1));
+    }
+
+    [Fact]
+    public void ASkillThatStaggersIsNeverWithstood()
+    {
+        var f = With(Piece("warhammer", "iron"), skills: "power_strike"); var foe = Endless("death_knight"); f.Engage(foe); f.FillWill(); Assert.True(f.Staggers("power_strike"));
+        Assert.Equal(SkillUse.Started, f.StartSkill("power_strike", [foe])); f.Advance(0.4); var next = foe.NextAttack; f.TechniqueLands(foe); Assert.True(foe.NextAttack > next || foe.NextAttack >= f.Time + 0.5);
     }
 
     [Fact]

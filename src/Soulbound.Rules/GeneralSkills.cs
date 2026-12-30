@@ -29,6 +29,19 @@ public sealed class GeneralSkillDef : RaceSkillDef
     // ---- using it ----------------------------------------------------------------------------------------------
     /// <summary>What it is as a technique. Then its price and its hits follow the rules of those.</summary>
     public WillTechnique? Technique { get; set; }
+    /// <summary>What it is as a spell. Then its price, its power and how well it holds follow from its motes. <see cref="RaceSkillDef.Meters"/> is how far it goes.</summary>
+    public Weave? Weave { get; set; }
+    /// <summary>Its price in motes, for magic without a weave: it moves its bearer and has no power.</summary>
+    public double Costs { get; set; }
+    /// <summary>A spell reaches everyone this near to where it lands, as <see cref="AreaReach"/> says. With no distance of its own, that is its caster.</summary>
+    public double AreaMeters { get; set; }
+    /// <summary>It goes on through its first foe, and whoever stands behind takes the share of an area.</summary>
+    public bool Through { get; set; }
+    /// <summary>It lies where its caster runs. Whoever steps into it suffers it once.</summary>
+    public GeneralTrail? Trail { get; set; }
+    public GeneralDash? Dash { get; set; }
+    /// <summary>From one dim spot to another that its bearer sees, so never through a wall. It has the limits of <see cref="RacePhases"/>, and the blow after it is no strike from hiding.</summary>
+    public GeneralStep? Steps { get; set; }
     /// <summary>It reaches all around its bearer, whatever its form says.</summary>
     public bool Around { get; set; }
     /// <summary>How many hits its power lands in. Only the first builds Will or sets something off.</summary>
@@ -71,6 +84,20 @@ public sealed class GeneralSkillDef : RaceSkillDef
     public GeneralAfter? After { get; set; }
     /// <summary><see cref="RaceSkillDef.Holds"/> works once per in-game day.</summary>
     public bool Daily { get; set; }
+    /// <summary>How much less time a spell takes, from the bar or woven by hand.</summary>
+    public double CastsFaster { get; set; }
+    /// <summary>It weaves by hand while it walks and runs, but not while it dodges or jumps.</summary>
+    public bool WeavesMoving { get; set; }
+    public double MotesFaster { get; set; }
+    public double CoreMore { get; set; }
+    /// <summary>How much faster health and motes come back while it rests out of a fight. The most of its tier doesn't count for what never works in a fight and gives no coin, items or experience.</summary>
+    public double RestsFaster { get; set; }
+    public GeneralCombo? Combo { get; set; }
+    /// <summary>It sees how dense each aspect is where it stands.</summary>
+    public bool SeesDensity { get; set; }
+    public GeneralUnveils? Unveils { get; set; }
+    /// <summary>It reads the name and the aspects of a foe's spell as soon as the foe begins it.</summary>
+    public bool ReadsSpells { get; set; }
 
     /// <summary>
     /// Where its bonuses stand (Skill Interactions, stacking): "skill", or "battle_state" for a cry or a song, of which everybody has only the strongest, with those of the races. Bonuses in one bucket add together, and buckets multiply. Race skills are a bucket of their own.
@@ -78,7 +105,7 @@ public sealed class GeneralSkillDef : RaceSkillDef
     public string Bucket { get; set; } = "skill";
 
     /// <summary>The biggest of its bonuses, for the validator. More armor counts for the damage it takes off.</summary>
-    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
+    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, CastsFaster, MotesFaster, CoreMore, Combo?.Reactions ?? 0, (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
 }
 
 /// <summary>The most that all bonuses together may reach, whatever their buckets come to.</summary>
@@ -111,8 +138,31 @@ public sealed class GeneralResists { public string[] Tags { get; set; } = []; pu
 public sealed class GeneralDrinks { public string Tag { get; set; } = ""; public double UpTo { get; set; } public double PerSecond { get; set; } }
 public sealed class GeneralAfter { public string Tag { get; set; } = ""; public double Seconds { get; set; } public double Deals { get; set; } public double Moves { get; set; } }
 
+/// <summary>Seconds: how long its caster leaves it, and how long it then lies.</summary>
+public sealed class GeneralTrail { public double Seconds { get; set; } }
+/// <summary>A dash, in the air too, but there only once until its bearer lands. It then glides for so long. It isn't flying.</summary>
+public sealed class GeneralDash { public double Meters { get; set; } public double GlideSeconds { get; set; } public RaceGlide Glides { get; set; } = new(); }
+public sealed class GeneralStep { public double Meters { get; set; } }
+/// <summary>A spell of another aspect than the last one, soon enough after it, costs fewer motes. Reactions: how much more those deal that its bearer sets off, and MostOfHit what one may then be worth of its hit.</summary>
+public sealed class GeneralCombo { public double Seconds { get; set; } public double Motes { get; set; } public double Reactions { get; set; } public double MostOfHit { get; set; } }
+/// <summary>It sees what a skill of this tier or a lower one hides. Of a higher one it sees a shimmer.</summary>
+public sealed class GeneralUnveils { public double Meters { get; set; } public string UpTo { get; set; } = ""; }
+public enum Glimpse { Nothing, Shimmer, Seen }
+
+/// <summary>One cast of a spell from the catalog. <see cref="Each"/> is the power that lands at once on every foe it reaches; what the hit does besides is in <see cref="Hit"/>.</summary>
+public sealed record SpellPlan(GeneralSkillDef Skill, int Motes, double Stability, double Each, IReadOnlyList<PlannedStatus> Statuses, HitPlan Hit)
+{
+    /// <summary>What those behind the first foe take of it, for a spell that goes through.</summary>
+    public double Behind { get; init; }
+    /// <summary>The power of the shield that everyone it covers gets.</summary>
+    public double Gives { get; init; }
+    public double Against(IEnumerable<string> foeTags) => Each * Hit.Against(foeTags);
+}
+
 public static class GeneralSkills
 {
+    public static readonly string[] Tiers = ["basic", "advanced", "unique", "mythic"];
+
     /// <summary>
     /// The general skills that work for this life now: those that are awake, and the passive ones that they grew out of. A skill to use is replaced by what it grew into.
     /// </summary>
@@ -130,6 +180,14 @@ public static class GeneralSkills
         // All around, everyone takes the share that any area gives, unless its form has taken it off already.
         var less = plan.Everyone ? 1 : c.RaceSkills.AreaShare;
         return plan with { Everyone = true, Degrees = 360, Meters = s.Meters, Power = plan.Power * less, PerHit = plan.PerHit * less, Bleeds = plan.Bleeds * less };
+    }
+
+    /// <summary>What one cast of a spell from the catalog does and costs, before anything its caster has. Null for a skill that is none.</summary>
+    public static SpellPlan? Spell(ContentSet c, GeneralSkillDef s)
+    {
+        if (s.Weave is not { } w) return null; var area = s.Everyone ? c.RaceSkills.AreaShare : 1;
+        var hit = SkillPlans.Of(c, new SkillDef { Id = s.Id, Tier = s.Tier, Power = s.Power, Weave = w, Effects = s.Effects.Count > 0 ? s.Effects : null })!;
+        return new(s, w.Cost, c.Magic.StabilityOf(w), s.Shield ? 0 : hit.AtOnce * area, s.Shield ? [] : [.. hit.Statuses.Select(x => x with { Power = x.Power * area })], hit) { Behind = s.Through ? c.RaceSkills.AreaShare : 0, Gives = s.Shield ? hit.Total * area : 0 };
     }
 
     /// <summary>The damage that more armor takes off, at the wearer's own level in the best suit of the tier: heavy armor of the quality that its last stage has.</summary>
@@ -160,8 +218,17 @@ public static class GeneralSkills
             ContentValidator.CheckRule(errs, what, s.Unlock, c, gameOnly: new SkillDef { Id = s.Id });
             if (s.Power > spec.PowerBudgets.ForTier(s.Tier)) Bad($"power {s.Power} is above the most of its tier");
             if (s.Most(c) > spec.PowerBudgets.PassiveBonusCap[s.Tier] + 1e-9) Bad($"a bonus of {s.Most(c):P0} is above the most of its tier"); if (s.Bucket is not ("skill" or "battle_state")) Bad($"unknown bucket '{s.Bucket}'");
-            if (s.Pays is not (null or "will" or "motes")) Bad($"nothing pays with '{s.Pays}'"); if (s.Technique is null && s.Pays is null != s.Power <= 0) Bad("what is used needs a power and something that pays for it");
+            if (s.Pays is not (null or "will" or "motes")) Bad($"nothing pays with '{s.Pays}'"); if (s.Technique is null && s.Weave is null && s.Pays is null != s.Power <= 0) Bad("what is used needs a power and something that pays for it");
             if (s.Technique is { } t && (!c.Will.Fits(t) || s.Pays is not null)) Bad("it is no technique, or has two prices");
+            if (s.Weave is { } w)
+            {
+                var range = spec.Mana.WeaveCostMotes; if (s.Pays is not null || s.Technique is not null || s.Costs > 0) Bad("it has two prices");
+                if (!Weave.Anchors.ContainsKey(w.Shape) || w.Core.Any(p => !Weave.Valence.ContainsKey(p.Aspect))) { Bad("unknown shape or aspect in its weave"); continue; }
+                if (w.Power != s.Power) Bad($"its weave has power {w.Power}, not {s.Power}"); if (w.Cost < range[0] || w.Cost > range[1]) Bad($"a weave of {w.Cost} motes is outside {range[0]} to {range[1]}");
+                if (Spell(c, s) is { Hit.AtOnce: < -1e-9 }) Bad("its effects cost more than its power");
+            }
+            if (s.Combo is { } co && co.MostOfHit < c.Magic.Reactions.MostOfHit) Bad("its reactions would be worth less than anyone's");
+            if (s.Unveils is { } u && !Tiers.Contains(u.UpTo)) Bad($"unknown tier '{u.UpTo}'");
             if (s.Holding is not (null or "shield" or "ranged")) Bad($"nobody holds '{s.Holding}'");
             foreach (var e in s.Effects) SkillPlans.Check(c, what, e, errs);
             foreach (var x in s.Tags.Concat(s.CatalogTags).Concat(s.Resists?.Tags ?? []).Concat(new[] { s.After?.Tag, s.SmallHeals?.Tag, s.Deals?.As }.OfType<string>()).Where(x => !c.Tags.Contains(x))) Bad($"unknown tag '{x}'");

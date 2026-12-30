@@ -160,7 +160,7 @@ public sealed partial class LiveCombat
     private double ThisFight(string counter)
     {
         if (!InFight) return 0;
-        var o = new FightOptions { Region = Region };
+        var o = new FightOptions { Region = Region, Ambushed = _ambushed };
         return Encounters.FightCounts(_result, _foes, o, Spec).Where(c => c.Counter == counter).Sum(c => c.By)
             + _result.Killed.Sum(foe => Encounters.KillCounts(Life, _result, foe, _foes, o, Spec).Count(c => c == counter));
     }

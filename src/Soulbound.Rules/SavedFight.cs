@@ -16,7 +16,7 @@ public sealed partial class LiveCombat
 
         // what the player is doing
         _busyUntil = k.It(_busyUntil); _lastSwingEnd = k.It(_lastSwingEnd); _guardSince = k.It(_guardSince); _guardEnd = k.It(_guardEnd); _dodgeSince = k.It(_dodgeSince); _nextStep = k.It(_nextStep);
-        Guarding = k.It(Guarding); _guardCanBeTimed = k.It(_guardCanBeTimed); _instinctUsed = k.It(_instinctUsed);
+        Guarding = k.It(Guarding); _guardCanBeTimed = k.It(_guardCanBeTimed); _instinctUsed = k.It(_instinctUsed); if (k.Loading) _ambushed = _foes.Exists(f => f.Def.Behavior == "ambusher");
         CurrentSwing = k.Maybe(CurrentSwing, s => Keep(k, s)); CurrentTechnique = k.Maybe(CurrentTechnique, t => Keep(k, t));
 
         // falling

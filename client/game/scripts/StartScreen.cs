@@ -63,7 +63,7 @@ public partial class StartScreen : CanvasLayer
         else
         {
             words.AddChild(Made(Ui.Word(_content, "life_line", Evolution.Name(life), life.LifeLevel, Eulogy.TimeLived(_content, life.PlayMinutes)), 22, Hud.Ink));
-            words.AddChild(Made(Say("life", game.Soul.Lives + 1, _content.Name("region", life.CurrentRegion)), 14, dim));
+            words.AddChild(Made(Say("life", game.Soul.Lives + 1, Areas.NameOf(_content, life.CurrentRegion)), 14, dim));
             // In the Drift the choice is already made. A fallen life may have lost its hour while the game was closed.
             if (life.Hp <= 0) words.AddChild(Made(game.Parts.ContainsKey("draw") ? Say("drift") : peek(game) is { LifeOver: false } fight ? Say("fallen", FallenScreen.Clock(fight.RevivalSecondsLeft)) : Say("fallen_over"), 15, new Color("ffb0a0")));
         }

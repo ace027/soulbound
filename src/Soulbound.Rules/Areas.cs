@@ -85,6 +85,25 @@ public static class Areas
     /// <summary>What <see cref="Hazards"/> has to know about a spot in this area. <paramref name="inside"/> is a town or a dungeon: no hazard comes there, except in dungeons of lands whose own hazards are underground.</summary>
     public static Surroundings Around(ContentSet c, AreaDef area, bool inside = false) => new(area.Land.Id, area.Tier, Safe: inside && !(area.Kind != AreaKind.Haven && c.Config.Spec.Hazards.Underground.Contains(area.Land.Id)));
 
+    /// <summary>The name <see cref="Hazards"/> knows a region by. At the Wellspring those of every land come.</summary>
+    public static string HazardsAt(ContentSet c, string region) => region == LandSet.Wellspring ? c.Config.Spec.Hazards.AnyRegion : region;
+
+    /// <summary>A region by its id: one of the 40 of regions.json, or a land of a seeded world as it is in every world. <see cref="Whereabouts"/> knows the lands of one world more closely.</summary>
+    public static RegionDef Region(ContentSet c, string id)
+    {
+        if (id == LandSet.Wellspring) return new() { Id = id, DangerTier = c.Lands.Rules.WellspringTier, Sunlit = true, Aether = LandSet.Aspects.ToDictionary(a => a, _ => c.Lands.Rules.Rich) };
+        if (c.Regions.TryGetValue(id, out var small)) return small; var land = c.Lands[id];
+        return Region(new AreaDef(land.Areas[0], land, AreaKind.Haven), null, land.Rich.Select(a => (a, c.Lands.Rules.Rich)).Concat(land.Poor.Select(a => (a, c.Lands.Rules.Poor))).ToDictionary(p => p.a, p => p.Item2));
+    }
+    internal static RegionDef Region(AreaDef area, string? terrain, IReadOnlyDictionary<string, double> aether) => new() { Id = area.Land.Id, DangerTier = area.Tier, Aether = new(aether), Terrain = terrain, Sunlit = !area.Land.Below, HasTown = area.Kind == AreaKind.Haven, HasShrine = area.Kind == AreaKind.Haven };
+    /// <summary>Whether there is such a region, small or large.</summary>
+    public static bool Knows(ContentSet c, string id) => c.Regions.ContainsKey(id) || id == LandSet.Wellspring || c.Lands.Lands.Exists(l => l.Id == id);
+    /// <summary>What a region is called.</summary>
+    public static string NameOf(ContentSet c, string id) => c.Name(c.Regions.ContainsKey(id) ? "region" : "land", id);
+
+    /// <summary>The name of an area, an outpost or the Wellspring.</summary>
+    public static string PlaceName(ContentSet c, string id) => id == LandSet.Wellspring ? c.Name("land", id) : c.Name(c.Lands.Outposts.Exists(o => o.Id == id) ? "outpost" : "area", id);
+
     /// <summary>The core of the land's fixed dungeon.</summary>
     public static string CoreOf(ContentSet c, LandDef land) => c.Areas.Rules.Cores[land.Tiers[(int)AreaKind.Dungeon]];
 
