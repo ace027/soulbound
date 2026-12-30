@@ -203,7 +203,7 @@ Nothing in the played game or the simulator uses these yet. The numbers are firs
 
 ## Race skills (rules only)
 
-What the skills of the races and forms do, for the races that can't be played yet. All 23 are in: 427 skills, of which 87 wait for something the game lacks. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
+What the skills of the races and forms do, for the races that can't be played yet. All 23 are in: 427 skills, of which 86 wait for something the game lacks. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
 
 - `RaceSkills.cs` holds the data's shape and the validator. `Of(life)` lists the skills a life has: a form's skill stays for the whole life. `BodyOf(life)` says what its body can and can't do, where the newest form's number counts. `Plan` says what one use does and costs.
 - `RacePowers.cs`: one `RacePowers` for a life answers what the fight asks: `Struck` and `Reflects`, `Deals`, `Blow`, `Rise`, `Meal`, `Sun`, `Consecrated`, `Mends` and so on. It changes only its `RaceRecord`. The caller owns health, Will, motes and the clock.
@@ -282,6 +282,27 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **Marks of shame:** Oathbreaker stays for the life, also after a broken Peaceful Vow. Wanted ends with the last bounty. Neither can be hidden, inherited or counted for the soul, and `OnDisplay` names both if a life has both.
 - **`WorldDeeds`:** a deed that counts kinds, lands or places asks for a number or all that this world has. Some worlds have fewer than the six kinds of beasts that Monster Hunter asks for. Bosses are left out of what a world has, but they count when beaten.
 - **What waits:** seven titles name in `waits` the system they need. A test lists them.
+
+## Soul quests and Soul skills (rules only)
+
+`SoulQuests.cs` counts the 17 quests that a soul works on over many lives, and `SoulSkills.cs` does what the 11 Soul skills say. Nothing in the played game or the simulator uses them yet. The numbers are first values that nobody has played, in `data/soul.json`.
+
+- **`SoulStory` has to be saved with the soul**, beside `SoulRecord`. It holds what was counted, what is done, and what the soul has and keeps. Its last four parts are about the life being lived.
+- **For whoever connects this, in this order:** `SoulEngine.EndLife`, then `SoulQuests.End` with what the life itself doesn't know (`EndedLife`), then in the Drift `AgainFrom`, `Races`, `Offers` and `Check`, then `LifeEngine.Create`, then `SoulSkills.Begin`. What a quest gives already helps the birth that follows. The Drift must refuse to sell an echo of a tier that a free one has taken.
+- **During a life:** `SoulQuests.Evolved` after each evolution, `Learned` for each new skill, `Rank` wherever a rank is asked, `Touch` and `Affinity` for world echoes, `Titles` with the soul's skills. Hand `SoulSkills.Kept` to `RacePowers.FromTheSoul`: those are the two skills of races that a soul keeps. Hand `SoulStory.Races` to every draw and to the odds on the Drift screen.
+- **A life counts after 3 in-game days of its own play**, for quests about lives and deaths. Fusions, forms, echoes and the Codex always count.
+- **A new quest is data** as long as something in `SoulTally` counts it. What another system sees comes in through `SoulQuests.Note`, with an id that tells apart what must not count twice.
+- **What waits:** five quests name in `waits` what they need, and a test lists them. Their counting works. The way back to the world of the last life (Wanderer's Soul) isn't built, because nobody has decided it.
+
+## Oaths (rules only)
+
+`Oaths.cs` holds the 16 oaths: who can swear which, what breaks them, what they give and when they count as completed. Nothing in the played game or the simulator uses them yet. The numbers are first values that nobody has played, in `data/oaths.json`.
+
+- **For whoever connects this:** save `OathRecord` with the life. `Does` before an act that a player chooses: it holds an act that would break an oath back once, with a warning. `Killed` and `Happened` for what can't be held back. `Pass` with the time, `DayEnds` each evening, `Fails` when an oath ends through no fault of the life.
+- **What it gives:** multiply affinity by `Affinity` for each tag, never the experience, and the mastery of a technique by `Mastery`. `Needs` halves the deed of a skill, `Counts` and `Opened` lead to the skill that only an oath opens. Two oaths for one thing don't add up.
+- **An oathbreaker**, also of the Peaceful Vow, can't swear again in this life, and `HoldDown` keeps the Dwarf Holds and the Temple of the Dawn at Hostile. Call it after every change of a standing.
+- **At the end of a life:** `Complete` comes just before `SoulEngine.EndLife`, and what it returns goes into `EndedLife`. Unbroken Oath carries those boosts into the next life.
+- **What waits:** six oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. The six oath skills themselves (#482 to #487) aren't built: `Opened` only names them.
 
 ## The calendar and the rifts (rules only)
 

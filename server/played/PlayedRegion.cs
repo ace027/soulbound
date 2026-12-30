@@ -78,12 +78,15 @@ public sealed class PlayedRegion
     public const string Revival = "revival_potion";
     /// <summary>What a new life of this test also has: skills, one birthright, things to use, or a first weapon, by their ids.</summary>
     public IReadOnlyList<string> Also { get; init; } = [];
+    /// <summary>A life that begins or goes on here belongs to this place.</summary>
+    internal void Settle(LifeState life) { life.CurrentRegion = _place.Id; life.VisitedRegions.Add(_place.Id); }
+
     public LifeState NewLife(string race)
     {
         var life = LifeEngine.Create(Content, Content.Races[race], 0);
         foreach (var id in new[] { "parry", "power_strike", "battle_cry" }) if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes };
         LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(Content.Config.Spec.Levels, Map.Player.TrainedLevel) - life.FormXp); life.Hp = LifeEngine.Derive(life).MaxHp;
-        life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields"); Outfit.Begin(life, null); life.Belongings!.Goods[Revival] = 1;
+        Settle(life); Outfit.Begin(life, null); life.Belongings!.Goods[Revival] = 1;
         foreach (var id in Also)
             if (Content.Skills.ContainsKey(id)) { if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; }
             else if (Content.Birthrights.TryGetValue(id, out var born) && born.Playable) life.Birthright = new BirthrightState { Id = id };
@@ -93,11 +96,33 @@ public sealed class PlayedRegion
         return life;
     }
 
-    public Fighter Join(string name, LifeState life, Vector2? at = null)
+    /// <summary>How many have come so far.</summary>
+    private int _came;
+    public event Action<Fighter>? Joined;
+
+    /// <param name="luck">Where this player's dice begin. Null for the ones that follow from the region's seed.</param>
+    public Fighter Join(string name, LifeState life, Vector2? at = null, ulong? luck = null) => Join(name, life, at, luck, null, default);
+
+    /// <summary>Somebody comes back to where they were when that was written down.</summary>
+    /// <param name="now">Real time. Someone who lies fallen has that much less of their hour left.</param>
+    public Fighter Return(string name, LifeState life, Stay stay, DateTime now) => Join(name, life, stay.Place == _place.Id ? new(stay.X, stay.Z) : null, null, stay, now);
+
+    private Fighter Join(string name, LifeState life, Vector2? at, ulong? luck, Stay? stay, DateTime now)
     {
-        var seed = _seed * 7919 + (ulong)Fighters.Count * 104729; var fight = new LiveCombat(Content, life, _place, new SavedLuck(seed + 1), new SavedLuck(seed + 2), new SavedLuck(seed + 3)) { Shared = new SharedFight() };
-        var f = new Fighter(this, Fighters.Count, name, fight, at ?? Map.Start + new Vector2(1.5f * Fighters.Count, 0)); fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); Fighters.Add(f); return f;
+        var seed = luck ?? _seed * 7919 + (ulong)_came * 104729; _came++; var dice = new SavedLuck(stay?.Luck ?? seed + 1);
+        var fight = new LiveCombat(Content, life, _place, dice, new SavedLuck(seed + 2), new SavedLuck(seed + 3)) { Shared = new SharedFight() };
+        if (stay is not null) { Keeper.Load(Content, stay.Fight, SavedGame.PlayFormat, fight.Keep); fight.Alone(); fight.GatherTraps(); fight.PassedWhileAway((now - stay.At).TotalSeconds); }
+        // Whoever left the world for good has left their number too.
+        var free = Fighters.FindIndex(o => o.Gone); var number = free < 0 ? Fighters.Count : free;
+        var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + new Vector2(1.5f * number, 0) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0); fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f);
+        if (free < 0) Fighters.Add(f); else Fighters[free] = f; Joined?.Invoke(f); return f;
     }
+
+    /// <summary>Somebody whose body has left the world won't be back with this one: everything of theirs is written down.</summary>
+    internal void Free(Fighter f) { foreach (var key in _wounds.Keys.Where(k => k.Item2 == f).ToList()) _wounds.Remove(key); f.Fight.Alone(); f.Gone = true; }
+
+    /// <summary>The soul as it is now, for the database.</summary>
+    internal byte[] Stays(Fighter f, DateTime now) => Stay.Write(_place.Id, f, now);
 
     public void Step()
     {

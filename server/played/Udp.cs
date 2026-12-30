@@ -39,16 +39,25 @@ public sealed class UdpServer : IDisposable
     private readonly Doors<IPEndPoint>? _doors;
     private volatile bool _closed;
 
+    /// <summary>How many seconds a server that stops waits for the database.</summary>
+    private const int LastWrites = 10;
+    /// <summary>The region waits for the database. Nobody can do anything meanwhile.</summary>
+    public bool StandsStill { get; private set; }
+    /// <summary>How often that has happened.</summary>
+    public int Halted { get; private set; }
+    /// <summary>The server stopped before everything was safe.</summary>
+    public bool Unkept { get; private set; }
+
     public PlayedRegion Region { get; }
     public Host<IPEndPoint> Host { get; }
     public IPAddress Address => ((IPEndPoint)_socket.LocalEndPoint!).Address;
     public int Port => ((IPEndPoint)_socket.LocalEndPoint!).Port;
 
     /// <param name="port">0 takes any free one.</param>
-    /// <param name="look">Finds who has an entry from the gate. Null lets everybody in, unencrypted.</param>
-    public UdpServer(PlayedRegion region, int port, Func<ulong, Task<Entered?>>? look = null)
+    /// <param name="souls">Who has an entry from the gate, and their souls. Null lets everybody in, unencrypted, with a new life that nobody keeps.</param>
+    public UdpServer(PlayedRegion region, int port, ISouls? souls = null)
     {
-        _doors = look is null ? null : new(look); Region = region; Host = new Host<IPEndPoint>(region, Send, new Unguessable()); Quiet(_socket);
+        _doors = souls is null ? null : new(souls.Look); Region = region; Host = new Host<IPEndPoint>(region, Send, new Unguessable(), souls: souls); Quiet(_socket);
         _socket.Bind(new IPEndPoint(IPAddress.Loopback, port)); new Thread(Listen) { IsBackground = true, Name = "receive" }.Start();
     }
 
@@ -61,7 +70,7 @@ public sealed class UdpServer : IDisposable
     private void Hear(IPEndPoint from, byte[] packet, double at)
     {
         if (_doors is null) Host.Receive(from, packet, at);
-        else if (_doors.Hear(from, packet, answer => Go(from, answer)) is var (who, message)) Host.Receive(from, message, at, new(who.Account, who.Name));
+        else if (_doors.Hear(from, packet, answer => Go(from, answer)) is var (who, message)) Host.Receive(from, message, at, new(who));
     }
 
     private void Listen()
@@ -86,6 +95,9 @@ public sealed class UdpServer : IDisposable
         double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency; double Time(long at) => (at - start) / (double)Stopwatch.Frequency;
         while (goOn())
         {
+            // The database is away, or too slow. What happens now could be lost, so nothing does.
+            if (Host.Behind > Host<IPEndPoint>.MostBehind) { var stands = Stopwatch.GetTimestamp(); if (!StandsStill) Halted++; StandsStill = true; Host.Rest(); _doors?.Tend(); Thread.Sleep(10); start += Stopwatch.GetTimestamp() - stands; continue; }
+            StandsStill = false;
             var due = start + (long)((Region.Steps + 1) * length); for (long wait; (wait = due - Stopwatch.GetTimestamp()) > 0;) if (Ms(wait) > 2) Thread.Sleep((int)Ms(wait) - 1); else Thread.SpinWait(50);
             var began = Stopwatch.GetTimestamp(); var compiled = System.Runtime.JitInfo.GetCompilationTime(currentThread: true); told.Clear(); if (Ms(began - due) > 1000) start += began - due;   // the machine slept: the region's time stood still meanwhile
             while (_in.TryPeek(out var p) && p.At <= began && _in.TryDequeue(out p)) Hear(p.From, p.Bytes, Time(p.At));
@@ -95,6 +107,7 @@ public sealed class UdpServer : IDisposable
             }
             after?.Invoke();
         }
+        Host.KeepEverybody(); for (var until = Stopwatch.GetTimestamp() + LastWrites * Stopwatch.Frequency; !Host.Rest() && Stopwatch.GetTimestamp() < until;) Thread.Sleep(5); Unkept = !Host.Rest();
         double At(List<double> v, double share) { if (v.Count == 0) return 0; var o = v.Order().ToList(); return o[(int)Math.Min(o.Count - 1, Math.Ceiling(share * o.Count) - 1)]; }
         return new(took.Count, At(took, 0.5), At(took, 0.99), At(took, 1), At(late, 0.99), At(late, 1), (Host.SentBytes - sent) / 1000.0 / Math.Max(1, (Region.Steps - since) * PlayedRegion.Seconds) / Math.Max(1, Region.Fighters.Count)) { Slow = slow };
     }
@@ -124,6 +137,9 @@ public sealed class UdpLine : IDisposable
 
     /// <summary>This machine's own clock, in seconds.</summary>
     public static double Here => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+
+    /// <summary>Seconds since the server was last heard. It may stand still for a while to wait for its database.</summary>
+    public double Silent => Here - _heardAt;
 
     private bool Far => _delay > 0;
     private double Way => Math.Max(0, _delay + (Random.Shared.NextDouble() * 2 - 1) * _jitter);

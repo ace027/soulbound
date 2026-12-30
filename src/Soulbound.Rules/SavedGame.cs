@@ -51,7 +51,8 @@ public sealed class SavedGame
     }
 
     private static byte[] LifeBytes(LifeState l) { using var room = new MemoryStream(); using var w = new BinaryWriter(room); SavedLife.Write(l, w); w.Flush(); return room.ToArray(); }
-    private static LifeState LifeFrom(ContentSet c, byte[] bytes)
+    /// <summary>A life alone, as <see cref="SavedLife"/> wrote it. It throws like <see cref="Read"/>.</summary>
+    public static LifeState LifeFrom(ContentSet c, byte[] bytes)
     {
         if (bytes[0] > SavedLife.Format) throw new NewerSaveException();
         using var r = new BinaryReader(new MemoryStream(bytes)); r.ReadByte(); if (r.ReadString() is var race && !c.Races.ContainsKey(race)) throw new UnknownContentException(race);
@@ -59,7 +60,7 @@ public sealed class SavedGame
     }
 
     /// <summary>A soul that names things the game no longer has would fail later, in the middle of play. Better to say so now.</summary>
-    private static void Known(ContentSet c, SoulRecord soul, LifeState? life)
+    public static void Known(ContentSet c, SoulRecord soul, LifeState? life)
     {
         void Has(bool known, string id) { if (!known) throw new UnknownContentException(id); }
         foreach (var id in soul.PendingEchoes) Has(c.Skills.ContainsKey(id), id);

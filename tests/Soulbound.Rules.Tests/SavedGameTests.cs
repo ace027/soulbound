@@ -107,6 +107,15 @@ public class SavedGameTests
         Assert.Equal(Told(f, GivenAgain), Told(back, GivenAgain)); Assert.Equal(Bytes(f), Bytes(back));
     }
 
+    [Fact]
+    public void AloneLetsGoOfEveryCreature()
+    {
+        // What a region loads after it was started again: the creatures of before aren't in it, so nothing in the fight may still point to one.
+        var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice", "_courting"]); Assert.Contains("_foes", Pointing()); Assert.Contains("CurrentSwing", Pointing()); var will = f.Will; f.Alone();
+        Assert.Equal("", Pointing()); Assert.False(f.InFight); Assert.Equal(will, f.Will);
+        string Pointing() => string.Join(" ", typeof(LiveCombat).GetFields(Inside).Where(x => !GivenAgain.Contains(Name(x)) && !typeof(Delegate).IsAssignableFrom(x.FieldType) && Told(x.GetValue(f)).Contains("Def=")).Select(Name));
+    }
+
     [Theory]
     [InlineData("mimic", 1)]
     [InlineData("dire_boar", 0)]

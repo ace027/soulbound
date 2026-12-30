@@ -3,9 +3,9 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-// The test's own packet format. The player's game sends Hello until it hears Welcome, then Play at least 20 times a second. The server answers with State after every update.
+// The test's own packet format. The player's game sends Hello until it hears Welcome, then Play at least 20 times a second. The server answers with State after every update. To a soul that has no life yet it answers with Unborn, and Hello then says what the player chooses. A server that has started again answers Unknown to a Play, and the game says Hello once more.
 // State holds everything in sight as it is, so a lost one costs nothing. What happened only once comes as an Event, which is numbered and sent again until the player's game says it has it.
-public enum PacketKind : byte { Hello = 1, Play, Bye, Welcome, State }
+public enum PacketKind : byte { Hello = 1, Play, Bye, Welcome, State, Unborn, Unknown }
 
 /// <summary>A creature as players see it.</summary>
 public readonly record struct BeastView(byte Number, byte Turn, Mood Mood, Vector2 At, Vector2 Velocity, float Yaw, float Health, sbyte Target, byte Move = 0, double BlowAt = 0, Vector2 MarkAt = default, float MarkYaw = 0, ushort Ails = 0, byte Aspect = 0)
@@ -110,7 +110,7 @@ public readonly record struct Own(int LastInput, float Will, byte Potions, uint 
 public static class Packets
 {
     /// <summary>A server and a game of different versions don't play together.</summary>
-    public const byte Format = 5;
+    public const byte Format = 6;
     /// <summary>The most bytes in one packet, so that no network on the way has to split it.</summary>
     public const int MostBytes = 1200;
     /// <summary>What IPv4 and UDP add to every packet.</summary>
@@ -131,7 +131,17 @@ public static class Packets
     // ---- from a player ----------------------------------------------------------------
 
     /// <param name="ticket">Chosen by the player's game and kept to itself. Whoever has it can take the body back after losing the connection.</param>
-    public static byte[] Hello(ulong ticket, string name, string race) => Make(PacketKind.Hello, w => { w.Write(Format); w.Write(ticket); w.Write(name); w.Write(race); });
+    /// <param name="wish">What a soul that has never lived wants to be. Nothing for a test start.</param>
+    public static byte[] Hello(ulong ticket, string name, string race, Wish? wish = null) => Make(PacketKind.Hello, w =>
+    {
+        w.Write(Format); w.Write(ticket); w.Write(name); w.Write(race); wish ??= Wish.None; w.Write((byte)wish.Answers.Count); foreach (var (question, answer) in wish.Answers) { w.Write(question); w.Write(answer); }
+        w.Write(wish.Race); w.Write(wish.Birthright); w.Write((sbyte)wish.Weapon);
+    });
+    internal static (ulong Ticket, string Name, string Race, Wish Wish) ReadHello(BinaryReader r)
+    {
+        var (ticket, name, race) = (r.ReadUInt64(), r.ReadString(), r.ReadString()); var answers = new Dictionary<string, string>(); for (int n = r.ReadByte(); n > 0; n--) answers[r.ReadString()] = r.ReadString();
+        return (ticket, name, race, new(answers, r.ReadString(), r.ReadString(), r.ReadSByte()));
+    }
     public static byte[] Bye(uint key) => Make(PacketKind.Bye, w => w.Write(key));
 
     public static byte[] Play(uint key, uint number, int lastEvent, int moved, Spot now, IReadOnlyList<Input> presses) => Make(PacketKind.Play, w =>
@@ -150,6 +160,14 @@ public static class Packets
     }
 
     // ---- from the server ------------------------------------------------------------------
+
+    /// <summary>An answer to Hello: this soul has no life yet, or the server can't read it.</summary>
+    /// <param name="dealt">The birthrights to choose from, once they have been dealt.</param>
+    public static byte[] Unborn(bool readable, Dealt? dealt) => Make(PacketKind.Unborn, w => { w.Write(readable); w.Write(dealt is not null); dealt?.Put(w); });
+    internal static (bool Readable, Dealt? Dealt) ReadUnborn(BinaryReader r) => (r.ReadBoolean(), r.ReadBoolean() ? Dealt.Read(r) : null);
+
+    /// <summary>Nobody here has this key.</summary>
+    public static byte[] Unknown(uint key) => Make(PacketKind.Unknown, w => w.Write(key));
 
     public static byte[] Welcome(uint key, byte you) => Make(PacketKind.Welcome, w => { w.Write(key); w.Write(you); });
 
