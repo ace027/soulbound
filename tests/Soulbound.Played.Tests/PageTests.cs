@@ -42,6 +42,14 @@ public class PageTests
     }
 
     [Fact]
+    public void TwoSkillsBecomeOneOnlyWhenThePlayerSaysSo()
+    {
+        var t = new Alone(); t.Who.Life.Skills["smithing"] = new SkillState { Id = "smithing" }; Assert.False(t.Asks(Press.Weave, "golem_craft", 3));   // half of it
+        foreach (var id in new[] { "smithing", "enchanting" }) t.Who.Life.Skills[id] = new SkillState { Id = id, Level = 60 }; t.Who.Fight.Advance(1); Assert.False(t.Who.Life.Skills.ContainsKey("golem_craft")); foreach (var no in new[] { "", "smithing", "no_such_skill" }) Assert.False(t.Asks(Press.Weave, no, 3), no);
+        Assert.True(t.Asks(Press.Weave, "golem_craft", 3)); Assert.True(t.Who.Life.Skills.ContainsKey("golem_craft")); Assert.False(t.Who.Life.Skills.ContainsKey("smithing")); Assert.False(t.Asks(Press.Weave, "golem_craft", 3));
+    }
+
+    [Fact]
     public void ASpellIsTakenUpByWhoeverMayWeaveIt()
     {
         var t = new Alone(); var may = t.Who.Fight.Weavable.First(s => !t.Who.Life.Skills.ContainsKey(s.Id) && t.Who.Fight.MayWeave(s.Id)).Id; Assert.True(t.Asks(Press.Weave, may)); Assert.Equal(may, t.Who.Fight.Learning);

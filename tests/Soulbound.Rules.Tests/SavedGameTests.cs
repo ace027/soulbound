@@ -56,7 +56,7 @@ public class SavedGameTests
     internal void FillPack(Pack pack)
     {
         foreach (var kind in new[] { "forest_wolf", "dire_boar" }) { var b = new TamedBeast { Who = "text " + ++_next, Kind = kind }; Fill(b, "Who", "Kind"); ((List<TamedBeast>)pack.Companions).Add(b); }
-        var mount = new TamedBeast { Who = "mount", Kind = "cave_bear" }; Fill(mount, "Who", "Kind"); typeof(Pack).GetProperty("Mount")!.SetValue(pack, mount); Fill(pack, "_life", "_companions", "Mount");
+        var mount = new TamedBeast { Who = "mount", Kind = "cave_bear" }; Fill(mount, "Who", "Kind"); typeof(Pack).GetProperty("Mount")!.SetValue(pack, mount); Fill(pack, "_life", "_companions", "Mount", "_golems");
     }
 
     /// <summary>What names something of the content has to name something real, or the save is refused.</summary>
@@ -83,8 +83,8 @@ public class SavedGameTests
     }
 
     private static byte[] Bytes(LiveCombat f) => Keeper.Save(Content, SavedGame.PlayFormat, f.Keep);
-    private static LiveCombat New(LifeState life, Random luck) => new(Content, life, Content.Regions["sunfields"], luck, new SavedLuck(77), new SavedLuck(78)) { Outside = new("sunfields", 5) };
-    private static LifeState Again(LifeState l) { var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); room.Position = 0; return SavedLife.Read(Content, new BinaryReader(room)); }
+    internal static LiveCombat New(LifeState life, Random luck) => new(Content, life, Content.Regions["sunfields"], luck, new SavedLuck(77), new SavedLuck(78)) { Outside = new("sunfields", 5) };
+    internal static LifeState Again(LifeState l) { var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); room.Position = 0; return SavedLife.Read(Content, new BinaryReader(room)); }
 
     // ---- the soul -----------------------------------------------------------------
 
