@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
-/// <summary>What a player can do with what they carry, at a stall, or on the Skills page.</summary>
-public enum ChoreKind : byte { Wear = 1, Second, TakeOff, Drop, Salvage, Kit, Buy, Sell, Mend, Fill, Enchant, Carve, Practice, Look, Bar, Seen }
+/// <summary>What a player can do with what they carry, or at a stall, or on the Skills page.</summary>
+public enum ChoreKind : byte { Wear = 1, Second, TakeOff, Drop, Salvage, Kit, Buy, Sell, Mend, Fill, Enchant, Carve, Practice, Look, Bar, Seen, Name }
 
 /// <summary>
 /// One such wish, in words that can travel to a server. It names what it is about, because the page it was made on may be older than the bag.
@@ -25,10 +25,12 @@ public sealed record Chore(ChoreKind What, string Id, int Count = 1, int Place =
     public static Chore Enchant(LifeState life, Gear g, string spell, string crystal) => With(ChoreKind.Enchant, life, g) is var c ? c with { Id = string.Join('|', c.Id, spell, crystal) } : c;
     /// <summary>Begin to carve a rune into a piece this life has.</summary>
     public static Chore Carve(LifeState life, Gear g, string rune, string? instead) => With(ChoreKind.Carve, life, g) is var c ? c with { Id = string.Join('|', c.Id, rune, instead) } : c;
+    /// <summary>Give a piece that a Living Workshop has made grow its name.</summary>
+    public static Chore Call(LifeState life, Gear g, string name) => With(ChoreKind.Name, life, g) is var c ? c with { Id = $"{c.Id}|{GiftPowers.Clean(name)}" } : c;
     /// <summary>These skills were looked at.</summary>
     public static Chore Seen(IEnumerable<string> skills) => new(ChoreKind.Seen, string.Join('|', skills));
     /// <summary>Whether it belongs to the Skills page.</summary>
-    public bool OnBar => What >= ChoreKind.Bar;
+    public bool OnBar => What is ChoreKind.Bar or ChoreKind.Seen;
     /// <summary>The piece it names, and what comes after it.</summary>
     internal string[] Named => Id.Split('|');
 }
@@ -67,6 +69,7 @@ public sealed partial class LiveCombat
             case ChoreKind.Fill: return Came(RefillCharge(piece));
             case ChoreKind.Enchant: return h.Named is [_, var spell, var crystal] && _c.Materials.ContainsKey(crystal) && _c.Skills.ContainsKey(spell) ? Came(StartEnchanting(piece, spell, crystal)) : ItemUse.NotHere;
             case ChoreKind.Carve: return h.Named is [_, var rune, var instead] ? Came(StartCarving(piece, rune, instead == "" ? null : instead)) : ItemUse.NotHere;
+            case ChoreKind.Name: return h.Named is [_, var name] ? Names(piece, name) : ItemUse.NotHere;
             case ChoreKind.Drop: laid = LayDown(piece); return laid is not null ? ItemUse.Done : AtPeace ? ItemUse.NotHere : ItemUse.NotNow;
             default: return ItemUse.NotHere;
         }

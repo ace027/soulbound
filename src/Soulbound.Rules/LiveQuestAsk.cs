@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What a player can do for a quest.</summary>
-public enum QuestAct : byte { Take = 1, Promise, GiveUp, Use, Say, Hand, Ask, SetOut, Choose }
+public enum QuestAct : byte { Take = 1, Promise, GiveUp, Use, Say, Hand, Ask, SetOut, Choose, TakeBack }
 
 /// <summary>One such thing in words that can travel to a server. The page it was done on may be older than the life, so it names what it is about and is looked at anew.</summary>
 /// <param name="Way">The way it belongs to, or the ending that is chosen.</param>
@@ -24,6 +24,7 @@ public sealed partial class LiveCombat
     {
         var no = new QuestReply(QuestUse.NotHere); if (!_c.Quests.ById.TryGetValue(a.Quest, out var def)) return no;
         if (a.What is QuestAct.Take or QuestAct.Promise) return new(Take(def, a.What == QuestAct.Promise));
+        if (a.What == QuestAct.TakeBack) return Life.GiftRecord.Choice?.Quest.Id == a.Quest ? new(TakeBack()) : no;
         if (Quests.Holds(Life, a.Quest) is not { } q) return no;
         if (a.What == QuestAct.GiveUp) return GiveUp(q) is null ? no : new(QuestUse.Done);
         if (a.What == QuestAct.Choose) return def.Endings.Find(e => e.Id == a.Way) is { } end && Choose(q, end) is not null ? new(QuestUse.Done) : no;

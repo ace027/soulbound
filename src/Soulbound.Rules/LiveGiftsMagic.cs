@@ -28,7 +28,7 @@ public sealed partial class LiveCombat
 
     private double ToLeyline => OnLeyline ? 0 : double.PositiveInfinity;
     /// <summary>How fast motes come back beside what the land and the gear do.</summary>
-    private double GiftFlow => Gifts.Flow(ToLeyline);
+    private double GiftFlow => Gifts.Flow(ToLeyline) * Kindred;
     /// <summary>Awakened, whoever comes to a leyline in peace with an empty Core has it filled, once a day. It waits until at least half of the Core is empty, so that the one time isn't lost on a few motes.</summary>
     private void DrinksFromLeyline()
     {
