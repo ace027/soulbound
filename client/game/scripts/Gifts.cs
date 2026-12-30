@@ -146,6 +146,7 @@ var best = !Reputation.TownOpen(_fight.Life) || Gap(shrine) <= Gap(town) - Land.
         {
             case "second_wind": _hud.Notice("gift.second_wind"); _effects.Ring(_player.Position + Vector3.Up, 2.2f, new Color("8ff0a8"), 0.6f, 0); break;
             case "borrowed_time": _hud.Notice("gift.borrowed_time"); _effects.Ring(_player.Position + Vector3.Up, 2.6f, new Color("ffcf6a"), 0.9f, 0); break;
+            case "leyline_child": _hud.Notice("gift.leyline_child"); _effects.Ring(_player.Position + Vector3.Up, 2.4f, new Color("9fe6ff"), 0.9f, 0); break;
             default: _effects.Number(over, _hud.Word($"gift.{id}"), new Color("a9d8ff"), 0.45f); break;
         }
     }
@@ -164,6 +165,7 @@ var best = !Reputation.TownOpen(_fight.Life) || Gap(shrine) <= Gap(town) - Land.
             case GiftUse.Mark: Tell(); _fight.UseGift(null); Say("grudgebearer", new Color("ff8a7a")); return use;
             case GiftUse.Hands: Tell(); _fight.UseGift(null); _effects.Ring(from + Vector3.Up, 1.4f, new Color("ffcf6a"), 0.5f, 0); return use;
             case GiftUse.Dice: Tell(); _fight.UseGift(null); return use;
+            case GiftUse.GiveBack: Tell(); if (_fight.UseGift(null) == use) _player.Weaves(_fight.CurrentTechnique!.Id); return use;
             case GiftUse.Duel: Tell(target); _fight.UseGift(target!.Foe); if (!target.Angry) target.Provoke(); _hud.Notice("gift.duelists_call"); _effects.Ring(target.Middle, 1.6f, new Color("ffcf6a"), 0.5f, 0); return use;
             case GiftUse.SetAnchor: Tell(); _fight.UseGift(null); _anchor = from; _anchoredAt = _fight.Time; Say("anchor_set", new Color("9fe6ff")); _effects.Ring(from + Vector3.Up * 0.5f, 1.2f, new Color("9fe6ff"), 0.5f, 0); return use;
         }
