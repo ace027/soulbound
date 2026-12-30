@@ -100,7 +100,7 @@ public partial class Main
     /// <summary>Out of the tunnel and along the trail, while the camera rises until one sees how large it is down here.</summary>
     private async Task ComesOut(float seconds)
     {
-        In(FirstWorld); Light(12); Quiet(); var foot = _doors.OtherEnd(DoorsTo(PlaceKind.CaveMouth)[0]); var at = foot.Front + Ahead(foot.Yaw) * 1.5f; await Settle(new Vector2(at.X, at.Z), foot.Yaw); Nobody(120); var trail = LineOf(Wide.Earth.Ways.First(w => w.To == foot.Place.Id || w.From == foot.Place.Id), foot.Place); var walk = Along(trail, 0.8f); var t = 0f; var eye = Vector3.Zero;
+        In(FirstWorld); Light(12); Quiet(); var foot = _doors.OtherEnd(DoorsTo(PlaceKind.CaveMouth)[0]); var at = foot.Front + Ahead(foot.Yaw) * 6; await Settle(new Vector2(at.X, at.Z), foot.Yaw); Nobody(120); TakeTorch(); var first = true; await Prepare(1.5f, () => { var i = new Intent { Take = first }; first = false; return i; }); var trail = LineOf(Wide.Earth.Ways.First(w => w.To == foot.Place.Id || w.From == foot.Place.Id), foot.Place); var walk = Along(trail, 0.8f); var t = 0f; var eye = Vector3.Zero;
         await Film(seconds, k => { var s = Mathf.SmoothStep(0.05f, 1, k); var back = -_player.Facing; var want = _player.Position + back * Mathf.Lerp(3.4f, 11, s) + Vector3.Up * Mathf.Lerp(1.9f, 7.5f, s); eye = eye == Vector3.Zero ? want : eye.Lerp(want, 1 - Mathf.Exp(-1.8f * Step())); eye.Y = Math.Max(eye.Y, _world.Height(eye.X, eye.Z) + 1); _camera.Look(eye, _player.Position + _player.Facing * Mathf.Lerp(3, 14, s) + Vector3.Up * Mathf.Lerp(1.5f, 4, s), Lens(66)); }, () => { t += Step(); return t < 0.8f ? new Intent() : walk(); });
     }
 
@@ -120,7 +120,7 @@ public partial class Main
         {
             var stop = middle - way * 10; await Film(seconds, k => { var s = Mathf.SmoothStep(0, 1, k); var side = new Vector3(way.Y, 0, -way.X); var eye = _player.Position - new Vector3(way.X, 0, way.Y) * Mathf.Lerp(3.6f, 9, s) + side * Mathf.Lerp(1.2f, 3, s) + Vector3.Up * Mathf.Lerp(1.7f, 5, s); eye.Y = Math.Max(eye.Y, _world.Height(eye.X, eye.Z) + 0.8f); _camera.Look(eye, _player.Position + new Vector3(way.X, 0, way.Y) * 5 + Vector3.Up * 1.8f, Lens(58)); }, () => WalkTo(_world.On(stop.X, stop.Y), 0.42f, 0.6f)); return;
         }
-        await Film(seconds, k => { _player.Visible = false; var a = Mathf.Atan2(-way.X, -way.Y) + Mathf.Lerp(-0.25f, 0.55f, k); var eye = ground + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * Mathf.Lerp(34, 24, k) + Vector3.Up * Mathf.Lerp(13, 7, k); _camera.Look(eye, ground + Vector3.Up * 2.5f, Lens(56)); });
+        await Film(seconds, k => { _player.Visible = false; var a = Mathf.Atan2(-way.X, -way.Y) + Mathf.Lerp(0.05f, 0.8f, k); var eye = ground + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * Mathf.Lerp(34, 24, k) + Vector3.Up * Mathf.Lerp(13, 7, k); _camera.Look(eye, ground + Vector3.Up * 2.5f, Lens(56)); });
     }
 
     /// <summary>The map, turned over to the sheet of the land below.</summary>

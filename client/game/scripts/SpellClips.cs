@@ -14,7 +14,7 @@ public partial class Main
     private List<Creature> BandOf(int count, double tough = 8)
     {
         var spot = OnMeadow; var band = _creatures.Where(c => c.Kind == Kind.Raider && c.Room < 0).Take(count).ToList(); foreach (var c in _creatures.Where(c => !band.Contains(c) && c.Room < 0 && c.Position.DistanceTo(spot) < 70).ToList()) { _creatures.Remove(c); c.QueueFree(); }
-        for (var i = 0; i < band.Count; i++) { band[i].Toughen(tough); band[i].Settle(spot + (i == 0 ? Vector3.Zero : new Vector3(i % 2 == 0 ? -2.1f : 2.1f, 0, 1.1f))); band[i].Yaw = Mathf.Pi; } return band;
+        _snares.Clear(); for (var i = 0; i < band.Count; i++) { band[i].Toughen(tough); band[i].Settle(spot + (i == 0 ? Vector3.Zero : new Vector3(i % 2 == 0 ? -2.1f : 2.1f, 0, 1.1f))); band[i].Yaw = Mathf.Pi; } return band;
     }
 
     /// <summary>Spells at the first raider, each at its second. Between them the player holds the shield up against whoever comes near.</summary>
@@ -22,10 +22,10 @@ public partial class Main
     /// <param name="after">What the player does once the last spell has landed, from the seconds since then.</param>
     private async Task Mix(float seconds, int band, float near, (float At, string Spell)[] spells, Func<Creature, float, Intent>? after = null, bool sign = false, double hour = 10)
     {
-        Live("human", false); _fight.Life.Skills.Clear(); Teach(_fight.Life, [.. spells.Select(s => s.Spell).Distinct()]); Light(hour); var foes = BandOf(band); var foe = foes[0]; Stand(_world.On(foe.Position.X, foe.Position.Z - near), 0); await Prepare(0.3f); _camera.Distance = 4.6f; _camera.Pitch = -0.2f; _camera.Yaw = 0.4f; var t = 0f; var n = 0; var began = false; var last = -1f; var from = _cast; var had = _reactions; var eye = Vector3.Zero;
+        Live("human", false); _fight.Life.Skills.Clear(); Teach(_fight.Life, [.. spells.Select(s => s.Spell).Distinct()]); Light(hour); var foes = BandOf(band); var foe = foes[0]; Stand(_world.On(foe.Position.X, foe.Position.Z - near), 0); await Prepare(0.3f); _camera.Distance = 3.9f; _camera.Pitch = -0.16f; _camera.Yaw = 0.3f; var t = 0f; var n = 0; var began = false; var last = -1f; var from = _cast; var had = _reactions; var eye = Vector3.Zero;
         await Film(seconds, _ =>
         {
-            if (!sign) { Follow(YawOf(Toward(foe.Position)), 0.36f); return; }
+            if (!sign) { var gap = foe.Position.DistanceTo(_player.Position); Follow(YawOf(Toward(foe.Position)), Mathf.Lerp(1.05f, 0.3f, Mathf.SmoothStep(2, 8, gap)), 3); return; }   // from the side as soon as it is near, so that the player doesn't hide it
             // Close to the one that is marked, with the sign over it.
             var way = Toward(foe.Position); var want = foe.Position - way * 3.4f + new Vector3(way.Z, 0, -way.X) * 1.5f + Vector3.Up * 1.9f; eye = eye == Vector3.Zero ? want : eye.Lerp(want, 1 - Mathf.Exp(-3 * Step())); _camera.Look(eye, foe.Position + Vector3.Up * 1.75f, Lens(46));
         }, () =>
@@ -56,8 +56,8 @@ public partial class Main
     /// <summary>In the dungeon: the light of the wisps leaves its mark on the player.</summary>
     private async Task MarkedByFoe(float seconds)
     {
-        Live("human", true); Descend(); await Prepare(0.2f); var foe = _dungeon.All.First(c => c.Kind == Kind.Wisps); foreach (var c in _dungeon.All.Where(c => c != foe).ToList()) c.MoveTo(c.Position + new Vector3(0, 0, 300)); Stand(foe.Position + new Vector3(1.2f, 0, -6.5f), 0); await Prepare(0.2f); foe.Toughen(6); foe.Provoke(); _camera.Distance = 4.2f; _camera.Pitch = -0.22f; _camera.Yaw = 0.4f; var t = 0f; var marked = -1f;
-        await Film(seconds, _ => Follow(YawOf(Toward(foe.Position)), 0.4f), () => { t += Step(); if (marked < 0 && _fight.MarkOnMe is not null) { marked = t; GD.Print($"Marked by {_fight.MarkOnMe} at {t:0.0}"); } return marked >= 0 && t > marked + 2 && foe.Position.DistanceTo(_player.Position) is var gap ? gap > 2 ? new Intent { Move = Toward(foe.Position) } : new Intent { Attack = true, Aim = Toward(foe.Position) } : new Intent { Aim = Toward(foe.Position) }; }, show: true);
+        Live("human", true); Descend(); await Prepare(0.2f); var foe = _dungeon.All.First(c => c.Kind == Kind.Wisps); foreach (var c in _dungeon.All.Where(c => c != foe).ToList()) c.MoveTo(c.Position + new Vector3(0, 0, 300)); Stand(foe.Position + new Vector3(5.5f, 0, 1), -Mathf.Pi / 2); await Prepare(0.2f); foe.Toughen(6); foe.Provoke(); _camera.Distance = 4.2f; _camera.Pitch = -0.22f; _camera.Yaw = -1.2f; var t = 0f; var marked = -1f;
+        await Film(seconds, _ => Follow(YawOf(Toward(foe.Position)), 0.75f), () => { t += Step(); if (marked < 0 && _fight.MarkOnMe is not null) { marked = t; GD.Print($"Marked by {_fight.MarkOnMe} at {t:0.0}"); } return marked >= 0 && t > marked + 2 && foe.Position.DistanceTo(_player.Position) is var gap ? gap > 2 ? new Intent { Move = Toward(foe.Position) } : new Intent { Attack = true, Aim = Toward(foe.Position) } : new Intent { Aim = Toward(foe.Position) }; }, show: true);
     }
 
     /// <summary>The page with every bolt there is, from the first to the last.</summary>
