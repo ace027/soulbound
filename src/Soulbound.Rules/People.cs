@@ -30,6 +30,8 @@ public sealed class PersonDef
     /// <summary>For somebody who came after another: how many held the post before them, and which of the written newcomers they are, counted from 0.</summary>
     [JsonIgnore] public int Came { get; internal init; }
     [JsonIgnore] public int Written { get; internal init; }
+    /// <summary>For the people of a seed's town: who the seed picked. Null for everybody who is written by hand, and for newcomers.</summary>
+    [JsonIgnore] public Picked? Pick { get; internal init; }
 }
 
 /// <summary>Who can come to a town when somebody in it has died: names, and how they talk.</summary>
@@ -107,10 +109,16 @@ public sealed class PeopleSet
     public PeopleRules Rules { get; set; } = new();
     public List<MannerDef> Manners { get; set; } = [];
     public List<RequestDef> Requests { get; set; } = [];
+    /// <summary>The people of Dawnwick and its farms, each written by hand.</summary>
     public List<PersonDef> People { get; set; } = [];
+    /// <summary>The other towns, whose people the seed picks.</summary>
+    public TownFolkSet Towns { get; set; } = new();
 
     private Dictionary<string, PersonDef>? _byId;
-    [JsonIgnore] public IReadOnlyDictionary<string, PersonDef> ById => _byId ??= People.ToDictionary(p => p.Id);
+    /// <summary>After a test has changed the lists.</summary>
+    internal void Rebuild() => _byId = null;
+    /// <summary>Everybody by their post. Those of the seed's towns have no name and no traits here: ask <see cref="Rules.People.Holder"/> who holds the post in a life's world.</summary>
+    [JsonIgnore] public IReadOnlyDictionary<string, PersonDef> ById => _byId ??= People.Concat(Towns.Empty()).ToDictionary(p => p.Id);
 }
 
 /// <summary>One thing a person remembers about a soul, and the minute of the soul's life it happened.</summary>
@@ -146,31 +154,38 @@ public static class People
     /// <summary>The name of a person. Of those who could hold a post, the world's seed picks one, and the same world always has the same.</summary>
     public static string Name(ContentSet c, PersonDef p, ulong world)
     {
+        if (p.Pick is { } pick) return pick.Name;
         if (p.OneOf > 0) return c.Text("person", p.Id, $"name.{(Pick(p, world) - 1 + p.Came) % p.OneOf + 1}");   // one of the others follows
         var r = c.People.Rules.Newcomers; return p.Came == 0 ? c.Text("person", p.Id, "name") : $"{c.Text("newcomer", "first", $"{p.Written % r.FirstNames + 1}")} {c.Text("newcomer", "last", $"{p.Written / r.FirstNames + 1}")}";
     }
 
     /// <summary>What a person says. Newcomers have voices of their own, and those who can hold a written post have its words.</summary>
-    public static string Words(ContentSet c, PersonDef p, string what) => p.Came == 0 || p.OneOf > 0 ? c.Text("person", p.Id, what) : c.Text("newcomer", $"voice.{VoiceOf(c, p.Written) + 1}", what);
+    public static string Words(ContentSet c, PersonDef p, string what) => p.Pick is { } pick ? what == "news" ? c.Text("news", pick.News.Land, pick.News.N) : c.Text(pick.Voice.Kind, pick.Voice.Id, what) : p.Came == 0 || p.OneOf > 0 ? c.Text("person", p.Id, what) : c.Text("newcomer", $"voice.{VoiceOf(c, p.Written) + 1}", what);
     private static int VoiceOf(ContentSet c, int written) { var r = c.People.Rules.Newcomers; return (written * 5 + written / r.FirstNames) % r.Voices.Length; }
+
+    /// <summary>Who holds a post when a life's world begins.</summary>
+    public static PersonDef Holder(LifeState l, string post)
+    {
+        var p = l.Content.People.ById[post]; if (p.Traits.Length > 0) return p; return l.Towns.Folk(l.Content, l.World?.Seed ?? 0).GetValueOrDefault(post, p);
+    }
 
     /// <summary>Who holds a post in this life: whoever always did, or the newcomer. Between the two it is the one who died last.</summary>
     public static PersonDef Now(LifeState l, string post)
     {
-        var (many, last) = Losses.Gone(l, post); if (last is null) return l.Content.People.ById[post];
-        return l.ClockMinutes >= last.Followed ? After(l, post, many, last) : many == 1 ? l.Content.People.ById[post] : After(l, post, many - 1, l.Dead[Losses.Key(post, many - 2)]);
+        var (many, last) = Losses.Gone(l, post); if (last is null) return Holder(l, post);
+        return l.ClockMinutes >= last.Followed ? After(l, post, many, last) : many == 1 ? Holder(l, post) : After(l, post, many - 1, l.Dead[Losses.Key(post, many - 2)]);
     }
 
     /// <summary>One of the dead, as they were.</summary>
     public static PersonDef Was(LifeState l, string dead)
     {
-        var post = Losses.Post(dead); if (post == dead) return l.Content.People.ById[post];
+        var post = Losses.Post(dead); if (post == dead) return Holder(l, post);
         var n = int.Parse(dead[(post.Length + 1)..], System.Globalization.CultureInfo.InvariantCulture); return After(l, post, n, l.Dead[Losses.Key(post, n - 1)]);
     }
 
     private static PersonDef After(LifeState l, string post, int came, Death before)
     {
-        if (before.Next is { } made) return made; var p = l.Content.People.ById[post]; var c = l.Content;
+        if (before.Next is { } made) return made; var p = Holder(l, post); var c = l.Content; if (p.Pick is { Leader: >= 0 }) return before.Next = Townsfolk.Heir(c, p, p.Faction, came);
         return before.Next = new PersonDef { Id = p.Id, Role = p.Role, Faction = p.Faction, Level = p.Level, Home = p.Home, Outside = p.Outside, OneOf = p.OneOf, Teaches = p.Teaches, Work = p.Work, Evening = p.Evening, Night = p.Night, Traits = p.OneOf > 0 ? p.Traits : c.People.Rules.Newcomers.Voices[VoiceOf(c, before.Follower)], Came = came, Written = before.Follower };
     }
 
@@ -246,7 +261,7 @@ public static class People
         l.Content.Factions.Rules.Requests[Reputation.TierOf(l, p.Faction) switch { <= Tier.Hostile => "hostile", Tier.Wary => "wary", Tier.Trusted => "trusted", _ => "honored" }];
 
     /// <summary>Whether this person speaks to this life at all. Inside a town that is closed to it, nobody does.</summary>
-    public static bool Speaks(LifeState l, PersonDef p) => p.Outside || p.Home != TownHome || Reputation.TownOpen(l);
+    public static bool Speaks(LifeState l, PersonDef p) => p.Outside || Reputation.TownOpen(l, p.Home);
     public const string TownHome = "dawnwick";
 
     /// <summary>An enemy gives in to a threat, and answers nothing else. Small talk and gifts can still mend it.</summary>

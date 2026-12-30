@@ -47,7 +47,7 @@ public partial class Main
 
     private void Meet()
     {
-        var life = _link!.Fight!.Life; var me = _link.Me!.Value; _fight = _knownFight = _link.Fight; var body = Body.Of(_content, life.Race); _waiting!.Text = "";
+        var life = _link!.Fight!.Life; var me = _link.Me!.Value; _fight = _knownFight = _link.Fight; TellThemApart(); var body = Body.Of(_content, life.Race); _waiting!.Text = "";
         AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body, () => SoulLight.Of(_content, _soul, life)); _player.Line = _link; _player.Creatures = _creatures; _player.Loosed += (shot, from, way, to) => _bolts.Shoot(shot, from, way, to, _player.Told); _player.Cried += OnCried; _player.Refused += OnRefused; _camera.Eye = 1.25f * body.Tall;
         AddChild(_stations = new Stations()); _stations.Setup(_world); AddChild(_growing = new Growing()); _growing.Setup(_world, null, _content); AddChild(_piles = new Piles()); _piles.Setup(_world, _fight);
         Stand(_world.On(me.At.X, me.At.Y), me.Yaw);
@@ -68,7 +68,7 @@ public partial class Main
         if (link.Ready && _knownFight is null) { Meet(); return; }   // building everything takes a while, and a message sent after that would speak of a moment long gone
         if (_knownFight is null) { StepBirthTogether((float)delta); Talks(); _played += delta; if (_bot is not null && _played > 20) { GD.Print("FAIL nobody answered"); Closing.Quit(GetTree(), 1); SetProcess(false); } return; }
         if (_line is not null) { _silence = Math.Max(_silence, _line.Silent); _waiting!.Text = _line.Silent > 2 ? Ui.Word(_content, "together.silent") : ""; }
-        if (link.Fight != _knownFight) { _fight = _knownFight = link.Fight!; _player.Take(_fight); foreach (var c in _creatures) c.Take(_fight); _gifts.Take(_fight); _bolts.Setup(_fight, _effects, _creatures); _piles.Take(_fight); _bag?.Take(_fight); _craft?.Take(_fight); }
+        if (link.Fight != _knownFight) { _fight = _knownFight = link.Fight!; TellThemApart(); _player.Take(_fight); foreach (var c in _creatures) c.Take(_fight); _gifts.Take(_fight); _bolts.Setup(_fight, _effects, _creatures); _piles.Take(_fight); _bag?.Take(_fight); _craft?.Take(_fight); }
         while (link.Happened.TryDequeue(out var e)) Happen(e);
         LooseTies(); ShowTraps(); ShowGround(dt); StepWays();
         var me = link.Me; if (me is { } mine) { if (mine.Health <= 0 && !_player.Down) _player.Collapse(); else if (mine.Health > 0 && _player.Down && _toldFallen) { _player.Rise(); _toldFallen = false; } }

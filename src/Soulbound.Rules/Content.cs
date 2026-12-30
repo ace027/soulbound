@@ -591,6 +591,26 @@ public static class ContentValidator
             if (voice.Distinct().Count() != 3 || voice.Any(t => !traits.Contains(t)) || set.Rules.Traits.Any(pair => pair.All(voice.Contains))) errs.Add($"newcomer {n}: needs three different traits that go together");
             foreach (var line in set.Requests.Select(r => r.Id).Concat(["hello", "friend"])) Text($"newcomer.voice.{n}.{line}");
         }
+        var towns = set.Towns; bool Three(string[] of) => of.Distinct().Count() == 3 && of.All(traits.Contains) && !set.Rules.Traits.Any(pair => pair.All(of.Contains)); bool Grows(int[] sizes, int all) => sizes.Length == towns.Lists && sizes[^1] == all && sizes.Zip(sizes.Skip(1)).All(s => s.First <= s.Second) && sizes[0] > 0;
+        foreach (var (id, v) in towns.Voices)
+        {
+            if (!v.Traits.All(Three)) errs.Add($"voice {id}: everybody needs three different traits that go together"); if (!Grows(v.Size, v.Traits.Length)) errs.Add($"voice {id}: a size for each time the lists grew");
+            for (var n = 1; n <= v.Traits.Length; n++) foreach (var line in (string[])["hello", "friend", "self"]) Text($"voice.{id}.{n}.{line}");
+        }
+        foreach (var (id, l) in towns.Leaders) { if (l.Traits.Length != 3 || !l.Traits.All(Three)) errs.Add($"leaders of {id}: three people with three traits each"); Text($"role.{l.Role}.name"); for (var n = 1; n <= l.Traits.Length; n++) foreach (var line in (string[])["name", "hello", "friend", "self"]) Text($"leader.{id}.{n}.{line}"); }
+        foreach (var (id, n) in towns.Names)
+        {
+            var kind = id == "newcomer" ? "newcomer" : $"names.{id}"; if (!Grows(n.First, n.First.Max()) || !Grows(n.Last, n.Last.Max()) || n.First[0] < towns.Posts.Count) errs.Add($"names {id}: a size for each time the lists grew, and a first name for everybody");
+            for (var i = 1; i <= n.First.Max(); i++) Text($"{kind}.first.{i}"); for (var i = 1; i <= n.Last.Max(); i++) Text($"{kind}.last.{i}");
+        }
+        foreach (var (id, skills) in towns.Teaches) foreach (var s in skills) if (!c.Skills.TryGetValue(s, out var taught) || taught.Unlock is null) errs.Add($"teachers of {id}: can't teach '{s}'");
+        foreach (var p in towns.Posts) { if (!towns.Voices.ContainsKey(p.Voice)) errs.Add($"post {p.Id}: nobody could hold it"); if (p.Voice != "worker") Text($"role.{p.Voice}.name"); if (p.Work == "" || p.Evening == "" || p.Night == "") errs.Add($"post {p.Id}: has nowhere to be"); foreach (var id in p.Close) if (id == p.Id || towns.Posts.Find(q => q.Id == id) is not { } other || !other.Close.Contains(p.Id)) errs.Add($"post {p.Id}: '{id}' isn't close to them too"); }
+        foreach (var t in towns.Towns)
+        {
+            if (c.Lands.Lands.Find(l => l.Areas[0] == t.Id) is not { } land) { errs.Add($"town {t.Id}: no land has it"); continue; } for (var n = 1; n <= towns.News.Max(); n++) Text($"news.{land.Id}.{n}");
+            if (c.Factions.Factions.TrueForAll(f => f.Id != t.Faction)) errs.Add($"town {t.Id}: unknown faction '{t.Faction}'"); if (!towns.Names.ContainsKey(t.Names)) errs.Add($"town {t.Id}: no names"); if (t.Workers.Length != towns.Posts.Count(p => p.Voice == "worker")) errs.Add($"town {t.Id}: a work for each worker"); foreach (var w in t.Workers) Text($"role.{w}.name");
+        }
+        if (towns.Lists < 1 || !Grows(towns.News, towns.News.Max())) errs.Add("towns: the lists have no number, or the news no size");
         foreach (var r in set.Requests) { if (!set.Rules.Request.Size.ContainsKey(r.Size)) errs.Add($"request {r.Id}: unknown size '{r.Size}'"); Text($"ui.talk.ask.{r.Id}"); Text($"ui.talk.ask.{r.Id}.again"); }
         foreach (var m in set.Manners)
         {

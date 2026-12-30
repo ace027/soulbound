@@ -96,7 +96,7 @@ public partial class TalkScreen : CanvasLayer
             var use = _fight.MayAsk(_who, r); if (use == TalkUse.ToldAlready) may.Add(($"ask.{r.Id}", Say($"ask.{r.Id}.again"), null, true, () => { Tell(Own(r.Id)); Main(); }));
             else may.Add(($"ask.{r.Id}", Say($"ask.{r.Id}"), use == TalkUse.AskedToday ? Say("ask.today") : null, use == TalkUse.Done, () => Ask(r)));
         }
-        if (_who.Role == "gate_trader" && Life.Belongings is not null && Merchant.Serves(Life, outside: true)) may.Add(("trade", Say("trade"), null, true, () => Trade?.Invoke()));
+        if ((_who.Role == "gate_trader" || _who.Role == "trader" && _who.Home != People.TownHome) && Life.Belongings is not null && Merchant.Serves(Life, _who.Outside)) may.Add(("trade", Say("trade"), null, true, () => Trade?.Invoke()));
         if (Life.Belongings is not null) may.Add(("gift", Say("gift"), Life.People.TryGetValue(_who.Id, out var known) && known.GiftDay == People.DayOf(Life) ? Say("gift.today") : null, known?.GiftDay != People.DayOf(Life), Gifts));
         may.Add(("leave", Say("leave"), null, true, () => Closed?.Invoke())); may.AddRange(AttackLines()); Offer([.. may]);
     }

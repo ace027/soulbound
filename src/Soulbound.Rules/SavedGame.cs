@@ -22,12 +22,16 @@ public sealed class SavedGame
     public LifeState? Life { get; init; }
     public Dictionary<string, byte[]> Parts { get; init; } = [];
 
+    /// <summary>What the life did to the towns of its world. It has a part of its own, so that a life from before there were any needs nothing.</summary>
+    private const string TownsPart = "towns";
+
     public byte[] Write(ContentSet c)
     {
         using var room = new MemoryStream(); using var w = new BinaryWriter(room);
         w.Write(Magic); w.Write(Format); w.Write(SavedAtUtc.Ticks);
         Part(w, SavedSoul.Write(c, Soul)); w.Write(Life is not null); if (Life is not null) Part(w, LifeBytes(Life));
-        w.Write(Parts.Count); foreach (var (name, bytes) in Parts.OrderBy(p => p.Key, StringComparer.Ordinal)) { w.Write(name); Part(w, bytes); }
+        var parts = new Dictionary<string, byte[]>(Parts); parts.Remove(TownsPart); if (Life is { Towns.Empty: false }) parts[TownsPart] = Keeper.Save(c, PlayFormat, Life.Towns.Keep);
+        w.Write(parts.Count); foreach (var (name, bytes) in parts.OrderBy(p => p.Key, StringComparer.Ordinal)) { w.Write(name); Part(w, bytes); }
         w.Flush(); w.Write(SHA256.HashData(room.GetBuffer().AsSpan(0, (int)room.Length))); w.Flush();
         return room.ToArray();
     }
@@ -44,6 +48,7 @@ public sealed class SavedGame
         {
             var at = new DateTime(r.ReadInt64(), DateTimeKind.Utc); var soul = SavedSoul.Read(c, Part(r)); var life = r.ReadBoolean() ? LifeFrom(c, Part(r)) : null;
             var parts = new Dictionary<string, byte[]>(); for (var n = r.ReadInt32(); n > 0; n--) { var name = r.ReadString(); parts[name] = Part(r); if (parts[name] is [var made, ..] && made > Newest(name)) throw new NewerSaveException(); }
+            if (life is not null && parts.TryGetValue(TownsPart, out var towns)) Keeper.Load(c, towns, PlayFormat, life.Towns.Keep);
             Known(c, soul, life);
             return new SavedGame { SavedAtUtc = at, Soul = soul, Life = life, Parts = parts };
         }

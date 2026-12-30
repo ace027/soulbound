@@ -93,7 +93,7 @@ public sealed partial class LiveCombat
     /// <summary>The guards have lost the player, or have won.</summary>
     public void CalmDown() { if (!Alarmed) return; Alarmed = false; ShutOut(); }
 
-    private void ShutOut() => Life.OutsideUntil = Math.Max(Life.OutsideUntil, Life.ClockMinutes + AttackValues.OutsideDays * Spec.Time.InGameDayRealMinutes);
+    private void ShutOut() => Reputation.Shut(Life, Life.ClockMinutes + AttackValues.OutsideDays * Spec.Time.InGameDayRealMinutes, atLeast: true);
 
     /// <summary>Somebody who ran has reached a guard, who has now heard of it. False if there was nothing to tell. It counts just as well when the fight ended on the way there.</summary>
     public bool TellsAGuard(Foe foe)
