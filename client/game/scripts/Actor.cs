@@ -19,7 +19,7 @@ public abstract partial class Actor : Node3D
     private readonly Node3D _stage = new() { Name = "stage" };
     protected Node3D Model { get; private set; } = null!;
     protected Skeleton3D Bones { get; private set; } = null!;
-    protected World World { get; private set; } = null!;
+    protected World World { get; private protected set; } = null!;
     protected string Clip { get; private set; } = "";
     public float Yaw { get; set; }
     public Vector3 Facing => new(Mathf.Sin(Yaw), 0, Mathf.Cos(Yaw));   // models face +Z

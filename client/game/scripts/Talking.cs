@@ -12,7 +12,7 @@ public partial class Main
     private Person? _near;
 
     /// <summary>The people belong to the world, not to a life. Only what they remember of someone does.</summary>
-    private void BeginFolk() { if (_folk is not null) return; AddChild(_folk = new Folk()); _folk.Setup(_world, _content); }
+    private void BeginFolk() { if (_folk is not null) { if (!_folk.In(_world)) _folk.MoveTo(_world); return; } AddChild(_folk = new Folk()); _folk.Setup(_world, _content); }
 
     private (string Word, Action Use)? OfferTalk()
     {
@@ -26,7 +26,7 @@ public partial class Main
         if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
         Pause(true); var to = who.Position - _player.Position; who.Face(_player.Position); if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z));
         LookAtSpeaker(Chest(who));
-        AddChild(_talk = new TalkScreen { World = _world.Seed, Sacred = Sacred(who.Position) }); _talk.Closed += CloseTalk; _talk.Decided += () => { if (Playing) Save(Now(), wait: true); }; _talk.Gained += OnGained; _talk.Trade += () => { CloseTalk(); OpenBag(shop: true, outside: true); }; _talk.Tasks += () => { CloseTalk(); OpenQuests(QuestScreen.Shows.Gate); }; _talk.QuestTouched += QuestTouched; _talk.Attacks += () => { CloseTalk(); Strike(who); }; _talk.SetsOut += () => { CloseTalk(); SetOut(who); }; _talk.Setup(_content, _fight, who.Def, who.Called);
+        AddChild(_talk = new TalkScreen { World = _world.Seed, Sacred = Sacred(who.Position) }); _talk.Closed += CloseTalk; _talk.Decided += () => { if (Playing) Save(Now(), wait: true); }; _talk.Gained += OnGained; _talk.Trade += () => { CloseTalk(); OpenBag(shop: true, outside: who.Def.Outside); }; _talk.Tasks += () => { CloseTalk(); OpenQuests(QuestScreen.Shows.Gate); }; _talk.QuestTouched += QuestTouched; _talk.Attacks += () => { CloseTalk(); Strike(who); }; _talk.SetsOut += () => { CloseTalk(); SetOut(who); }; _talk.Setup(_content, _fight, who.Def, who.Called);
         if (_bot is null) Hold(false);
     }
 

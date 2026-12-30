@@ -136,6 +136,19 @@ public static class Reputation
 
     /// <summary>Whether the town lets this life in. It keeps out whoever is Hostile or worse with those who run it, whatever their race, and for a day whoever wouldn't pay a fine.</summary>
     public static bool TownOpen(LifeState l) => TierOf(l, TownRuler) > Tier.Hostile && l.ClockMinutes >= l.OutsideUntil;
+    /// <summary>The same for any town. A farm or a camp has no gate, and is open to everybody.</summary>
+    public static bool TownOpen(LifeState l, string town) => town == People.TownHome ? TownOpen(l) : l.Content.People.Towns.Towns.Find(t => t.Id == town) is not { } t || TierOf(l, t.Faction) > Tier.Hostile && l.ClockMinutes >= l.Towns.ShutUntil.GetValueOrDefault(town);
+    /// <summary>The faction that runs a town.</summary>
+    public static string RulerOf(ContentSet c, string town) => c.People.Towns.Towns.Find(t => t.Id == town)?.Faction ?? TownRuler;
+    /// <summary>The faction that runs the town this life is at.</summary>
+    public static string RulerHere(LifeState l) => RulerOf(l.Content, l.Towns.Here);
+
+    /// <summary>The gate of the town this life is at stays shut for it, until this minute.</summary>
+    internal static void Shut(LifeState l, double until, bool atLeast)
+    {
+        var town = l.Towns.Here; if (town == People.TownHome) { l.OutsideUntil = atLeast ? Math.Max(l.OutsideUntil, until) : until; return; }
+        l.Towns.ShutUntil[town] = atLeast ? Math.Max(l.Towns.ShutUntil.GetValueOrDefault(town), until) : until;
+    }
 
     /// <summary>A deed for or against a faction. Its friends share half, and its foes take the opposite half, one step and no further.</summary>
     /// <param name="held">The deed can't carry this life past the limit by itself: it was only fighting back.</param>
