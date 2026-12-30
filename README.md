@@ -315,11 +315,13 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 
 `GiftPowers.cs` holds what a birthright does that the played game doesn't have, in both forms. The numbers are in `data/birthrights.json` (`values`, `awakenedValues`), first values that nobody has played.
 
-- **Built so far:** Steady Hands, Unbroken, Hundred Hands, Thick Blood, Iron Gut, Slow Hourglass and Loaded Dice.
-- **For whoever connects this:** make one `GiftPowers` for a life, from its `GiftAwakening` and its `GeneralPowers`, and ask it in place of `GeneralPowers` where it has the same question (`CritChance`, `Staggered`, `Lasts`). Call `BeginFight`. Then set `playable`, so that the birthright is dealt.
+- **Built so far:** Steady Hands, Unbroken, Hundred Hands, Thick Blood, Iron Gut, Slow Hourglass and Loaded Dice. Of magic (`GiftMagic.cs`): Mote Sight, Thrifty Weave, Leyline Child, Backlash Ward, Spell Thief, Fault Line and Hollow Core.
+- **For whoever connects this:** make one `GiftPowers` for a life, from its `GiftAwakening` and its `GeneralPowers`, and ask it in place of `GeneralPowers` where it has the same question (such as `CritChance`, `Staggered`, `Lasts`, `Flow`). Call `BeginFight`. Then set `playable`, so that the birthright is dealt.
 - **`waits`** names what a birthright needs that doesn't exist. Ten have it, and the validator refuses to deal them.
 - **Once a day** means an in-game day of the life's own play. `GiftRecord` keeps count.
-- **Hundred Hands and Loaded Dice** have to be measured before they are connected. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
+- **Fault Line** rolls its pair at birth (`RollsFault`). **Spell Thief** takes a creature's magic for a plain bolt, because creatures have no weaves.
+- **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal doesn't read it yet: whoever connects a birthright makes sure that it is never dealt to them.
+- **Hundred Hands, Hollow Core and Loaded Dice** have to be measured in the game before they can be dealt. If Hollow Core is too strong, turn the distance first (25 m in place of 10), then the share. Hollow Core is worth 1.80 times its budget to somebody who reaches a fresh place every 4 seconds, and stays within 1.32 only at 8 seconds and more. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
 
 ## The calendar and the rifts (rules only)
 
