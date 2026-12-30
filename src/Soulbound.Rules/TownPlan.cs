@@ -32,7 +32,8 @@ public sealed class TownPlan
     /// <summary>The middle of each gate.</summary>
     public IReadOnlyList<(double X, double Z)> Gates => _gates;
     public TownThing TheShrine { get; }
-    public int Houses => _all.Count(t => Homes.Contains(t.What) || t.What == "inn");
+    public int Houses => _all.Count(t => IsHome(t) || t.What == "inn");
+    public static bool IsHome(TownThing t) => Homes.Contains(t.What);
 
     /// <summary>The towns of a world that the seed lays out: all but the one that stands on the hand-made patch.</summary>
     public static IEnumerable<WorldPlace> In(WorldGround ground) => ground.Places.Where(p => p.Kind == PlaceKind.Haven && !Handmade(ground, p) || p.Kind == PlaceKind.Wellspring);
@@ -55,7 +56,7 @@ public sealed class TownPlan
         return Off(Math.Max(0, side - wide), Math.Max(0, front - deep)) < radius;
     });
     /// <summary>Half as wide and half as deep as the thing is, seen from its front.</summary>
-    private static (double Wide, double Deep) Half(TownThing t) => t.What switch { Wall => (4.1, .6), Tower => (2.2, 2.2), Lamp => (.2, .2), "inn" => (6, 6.8), Shrine or Fountain => (2.4, 2.4), Crafting.CookingFire => (.6, .6), Crafting.Forge or Crafting.Workbench or Crafting.BrewingTable => (1, .6), _ => (5.2, 4.6) };
+    internal static (double Wide, double Deep) Half(TownThing t) => t.What switch { Wall => (4.1, .6), Tower => (2.2, 2.2), Lamp => (.2, .2), "inn" => (6, 6.8), Shrine or Fountain => (2.4, 2.4), Crafting.CookingFire => (.6, .6), Crafting.Forge or Crafting.Workbench or Crafting.BrewingTable => (1, .6), _ => (5.2, 4.6) };
 
     // ---- the wall ---------------------------------------------------------------
 
@@ -194,7 +195,7 @@ public sealed class TownPlan
     }
 
     /// <summary>The direction at so many degrees, from east by way of south.</summary>
-    private static (double X, double Z) At(double degrees)
+    internal static (double X, double Z) At(double degrees)
     {
         while (degrees < 0) degrees += 360; while (degrees >= 360) degrees -= 360; var i = Math.Min(359, (int)degrees); var t = degrees - i; var (a, b) = Degrees[i]; var (c, d) = Degrees[(i + 1) % 360]; double x = a + (c - a) * t, z = b + (d - b) * t, l = Off(x, z); return (x / l, z / l);
     }
@@ -205,5 +206,5 @@ public sealed class TownPlan
         var across = Degrees[best].X * z - Degrees[best].Z * x; return (best + across / most / (Math.PI / 180) + 360) % 360;
     }
 
-    private static double Off(double x, double z) => Math.Sqrt(x * x + z * z);
+    internal static double Off(double x, double z) => Math.Sqrt(x * x + z * z);
 }
