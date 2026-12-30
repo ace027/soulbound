@@ -72,8 +72,9 @@ public class WorldGroundTests
     {
         foreach (var (seed, world, g, _) in All.Value)
         {
-            foreach (var p in g.Places) if (p.Kind is not (PlaceKind.Haven or PlaceKind.Wellspring) && world.LandOf[g.SpotAt(p.X, p.Z).Y * world.Width + g.SpotAt(p.X, p.Z).X] != SeededWorld.NoLand) Assert.True(g.Ways.Any(w => w.To == p.Id && Off(w.Line[^1].X - p.X, w.Line[^1].Z - p.Z) < 1), $"{seed}: no way to {p.Id}");
-            foreach (var p in g.Places.Where(p => p.Kind != PlaceKind.Boss)) Assert.NotEqual(SeededWorld.NoLand, world.LandOf[g.SpotAt(p.X, p.Z).Y * world.Width + g.SpotAt(p.X, p.Z).X]);
+            var above = g.Places.Where(p => !g.IsDeep(p.Z)).ToList();   // UnderdeepTests has the others
+            foreach (var p in above) if (p.Kind is not (PlaceKind.Haven or PlaceKind.Wellspring) && world.LandOf[g.SpotAt(p.X, p.Z).Y * world.Width + g.SpotAt(p.X, p.Z).X] != SeededWorld.NoLand) Assert.True(g.Ways.Any(w => w.To == p.Id && Off(w.Line[^1].X - p.X, w.Line[^1].Z - p.Z) < 1), $"{seed}: no way to {p.Id}");
+            foreach (var p in above.Where(p => p.Kind != PlaceKind.Boss)) Assert.NotEqual(SeededWorld.NoLand, world.LandOf[g.SpotAt(p.X, p.Z).Y * world.Width + g.SpotAt(p.X, p.Z).X]);
             Assert.True(g.Ways.Count(w => w.Road) >= world.Lands.Count(l => !l.Below) - 1 - world.Roads.Count(r => r.Ferry));
         }
     }
@@ -175,7 +176,7 @@ public class WorldGroundTests
     {
         var groups = All.Value.SelectMany(w => w.Life.Groups.Select(b => (w, b))).Where(x => x.b.Number < 1_000_000).ToList(); double Share(string kind) => groups.Count(x => Areas.Of(Content, x.b.Area).Kind == AreaKind.Wilds && Content.Creatures[x.b.Creature].Tier == kind);
         Assert.InRange(Share("common") / Share("lesser"), .75, 1.35); Assert.InRange(Share("elite") / Share("lesser"), .25, .65); Assert.InRange(Share("champion") / Share("lesser"), .02, .2);
-        foreach (var w in All.Value) { var cells = w.World.LandOf.Count(l => l < w.World.Heart) * w.Ground.Cell * w.Ground.Cell; Assert.InRange(w.Life.Groups.Count / (cells / (Fill.GroupSquare * Fill.GroupSquare)), .35, .8); Assert.InRange(w.Life.Finds.Count / (cells / (Fill.FindSquare * Fill.FindSquare)), .7, 1.1); }
+        foreach (var w in All.Value) { var cells = w.World.LandOf.Count(l => l < w.World.Heart) * w.Ground.Cell * w.Ground.Cell; Assert.InRange(w.Life.Groups.Count(b => b.Number < WorldLife.DeepNumbers) / (cells / (Fill.GroupSquare * Fill.GroupSquare)), .35, .8); Assert.InRange(w.Life.Finds.Count(f => f.Number < WorldLife.DeepNumbers) / (cells / (Fill.FindSquare * Fill.FindSquare)), .7, 1.1); }
         var far = groups.Where(x => Areas.Of(Content, x.b.Area).Kind == AreaKind.Works).GroupBy(x => WorldGenerator.Far(x.w.World[x.b.Land].Haven, x.w.Ground.SpotAt(x.b.X, x.b.Z)) * x.w.World.MinutesPerCell > 6).ToDictionary(k => k.Key, k => k.Average(x => x.b.Level - Areas.Living(Content, Areas.Of(Content, x.b.Area))[0].Lowest)); Assert.True(far[true] > far[false] + 1);
     }
 

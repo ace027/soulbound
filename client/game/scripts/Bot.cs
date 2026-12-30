@@ -15,11 +15,13 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
 
     /// <summary>Where to find a way through walls, when there are any.</summary>
     public Dungeon? Den { get; set; }
+    /// <summary>The way through a den of the seed.</summary>
+    public Den? Deep { get; set; }
 
     internal void Keep(Keeper k, IReadOnlyList<Creature> creatures) { _rng.State = k.It(_rng.State); _lead = k.It(_lead); _seen = k.One(creatures, _seen); _dodges = k.It(_dodges); }
 
     /// <summary>Go somewhere, or stand still once there.</summary>
-    public Intent Go(Player me, Vector3 to) { var way = (Den?.Way(me.Position, to) ?? to) - me.Position; way.Y = 0; return new Intent { Move = way.Length() < 0.3f ? Vector3.Zero : way.Normalized() }; }
+    public Intent Go(Player me, Vector3 to) { var way = (Den?.Way(me.Position, to) ?? Deep?.Way(me.Position, to) ?? to) - me.Position; way.Y = 0; return new Intent { Move = way.Length() < 0.3f ? Vector3.Zero : way.Normalized() }; }
 
     /// <summary>Use what the bar offers as soon as it can be paid for: a cry with two or more foes about, a strike on a foe in reach, a spell on one in sight, a retreat from a blow it might not live through.</summary>
     private int Skill(Player me, IReadOnlyList<Creature> creatures, LiveCombat fight, Creature foe, float gap)
@@ -50,7 +52,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     {
         var want = new Intent { Sneak = !fight.Sneaking }; var to = foe.Position - me.Position; to.Y = 0; var gap = to.Length();
         want.Skill = Skill(me, creatures, fight, foe, gap); if (gap <= (fight.Range > 0 && me.Sees(foe) ? 12 : 1.55f + (float)fight.Reach) + foe.Bulk) { want.Attack = true; return want; }
-        want.Move = Den is null ? to.Normalized() : Go(me, foe.Position).Move; if (_seen != foe) { _seen = foe; _round = 0; }
+        want.Move = Den is null && Deep is null ? to.Normalized() : Go(me, foe.Position).Move; if (_seen != foe) { _seen = foe; _round = 0; }
         // Around it first, at a distance, but not forever: there may be a wall.
         if (gap < 6 && foe.OffFace(me.Position) < 130 && (_round += 1 / 60f) < 12) { var side = new Vector3(Mathf.Sin(foe.Yaw), 0, Mathf.Cos(foe.Yaw)).Cross(-to).Y >= 0 ? 1 : -1; want.Move = (-to).Normalized().Rotated(Vector3.Up, side * (gap < 4.5f ? 1.3f : 1.7f)); }
         return want;
@@ -82,7 +84,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
             return want;
         }
         _seen = null; want.Skill = Skill(me, creatures, fight, foe, gap);
-        if (gap > (fight.Range > 0 && me.Sees(foe) ? 12 : 1.55f + (float)fight.Reach) + foe.Bulk) { want.Move = Den is null ? to.Normalized() : Go(me, foe.Position).Move; want.Sprint = gap > 12; } else want.Attack = true;
+        if (gap > (fight.Range > 0 && me.Sees(foe) ? 12 : 1.55f + (float)fight.Reach) + foe.Bulk) { want.Move = Den is null && Deep is null ? to.Normalized() : Go(me, foe.Position).Move; want.Sprint = gap > 12; } else want.Attack = true;
         return want;
     }
 }

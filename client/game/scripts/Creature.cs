@@ -14,7 +14,7 @@ public sealed partial class Creature : Actor, IBody
     private LiveCombat _fight = null!;
     private Effects _effects = null!;
     private Player _player = null!;
-    private Dungeon? _den;
+    private Soulbound.World.IDen? _den;
     private Feet? _feet;
     private Mark _mark = null!;
     private float _shown;
@@ -25,6 +25,8 @@ public sealed partial class Creature : Actor, IBody
     public Foe Foe => Mind.Foe;
     /// <summary>The dungeon room it belongs to, or -1 out in the open.</summary>
     public int Room => Mind.Room;
+    /// <summary>It lives in a den of the seed.</summary>
+    public bool Deep => _den is Den;
     public float Bulk => Kind.Bulk;
     /// <summary>How many degrees from the way it faces a point lies: 0 is right in front, 180 right behind.</summary>
     public float OffFace(Vector3 at) => Space.Off(Yaw, (at - Position).Plain());
@@ -90,7 +92,7 @@ public sealed partial class Creature : Actor, IBody
     /// <summary>It has seen the player and gives them time to leave.</summary>
     public Action<Creature>? Warned;
 
-    public void Setup(Kind kind, World world, LiveCombat fight, Effects effects, Player player, Vector3 home, float yaw, ulong seed, Dungeon? den = null, int room = -1, int level = 1, int herd = -1)
+    public void Setup(Kind kind, World world, LiveCombat fight, Effects effects, Player player, Vector3 home, float yaw, ulong seed, Soulbound.World.IDen? den = null, int room = -1, int level = 1, int herd = -1)
     {
         Kind = kind; _fight = fight; _effects = effects; _player = player; _den = den;
         Load(world, kind.Model, kind.Stand == "ready" && !kind.Hides ? ["idle", "ready", "walk", "run"] : [.. new HashSet<string>([.. kind.Rests, kind.Stand, kind.RunClip, .. kind.Roams > 0 || kind.FourLegs ? [kind.Floats ? "drift" : "walk"] : Array.Empty<string>()])]);
@@ -128,7 +130,8 @@ public sealed partial class Creature : Actor, IBody
     /// <param name="push">Meters it is thrown back. 0 is only the jolt of the blow.</param>
     public void Hurt(Vector3 from, int step, float push = 0) { if (!Told) Mind.Hurt(_me, from.Plain(), step, push); }
     /// <summary>Knocked off balance: whatever it was about to do doesn't happen. A spell already in the air still arrives.</summary>
-    public void Stagger() { if (!Told) Mind.Stagger(); }
+    /// <param name="seconds">For how long. Not said: as long as a stagger ever holds.</param>
+    public void Stagger(float? seconds = null) { if (!Told) Mind.Stagger(0, seconds); }
     /// <summary>Nearly beaten. A thinking foe drops its blade, kneels and waits for the player's word. A beast runs.</summary>
     public void GiveUp() => Mind.GiveUp();
     /// <summary>Someone reached for the chest.</summary>

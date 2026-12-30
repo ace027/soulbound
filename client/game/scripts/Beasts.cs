@@ -47,7 +47,7 @@ public partial class Main
 
     private void Join(TamedBeast beast, int place, Vector3 at, float yaw)
     {
-        var c = new Companion { Others = _beasts, Bit = OnBit }; AddChild(c); c.Setup(beast, place, _world, _fight, _player, _dungeon, _creatures, at, yaw); _beasts.Add(c);
+        var c = new Companion { Others = _beasts, Bit = OnBit }; AddChild(c); c.Setup(beast, place, _world, _fight, _player, (from, to) => _den?.Way(from, to) ?? _dungeon.Way(from, to), _creatures, at, yaw); _beasts.Add(c);
     }
 
     private void StepBeasts(float dt)

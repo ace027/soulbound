@@ -84,15 +84,18 @@ public sealed partial class LiveCombat
         return SkillUse.Started;
     }
 
-    /// <summary>The strike reaches its foe. Returns the damage. If it <see cref="Staggers"/>, the foe can't strike for a moment, and the caller stops the blow it was making. <paramref name="offFace"/> is as in <see cref="SwingLands"/>.</summary>
+    /// <summary>For how many seconds the strike that landed last threw its foe off balance. 0 if it didn't, or if the foe had been held too often of late.</summary>
+    public double StrikeThrew { get; private set; }
+
+    /// <summary>The strike reaches its foe. Returns the damage. If <see cref="StrikeThrew"/> says so, the foe can't strike for a moment, and the caller stops the blow it was making. <paramref name="offFace"/> is as in <see cref="SwingLands"/>.</summary>
     public double TechniqueLands(Foe foe, double offFace = 0)
     {
         if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || IsWoven(strike.Id) || Time > _busyUntil) return 0;
-        strike.Landed = true; Join(foe); if (GoesWide(_own)) return 0;
+        strike.Landed = true; StrikeThrew = 0; Join(foe); if (GoesWide(_own)) return 0;
         var skill = _c.Skills[strike.Id]; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? Outfit.FocusPower(Life, skill.Aspect) : 1); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
         var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace, critical: strike.Critical); strike.Critical = CriticalBlow;
         CountUse(strike.Id); Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
-        if (spell) _result.UsedMagic = true; if (Staggers(strike.Id)) foe.NextAttack = Math.Max(foe.NextAttack, Time + Live.StaggerSeconds);
+        if (spell) _result.UsedMagic = true; if (Staggers(strike.Id)) StrikeThrew = Throw(foe);
         return damage;
     }
 

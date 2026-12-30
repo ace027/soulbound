@@ -96,6 +96,8 @@ public static class Sparring
         private readonly ContentSet _c; private readonly Sparrer _me; private readonly Plays _plays; private readonly List<Target> _foes = []; private readonly List<Ready> _moves; private readonly (PassivePart Part, string Bucket)[] _parts; private readonly double[] _partAt;
         private readonly Bouts _kind; private readonly double _limit, _beat, _through, _gap, _part;
         private double _now, _next, _hp, _most, _motes, _core, _will, _shield, _shieldUntil, _awayUntil, _shares, _hpPerMote, _motesUntil, _mends, _mendsUntil, _blows, _soaked, _harm, _reached; private double _ward, _struck; private bool _saved;
+        /// <summary>What the cast that lands now may still give back to its caster: a spirit gets only a share of what it paid.</summary>
+        private double _back = double.PositiveInfinity;
         private readonly Dictionary<string, double> _turned = [];
 
         /// <summary>How long the fighter stood.</summary>
@@ -167,9 +169,9 @@ public static class Sparring
         {
             var move = Choose(); var haste = 1 + More("haste"); _next = Math.Max(_next, _now - Step) + (move?.Move.Seconds ?? _beat) / haste;   // what a blow is quicker than a whole step is kept for the next one
             if (move is null) { Hit(_foes[0], _c.Config.Assumed.Combat.BasicAttackPower, 0, null, 0); Fires("hit", _foes[0]); return; }
-            var m = move.Move; Pay(m); move.At = _now + Caps.Rests(m.WaitSeconds, 1 - More("cooldown", true)); if (m.LastsSeconds > 0) move.Until = _now + Math.Max(m.LastsSeconds, m.Seconds);
+            var m = move.Move; if (m.Pays == "resonance") _back = Price(m) * _c.RaceSkills.Spirit.CastGivesBack; Pay(m); move.At = _now + Caps.Rests(m.WaitSeconds, 1 - More("cooldown", true)); if (m.LastsSeconds > 0) move.Until = _now + Math.Max(m.LastsSeconds, m.Seconds);
             if (m.AwaySeconds > 0) _awayUntil = _now + m.AwaySeconds;
-            if (m.HealsOver > 0) (_mends, _mendsUntil) = (Worth(m) / m.HealsOver, _now + m.HealsOver); else if (m.Heals > 0) Heal(Worth(m), false);
+            if (m.HealsOver > 0) { var all = Math.Min(_back, Worth(m)); _back -= all; (_mends, _mendsUntil) = (all / m.HealsOver, _now + m.HealsOver); } else if (m.Heals > 0) Mends(Worth(m));
             if (m.Shields > 0) { _shield = Math.Max(_shield, m.Shields * _c.Config.Spec.Status.ShieldPerPower * _me.Attack); _shieldUntil = _now + _c.Config.Spec.Status.ShieldSeconds; }
             if (m.WardHits > 0) _ward = m.WardHits; if (m.MotesStop > 0) (_shares, _hpPerMote, _motesUntil) = (m.MotesStop, m.HealthPerMote, _now + m.LastsSeconds);
             if (m.Hurts || m.StaggerSeconds > 0)
@@ -179,9 +181,9 @@ public static class Sparring
                     if (i == 0 || m.Everyone) Hit(_foes[i], m.AtOnce, m.IgnoresArmor, m, m.Drains);
                     else if (i <= m.Jumps) Hurt(_foes[i], m.AtOnce * m.JumpShare, m.IgnoresArmor, null, true, true);
                 }
-                Fires("hit", _foes[0]);
+                _back = double.PositiveInfinity; Fires("hit", _foes[0]);
             }
-            if (m.Pays is "motes" or "resonance") Fires("cast", _foes[0]);
+            _back = double.PositiveInfinity; if (m.Pays is "motes" or "resonance") Fires("cast", _foes[0]);
         }
 
         private double Worth(TraitMove m) => m.Heals * _c.Config.Spec.Healing.PerPower * _me.Attack * (1 + More("healing"));
@@ -192,7 +194,7 @@ public static class Sparring
             foreach (var r in _moves)
             {
                 var m = r.Move; if (_now < r.At || !Affords(m)) continue;
-                if (_plays is Plays.Lives && (m.Shields > 0 && _shield <= 0 || m.MotesStop > 0 && _now >= _motesUntil || m.WardHits > 0 && _ward == 0 || m.Heals > 0 && _most - _hp >= Math.Min(_most / 2, Worth(m)) && _now >= _mendsUntil || m.AwaySeconds > 0)) return r;
+                if (_plays is Plays.Lives && (m.Shields > 0 && _shield <= 0 || m.MotesStop > 0 && _now >= _motesUntil || m.WardHits > 0 && _ward == 0 || m.Heals > 0 && m.Pays != "resonance" && _most - _hp >= Math.Min(_most / 2, Worth(m)) && _now >= _mendsUntil || m.AwaySeconds > 0)) return r;
                 if (_plays is Plays.Lives or Plays.Buffs && m.While.Count > 0 && _now >= r.Until) return r;
                 if (_plays is Plays.Holds or Plays.Lives && Holds(m)) return r;
                 if (m.AwaySeconds > 0 || !m.Hurts) continue;
@@ -205,7 +207,8 @@ public static class Sparring
         private bool Holds(TraitMove m)
         {
             var f = _foes[0]; if (f.Next > _now + _beat) return false; var s = _c.Config.Spec.Status;
-            return m.StaggerSeconds > 0 || m.Statuses.Any(x => s.Effects[x.Status] is { Helpless: true } e && !e.NotOn.Contains(f.Foe.Def.Tier) && (f.Ails.Controls < s.ControlShares.Length || _now >= f.Ails.ControlEnds + s.ControlClearsSeconds));
+            return (f.Ails.Controls < s.ControlShares.Length || _now >= f.Ails.ControlEnds + s.ControlClearsSeconds)
+                && (m.StaggerSeconds > 0 || m.Statuses.Any(x => s.Effects[x.Status] is { Helpless: true } e && !e.NotOn.Contains(f.Foe.Def.Tier)));
         }
 
         private bool Affords(TraitMove m)
@@ -229,7 +232,7 @@ public static class Sparring
         {
             Hurt(f, power, ignores, m?.Mark is { } aspect ? (aspect, m.Power) : null, false, true, drains); _will = Math.Min(_me.Will, _will + (_me.Spirit ? 0 : _c.Config.Spec.Will.Hit * (1 + More("will")))); if (m is null) return;
             foreach (var s in m.Statuses.Where(s => !_c.Config.Spec.Status.Effects.GetValueOrDefault(s.Status)?.NotOn.Contains(f.Foe.Def.Tier) ?? false)) Ails(f, s.Status, s.Power * (1 + More("damage")), s.Stacks, s.Seconds);
-            if (m.StaggerSeconds > 0) f.Next = Math.Max(f.Next, _now + m.StaggerSeconds);
+            if (m.StaggerSeconds > 0 && f.Ails.Stagger(_c.Config.Spec.Status, _now, m.StaggerSeconds) is > 0 and var held) f.Next = Math.Max(f.Next, _now + held);
         }
 
         private void Ails(Target f, string status, double power, int stacks = 1, double? seconds = null)
@@ -245,10 +248,11 @@ public static class Sparring
             var spec = _c.Config.Spec; var critical = direct ? 1 + (Math.Min(Caps.CriticalChance, spec.Critical.Chance + More("critical")) * (spec.Critical.Multiplier - 1)) : 1 + spec.Critical.Chance * (spec.Critical.Multiplier - 1);
             var bonus = direct || triggered ? 1 + More("damage") : 1; var damage = Formulas.Damage(spec.Combat, power * bonus * critical, _me.Attack, Formulas.Mitigation(spec.Combat, f.Foe.Armor * (1 - ignores), f.Foe.Lf));
             Dealt += damage; if (damage > 0) foreach (var id in f.Ails.Running.Keys.Where(id => spec.Status.Effects[id].EndsWhenHurt).ToList()) f.Ails.Running.Remove(id);
-            if (!triggered) Heal(damage * Math.Min(Caps.OwnDamageHeals, drains + More("leech")), false);
+            if (!triggered) Mends(damage * Math.Min(Caps.OwnDamageHeals, drains + More("leech")));
             if (mark is { } by && f.Marks.Hit(_c, f.Ails, by.Aspect, by.Power, _now, triggered) is { } reaction) { if (reaction.Damage > 0) Hurt(f, reaction.Damage, 0, null, true, true); f.Marks.Suffer(_c, f.Ails, reaction, _now, lasts: spec.Status.ControlOnTier.GetValueOrDefault(f.Foe.Def.Tier, 1), tier: f.Foe.Def.Tier); }
         }
 
+        private void Mends(double health) { var before = _hp; Heal(Math.Min(_back, health), false); _back -= _hp - before; }
         private void Heal(double health, bool share) { var before = _hp; _hp = Math.Min(_most, _hp + (share ? health * _most : health)); _soaked += _hp - before; }
 
         /// <summary>What sets off by itself. None of it sets off anything else, none does so oftener than its gap allows, and none that its user's own hit or spell sets off gives anything back that skills are paid with.</summary>

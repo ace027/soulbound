@@ -16,7 +16,7 @@ public class LifeMapTests
     public void ANewLifeKnowsItsOwnLandAndTheNextTownsByName()
     {
         var l = Start().Life; Assert.Equal(["sunfields"], G.World.Lands.Select(x => x.Id).Where(x => Map.Knows(l, x))); Assert.Equal(["dawnwick"], Map.Marks(l).Select(m => m.Id));
-        var signs = Map.Signs(l).ToList(); var next = G.Ways.Where(w => w.Road && (w.From == "dawnwick" || w.To == "dawnwick")).Select(w => w.From == "dawnwick" ? w.To : w.From); Assert.Equal(next.Order(), signs.Where(s => !s.Past).Select(s => s.To).Order());
+        var signs = Map.Signs(l).ToList(); var next = G.Ways.Where(w => w.Road && (w.From == "dawnwick" || w.To == "dawnwick")).Select(w => w.From == "dawnwick" ? w.To : w.From).Concat(G.Places.Where(p => p.Kind == PlaceKind.CaveMouth && p.Land == "sunfields" && !G.IsDeep(p.Z)).Select(_ => "deephold")); Assert.Equal(next.Order(), signs.Where(s => !s.Past).Select(s => s.To).Order());
         Assert.All(signs, s => { Assert.InRange(s.Minutes, 1, 60); Assert.Equal(1, s.East * s.East + s.South * s.South, 6); });
     }
 
@@ -33,7 +33,16 @@ public class LifeMapTests
     public void EveryTownNamesAnotherTown(ulong seed)
     {
         var g = WorldGround.Of(C.Lands, WorldGenerator.Build(C.Lands, seed)); var map = new LifeMap(C, g, new Whereabouts(C, g)); var l = Start().Life; Assert.Contains(map.Signs(l), s => s.Land != LandSet.Wellspring);
-        foreach (var town in g.Places.Where(p => p.Kind == PlaceKind.Haven && p.Land != "sunfields")) { var other = Start(); Assert.NotNull(other.Discover(new Findable(town.Id, town.Land))); var roads = g.Ways.Where(w => w.Road && (w.From == town.Id || w.To == town.Id)).ToList(); Assert.NotEmpty(roads); if (roads.Exists(w => w.From != "dawnwick" && w.To != "dawnwick")) Assert.Contains(map.Signs(other.Life), s => s.From.Id == town.Id); }
+        foreach (var town in g.Places.Where(p => p.Kind == PlaceKind.Haven && p.Land != "sunfields" && !g.IsDeep(p.Z))) { var other = Start(); Assert.NotNull(other.Discover(new Findable(town.Id, town.Land))); var roads = g.Ways.Where(w => w.Road && (w.From == town.Id || w.To == town.Id)).ToList(); Assert.NotEmpty(roads); if (roads.Exists(w => w.From != "dawnwick" && w.To != "dawnwick")) Assert.Contains(map.Signs(other.Life), s => s.From.Id == town.Id); }
+    }
+
+    [Fact]
+    public void TheTownsAtBothEndsOfAWayDownKnowOfEachOther()
+    {
+        var g = Enumerable.Range(1, 40).Select(n => WorldGround.Of(C.Lands, WorldGenerator.Build(C.Lands, (ulong)n))).First(g => g.Deep is not null); var map = new LifeMap(C, g, new Whereabouts(C, g)); var deep = g.Places.Single(p => p.Id == "deephold");
+        var l = Start(); l.Discover(new Findable(deep.Id, deep.Land)); var signs = map.Signs(l.Life).Where(s => s.From.Id == deep.Id).ToList(); var lands = g.Places.Where(p => p.Kind == PlaceKind.CaveMouth && !g.IsDeep(p.Z)).Select(p => p.Land).ToList();
+        Assert.Equal(lands.Where(x => x != "sunfields").Order(), signs.Select(s => s.Land).Order()); Assert.All(signs, s => Assert.InRange(s.Minutes, 1.5, 40));
+        foreach (var land in lands.Where(x => x != "sunfields")) { var town = g.Places.First(p => p.Kind == PlaceKind.Haven && p.Land == land); var other = Start(); other.Discover(new Findable(town.Id, land)); Assert.Contains(map.Signs(other.Life), s => s.From.Id == town.Id && s.To == deep.Id); }
     }
 
     [Fact]

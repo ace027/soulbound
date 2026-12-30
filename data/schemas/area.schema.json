@@ -23,6 +23,7 @@
         "lonelyLevels",
         "wanderer",
         "sleeper",
+        "dungeon",
         "fill"
       ],
       "additionalProperties": false,
@@ -204,6 +205,51 @@
             "pattern": "^[a-z][a-z0-9_]*$"
           },
           "uniqueItems": true
+        },
+        "dungeon": {
+          "type": "object",
+          "required": [
+            "floors",
+            "density",
+            "densityAtMost",
+            "warden",
+            "doorKeeper",
+            "mimic"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "floors": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 3
+                },
+                "minItems": 1
+              }
+            },
+            "density": {
+              "type": "number",
+              "minimum": 1
+            },
+            "densityAtMost": {
+              "type": "number",
+              "minimum": 1
+            },
+            "warden": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "doorKeeper": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "mimic": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
         },
         "fill": {
           "type": "object",

@@ -33,6 +33,8 @@ public sealed partial record Kind(string Id, string Model, Move[] Moves)
     public bool Anywhere { get; init; }
     /// <summary>Guards the room it stands in. It never leaves, and goes back to its place and heals once the player is out of it.</summary>
     public bool KeepsRoom { get; init; }
+    /// <summary>The aspect of the core it guards, which its heavy blow is made of. Null for everybody but a Core Warden.</summary>
+    public string? Aspect { get; init; }
     /// <summary>It casts, so it is in no hurry to come close.</summary>
     public bool Unhurried { get; init; }
     /// <summary>Seconds it runs off after each blow before it comes again.</summary>

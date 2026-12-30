@@ -154,12 +154,12 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 Nothing in the played game or the simulator uses this yet, and nothing calls an AI. `Gauntlet.Check` takes a proposal and the deeds that inspired it, and runs all ten checks in order. A proposal is a recipe out of known parts: a weave, a technique or a passive. Everything else is worked out: tags, tier, rank, price, power, thresholds, families. The same proposal always gets the same answer, and each entry keeps the version of the checks that let it in. The numbers are first values that nobody has played, in `data/gauntlet.json`.
 
 - `SkillTraits.cs` says what every skill is made of: its families, its stacking bucket, and what it does in a fight. A new block of a race skill has to be added to `Traits.BlockFamilies` or `Traits.NoFamily`, and a hand-written skill without a recipe to `Traits.Coded`. Tests fail until it is.
-- `Sparring.cs` is a few fights without dice, a quarter of a second at a time, with the real rules for damage, status effects, reactions and prices. It compares a skill with what the budget of its tier buys anyone.
+- `Sparring.cs` is a few fights without dice, a quarter of a second at a time, with the real rules for damage, status effects, reactions and prices. It compares a skill with what the budget of its tier buys anyone. Staggers by skills are on the control timer there too, so only control that is far too long to begin with counts as endless.
 - `Interactions.cs` tries a skill beside others: loops, free use, endless control, users who can't be killed, and the band.
 - **Hand-written skills are never changed.** `dotnet run --project src/Soulbound.Sim -c Release -- --skill-report` lists what the checks find in them, alone and in pairs.
 - While `bandPlayed` is false, a skill outside its power band gets a warning. Loops, free use, endless control and users who can't be killed are refused all the same.
 - `SkillCatalog.cs` is the one catalog of all players: probation for the finder alone, sharing after two real days and 20 uses in at least three fights, a queue for what is found in a week that is full, versions that count from the next birth on, small automatic changes, a queue for a person, retiring, merging, and a second run of all checks when the laws change. It knows souls by their ids only, has no clock of its own, and `CatalogRecord` is all that has to be saved.
-- **Whoever connects it** runs a new name and flavor text through the safety filter before its finder sees them. A person reads them before the skill is shared. It also has to fill `Dossier.Contexts` (deeds by place and kind of foe) and to tell the catalog when a fight and when a life is over. Uses count for probation after each fight.
+- **Whoever connects it** runs a new name and flavor text through the safety filter before its finder sees them. A person reads them before the skill is shared. It also has to fill `Dossier.Contexts` (deeds by place and kind of foe) and to tell the catalog when a fight and when a life is over. Uses count for probation after each fight. An idea that ends in a known skill (`Found.Known`) never hands that skill over: it may be shown as a hint, but the soul has to earn it by its own rule, whatever its tier.
 - **Not built:** comparing skills by meaning, the look at lore and tone (a person reads each name and text before others get the skill), Unison Arts, weaves on oneself without Vita, constructs, death saves and conversions in new passives, craft and social skills, evolutions and fusions proposed by themselves, creatures and item recipes.
 
 ## Compounds, reactions and skill growth (rules only)
@@ -268,6 +268,16 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **Endless Maw and Perfect Mimic:** call `Absorbed` for what was learned, and ask `Works` in place of `SkillGrowth.Works`. `Keeps` makes the copy of this fight stay if there is room: 36 power together, each counted as the most of its tier. A copy grows from level 1 and never into another skill. `RaceRecord.Absorbed` and `Copies` have to be saved.
 - **Living Forge:** `Minutes` is 0 for forged things of Epic and Legendary materials, and as always for all others. `Anywhere` works in peace.
 - **For the rules of bosses:** ice does nothing at all to a Frost Heart, so no boss may rely on ice alone.
+
+## Titles (rules only)
+
+`data/titles.json` holds all 23 titles and `Titles.cs` what they do. The played game knows Giant Slayer and Monster Hunter with their damage. The rest is rules with tests, first values that nobody has played.
+
+- **Every bonus is the 5% that a title may give** (`passiveBonusCap`), and only the title on show gives it. Ask `DamageMultiplier`, `DamageTaken`, `LootChance`, `Speed`, `WillGain`, `StandingGain`, `HintsFrom` and `OathMore` where the number is worked out.
+- **For whoever connects this:** call `Fought` for everybody who was in a fight, whoever struck last, with what was killed and not what was let go. `InStanding` after a standing has changed, `For` when another system sees a `TitleDeed`, and `Marks` whenever a bounty may have come or gone. `AfterFight` stays as it is, but it doesn't know whether others helped, and Giant Slayer is for a foe beaten alone.
+- **Marks of shame:** Oathbreaker stays for the life, also after a broken Peaceful Vow. Wanted ends with the last bounty. Neither can be hidden, inherited or counted for the soul, and `OnDisplay` names both if a life has both.
+- **`WorldDeeds`:** a deed that counts kinds, lands or places asks for a number or all that this world has. Some worlds have fewer than the six kinds of beasts that Monster Hunter asks for. Bosses are left out of what a world has, but they count when beaten.
+- **What waits:** seven titles name in `waits` the system they need. A test lists them.
 
 ## The calendar and the rifts (rules only)
 

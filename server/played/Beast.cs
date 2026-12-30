@@ -105,8 +105,8 @@ public sealed class Beast : IBody
     /// <summary>A guard at the right moment throws its blade back.</summary>
     internal void Parried(bool staggers, double at) { Mind.ThrownBack(staggers); if (staggers) { NextAttack += _region.Content.Config.Assumed.LiveCombat.StaggerSeconds; Stagger(at); } }
 
-    /// <summary>Knocked off balance at a moment: whatever it was about to do then doesn't happen.</summary>
-    internal void Thrown(double at) { NextAttack = Math.Max(NextAttack, at + _region.Content.Config.Assumed.LiveCombat.StaggerSeconds); Stagger(at); }
+    /// <summary>Knocked off balance at a moment, for so many seconds: whatever it was about to do then doesn't happen.</summary>
+    internal void Thrown(double at, double seconds) { NextAttack = Math.Max(NextAttack, at + seconds); Stagger(at, (float)seconds); }
 
     /// <summary>A player's fight may have put it to sleep: a blade that would have landed after that doesn't, and it can't strike before it wakes.</summary>
     internal void Held(double at)
@@ -115,7 +115,7 @@ public sealed class Beast : IBody
         _region.Stop(this, at); NextAttack = Math.Max(NextAttack, at + left);
     }
 
-    private void Stagger(double at) { if (!Foe.Alive) return; _region.Stop(this, at); Mind.Stagger((float)(_region.Now - at)); }
+    private void Stagger(double at, float? seconds = null) { if (!Foe.Alive) return; _region.Stop(this, at); Mind.Stagger((float)(_region.Now - at), seconds); }
 }
 
 /// <summary>What the creatures of a region know of it: the open land, and everybody on it.</summary>

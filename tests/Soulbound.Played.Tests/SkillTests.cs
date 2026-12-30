@@ -122,6 +122,19 @@ public class SkillTests
         h.Region.Step(); if (back == 0) Assert.Equal(moved, f.Moved); else Assert.True(f.Moved > moved);
     }
 
+    /// <summary>The creature has one timer, whoever strikes it. The server says of each strike whether it threw it.</summary>
+    [Fact]
+    public void TheFourthStrikeInARowNoLongerThrowsACreature()
+    {
+        var h = new Hands(2, 1.6f); h.Boar.Foe.Hp = 1e6; h.Pass(0.2); List<bool> threw = [];
+        for (var i = 0; i < 5; i++)
+        {
+            var f = h.Who[i % 2]; f.Do(() => { f.Fight.Engage(h.Boar.Foe); f.Fight.FillWill(); }); f.Life.Hp = 1e6; h.Boar.Mind.MoveTo((f.At + new Vector2(0, 1.6f)).Up()); var before = h.Boar.Foe.Hp;
+            h.Press(Press.Skill, who: i % 2, other: 0, skill: "power_strike"); h.Pass(1.1, () => h.Boar.Foe.Hp < before); Assert.True(h.Boar.Foe.Hp < before, $"strike {i}"); threw.Add(f.Fight.StrikeThrew > 0); h.Pass(1.1);
+        }
+        Assert.Equal([true, true, true, false, false], threw);
+    }
+
     [Fact]
     public void APotionIsDrunkOnTheServer()
     {

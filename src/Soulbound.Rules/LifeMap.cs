@@ -33,17 +33,25 @@ public sealed class LifeMap
             if (kind is not { } k) { _hidden.Add(p.Id); continue; } var home = k == MarkKind.Town && p.Land == Home; _marks.Add(new(p.Id, k, p.Land, home ? ground.Patch.X + patch.Town[0] : p.X, home ? ground.Patch.Z + patch.Town[1] : p.Z));
         }
         var towns = _marks.Where(m => m.Kind is MarkKind.Town or MarkKind.Wellspring).ToDictionary(m => m.Id);
+        var trails = new Dictionary<string, double>();
         foreach (var way in ground.Ways)
         {
             _along[way] = [.. way.Line.Select(p => { var area = where.AreaAt(p.X, p.Z); return area is null ? new Findable(LandSet.Wellspring, LandSet.Wellspring) : new Findable(area, where.At(p.X, p.Z).Id); })];
-            if (!way.Road) continue; var far = way.Line.Zip(way.Line.Skip(1), (a, b) => Off(a.X - b.X, a.Z - b.Z)).Sum() / content.Lands.Rules.Ground.MetersPerMinute;
+            var far = way.Line.Zip(way.Line.Skip(1), (a, b) => Off(a.X - b.X, a.Z - b.Z)).Sum() / content.Lands.Rules.Ground.MetersPerMinute; if (!way.Road) { trails[way.To] = trails.GetValueOrDefault(way.To) + far; continue; }
             _signs.Add(Sign(towns[way.From], towns[way.To], far)); _signs.Add(Sign(towns[way.To], towns[way.From], far));
+        }
+        // No road leads beneath the map, but the towns at both ends of a way down know of each other.
+        foreach (var down in ground.Places.Where(p => p.Kind == PlaceKind.CaveMouth && !ground.IsDeep(p.Z)))
+        {
+            var up = DungeonPlan.OtherEnd(ground, down); var below = towns.Values.First(m => m.Land == ground.LandAt(up.X, up.Z)); if (towns.Values.FirstOrDefault(m => m.Land == down.Land) is not { } above) continue;
+            var far = trails.GetValueOrDefault(down.Id) + trails.GetValueOrDefault(up.Id) + DungeonPlan.Of(content, ground, down).Length / content.Lands.Rules.Ground.MetersPerMinute; _signs.Add(Sign(above, below, down, far)); _signs.Add(Sign(below, above, up, far));
         }
         var heart = _signs.Where(s => s.From.Kind == MarkKind.Wellspring).ToList();
         foreach (var from in heart) foreach (var to in heart) if (from.To != to.To && !_signs.Exists(s => s.From.Id == from.To && s.To == to.To)) _signs.Add(Sign(towns[from.To], towns[to.To], from.Minutes + to.Minutes, true));
     }
 
     private static Signpost Sign(MapMark a, MapMark b, double minutes, bool past = false) { double dx = b.X - a.X, dz = b.Z - a.Z, off = Math.Max(1, Off(dx, dz)); return new(a, b.Id, b.Land, dx / off, dz / off, minutes, past); }
+    private static Signpost Sign(MapMark a, MapMark b, WorldPlace through, double minutes) => Sign(a, new(b.Id, b.Kind, b.Land, through.X, through.Z), minutes);
     private static double Off(double x, double z) => Math.Sqrt(x * x + z * z);
 
     /// <summary>Whether this land is on the map, with its coast, mountains and rivers. A Mycelium knows every one from birth.</summary>

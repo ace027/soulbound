@@ -111,7 +111,7 @@ public static class Interactions
                 var spirit = m.Pays == "resonance"; var turns = kit.SelectMany(x => x.Of("convert")).FirstOrDefault(p => p.From == "health" && p.To == m.Pays); if (!spirit && turns is null) continue;
                 var body = Sparrer.Of(c, kit.MaxBy(x => c.Gauntlet.Sparring.StageOfTier[x.Tier])!.Tier, spirit); var pays = spirit ? m.Cost : m.Cost / (m.Pays == "motes" ? body.Core : body.Will) / turns!.Amount * body.Health;
                 var tier = c.Config.Assumed.Combat.CreatureTiers["common"]; var leech = Math.Min(c.GeneralSkills.Caps.OwnDamageHeals, m.Drains + kit.SelectMany(x => x.Of("bonus")).Where(p => p.Stat == "leech").Sum(p => p.Amount));
-                var back = Formulas.Damage(c.Config.Spec.Combat, m.AtOnce, body.Attack, Formulas.Mitigation(c.Config.Spec.Combat, tier.Armor * body.LevelFactor, body.LevelFactor)) * leech + m.Heals * c.Config.Spec.Healing.PerPower * body.Attack;
+                var back = Formulas.Damage(c.Config.Spec.Combat, m.AtOnce, body.Attack, Formulas.Mitigation(c.Config.Spec.Combat, tier.Armor * body.LevelFactor, body.LevelFactor)) * leech + m.Heals * c.Config.Spec.Healing.PerPower * body.Attack; if (spirit) back = Math.Min(back, pays * c.RaceSkills.Spirit.CastGivesBack);
                 if (back >= pays) found.Add(new("free", ids, back / pays, $"{t.Id} is paid with {pays:0.#} health and gives {back:0.#} back"));
             }
     }
