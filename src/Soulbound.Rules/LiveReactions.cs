@@ -3,14 +3,17 @@ namespace Soulbound.Rules;
 /// <summary>Where creatures stand. The rules never measure a distance themselves: the game, or a server's region, answers here.</summary>
 public interface IWhereabouts
 {
+    /// <summary>Where the player stands.</summary>
+    (double X, double Y, double Z) Me { get; }
     (double X, double Y, double Z) At(Foe foe);
     /// <summary>The creatures within so many meters of a place that the player's magic may reach, the nearest first: whoever fights the player already or would attack them on sight. Never calm animals, townspeople, companions, or someone who gave up.</summary>
     IEnumerable<Foe> Near((double X, double Y, double Z) place, double meters);
 }
 
-/// <summary>What a reaction leaves in place: ground that burns whoever steps in once and slows them for as long as they stand there, or a cloud that hides the player from them.</summary>
-public sealed class Patch(string reaction, double x, double y, double z, double until, double power)
+/// <summary>What a reaction or a spell leaves in place: ground that burns whoever steps in once and slows them for as long as they stand there, or a cloud that hides the player from them.</summary>
+public sealed class Patch(string reaction, double x, double y, double z, double until, double power, HashSet<Foe>? met = null)
 {
+    /// <summary>The reaction it comes from, or the spell whose trail it is a piece of.</summary>
     public string Reaction => reaction;
     public double X => x;
     public double Y => y;
@@ -18,8 +21,8 @@ public sealed class Patch(string reaction, double x, double y, double z, double 
     public double Until => until;
     /// <summary>That of the hit that set it off.</summary>
     public double Power => power;
-    /// <summary>Who was in it already.</summary>
-    internal HashSet<Foe> Met { get; } = [];
+    /// <summary>Who was in it already. All pieces of one trail share this.</summary>
+    internal HashSet<Foe> Met { get; } = met ?? [];
 }
 
 /// <summary>
@@ -108,8 +111,10 @@ public sealed partial class LiveCombat
         if (Mirrors) return;   // the region says what lies there
         _patches.RemoveAll(p => Time >= p.Until || Fallen);
         if (Ground is null) return;
+        DropTrail();
         foreach (var p in _patches.ToList())
         {
+            if (IsTrail(p)) { StepsIn(p); continue; }
             var what = Marks.Plan(_c, p.Reaction, p.Power);
             var cloud = what.Def.CloudSeconds > 0;
             foreach (var who in Near((p.X, p.Y, p.Z), cloud ? what.Def.CloudMeters : what.Def.Meters).ToList())

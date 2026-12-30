@@ -126,6 +126,26 @@ public class KeepingTests
         Enter(t, s, Ada, seed: 6); var now = t.Region.Fighters[0]; Assert.True(now.Fight.Fallen); Assert.False(now.Fight.LifeOver); Assert.InRange(now.Fight.RevivalSecondsLeft, 1700, 1800.5);
     }
 
+    /// <summary>Ember Touch grew into Flame Burst, which begins at mastery 0. Whoever only counted skills and mastery could miss that.</summary>
+    [Fact]
+    public void ASkillThatGrewIsSafeBeforeItsPlayerHearsOfIt()
+    {
+        var (t, s) = Set(); var ada = Enter(t, s, Ada); ada.Bot.Idle = true; Run(t, s, 1); var f = t.Region.Fighters[0]; foreach (var id in (string[])["ember_touch", "ember_bolt"]) f.Life.Skills[id] = new SkillState { Id = id, Level = 10, UsesGroup = 9 }; t.Region.Over(f, new EncounterSummary()); Assert.True(Run(t, s, 2, () => Shown().Skills.ContainsKey("ember_touch")));
+        s.Away = true; Assert.Equal(["flame_burst"], LifeEngine.EvolveSkills(f.Life)); t.Region.Over(f, new EncounterSummary { EvolvedSkills = { "flame_burst" } });
+        Run(t, s, 3); Assert.True(Shown().Skills.ContainsKey("ember_touch")); Assert.False(Shown().Skills.ContainsKey("flame_burst"));
+        s.Away = false; s.Takes = 0.5; Assert.True(Run(t, s, 5, () => Shown().Skills.ContainsKey("flame_burst"))); Assert.True(s.Life(Ada)!.Skills.ContainsKey("flame_burst")); Assert.Equal((10, "flame_burst"), (s.Life(Ada)!.Growth.UsedUp["ember_touch"].Mastery, s.Life(Ada)!.Growth.UsedUp["ember_touch"].Into));
+        LifeState Shown() => SavedGame.LifeFrom(Given.Content, ada.Link.Life!);
+    }
+
+    [Fact]
+    public void ASleepingSkillComesBackAsleep()
+    {
+        var (t, s) = Set(); var ada = Enter(t, s, Ada); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; foreach (var id in (string[])["ember_bolt", "frost_bolt"]) f.Life.Skills[id] = new SkillState { Id = id, Level = 3 }; Assert.True(f.Fight.Sleep("ember_bolt", true)); Run(t, s, 1);
+        t.Leave(ada); Assert.True(Run(t, s, 3, () => f.Gone)); var again = Enter(t, s, Ada, seed: 6); var now = t.Region.Fighters[0].Fight; Assert.NotSame(f.Fight, now);
+        Assert.Equal((true, false), (now.Asleep("ember_bolt"), now.Asleep("frost_bolt"))); Assert.Equal(3, now.Life.Skills["ember_bolt"].Level); Assert.DoesNotContain("ember_bolt", now.SkillBar); Assert.Contains("frost_bolt", now.SkillBar);
+        Assert.True(again.Link.Fight!.Asleep("ember_bolt")); Assert.DoesNotContain("ember_bolt", again.Link.Fight.SkillBar);
+    }
+
     [Fact]
     public void TrapsInTheGroundAreBackInTheBagAfterAKill()
     {

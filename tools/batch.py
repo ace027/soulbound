@@ -100,6 +100,8 @@ def seed_metrics(rep):
     put('deaths: share of lives, hazard', sum(1 for l in died if l['End'] == 'died to hazard') / n, len(L))
     put('where lives end: share in Stages 3 to 5', sum(1 for l in L if 3 <= l['MaxStage'] <= 5) / n, len(L))
     put('skills per life (median)', med([l['CatalogSkills'] + l['RaceSkills'] for l in L]), len(L))
+    grew = [l['GrewHours'] for l in L if l.get('GrewHours') is not None]   # reports from before skills were counted this way don't hold it
+    put('skills: lives per 10,000 in which one grew', 10000 * len(grew) / n, len(L)); put('skills: h until the first one grew', med(grew), len(grew))
     put('imprints per life (median)', med([l['Imprints'] for l in L]), len(L))
     put('lives per seed', len(L), len(L))
     return m, nn

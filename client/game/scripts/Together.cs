@@ -187,11 +187,11 @@ public partial class Main
             case EventKind.Blow when e.Who < _creatures.Count: var (blow, ago) = e.Blow(_link!.Time); _fight.ShowBlow(blow, ago); OnAttacked(_creatures[e.Who], blow); break;
             case EventKind.Hit when e.Who < _creatures.Count:
                 var by = _creatures[e.Who]; var way = by.Position - _player.Position; var at = by.Middle - way.Normalized() * Math.Min(by.Bulk, 0.5f); var step = (int)e.B; var how = (int)e.C; _fight.ShowHit((how & 1) != 0); var spell = e.Text.Length > 0 && e.Text != "arrow" ? _content.Skills[e.Text] : null;
-                if (e.Text != "arrow" && (spell is null || !_fight.IsWoven(spell.Id)) && e.Text != "light_flare" && _swungAt.TryDequeue(out var swung)) { while (_swungAt.TryPeek(out var later) && _link!.Time - later > 0.02) swung = _swungAt.Dequeue(); _hitWaits.Add(_link!.Time - swung); }
+                if (e.Text != "arrow" && (spell is null || !_fight.IsWoven(spell.Id)) && (spell is null || !_fight.IsFlare(spell.Id)) && _swungAt.TryDequeue(out var swung)) { while (_swungAt.TryPeek(out var later) && _link!.Time - later > 0.02) swung = _swungAt.Dequeue(); _hitWaits.Add(_link!.Time - swung); }
                 if (spell is null && e.Text == "arrow") OnArrow(by, step, (how & 4) != 0, e.A, at);
                 else if (spell is null) OnStruck(by, e.A, step, (how & 2) != 0, (how & 4) != 0, null);
                 else if (_fight.IsWoven(spell.Id)) OnBolt(by, spell, e.A, at);
-                else if (spell.Id == "light_flare") { _effects.Number(by.Middle + Vector3.Up * 0.5f, $"{Math.Max(1, e.A):0}", Aspects.Tint("light"), 0.9f); Critical(by); }
+                else if (_fight.IsFlare(spell.Id)) { _effects.Number(by.Middle + Vector3.Up * 0.5f, $"{Math.Max(1, e.A):0}", Aspects.Tint("light"), 0.9f); Critical(by); }
                 else OnStruckHard(by, e.A, spell.Id, how & 2, null);
                 break;
             case EventKind.Said when (Said)(int)e.B == Said.Effect && e.Who >= 0 && !NewOn(e.Who, e.Text): break;   // its sign was quicker
@@ -254,7 +254,7 @@ public partial class Main
     {
         var said = e.Text.Split(' '); float Number(int i) => float.Parse(said[i], CultureInfo.InvariantCulture); var rise = Number(3); var flat = Mathf.Sqrt(Mathf.Max(0, 1 - rise * rise));
         var to = (e.Who >> 8) - 1 is >= 0 and var n && n < _creatures.Count ? _creatures[n] : null; var from = new Vector3(e.A, Number(2), e.B); var way = new Vector3(Mathf.Sin(e.C) * flat, rise, Mathf.Cos(e.C) * flat);
-        if (said[0] == "arrow") _bolts.Shoot(null, from, way, to, 0, Number(1)); else if (_content.Skills.TryGetValue(said[0], out var spell)) _bolts.Throw(new Bolt(spell), from, way, to, 0);
+        if (said[0] == "arrow") _bolts.Shoot(null, from, way, to, 0, Number(1)); else if (_content.Skills.TryGetValue(said[0], out var spell)) _bolts.Throw(_fight.Seen(spell.Id), from, way, to, 0);
     }
 
     // ---- pictures and measuring ------------------------------------------------------------------

@@ -1,8 +1,15 @@
 namespace Soulbound.Rules;
 
-/// <summary>A spell on its way. It hurts one foe, once.</summary>
+/// <summary>A spell on its way. It hurts nobody twice. Most stop at the first foe they meet.</summary>
 public sealed record Bolt(SkillDef Spell)
 {
+    /// <summary>It flies on through whoever it hits.</summary>
+    public bool Through { get; init; }
+    /// <summary>Where it lands, it reaches everyone this near.</summary>
+    public double AreaMeters { get; init; }
+    /// <summary>Whether it went through this one already.</summary>
+    public bool Passed(Foe foe) => Met.Contains(foe);
+    internal HashSet<Foe> Met { get; } = [];
     internal bool Landed { get; set; }
     /// <summary>What an overload makes of its power.</summary>
     internal double Times { get; set; } = 1;
@@ -29,13 +36,13 @@ public sealed partial class LiveCombat
 
     public bool IsSpell(string id) => _c.Skills[id].System == "magic";
     /// <summary>A spell that flies.</summary>
-    public bool IsBolt(string id) => _c.Skills[id] is { Category: "active", System: "magic", Weave.Shape: "bolt" };
+    public bool IsBolt(string id) => _c.Skills[id] is { Category: "active", System: "magic", Weave.Shape: "bolt" } || Grown(id)?.Skill is { Trail: null, Meters: > 0 };
     /// <summary>A spell that takes shape in the hand before it leaves: a bolt, or one its caster keeps.</summary>
     public bool IsWoven(string id) => IsBolt(id) || Mends(id);
     /// <summary>A spell that heals its own caster.</summary>
     public bool Mends(string id) => _c.Skills[id] is { Category: "active", System: "magic", Weave.Shape: "self", Aspect: "life" };
     /// <summary>What a spell costs: the motes in its weave. Where the spec gives no weave, the simulator's formula stands in.</summary>
-    public double MoteCost(string id) => Math.Max(1, (_c.Skills[id].Weave?.Cost ?? Formulas.MoteCost(Spec, _c.Config.Assumed, _c.Skills[id].Power ?? 0)) - Outfit.MotesOff(Life, _c.Skills[id].Aspect));
+    public double MoteCost(string id) => Math.Max(1, (_c.Skills[id].Weave?.Cost ?? Grown(id)?.Motes ?? Formulas.MoteCost(Spec, _c.Config.Assumed, _c.Skills[id].Power ?? 0)) - Outfit.MotesOff(Life, _c.Skills[id].Aspect));
     /// <summary>Paid for in motes: every spell, and Shadow Meld.</summary>
     public bool TakesMotes(string id) => IsSpell(id) || id == ShadowMeld;
     /// <summary>What a skill costs, in motes or in Will.</summary>
@@ -53,7 +60,7 @@ public sealed partial class LiveCombat
     /// <summary>Take up a spell to learn. One at a time, and only in peace; the casts of one laid aside are kept.</summary>
     public bool Weave(string id)
     {
-        if (!AtPeace || Life.Skills.ContainsKey(id) || !Weavable.Any(s => s.Id == id) || !MayWeave(id)) return false;
+        if (!AtPeace || LifeEngine.Knows(Life, id) || !Weavable.Any(s => s.Id == id) || !MayWeave(id)) return false;
         Learning = id;
         return true;
     }
@@ -80,16 +87,17 @@ public sealed partial class LiveCombat
         var id = CurrentTechnique.Id; CurrentTechnique.Landed = true; Pay(id); var times = CastEnds(id); if (times <= 0 || Fallen) return null; Life.Bump(LiveCounters.Casts(id));
         if (!Mirrors && LifeEngine.CheckUnlocks(Life) is { Count: > 0 } learned) { if (Learning is { } was && Life.Skills.ContainsKey(was)) Learning = null; Learned?.Invoke(learned); }
         if (Mends(id)) { MendSelf(_c.Skills[id], times); return null; }
-        return new Bolt(_c.Skills[id]) { Times = times };
+        return Loose(id, times);
     }
 
     /// <summary>A bolt meets a foe. Returns the damage.</summary>
     public double BoltLands(Bolt bolt, Foe foe)
     {
-        if (Fallen || !foe.Alive || bolt.Landed) return 0;
-        bolt.Landed = true; Join(foe); var spell = bolt.Spell; if (GoesWide(_own)) return 0;
-        var plan = SkillPlans.Of(_c, spell)!; var times = Outfit.FocusPower(Life, spell.Aspect) * bolt.Times;
-        var damage = Deal(foe, plan.AtOnce * times * plan.Against(foe.Def.Tags), 1, physical: false); _result.UsedMagic = true; CountUse(spell.Id);
+        if (Fallen || !foe.Alive || bolt.Landed && !bolt.Through || !bolt.Met.Add(foe)) return 0;
+        var first = !bolt.Landed; bolt.Landed = true; Join(foe); var spell = bolt.Spell; if (GoesWide(_own)) return 0;
+        var plan = PlanOf(spell); var times = PowerOfSpell(spell) * bolt.Times * (first ? 1 : Grown(spell.Id)!.Behind);
+        var damage = Deal(foe, plan.AtOnce * times * plan.Against(foe.Def.Tags), first ? 1 : 0, physical: false); _result.UsedMagic = true; if (first) CountUse(spell.Id, !foe.Alive);
+        if (bolt.AreaMeters > 0 && Ground is { } ground) Spreads(bolt, ground.At(foe), plan, times);
         SpellTouches(foe, plan, times, damage);
         return damage;
     }

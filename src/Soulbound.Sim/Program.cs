@@ -26,14 +26,17 @@ if (personality is not null && !content.Config.Assumed.Bots.Personalities.Contai
 var firstLifeHours = double.Parse(opts.GetValueOrDefault("first-life-hours", "0"), System.Globalization.CultureInfo.InvariantCulture);
 var shared = opts.GetValueOrDefault("phase", "1") == "2";
 if (shared && firstLifeHours > 0) { Console.Error.WriteLine("--first-life-hours works only without --phase 2"); return 1; }
-if (shared) ApplySettings(content.Config, opts.GetValueOrDefault("set"));
+var off = opts.GetValueOrDefault("off", "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+if (!shared && off.Length > 0) { Console.Error.WriteLine("--off works only with --phase 2"); return 1; }
+if (Idle(opts.GetValueOrDefault("set"), shared, off) is { } idle) { Console.Error.WriteLine(idle); return 1; }
+ApplySettings(content.Config, opts.GetValueOrDefault("set"));   // in both phases: a setting that is skipped without a word makes a comparison of nothing
 var bots = BotFactory.Build(content, seed, botCount, firstRace, personality, shared ? content.Config.Assumed.SharedWorld.MixSpecShares : null);
 SharedWorld? world = null;
 var sim = new Simulator(content, days, firstLifeHours: firstLifeHours);
 var clock = Stopwatch.StartNew();
 if (shared)
 {
-    world = new SharedWorld(content, days, WorldSwitches.Without(opts.GetValueOrDefault("off", "").Split(',', StringSplitOptions.RemoveEmptyEntries)));
+    world = new SharedWorld(content, days, WorldSwitches.Without(off));
     world.Run(bots, seed);   // one shared world: one step at a time, in clock order
 }
 else Parallel.ForEach(bots, bot => sim.Run(bot));   // bots are independent in Phase 1 and each owns its own Random, so order does not matter
@@ -81,6 +84,16 @@ static Dictionary<string, string> ParseArgs(string[] a)
     return d;
 }
 
+// A setting that nothing in this run reads would compare two runs that are the same. Says which one, or null when all of them count.
+static string? Idle(string? text, bool shared, string[] off)
+{
+    var needs = new Dictionary<string, string> { ["stalk"] = "pvp", ["pvp-damage"] = "pvp", ["repair-found"] = "gear", ["meat"] = "gear", ["creature-coin"] = "economy" };
+    foreach (var key in (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=')[0]))
+        if (needs.TryGetValue(key, out var part) && (!shared || off.Contains(part)))
+            return $"--set {key} would change nothing here: it belongs to '{part}', which {(shared ? "--off leaves out" : "only --phase 2 has")}";
+    return null;
+}
+
 // Test settings for paired runs; the shipped values stay in config.json.
 static void ApplySettings(GameConfig c, string? text)
 {
@@ -98,6 +111,8 @@ static void ApplySettings(GameConfig c, string? text)
             case "anchor": c.Assumed.Trials.SpiritsHaveNoAnchor = value == "0"; break;
             case "spirits-free": c.Assumed.Trials.SpiritsCastFree = value == "1"; break;
             case "drive": c.Assumed.Trials.DriveOfRaces = value == "1"; break;
+            case "growth-rank": c.Assumed.Trials.GrowthNeedsRank = value == "1"; break;
+            case "growth-keeps": c.Assumed.Trials.GrowthKeepsRank = value == "1"; break;
             case "champion-return": c.Assumed.Trials.ChampionReturnMinutes = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "creature-coin": foreach (var tier in c.Spec.Economy.CreatureCoin.Keys.ToList()) c.Spec.Economy.CreatureCoin[tier] *= double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "lets-go": c.Assumed.Bots.LetsGoChance = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;

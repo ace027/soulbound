@@ -31,7 +31,7 @@ public sealed partial class LiveCombat
     public IReadOnlyList<string> SkillBar => [.. Usable.Take(Places), .. Learning is { } id ? [id] : Array.Empty<string>()];
 
     /// <summary>Every active skill this life can use, the ones on the bar first: in the order the player chose, then in the order they were earned.</summary>
-    public IReadOnlyList<string> Usable => [.. Life.BarOrder.Where(id => Life.Skills.ContainsKey(id) && WorksHere(id)), .. Life.Skills.Keys.Where(id => WorksHere(id) && !Life.BarOrder.Contains(id))];
+    public IReadOnlyList<string> Usable => [.. Life.BarOrder.Where(id => Life.Skills.ContainsKey(id) && WorksHere(id) && !Asleep(id)), .. Life.Skills.Keys.Where(id => WorksHere(id) && !Asleep(id) && !Life.BarOrder.Contains(id))];
     /// <summary>The places the player can fill.</summary>
     public int Places => Learning is null ? SkillSlots : SkillSlots - 1;
 
@@ -52,7 +52,7 @@ public sealed partial class LiveCombat
     /// <summary>A foe that lost its nerve to a Battle Cry hits softer until the cry fades.</summary>
     public bool Shaken(Foe foe) => foe.ShakenUntil > FoesTime;
 
-    private bool WorksHere(string id) => IsStrike(id) || IsWoven(id) || id is BattleCry or LightFlare or TacticalRetreat or GustStep or ManaShield or ShadowMeld;
+    private bool WorksHere(string id) => IsStrike(id) || IsWoven(id) || IsFlare(id) || LeavesTrail(id) || id is BattleCry or TacticalRetreat or GustStep or ManaShield or ShadowMeld;
     /// <summary>A blow by hand: a technique, or a spell that works by touch.</summary>
     private bool IsStrike(string id) => _c.Skills[id] is { Category: "active", Power: > 0, Target: not "area" } s && (s.System == "will" || s.System == "magic" && s.Tags.Contains("melee"));
     public double WillCost(string id) => Formulas.WillCost(Spec.Will, _c.Skills[id].Power ?? 0);
@@ -60,13 +60,14 @@ public sealed partial class LiveCombat
     /// <summary>Use a skill. <paramref name="reached"/> is who a strike is meant for, or who can hear a cry: the caller knows what stands in between. Nothing is spent unless it starts.</summary>
     public SkillUse StartSkill(string id, IReadOnlyCollection<Foe> reached)
     {
-        if (!Life.Skills.ContainsKey(id) && id != Learning || !WorksHere(id)) return SkillUse.NotKnown;
+        if (!Life.Skills.ContainsKey(id) && id != Learning || !WorksHere(id) || Asleep(id)) return SkillUse.NotKnown;
         if (IsWoven(id)) return StartWeave(id);
         if (Deep && (LeapMeters(id) > 0 || WeaponUseless && _c.Skills[id].System == "will" && IsStrike(id))) return SkillUse.InWater;   // a leap needs ground under the feet
         if (id == TacticalRetreat) return Retreat();
         if (id == GustStep) return Gust();
         if (id == ManaShield) return RaiseShield();
         if (id == ShadowMeld) return Meld();
+        if (LeavesTrail(id)) return LayTrail(id);
         if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy;
         // A cry shakes those already fighting. It never wakes anyone.
         var foes = reached.Where(f => f.Alive && (id != BattleCry || _foes.Contains(f))).ToList();
@@ -81,7 +82,7 @@ public sealed partial class LiveCombat
             _cryUntil = Time + Live.BattleCryLastsSeconds; foreach (var f in foes) { _shaken[f] = _cryUntil; f.ShakenUntil = Math.Max(f.ShakenUntil, FoesTime + Live.BattleCryLastsSeconds); }   // again renews it, and never adds up
             CountUse(id);
         }
-        else if (id == LightFlare) Flare(foes, times);
+        else if (IsFlare(id)) Flare(id, foes, times);
         else CurrentTechnique = new Technique(id, seconds) { Times = times };
         return SkillUse.Started;
     }
@@ -94,32 +95,33 @@ public sealed partial class LiveCombat
     {
         if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || IsWoven(strike.Id) || Time > _busyUntil) return 0;
         strike.Landed = true; StrikeThrew = 0; Join(foe); if (GoesWide(_own)) return 0;
-        var skill = _c.Skills[strike.Id]; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? Outfit.FocusPower(Life, skill.Aspect) * strike.Times : 1); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
+        var skill = _c.Skills[strike.Id]; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? PowerOfSpell(skill) * strike.Times : 1); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
         var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace, critical: strike.Critical); strike.Critical = CriticalBlow;
-        CountUse(strike.Id); if (spell) SpellTouches(foe, SkillPlans.Of(_c, skill)!, power / skill.Power!.Value, damage); else Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
+        CountUse(strike.Id, !foe.Alive); if (spell) SpellTouches(foe, SkillPlans.Of(_c, skill)!, power / skill.Power!.Value, damage); else Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
         if (spell) _result.UsedMagic = true; if (Staggers(strike.Id)) StrikeThrew = Throw(foe);
         return damage;
     }
 
     /// <summary>Light bursts from the player over everyone near.</summary>
-    private void Flare(IReadOnlyList<Foe> foes, double times)
+    private void Flare(string id, IReadOnlyList<Foe> foes, double times)
     {
-        var skill = _c.Skills[LightFlare]; times *= Outfit.FocusPower(Life, skill.Aspect); var power = skill.Power!.Value * times; var plan = SkillPlans.Of(_c, skill)!; CountUse(LightFlare); if (Mirrors) return;
-        foreach (var foe in foes) { Join(foe); _result.UsedMagic = true; if (GoesWide(_own)) continue; var damage = Deal(foe, power, foe == foes[0] ? 1 : 0, physical: false); Flared?.Invoke(foe, damage); SpellTouches(foe, plan, times, damage); }
+        var skill = _c.Skills[id]; times *= PowerOfSpell(skill); var plan = PlanOf(skill); var each = Grown(id) is null ? skill.Power!.Value : plan.AtOnce; CountUse(id); if (Mirrors) return;
+        foreach (var foe in foes) { Join(foe); _result.UsedMagic = true; if (GoesWide(_own)) continue; var damage = Deal(foe, each * times * plan.Against(foe.Def.Tags), foe == foes[0] ? 1 : 0, physical: false); Flared?.Invoke(foe, damage); SpellTouches(foe, plan, times, damage); }
     }
     /// <summary>A flare hurt a foe.</summary>
     public event Action<Foe, double>? Flared;
     /// <summary>How far from the player a flare or a cry reaches.</summary>
-    public double ReachOf(string id) => id switch { BattleCry => Live.BattleCryMeters, LightFlare => Live.LightFlareMeters, _ => 0 };
+    public double ReachOf(string id) => id switch { BattleCry => Live.BattleCryMeters, LightFlare => Live.LightFlareMeters, _ => IsFlare(id) ? Grown(id)!.Skill.AreaMeters : 0 };
 
     /// <summary>All the Will the meter holds, for the tests.</summary>
     public void FillWill() => Will = MaxWill;
 
-    private void CountUse(string id)
+    /// <param name="finished">It ended a foe. Such a use counts by itself, not as one on a group, on one foe or in flight.</param>
+    private void CountUse(string id, bool finished = false)
     {
         _result.SkillUses[id] = _result.SkillUses.GetValueOrDefault(id) + 1;
         if (!Life.Skills.TryGetValue(id, out var s)) return;   // still being learned
-        if (_foes.Count(f => f.Alive) > 1) s.UsesGroup++; else if (Life.Hp / LifeEngine.Derive(Life).MaxHp < Assumed.FleeingUsageHpFraction) s.UsesFleeing++; else s.UsesSingle++;
+        if (finished) Life.Growth.Finishers[id] = Life.Growth.Finishers.GetValueOrDefault(id) + 1; else if (_foes.Count(f => f.Alive) > 1) s.UsesGroup++; else if (Life.Hp / LifeEngine.Derive(Life).MaxHp < Assumed.FleeingUsageHpFraction) s.UsesFleeing++; else s.UsesSingle++;
     }
 
     private double MoraleDealt => CrySecondsLeft > 0 ? Live.BattleCryOwnDamage : 1;
@@ -130,7 +132,7 @@ public sealed partial class LiveCombat
 
     /// <summary>The skills closest to being earned, the closest first. Only those with a deed to count, and only once a tenth of the way is done.</summary>
     public IReadOnlyList<(SkillDef Skill, double Have, double Need)> NearlyEarned(int most) =>
-        [.. _c.Skills.Values.Where(s => !Life.Skills.ContainsKey(s.Id) && (Learns(s) || s.Unlock?.Any(Counts) == true))   // meeting many kinds of foes is no deed to chase by itself
+        [.. _c.Skills.Values.Where(s => !LifeEngine.Knows(Life, s.Id) && (Learns(s) || s.Unlock?.Any(Counts) == true))   // meeting many kinds of foes is no deed to chase by itself
             .Select(s => { var (have, need) = Toward(s); return (Skill: s, Have: have, Need: need); }).Where(n => n.Need > 0 && (Learns(n.Skill) || n.Have / n.Need >= 0.1)).OrderByDescending(n => Learns(n.Skill) ? 2 : n.Have / n.Need).Take(most)];
 
     /// <summary>Whether the player is taking a lesson in it. How far that skill is, is always shown.</summary>

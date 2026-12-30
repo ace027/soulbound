@@ -30,6 +30,8 @@ public sealed partial class Bolts : Node3D
     public event Action<Creature, SkillDef, double, Vector3>? Hit;
     /// <summary>An arrow struck someone.</summary>
     public event Action<Creature, Swing, double, Vector3>? Struck;
+    /// <summary>A spell with an area burst here, whether or not it met someone.</summary>
+    public event Action<Bolt, Vector3>? Burst;
     /// <summary>A bolt met someone who couldn't have answered, so it did nothing.</summary>
     public event Action<Creature, Vector3>? Wasted;
     public int Flying => _flying.Count;
@@ -41,8 +43,8 @@ public sealed partial class Bolts : Node3D
     public void Throw(Bolt bolt, Vector3 from, Vector3 way, Creature? to, int? number = null)
     {
         var tint = Aspects.Tint(bolt.Spell.Aspect);
-        var orb = new MeshInstance3D { Mesh = Meshes.Diamond(0.2f, Look.Of("toon", ("base_color", tint.Lightened(0.05f)), ("glow", 1.4f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        AddChild(orb); orb.GlobalPosition = from;
+        var orb = new MeshInstance3D { Mesh = Meshes.Diamond(bolt.AreaMeters > 0 ? 0.32f : 0.2f, Look.Of("toon", ("base_color", tint.Lightened(0.05f)), ("glow", 1.4f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(orb); orb.GlobalPosition = from; if (bolt.Through) { orb.Scale = new Vector3(0.7f, 0.7f, 5); Point(orb, way.Normalized()); }   // a lance looks long
         _flying.Add(new Shown(bolt, null, tint, orb, way.Normalized(), to, (float)_fight.Life.Content.Config.Assumed.LiveCombat.BoltMeters) { Number = number });
         _effects.Ring(from, 0.9f, tint, 0.25f);
     }
@@ -84,20 +86,28 @@ public sealed partial class Bolts : Node3D
             var f = _flying[i]; var tint = f.Tint; var speed = (float)(f.Arrow ? live.ArrowMetersPerSecond : live.BoltMetersPerSecond); var from = f.Orb.GlobalPosition;
             if (f.To is { Solid: true } aim) f.Flight.Turn(aim.Middle.Plain(), dt);
             var by = f.Flight.Meters(speed, dt); var to = from + f.Way * by; var wall = Met(from, to);
-            var end = wall ?? to; var struck = First(from, end);
+            var end = wall ?? to; var struck = First(from, end, f.Bolt);
+            // A lance goes on through. Whoever it meets in this step is hit in turn, the nearest first.
+            for (; f.Bolt is { Through: true } lance && f.Number is null && struck is { } next; struck = First(from, end, lance))
+            {
+                if (!next.Who.CanAnswer) { _effects.Ring(next.At, 0.7f, tint, 0.25f, 0); Wasted?.Invoke(next.Who, next.At); break; }
+                if (_fight.BoltLands(lance, next.Who.Foe) is > 0 and var through) Hit?.Invoke(next.Who, lance.Spell, through, next.At); else if (!lance.Passed(next.Who.Foe)) break;
+            }
+            if (f.Number is not null && f.Bolt is { Through: true }) struck = null;   // the picture of a lance goes on, and the server says whom it met
             if (struck is { } hit)
             {
+                if (f.Bolt is { Through: true } && f.Number is null && hit.Who.CanAnswer) { Gone(i, f); continue; }
                 Gone(i, f);
-                if (f.Number is not null) { }   // the server says what comes of it
+                if (f.Number is not null) { if (f.Bolt is { AreaMeters: > 0 } shown) Burst?.Invoke(shown, hit.At); }   // the server says what comes of it
                 else if (!hit.Who.CanAnswer) { _effects.Ring(hit.At, 0.7f, tint, 0.25f, 0); Wasted?.Invoke(hit.Who, hit.At); }
-                else if (f.Bolt is { } bolt) { if (_fight.BoltLands(bolt, hit.Who.Foe) is > 0 and var damage) Hit?.Invoke(hit.Who, bolt.Spell, damage, hit.At); }
+                else if (f.Bolt is { } bolt) { if (_fight.BoltLands(bolt, hit.Who.Foe) is > 0 and var damage) Hit?.Invoke(hit.Who, bolt.Spell, damage, hit.At); if (bolt.AreaMeters > 0) Burst?.Invoke(bolt, hit.At); }
                 else if (_fight.ArrowLands(f.Shot!, hit.Who.Foe, hit.Who.OffFace(from)) is > 0 and var dealt) Struck?.Invoke(hit.Who, f.Shot!, dealt, hit.At);
                 continue;
             }
             f.Flight.Left -= by; f.Orb.GlobalPosition = end; f.Flight.At = end.Plain();
-            if (wall is not null || f.Flight.Left <= 0.01f) { Gone(i, f); if (f.Bolt is not null) _effects.Ring(end, 0.8f, tint, 0.3f); if (wall is not null) _effects.Sparks(end, -f.Way, tint, 10, 4); continue; }
+            if (wall is not null || f.Flight.Left <= 0.01f) { Gone(i, f); if (f.Bolt is { } ends && (f.Number is null ? _fight.BoltEnds(ends, (end.X, end.Y, end.Z)) : ends.AreaMeters > 0)) Burst?.Invoke(ends, end); if (f.Bolt is not null) _effects.Ring(end, 0.8f, tint, 0.3f); if (wall is not null) _effects.Sparks(end, -f.Way, tint, 10, 4); continue; }
             if (f.Arrow) { Point(f.Orb, f.Way); continue; }
-            f.Orb.RotateY(dt * 14); f.Orb.RotateX(dt * 9);
+            if (f.Bolt!.Through) Point(f.Orb, f.Way); else { f.Orb.RotateY(dt * 14); f.Orb.RotateX(dt * 9); }
             if ((f.Trail += by) > 0.9f) { f.Trail = 0; _effects.Ring(end, 0.42f, tint, 0.28f); }
         }
     }
@@ -110,12 +120,12 @@ public sealed partial class Bolts : Node3D
     }
 
     /// <summary>The first body between two points: each is an upright pillar around its middle.</summary>
-    private (Creature Who, Vector3 At)? First(Vector3 from, Vector3 to)
+    private (Creature Who, Vector3 At)? First(Vector3 from, Vector3 to, Bolt? bolt = null)
     {
         (Creature, Vector3)? best = null; var near = float.MaxValue;
         foreach (var c in _creatures)
         {
-            if (!c.Solid || !c.Visible || Flight.Meets(from.Plain(), to.Plain(), c.Position.Plain(), c.Bulk, c.Middle.Y, c.Kind.Middle) is not { } t || t >= near) continue;
+            if (!c.Solid || !c.Visible || bolt?.Passed(c.Foe) == true || Flight.Meets(from.Plain(), to.Plain(), c.Position.Plain(), c.Bulk, c.Middle.Y, c.Kind.Middle) is not { } t || t >= near) continue;
             near = t; best = (c, from.Lerp(to, t));
         }
         return best;

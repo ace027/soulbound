@@ -1268,7 +1268,7 @@
       "suddenHazardsDodged": 0,
       "pressOnChance": 0,
       "pressOnMinutes": 0,
-      "slowAffinityKeepsXp": false, "eliteReturnMinutes": 20, "championReturnMinutes": 40, "spiritsCastFree": false, "driveOfRaces": false, "spiritsHaveNoAnchor": false
+      "slowAffinityKeepsXp": false, "eliteReturnMinutes": 20, "championReturnMinutes": 40, "spiritsCastFree": false, "driveOfRaces": false, "growthNeedsRank": false, "growthKeepsRank": false, "spiritsHaveNoAnchor": false
     },
     "evolution": {
       "choiceByPersonality": true
@@ -1300,6 +1300,7 @@
       "battleCryOwnDamage": 1.1,
       "castSeconds": 0.35,
       "handWovenCastSeconds": 1.5,
+      "trailMeters": 1.5,
       "boltMeters": 18,
       "boltMetersPerSecond": 30,
       "arrowMetersPerSecond": 40,
