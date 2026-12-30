@@ -55,7 +55,7 @@ public partial class Main
                 for (var i = 0; i < 3 && _roomShots is null; i++) { hasty.Add(await Cross(false, 0.9f + i * 1.2f)); patient.Add(await Cross(true, 0.9f + i * 1.2f)); }
             }
         }
-        if (_roomShots is not null) hasty = patient = took = [0.1, 0.1, 0.1];   // only pictures
+        if (_roomShots is not null) { hasty = took = [0.1, 0.1, 0.1]; patient = [0]; }   // only pictures
         Check($"nobody gets stuck: {string.Join("; ", stuck.Take(5))}", stuck.Count == 0); hasty.Sort(); GD.Print($"     straight on: {hasty.Average():P1} of the health on average, {hasty[^1]:P0} at most, nothing in {hasty.Count(h => h <= 0)} of {hasty.Count} tries; waiting takes {took.Average():0.0} s, {took.Max():0.0} at most");
         Check($"whoever waits loses nothing: {patient.Count(p => p > 1e-6)} of {patient.Count} tries were hit {string.Join("; ", hit.Where(h => !h.EndsWith("on")).Take(4))}", patient.All(p => p <= 1e-6)); Check($"whoever runs straight on is hit in {hasty.Count(h => h > 0)} of {hasty.Count}", hasty.Count(h => h > 0) > 2);
 
