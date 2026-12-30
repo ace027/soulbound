@@ -28,6 +28,11 @@ public sealed class BirthrightDef
     public List<Draw> DrawnBy { get; set; } = [];
     /// <summary>The spec's own numbers for the effect.</summary>
     public Dictionary<string, double> Values { get; set; } = [];
+    /// <summary>What awakens it at the highest mastery, and the numbers of its stronger form: see <see cref="GiftAwakening"/>.</summary>
+    public GiftDeed Deed { get; set; } = new();
+    public Dictionary<string, double> AwakenedValues { get; set; } = [];
+    /// <summary>It can't show itself every day, so every day of the life counts for its mastery.</summary>
+    public bool EveryDay { get; set; }
 }
 
 public sealed class SoulAnswer { public string Id { get; set; } = ""; public string[] Groups { get; set; } = []; }
