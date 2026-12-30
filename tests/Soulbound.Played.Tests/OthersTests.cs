@@ -115,12 +115,21 @@ public class OthersTests
         Pass(region, 15); Assert.Empty(region.Others.Doors); Pass(region, 0.3, (who, Press(who, Played.Press.Doors, region.Now + 0.01, to: far))); Assert.Empty(region.Others.Doors);   // a minute has to pass
     }
 
-    /// <summary>Nobody opens a door into the deep stretch of the river, and trying costs nothing.</summary>
+    /// <summary>A way is only looked for when the doors could open, however often a game asks.</summary>
+    [Fact]
+    public void NobodyMakesTheRegionLookForWaysWithoutEnd()
+    {
+        var (region, _, who, friend) = Two("threshold", apart: 3); void Asks(Fighter f, float meters) => Assert.False(region.Others.Opens(f, f.At + new Vector2(0, 1), f.At + new Vector2(0, meters)));
+        friend.Life.Birthright = null; Asks(friend, 20); Asks(who, 34); Assert.Equal(0, region.Others.Searches);   // one can't open any, and one wants them too far apart
+        var far = who.At + new Vector2(0, 20); Assert.True(region.Others.Opens(who, who.At + new Vector2(0, 1), far)); Assert.Equal(1, region.Others.Searches); for (var i = 0; i < 5; i++) Asks(who, 20); Assert.Equal(1, region.Others.Searches);
+    }
+
+    /// <summary>Nobody opens a door into the deep stretch of the river, and trying costs no more than a second.</summary>
     [Fact]
     public void NoDoorOpensWhereNobodyCouldWalkTo()
     {
         var region = Two("threshold").Region; var land = region.Map.Land; Vector2 deep = Soulbound.World.Patch.Deep, shore = default; for (var i = 0; i < 16 && shore == default; i++) { var (z, x) = MathF.SinCos(i * MathF.PI / 8); var at = deep + new Vector2(x, z) * 20; if (land.On(at).Y > land.Water(at.X, at.Y) && land.Clear(land.On(at) + Vector3.UnitY * 1.4f, land.On(deep) + Vector3.UnitY)) shore = at; }
-        Assert.NotEqual(default, shore); var who = region.Join("Diver", Gifted(region, "threshold", false), shore); Assert.False(region.Others.Opens(who, shore + Flat.Unit(deep - shore) * DoorPair.Beyond, deep)); Assert.Empty(region.Others.Doors); Assert.Equal(GiftUse.Doors, who.Fight.NextGift(null));
+        Assert.NotEqual(default, shore); var who = region.Join("Diver", Gifted(region, "threshold", false), shore); Assert.False(region.Others.Opens(who, shore + Flat.Unit(deep - shore) * DoorPair.Beyond, deep)); Assert.Empty(region.Others.Doors); Assert.Equal(1, region.Others.Searches); Assert.Equal(GiftUse.NotReady, who.Fight.NextGift(null)); Pass(region, LiveCombat.DoorsAgainAfter + 0.1); Assert.Equal(GiftUse.Doors, who.Fight.NextGift(null));
         Assert.True(region.Others.Opens(who, shore + Flat.Unit(shore - deep) * DoorPair.Beyond, shore + Flat.Unit(shore - deep) * 12));
     }
 

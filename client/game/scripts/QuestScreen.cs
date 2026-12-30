@@ -32,6 +32,13 @@ public partial class QuestScreen : CanvasLayer
     internal Button? ToSoul { get; private set; }
     internal string Reads => string.Join(" | ", _card.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text));
     private LifeState Life => _fight.Life;
+    /// <summary>In a shared world the server decides. Null in the game played alone.</summary>
+    public Action<QuestAsk>? Elsewhere { get; init; }
+    private bool _waits;
+    private void Does(QuestAsk what) { if (Elsewhere is null) { if (_fight.Do(what).Done) { if (what.What == QuestAct.TakeBack) TookBack?.Invoke(Quests.Holds(Life, what.Quest)!); Changed?.Invoke(); } Lay(); return; } if (_waits) return; _waits = true; foreach (var b in Choices.Values) b.Disabled = true; Elsewhere(what); }
+    internal void Answered() { _waits = false; Lay(); }
+    /// <summary>The server told of the life again.</summary>
+    internal void Take(LiveCombat fight) { _fight = fight; if (!_waits) Lay(); }
 
     public void Setup(ContentSet content, LiveCombat fight, Shows shows)
     {
@@ -94,12 +101,11 @@ public partial class QuestScreen : CanvasLayer
         {
             if (held.Promised) _card.AddChild(Ui.Para(Say("promised"), Hud.Dim)); if (_shows != Shows.Held) return;
             if (!_sure) Add("give_up", Say("give_up"), false, () => { _sure = true; Lay(); Choices["keep"].GrabFocus(); });
-            else { _card.AddChild(Ui.Para(Say(held.For is not null ? "sure.owed" : held.Promised ? "sure.promised" : "sure"), Hud.Ink)); if (held.Promised && held.For is null && Life.Vows.Against(OathAct.Lie).FirstOrDefault() is { } vow) _card.AddChild(Ui.Para(Ui.Word(_content, "oath.promise", OathWords.Name(_content, vow)), Hud.Ink)); Add("keep", Say("keep"), true, () => { _sure = false; Lay(); }); Add("really", Say("give_up"), false, () => { _sure = false; _fight.GiveUp(held); Changed?.Invoke(); Lay(); }); }
+            else { _card.AddChild(Ui.Para(Say(held.For is not null ? "sure.owed" : held.Promised ? "sure.promised" : "sure"), Hud.Ink)); if (held.Promised && held.For is null && Life.Vows.Against(OathAct.Lie).FirstOrDefault() is { } vow) _card.AddChild(Ui.Para(Ui.Word(_content, "oath.promise", OathWords.Name(_content, vow)), Hud.Ink)); Add("keep", Say("keep"), true, () => { _sure = false; Lay(); }); Add("really", Say("give_up"), false, () => { _sure = false; Does(new(QuestAct.GiveUp, held.Id)); }); }
             return;
         }
         var may = Quests.MayTake(Life, def); if (may != QuestUse.Done) { _card.AddChild(Ui.Para(Say($"why.{TalkScreen.Word(may)}", _content.Name("faction", Quests.Giver(_content, def).Faction)), Hud.Dim, 15)); return; }
-        void Take(bool promise) { if (_fight.Take(def, promise) == QuestUse.Done) Changed?.Invoke(); Lay(); }
-        Add("take", Say("take"), true, () => Take(false)); Add("promise", Say("promise"), false, () => Take(true)); _card.AddChild(Ui.Para(Say("promise.means"), Hud.Dim, 13));
+        Add("take", Say("take"), true, () => Does(new(QuestAct.Take, def.Id))); Add("promise", Say("promise"), false, () => Does(new(QuestAct.Promise, def.Id))); _card.AddChild(Ui.Para(Say("promise.means"), Hud.Dim, 13));
     }
 
     /// <summary>The last choice, as long as it can still be taken back.</summary>
@@ -108,7 +114,7 @@ public partial class QuestScreen : CanvasLayer
         var choice = Life.GiftRecord.Choice!; var may = MayUndo; var name = Hud.Text(Hud.Title, 24, Hud.Ink); name.Text = Of(def.Id, "name"); _card.AddChild(name); _card.AddChild(Ui.Para(Say("undo.what"), Hud.Ink, 16));
         var paid = choice.Goods.Select(g => $"{_content.Name("material", g.Key)} {g.Value}").Prepend(Say("coin", choice.Coin)); _card.AddChild(Ui.Para(Say("undo.costs", string.Join(", ", paid)), new Color("dde3f0"), 15));
         if (may != QuestUse.Done) { _card.AddChild(Ui.Para(Say($"undo.why.{TalkScreen.Word(may)}"), Hud.Dim, 15)); return; }
-        var b = Ui.Button(Say(_sure ? "undo.sure" : "undo"), true, () => { if (!_sure) { _sure = true; Lay(); Choices["undo"].GrabFocus(); return; } _sure = false; if (_fight.TakeBack() == QuestUse.Done) { TookBack?.Invoke(choice.Quest); Changed?.Invoke(); } Lay(); }); _card.AddChild(b); Choices["undo"] = b;
+        var b = Ui.Button(Say(_sure ? "undo.sure" : "undo"), true, () => { if (!_sure) { _sure = true; Lay(); Choices["undo"].GrabFocus(); return; } _sure = false; Does(new(QuestAct.TakeBack, def.Id)); }); _card.AddChild(b); Choices["undo"] = b;
     }
 
     /// <summary>What there is to do now for a quest, one line for each way that is open.</summary>
