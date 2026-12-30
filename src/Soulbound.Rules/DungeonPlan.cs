@@ -12,6 +12,8 @@ public sealed class DungeonRules
     public string Warden { get; set; } = "";
     public string DoorKeeper { get; set; } = "";
     public string Mimic { get; set; } = "";
+    public GauntletRules Gauntlet { get; set; } = new();
+    public ThemeRules Theme { get; set; } = new();
 }
 
 public enum DenRoomKind { Entrance, Chamber, Hall, Ambush, Shrine, Treasury, Guard, Core }
@@ -41,7 +43,7 @@ public sealed record DenGroup(int Room, string Creature, int Level, IReadOnlyLis
 /// The dungeon of a land, a cave behind its mouth, or a way down to the Underdeep: rooms, the halls between them, who is in them and what they hold. It follows from the seed alone.
 /// The rooms lie on a grid and never touch. One way leads from the entrance to the core, and some rooms lie beside it, so there is only ever one way from one room to another.
 /// </summary>
-public sealed class DungeonPlan
+public sealed partial class DungeonPlan
 {
     private const double Cell = 30, Fall = 6;
 
@@ -66,17 +68,18 @@ public sealed class DungeonPlan
     public DungeonPlan(ContentSet c, WorldGround ground, WorldPlace place)
     {
         _seed = ground.World.Facts.Seed; _place = Number(place); Id = place.Id; var area = Areas.Of(c, place.Land, AreaKind.Dungeon); Core = Areas.CoreOf(c, place); var rules = c.Areas.Rules.Dungeon;
-        Aspect = area.Land.Rich[(int)(Draw("den.aspect", 0) * area.Land.Rich.Length)]; Build(rules.Floors[Core]); var living = Areas.Lairs(c, place);
+        Aspect = area.Land.Rich[(int)(Draw("den.aspect", 0) * area.Land.Rich.Length)]; Build(rules.Floors[Core]); SetGauntlets(rules.Gauntlet); var living = Areas.Lairs(c, place);
         foreach (var room in _rooms)
         {
-            if (room.Kind is DenRoomKind.Entrance or DenRoomKind.Shrine) continue; var warden = Core != "shard" && (Core == "crystal" ? room.Kind == DenRoomKind.Core : room.Number == CoreRoom!.Before);
+            if (room.Kind is DenRoomKind.Entrance or DenRoomKind.Shrine || GauntletIn(room.Number) is not null) continue; var warden = Core != "shard" && (Core == "crystal" ? room.Kind == DenRoomKind.Core : room.Number == CoreRoom!.Before);
             var who = room.Kind == DenRoomKind.Treasury ? One(rules.Mimic) : room.Kind == DenRoomKind.Guard ? One(rules.DoorKeeper) : warden ? new Dweller(c.Creatures[rules.Warden], living[0].Highest, living[0].Highest) : null;
             if (who is not null) { Put(room, who, 1); continue; }
             // At a Heart, the strongest kind of the land stands before the core itself.
             var kinds = room.Kind == DenRoomKind.Core && Core == "heart" ? living.Where(d => d.Creature.Tier == "champion").ToList() is { Count: > 0 } mighty ? mighty : [living[^1]] : living.Where(d => d.Creature.Tier != "champion" || Core == "heart").ToList();
-            var chosen = Pick(c, kinds, Draw("den.kind", room.Number)); Put(room, chosen, WorldLife.HowMany(c, chosen.Creature, Draw("den.count", room.Number)));
+            var chosen = (Ordinary(room) ? OfAspect(c, rules.Theme, room.Number, living) : null) ?? Pick(c, kinds, Draw("den.kind", room.Number)); Put(room, chosen, WorldLife.HowMany(c, chosen.Creature, Draw("den.count", room.Number)));
         }
         Grow([.. Areas.Growing(c, area).Where(g => !g.OneSpot && g.What.Gather != "fish").Select(g => g.What.Id)]);   // what is there only once has its spot in the land above
+        Theme(rules.Theme);
         Dweller One(string id) => new(c.Creatures[id], living[0].Lowest, living[0].Highest);
     }
 
@@ -172,7 +175,7 @@ public sealed class DungeonPlan
     /// <summary>One spot of each, in a corner of a room that is no shrine and no treasury.</summary>
     private void Grow(List<string> what)
     {
-        var rooms = _rooms.Where(r => r.Kind is DenRoomKind.Chamber or DenRoomKind.Hall or DenRoomKind.Ambush).ToList(); if (rooms.Count == 0) return;
+        var rooms = _rooms.Where(r => Ordinary(r) && GauntletIn(r.Number) is null).ToList(); if (rooms.Count == 0) return;
         for (var i = 0; i < what.Count; i++) { var r = _rooms.Count < 5 ? rooms[^1] : rooms[(int)(Draw("den.find", i) * rooms.Count)]; var side = Draw("den.corner", i) < .5 ? -1 : 1; _finds.Add((r.Number, what[i], r.X + side * (r.Wide / 2 - 1.6), r.Z + r.Deep / 2 - 1.6 - i * 1.8)); }
     }
 
@@ -218,14 +221,6 @@ public sealed class DungeonPlan
         double l = hall.Length, vx = (fx - nx) / l, vz = (fz - nz) / l, along = (x - nx) * vx + (z - nz) * vz, aside = Math.Abs((x - nx) * vz - (z - nz) * vx);
         // Line up with the opening first, then go through.
         if (aside <= 1.1) return (fx + vx * .8, fz + vz * .8); return along > 0 ? (nx + vx * (along + 1), nz + vz * (along + 1)) : Around(a, x, z, nx - vx, nz - vz);
-    }
-
-    /// <summary>The core's stand is in the way of whoever walks through its room.</summary>
-    private (double X, double Z) Around(int room, double x, double z, double toX, double toZ)
-    {
-        var r = _rooms[room]; if (r.Kind != DenRoomKind.Core) return (toX, toZ); double ax = x - r.X, az = z - r.Z, bx = toX - r.X, bz = toZ - r.Z, vx = bx - ax, vz = bz - az, far = vx * vx + vz * vz; if (far < .01) return (toX, toZ);
-        double t = Math.Clamp(-(ax * vx + az * vz) / far, 0, 1), cx = ax + vx * t, cz = az + vz * t, near = Math.Sqrt(cx * cx + cz * cz); if (near > 1.9 || bx * bx + bz * bz < 5.8) return (toX, toZ);
-        if (near < .05) { near = Math.Sqrt(far); (cx, cz) = (-vz, vx); } return (r.X + cx / near * 3.2, r.Z + cz / near * 3.2);
     }
 
     /// <summary>The aether inside: dense in the core's aspect and thin in its opposite. A cave has that of its land.</summary>

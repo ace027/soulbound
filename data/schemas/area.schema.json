@@ -229,7 +229,9 @@
             "densityAtMost",
             "warden",
             "doorKeeper",
-            "mimic"
+            "mimic",
+            "gauntlet",
+            "theme"
           ],
           "additionalProperties": false,
           "properties": {
@@ -263,6 +265,37 @@
             "mimic": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "gauntlet": {
+              "type": "object",
+              "required": ["lines", "warning", "danger", "rest", "share", "onOneFloor", "counts"],
+              "additionalProperties": false,
+              "properties": {
+                "lines": {"type": "integer", "minimum": 1},
+                "warning": {"type": "number", "exclusiveMinimum": 0},
+                "danger": {"type": "number", "exclusiveMinimum": 0},
+                "rest": {"type": "number", "exclusiveMinimum": 0},
+                "share": {"type": "number", "minimum": 0, "maximum": 1},
+                "onOneFloor": {"type": "number", "minimum": 0, "maximum": 1},
+                "counts": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}, "minItems": 1}}
+              }
+            },
+            "theme": {
+              "type": "object",
+              "required": ["rooms", "groups", "wading", "gustEvery", "gustWarning", "gustMeters", "sporesPerSecond", "stillFlow", "sights", "creatures"],
+              "additionalProperties": false,
+              "properties": {
+                "rooms": {"type": "number", "minimum": 0, "maximum": 1},
+                "groups": {"type": "number", "minimum": 0, "maximum": 1},
+                "wading": {"type": "number", "minimum": 0, "maximum": 1},
+                "gustEvery": {"type": "number", "exclusiveMinimum": 0},
+                "gustWarning": {"type": "number", "exclusiveMinimum": 0},
+                "gustMeters": {"type": "number", "exclusiveMinimum": 0},
+                "sporesPerSecond": {"type": "number", "minimum": 0, "maximum": 1},
+                "stillFlow": {"type": "number", "minimum": 0, "maximum": 1},
+                "sights": {"type": "object", "additionalProperties": {"enum": ["lava", "shallows", "pillars", "gusts", "spores", "bright", "unlit", "still"]}},
+                "creatures": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}, "minItems": 1}}
+              }
             }
           }
         },
