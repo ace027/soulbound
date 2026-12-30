@@ -302,6 +302,8 @@ public sealed class LiveCombatAssumed
     /// <summary>Spells: how long a known one and one woven by hand take to leave the hand, how far a bolt flies and how fast, and how far a push carries.</summary>
     public double CastSeconds { get; set; }
     public double HandWovenCastSeconds { get; set; }
+    /// <summary>How far a piece of a trail reaches from its middle, and how far apart the pieces lie.</summary>
+    public double TrailMeters { get; set; }
     public double BoltMeters { get; set; }
     public double BoltMetersPerSecond { get; set; } = 1;
     /// <summary>How fast an arrow flies. How far is up to the bow.</summary>
@@ -557,6 +559,10 @@ public sealed class TrialsAssumed
     public bool SpiritsCastFree { get; set; }
     /// <summary>Beasts build Will faster and Dragonkin more slowly (Drive, in will.json). Off until its measurement is approved.</summary>
     public bool DriveOfRaces { get; set; }
+    /// <summary>A skill of magic, Will or the astral only grows into one whose tier its rank allows, as in the played game.</summary>
+    public bool GrowthNeedsRank { get; set; }
+    /// <summary>A skill that grew into another keeps counting for its rank and can't be earned again, as in the played game.</summary>
+    public bool GrowthKeepsRank { get; set; }
     /// <summary>The simulator without the Anchor, for the "before" side of run 37: a spirit without Resonance is dead, or an ally revives it.</summary>
     public bool SpiritsHaveNoAnchor { get; set; }
 }

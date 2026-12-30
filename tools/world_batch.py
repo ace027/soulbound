@@ -64,6 +64,10 @@ def metrics(rep):
     put('life: median h, all lives', st.median(ph), 'num', len(ph))
     put('life: share between 6 and 25 h', ratio(sum(6 <= x <= 25 for x in ph), len(ph)), 'share', len(ph))
     put('where lives end: share in Stages 3 to 5', ratio(sum(3 <= l['MaxStage'] <= 5 for l in L), len(L)), 'share', len(L))
+    grew = [l['GrewHours'] for l in L if l.get('GrewHours') is not None]   # reports from before run 39 don't hold this
+    if grew:
+        put('skills: lives in which one grew into an Advanced skill', ratio(len(grew), len(L)), 'share', len(L)); put('skills: median h until the first one grew', st.median(grew), 'num', len(grew))
+        put('skills: learned in a life, on average', ratio(sum(l['CatalogSkills'] for l in L), len(L)), 'num', len(L))
     # The vow, inside the two personalities where only some take it, so like is compared with like.
     rates = {}
     for vow in (True, False):

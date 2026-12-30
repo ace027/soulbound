@@ -330,8 +330,8 @@ public sealed class Fighter : IRival
     private SkillUse UseSkill(Input p)
     {
         var use = SkillUse.NotKnown; var id = p.Skill; if (!Fight.SkillBar.Contains(id)) return use;
-        var body = _region.Map.Player; var around = (float)Fight.ReachOf(id); var target = _region.Beasts.Find(b => b.Number == p.Other); var reached = new List<Beast>();
-        if (around > 0) reached.AddRange(_region.Beasts.Where(b => b.Solid && !b.Mind.Hidden && (b.Angry || id == Flare && b.Mind.HostileTo(this)) && Vector2.Distance(b.Where(Known), At) - (id == Flare ? b.Kind.Bulk : 0) < around && Sees(b)));
+        var body = _region.Map.Player; var around = (float)Fight.ReachOf(id); var target = _region.Beasts.Find(b => b.Number == p.Other); var reached = new List<Beast>(); var flare = Fight.IsFlare(id);
+        if (around > 0) reached.AddRange(_region.Beasts.Where(b => b.Solid && !b.Mind.Hidden && (b.Angry || flare && b.Mind.HostileTo(this)) && Vector2.Distance(b.Where(Known), At) - (flare ? b.Kind.Bulk : 0) < around && Sees(b)));
         else if (target is not null && Open(target) && Vector2.Distance(target.Where(Known), At) < body.StrikeFrom + 1 && Sees(target)) reached.Add(target);
         Fight.Dim = _region.Dim(Feet); _flared.Clear(); Do(() => use = Fight.StartSkill(id, reached.ConvertAll(b => b.Foe)));
         if (use == SkillUse.CameApart) _swing = null; if (use != SkillUse.Started) return use;
@@ -340,8 +340,8 @@ public sealed class Fighter : IRival
         else if (Fight.IsWoven(id)) { Loose(0.8f); Shows(Doing.Cast, id); }   // a creature may run into the body, and on the player's screen it stands a little elsewhere
         else if (Fight.CurrentTechnique is null || target is null)
         {
-            Shows(around > 0 && id != Flare ? Doing.Cry : Doing.Raise, id);
-            if (id == Flare) foreach (var (foe, damage, critical) in _flared) { if (damage > 0 && reached.Find(b => b.Foe == foe) is { } b) Struck(b, damage, 0, id, At, critical: critical); }
+            Shows(around > 0 && !flare ? Doing.Cry : Doing.Raise, id);
+            if (flare) foreach (var (foe, damage, critical) in _flared) { if (damage > 0 && reached.Find(b => b.Foe == foe) is { } b) Struck(b, damage, 0, id, At, critical: critical); }
             else if (around > 0) foreach (var f in _region.Fighters) if (f != this && f.Here && Vector2.Distance(f.At, At) < around) f.Fight.Heartened();
         }
         else { _strike = (target, Known + body.Strike(id).At, id); var lunge = Vector2.Distance(target.Where(Known), At) - target.Kind.Bulk; Loose(MathF.Max(3, lunge), MathF.Max(MostSlack, lunge + Slack)); _leaps = Known + body.Strike(id).At + 0.1; Shows(Doing.Strike, id); }
@@ -349,7 +349,7 @@ public sealed class Fighter : IRival
     }
     private bool Sees(Beast b) => _region.Map.Land.Sees(Feet, Tall, b.Stood(Known), b.Kind.Middle);
     private readonly List<(Foe Foe, double Damage, bool Critical)> _flared = [];
-    private const string Flare = "light_flare", Arrow = "arrow";
+    private const string Arrow = "arrow";
 
     /// <summary>What was woven or drawn leaves the hand. The player's game says which way and toward whom; when it is ready, and what it does, is decided here.</summary>
     private bool LetFly(Input p)
@@ -375,11 +375,18 @@ public sealed class Fighter : IRival
     {
         var dt = (float)Loosed.Step; f.Next += Loosed.Step; var way = f.Flight; if (f.To is { Solid: true } aim) { var at = aim.Stood(Known); way.Turn(at with { Y = at.Y + aim.Kind.Middle }, dt); }
         var by = way.Meters((float)f.Speed, dt); var from = way.At; var to = from + way.Way * by; Beast? hit = null; var near = float.MaxValue; if (_region.Map.Land.Hit(from, to, out var wall)) { to = wall; way.Left = 0; }
-        foreach (var b in _region.Beasts) if (Open(b) && b.Stood(Known) is var feet && Flight.Meets(from, to, feet, b.Kind.Bulk, feet.Y + b.Kind.Middle, b.Kind.Middle) is { } share && share < near) { near = share; hit = b; }
-        way.At = to; way.Left -= by; if (hit is null) { if (way.Left <= 0.01f) _flying.Remove(f); return; }
+        foreach (var b in _region.Beasts) if (Open(b) && f.Bolt?.Passed(b.Foe) != true && b.Stood(Known) is var feet && Flight.Meets(from, to, feet, b.Kind.Bulk, feet.Y + b.Kind.Middle, b.Kind.Middle) is { } share && share < near) { near = share; hit = b; }
+        if (hit is not null && f.Bolt is { Through: true } lance && hit.Mind.CanAnswer(this)) { Goes(lance, hit); f.Flight.Left -= Vector3.Distance(from, to) * near; f.Flight.At = from + (to - from) * near; if (lance.Passed(hit.Foe)) f.Next -= Loosed.Step * (1 - near); else _flying.Remove(f); return; }   // on through it, and whoever stands behind is next
+        way.At = to; way.Left -= by;
+        if (hit is null) { if (way.Left > 0.01f) return; _flying.Remove(f); if (f.Bolt is { } ends) Do(() => Fight.BoltEnds(ends, (to.X, to.Y, to.Z))); return; }
         _flying.Remove(f); if (!hit.Mind.CanAnswer(this)) { _region.Tell(this, new Event(EventKind.Wasted, hit.Number)); return; }
-        var damage = 0.0; Do(() => damage = f.Bolt is { } bolt ? Fight.BoltLands(bolt, hit.Foe) : Fight.ArrowLands(f.Shot!, hit.Foe, Flat.Off(hit.Yaw, from.Down() - hit.At))); if (damage <= 0) return;
-        Struck(hit, damage, f.Shot?.Step ?? 0, f.Skill, At, push: f.Bolt?.Spell.Weave!.Modifiers.Exists(m => m.Kind == "push") == true ? (float)Live.PushMeters : 0, counter: f.Shot?.Counter == true);
+        if (f.Bolt is { } bolt) { Goes(bolt, hit); return; }
+        var damage = 0.0; Do(() => damage = Fight.ArrowLands(f.Shot!, hit.Foe, Flat.Off(hit.Yaw, from.Down() - hit.At))); if (damage > 0) Struck(hit, damage, f.Shot!.Step, f.Skill, At, counter: f.Shot.Counter);
+
+        void Goes(Bolt spell, Beast on)
+        {
+            var got = 0.0; Do(() => got = Fight.BoltLands(spell, on.Foe)); if (got > 0) Struck(on, got, 0, f.Skill, At, push: spell.Spell.Weave?.Modifiers.Exists(m => m.Kind == "push") == true ? (float)Live.PushMeters : 0);
+        }
     }
 
     /// <summary>The birthright's button. The player's game knows the ground, so it says where the body went; how far that may be is checked here.</summary>

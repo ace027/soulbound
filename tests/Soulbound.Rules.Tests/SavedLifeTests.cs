@@ -40,6 +40,7 @@ public class SavedLifeTests
         var wrong = new Wrong { Person = "agna_grist", Kind = "lie", Minute = ++next, Returned = true, Caught = true, Job = "letter" }; wrong.Cost.Add(new WrongCost { Faction = "the_crown", By = -5, From = ++next }); l.Wrongs.AddRange([wrong, new Wrong { Person = "cob_penny", Kind = "threat", Minute = ++next }]);
         var dead = new Death { Minute = ++next, Mine = true, Words = LastWords.Heard, Followed = ++next, Follower = ++next, Knew = new Acquaintance { GiftDay = ++next } }; dead.Knew.Memories.Add(new Memory("struck", ++next)); dead.Saw.UnionWith(["jory_latch", "posy_millard"]); l.Dead["hollis_furrow"] = dead; l.Dead["cob_penny"] = new Death { Minute = ++next, Mine = false, Followed = ++next, Follower = ++next }; l.Dead["cob_penny~1"] = new Death { Minute = ++next, Mine = true, Followed = ++next, Follower = ++next }; l.Quests.HuntedDay = ++next; l.VowUnderHunt = true; l.LastPatrol = ++next; l.Patrol = new Patrol { Faction = "the_crown", Day = ++next, Soldiers = 3, Led = true }; l.Standings["the_crown"].Hurt = true; l.Standings["bone_court"].Grudge = true;
 
+        l.Growth.UsedUp["ember_touch"] = new(++next, "flame_burst"); l.Growth.Finishers["parry"] = ++next; l.Growth.Asleep.Add("endurance"); l.Growth.RankDeeds.Add("magic");
         new SavedGameTests().FillPack(l.Pack); l.World = new LifeWorld(ulong.MaxValue - 5, ++next);
 
         var back = Again(Bytes(l));
@@ -51,7 +52,7 @@ public class SavedLifeTests
             else if (p.Name == "People") Assert.Equivalent(l.People, back.People, strict: true);
             else if (p.Name == "Standings") Assert.Equivalent(l.Standings, back.Standings, strict: true);
             else if (p.Name == "Pack") Assert.Equal(Keeper.Save(Content, 1, l.Pack.Keep), Keeper.Save(Content, 1, back.Pack.Keep));
-            else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead" or "Patrol") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
+            else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead" or "Patrol" or "Growth") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
             else Assert.Equal(p.GetValue(l), p.GetValue(back));
         Assert.Equal(["bear", "wolf"], back.DistinctItems("species")!.Order()); Assert.Equal(1, back.DistinctCount("materials"));
         Assert.Equal(l.Skills.Keys, back.Skills.Keys); Assert.Equal(l.Counters.Keys, back.Counters.Keys);   // in the same order
