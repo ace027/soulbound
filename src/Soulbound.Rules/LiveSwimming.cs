@@ -30,7 +30,7 @@ public sealed partial class LiveCombat
     {
         if (deep && !Deep) { Sneaking = false; if (!Sinks) Stirs(Swimming); }
         if (under && !Under) Stirs(WaterBreathing);
-        if (deep) PutOut(); Deep = deep; Under = under; if (Deep) { LowerGuard(); GetOff(); }
+        if (deep) PutOut(); Deep = deep; Under = under; if (Deep) { LowerGuard(); LowerHeavy(); GetOff(); }
     }
 
     /// <summary>Swim fast for this long. False when the body can't: it is exhausted, held, or walks on the bottom.</summary>
@@ -47,7 +47,7 @@ public sealed partial class LiveCombat
     private void AdvanceWater(double seconds)
     {
         if (Fallen) return; if (Under && Holds("deep_lungs") && Water.Breathes(Life)) Practises(seconds);
-        var share = Effort.Advance(seconds, Under); if (share <= 0) return;
+        if (HeavyHeld) Effort.Tense(); var share = Effort.Advance(seconds, Under); if (share <= 0) return;
         var damage = share * LifeEngine.Derive(Life).MaxHp; Suffers(damage, DeathCause.Drowning); Drowns?.Invoke(damage);
     }
 

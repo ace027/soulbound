@@ -91,7 +91,7 @@ public sealed partial record Kind
     /// <summary>The Calamities, each in its lair, and the old dragon in its nest.</summary>
     public static readonly IReadOnlyList<Kind> Bosses =
     [
-        Boss("ashen_wyrm", Frame.Beast, "5f5750", 2.40f, 2.4f) with { Rises = 7 }, Boss("bone_regent", Frame.Figure, "ded6be", 1.70f, 0.9f), Boss("drowned_leviathan", Frame.Beast, "1f5f78", 2.40f, 2.4f) with { Swims = true, Notice = 34 }, Boss("mother_of_thorns", Frame.Figure, "3f6a35", 2.20f, 1.6f),
+        Boss("ashen_wyrm", Frame.Beast, "5f5750", 2.40f, 2.4f) with { Rises = 7 }, Boss("bone_regent", Frame.Figure, "bcc9da", 1.70f, 0.9f), Boss("drowned_leviathan", Frame.Beast, "1f5f78", 2.40f, 2.4f) with { Swims = true, Notice = 34 }, Boss("mother_of_thorns", Frame.Figure, "3f6a35", 2.20f, 1.6f),
         Boss("storm_king", Frame.Figure, "5a78c8", 1.90f, 1.2f), Boss("hollow_titan", Frame.Figure, "6a6a78", 2.80f, 2.2f), Boss("riftborn", Frame.Drift, "7a4ac8", 1.80f, 1.1f), Boss("wild_hunt", Frame.Beast, "3f5a4a", 1.50f, 1.3f),
         Boss("warlord_of_ten_banners", Frame.Figure, "a83a2a", 1.60f, 0.9f), Boss("cloudbreaker", Frame.Beast, "a8c4e0", 2.10f, 2.4f), Boss("lamplighter", Frame.Figure, "3a3a4c", 1.60f, 0.9f), Boss("glass_wyrm", Frame.Beast, "a8e4e0", 2.20f, 2.2f),
         // It sleeps in its nest and never begins a fight.

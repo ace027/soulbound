@@ -77,7 +77,7 @@ public class WayTests
     [Fact]
     public void ABeastThatRanAwayIsFollowedByWhoeverWalksItsTracks()
     {
-        var map = Given.Boar.On(Given.Map); var t = new Land(map with { Start = map.Creatures[0].At + new Vector2(0, -2) }, 2); var boar = t.Region.Beasts[0]; var f = t.Who[0]; f.Do(() => { f.Fight.Engage(boar.Foe); boar.Foe.Hp = boar.Foe.MaxHp * 0.201; });
+        var map = Given.Boar.On(Given.Map); var t = new Land(map with { Start = map.Creatures[0].At + new Vector2(0, -2) }, 2); var boar = t.Region.Beasts[0]; boar.Foe.ForQuest = "fence:boar:0"; var f = t.Who[0]; f.Do(() => { f.Fight.Engage(boar.Foe); boar.Foe.Hp = boar.Foe.MaxHp * 0.201; });
         for (var i = 0; i < 20 && !boar.Foe.GaveUp; i++) f.Do(() => { f.Fight.Advance(2); if (f.Fight.StartSwing() is { } swing) f.Fight.SwingLands(boar.Foe); }); Assert.Equal(Mood.Flee, boar.Mood);
         for (var i = 0; i < 1200 && t.Region.Ways.Tracks.All.FirstOrDefault(x => x is { Fled: true, Ended: true }) is null; i++) t.Pass(0.1);
         var trail = Assert.Single(t.Region.Ways.Tracks.All, x => x is { Fled: true, Ended: true }); Assert.Same(boar.Foe, trail.Of); Assert.True(Space.Distance(trail.Marks[0].At, trail.Marks[^1].At) > Rules.FollowMeters);

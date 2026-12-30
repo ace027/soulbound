@@ -293,6 +293,8 @@ public sealed partial class Creature : Actor, IBody
         public override double Time => of._fight.Time;
         public override IReadOnlyList<IRival> Rivals => _rivals;
         public override double DayMinutes => of.World.Days.DayMinutes;
+        /// <summary>In the world of a seed everybody stays away as long as the wild groups do.</summary>
+        public override double Returns(Kind kind) => of.World.Wide is null ? kind.Returns : WorldLife.ReturnsAfterMinutes(Content, kind.Id) * 60;
         /// <summary>One that swims lies half out of the water.</summary>
         public override float Height(float x, float z) { var ground = of.World.Height(x, z); return of.Kind.Swims ? Math.Max(ground, of.World.Water(new Vector3(x, ground, z)) - of.Bulk * 0.35f) : ground; }
         public override V3 Clear(V3 at, float radius) => of.Kind.Swims ? at : of.World.Clear(at.Seen(), radius).Plain();
