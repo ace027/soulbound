@@ -122,7 +122,7 @@ public partial class Hud : CanvasLayer
         var knows = life.Skills.ContainsKey("parry");
         _guardLabel.Text = knows ? _content.Name("skill", "parry") : Ui("guard"); _guardLabel.Modulate = knows ? Gold : Dim;
 
-        Fill(_pack, fight.Pack.All.Select(b => (b.FellAt is null ? "" : "fear", BeastScreen.State(_content, fight, b, brief: true)))); _land.Text = Danger(fight); ShowGift(fight); ShowBelt(fight); ShowSkills(fight); ShowCast(fight);
+        Fill(_pack, BeastScreen.Corner(_content, fight)); _land.Text = Danger(fight); ShowGift(fight); ShowBelt(fight); ShowSkills(fight); ShowCast(fight);
 
         if (Visible && _unlockAge > 9 && _told.TryDequeue(out var told)) { (_unlockHead.Text, _unlockName.Text, _unlockHow.Text, _unlockWhat.Text) = told; _unlockHow.Visible = told.How != ""; _unlockAge = 0; }
         if (Visible) _unlockAge += dt; Slide(_unlock, _unlockAge, 9, -40);
@@ -215,12 +215,14 @@ public partial class Hud : CanvasLayer
         var key = wait > 0 ? Ui("belt.wait", Ui("belt.key"), $"{Math.Ceiling(wait):0}") : use.OnlyInPeace && fight.InFight ? Ui("belt.not_in_fight", Ui("belt.key")) : Ui("belt.key"); _beltKey.Text = fight.Belt.Count > 1 ? Ui("belt.more", key, Ui("belt.next_key")) : key;
     }
 
+    /// <summary>What stands beside the birthright's key.</summary>
+    internal string GiftKey => _giftKey.Text;
     private void ShowGift(LiveCombat fight)
     {
         if (fight.Gift is { } gift)
         {
             var wait = Math.Ceiling(fight.GiftReadyIn); var back = Math.Ceiling(fight.AnchorSecondsLeft);
-            _giftKey.Text = !gift.Active ? Ui("birth.passive") : gift.Id == "loaded_dice" ? Ui(fight.Gifts.UsesLeft > 0 ? $"gift.dice_{fight.DiceFor}" : "gift.dice_done") : back > 0 ? Ui("gift.anchor_left", back) : fight.GiftCharges > 1 && fight.GiftChargesReady > 0 ? Ui("gift.charges", fight.GiftChargesReady) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
+            _giftKey.Text = !gift.Active ? Ui("birth.passive") : gift.Id == "spell_thief" ? fight.StolenSpell is { } bolt ? Ui(fight.StolenSecondsLeft > 0 ? "gift.steal" : "gift.steal_kept", _content.Name("skill", bolt.Id), $"{Math.Ceiling(fight.StolenSecondsLeft):0}") : Ui("gift.steal_none") : gift.Id == "loaded_dice" ? Ui(fight.Gifts.UsesLeft > 0 ? $"gift.dice_{fight.DiceFor}" : "gift.dice_done") : back > 0 ? Ui("gift.anchor_left", back) : fight.GiftCharges > 1 && fight.GiftChargesReady > 0 ? Ui("gift.charges", fight.GiftChargesReady) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
             _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
         }
         var lasting = fight.HandsSecondsLeft > 0 ? Ui("gift.hands_left", $"{Math.Ceiling(fight.HandsSecondsLeft):0}") : fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";

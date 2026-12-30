@@ -21,8 +21,9 @@ public sealed class Ways(PlayedRegion region)
         foreach (var gone in _each.Keys.Where(f => f.Gone).ToList()) _each.Remove(gone);
         foreach (var f in region.Fighters)
         {
-            if (!f.Here || f.Adrift || f.Fight.Fallen) continue; if (!_each.TryGetValue(f, out var own)) _each[f] = own = (new Tracker(rules.FollowMeters, rules.FollowWithin), []);
+            if (!f.Here || f.Adrift || f.Fight.Fallen) continue; if (!_each.TryGetValue(f, out var own)) _each[f] = own = (new Tracker(rules.FollowMeters, rules.FollowWithin, rules.FollowHomeMeters), []);
             f.Fight.UnderSky(sky); if (own.Follows.Step(_tracks, f.Feet, t => t.Fled) is { } trail) f.Fight.FollowedTrail((Foe)trail.Of);
+            if (f.Fight.Powers.Frightful) foreach (var b in region.Beasts) if (b.Solid && !b.Mind.Hidden && Vector3.Distance(b.Mind.At, f.Feet) - b.Kind.Bulk is var gap && gap < 6) f.Fight.ComesNear(b.Foe, gap, b.Mind.HostileTo(f));
             if (f.Fight.Powers.Unveils(null, 0, body: false) != Glimpse.Nothing) Uncover(f, own.Shown);
         }
     }
