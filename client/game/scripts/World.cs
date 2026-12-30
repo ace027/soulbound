@@ -282,45 +282,17 @@ public partial class World : Node3D
         var soul = (Node3D)shrine.FindChild("soul*", true, false); soul.SetMeta("shrine", shrine); return soul;
     }
 
-    /// <summary>Beyond this the seed's own trees and rocks stand.</summary>
-    private const float WideRim = 438;
-
+    /// <summary>What grows where is worked out in <see cref="Groves"/>, so that a server knows the same trees.</summary>
     private void PlantTrees()
     {
         var kinds = new Dictionary<string, List<Transform3D>>(); var trunks = new Dictionary<Vector2I, StaticBody3D>();
-        void Put(string model, Vector2 at, float scale, float solid, float sink = 0)
+        foreach (var g in new Soulbound.World.Groves(Land.Shape, _solid.ConvertAll(o => (o.At.Plain(), o.Radius))).All)
         {
-            if (!kinds.TryGetValue(model, out var list)) kinds[model] = list = [];
-            list.Add(new Transform3D(new Basis(Vector3.Up, _rng.RandfRange(0, Mathf.Tau)).Scaled(Vector3.One * scale), On(at.X, at.Y) - new Vector3(0, sink, 0)));
-            if (solid <= 0 || at.DistanceTo(Land.Middle) > (Wide is null ? Land.PlayRadius + 5 : WideRim)) return;
-            Block(at, solid * scale);
-            if (model.StartsWith("rock")) Rocks.Add((at, solid * scale)); else if (model != "poplar") Trees.Add((at, solid * scale));
+            if (!kinds.TryGetValue(g.Model, out var list)) kinds[g.Model] = list = []; list.Add(new Transform3D(new Basis(Vector3.Up, g.Yaw).Scaled(Vector3.One * g.Size), g.At.Seen()));
+            if (g.Radius <= 0) continue; var at = g.Spot.Seen(); Block(at, g.Radius); if (g.Rock) Rocks.Add((at, g.Radius)); else if (g.Model != "poplar") Trees.Add((at, g.Radius));
             var cell = new Vector2I(Mathf.FloorToInt(at.X / 64), Mathf.FloorToInt(at.Y / 64)); if (!trunks.TryGetValue(cell, out var body)) trunks[cell] = body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 };
-            var rock = model.StartsWith("rock"); body.AddChild(new CollisionShape3D { Shape = rock ? new SphereShape3D { Radius = solid * scale } : new CylinderShape3D { Radius = solid * scale, Height = 6 }, Position = On(at.X, at.Y) + Vector3.Up * (rock ? 0 : 2.5f) });
+            body.AddChild(new CollisionShape3D { Shape = g.Rock ? new SphereShape3D { Radius = g.Radius } : new CylinderShape3D { Radius = g.Radius, Height = 6 }, Position = On(at.X, at.Y) + Vector3.Up * (g.Rock ? 0 : 2.5f) });
         }
-        void Avenue(Vector2 a, Vector2 b, float gap)
-        {
-            var way = (b - a).Normalized(); var side = new Vector2(-way.Y, way.X); for (var d = 0f; d <= a.DistanceTo(b); d += gap) foreach (var s in new[] { -5.2f, 5.2f }) { var at = a + way * d + side * s; if (Open(at, 0.6f)) Put("poplar", at, _rng.RandfRange(0.95f, 1.25f), 0.36f); }
-        }
-        Avenue(new(-1, 94), new(18, 132), 10); Avenue(new(20, 178), new(20, 186), 8); Avenue(new(90, 262), new(170, 262), 11); Avenue(new(-50, 262), new(-108, 256), 11); Avenue(new(30, 136), new(108, 142), 12);
-        // Shade in the town's gardens.
-        foreach (var (x, z, model, size) in new[] { (-15.5f, -9.5f, "tree_green", 0.8f), (16.5f, -14f, "tree_gold", 0.8f), (15.5f, 14f, "tree_green", 0.85f), (-17, 16, "tree_gold", 0.75f), (-33, -20, "tree_green", 1), (-44, -22, "tree_gold", 0.9f), (44, -21, "tree_green", 1.05f), (34, -23, "tree_gold", 0.8f), (45, 20, "tree_green", 0.95f), (-46, 21, "tree_green", 0.9f), (-15, 57, "poplar", 0.9f), (15, 57, "poplar", 0.9f), (-15, 34, "poplar", 0.8f), (15, 34, "poplar", 0.8f), (-20, -52, "tree_green", 0.95f), (20, -53, "tree_gold", 0.9f), (-36, 45, "tree_gold", 0.9f), (37, 44, "tree_green", 1), (-56, 16, "poplar", 0.8f), (57, -16, "poplar", 0.85f) }) Put(model, Land.Town + new Vector2(x, z), size, model == "poplar" ? 0.3f : 0.4f);
-        for (var i = 0; i < 70; i++) { var at = Land.Town + Vector2.FromAngle(_rng.RandfRange(0, Mathf.Tau)) * _rng.RandfRange(20, 60); if (_solid.TrueForAll(o => o.At.DistanceTo(at) > o.Radius + 0.4f) && Math.Abs(at.X - 20) > 6 && Math.Abs(at.Y - 262) > 5.5f && Land.Mask[(((int)(at.Y - Land.Middle.Y + Land.Half)) * Land.MaskSide + (int)(at.X - Land.Middle.X + Land.Half)) * 4 + 2] < 20) Put("bush", at, _rng.RandfRange(0.55f, 1), 0); }
-        // An orchard by the east farm.
-        for (var i = 0; i < 6; i++) for (var j = 0; j < 4; j++) { var at = new Vector2(196 + i * 7.5f, 316 + j * 7.5f); if (Open(at, 1)) Put("tree_gold", at, _rng.RandfRange(0.62f, 0.75f), 0.42f); }
-        // Woods and groves: thick where the noise says so, thickest on the hills around the region.
-        for (var x = -560f; x < 560; x += 6.6f)
-            for (var z = -560f; z < 560; z += 6.6f)
-            {
-                var at = Land.Middle + new Vector2(x + _rng.RandfRange(-2.8f, 2.8f), z + _rng.RandfRange(-2.8f, 2.8f)); var r = at.DistanceTo(Land.Middle); var roll = _rng.Randf(); if (r > (Wide is null ? 545 : WideRim)) continue;
-                var wild = Land.Noise(at * 0.012f + new Vector2(31, 7), 2) + (Wide is null ? Mathf.SmoothStep(210, 400, r) * 0.42f : 0) - 0.35f * Mathf.SmoothStep(60, 20, at.Length());
-                var thick = Mathf.SmoothStep(0.16f, 0.55f, wild) * 0.62f + 0.010f; if (r > Land.PlayRadius + 20) thick *= 0.62f;
-                if (roll < thick) { if (Open(at, 2.2f) && Normal(at.X, at.Y).Y > 0.78f) Put(Land.Noise(at * 0.02f, 1) > 0.22f || _rng.Randf() < 0.10f ? "tree_gold" : "tree_green", at, _rng.RandfRange(0.85f, 1.45f) * (r > Land.PlayRadius ? 1.25f : 1), 0.42f); }
-                else if (roll < thick * 1.35f + 0.012f && r < Land.PlayRadius) { if (Open(at, 1)) Put("bush", at, _rng.RandfRange(0.8f, 1.6f), 0); }
-                else if (roll > 0.991f && r < Land.PlayRadius + 40) { var s = _rng.RandfRange(0.6f, 1.7f); var kind = _rng.RandiRange(0, 2); if (Open(at, 1.6f)) Put(kind == 0 ? "rock_a" : kind == 1 ? "rock_b" : "rock_c", at, s, kind == 0 ? 1.05f : kind == 1 ? 0.65f : 0.35f, 0.28f * s); }
-            }
-        // Stones in the shallows.
-        for (var i = 0; i < Land.River.Count; i += 2) { var p = Land.River[i] + Vector2.FromAngle(_rng.RandfRange(0, Mathf.Tau)) * _rng.RandfRange(4, 9); if (p.DistanceTo(Land.Bridge) > 16 && p.DistanceTo(Land.Middle) < Land.PlayRadius) Put(_rng.Randf() < 0.5f ? "rock_a" : "rock_c", p, _rng.RandfRange(0.5f, 1.1f), 0.5f, 0.1f); }
         foreach (var body in trunks.Values) AddChild(body);
         foreach (var (model, places) in kinds)
         {
