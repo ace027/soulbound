@@ -293,7 +293,8 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 - **If they fall or leave,** the next one by damage has 10 s of their own. If everybody who hurt it has fallen, it takes heart and fights on.
 - **Without an answer** it is gone with its coin, and that is nobody's mercy.
 - **Pay:** everybody who would be paid for a kill gets what a spared foe gives: its experience, and an even part of the coin it hands over. The mercy, or the cruelty, and its karma are for the one who chose.
-- **A beast that runs** may be struck by anybody. Once it is away, everybody who is paid has let it go.
+- **Whether it kneels at all** is decided by the blow that brings it below a fifth of its health, with the dice of whoever struck it: three in ten fight on. Beasts fight to the end.
+- **A beast that runs**, which only those of quests do, may be struck by anybody. Once it is away, everybody who is paid has let it go.
 - **The fight waits** while a creature kneels before several players. Else it would be over after 10 s without a blow, and nobody would be paid.
 
 ## Traps and thrown things
