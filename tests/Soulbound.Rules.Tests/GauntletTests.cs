@@ -95,7 +95,13 @@ public class GauntletTests
     }
 
     [Fact]
-    public void HandWrittenSkillsKeepTheirRanks() => Assert.All(Gauntlet.Ranks(Content), x => Assert.True(Gauntlet.RankFits(Content, x.Skill.Tier, x.Rank), x.Skill.Id));
+    public void HandWrittenSkillsKeepTheirRanks()
+    {
+        // The seven compound bolts are Basic on purpose, and wait for magic rank 2, which a compound takes. A recipe that is made up may not do that.
+        string[] meant = ["dawn_bolt", "doubt_bolt", "frost_bolt", "magma_bolt", "mire_bolt", "storm_bolt", "thorn_bolt"];
+        Assert.Equal(meant, Gauntlet.Ranks(Content).Where(x => !Gauntlet.RankFits(Content, x.Skill.Tier, x.Rank)).Select(x => x.Skill.Id).Order());
+        Assert.All(meant, id => Assert.Equal(("basic", 2), (Content.Skills[id].Tier, Content.Magic.RankToWeave(Content.Skills[id].Weave!))));
+    }
 
     // ---- 3 tags ---------------------------------------------------------------------------------------------------------
 

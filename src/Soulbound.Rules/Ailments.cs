@@ -175,6 +175,9 @@ public sealed class Ailing
         return seconds;
     }
 
+    /// <summary>Hold this body for a while. Returns for how long that works: less each time in a row, and after the last not at all.</summary>
+    public double Control(StatusSpec s, double seconds, double now, double lasts = 1) => Stagger(s, now, seconds * lasts);
+
     /// <summary>Something that breaks off what this body does, at once, such as cutting its spell. It counts as control, so it stops working on the same body as often and as long as control does.</summary>
     public bool Interrupt(StatusSpec s, double now)
     {

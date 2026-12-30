@@ -6,7 +6,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>"--magic": learns a spell and throws all three in the real world, with its walls, doors and safe ground, and prints what worked. "--spell-shots=FOLDER": pictures of the page, the spells and the bar; needs "--fixed-fps 60", and "--only=page" picks some.</summary>
+/// <summary>"--magic": learns a spell and throws them in the real world, with its walls, doors and safe ground, and prints what worked. "--spell-shots=FOLDER": pictures of the page, the spells and the bar; needs "--fixed-fps 60", and "--only=page" picks some.</summary>
 public partial class Main
 {
     private async void TryMagic()
@@ -34,7 +34,7 @@ public partial class Main
 
         // Learning, in peace and at nobody.
         Check("nothing to cast before a spell is chosen", _fight.SkillBar.Count == 0);
-        await Run(Beat, () => new Intent { Weave = true }); Check($"the page offers {_weaving?.Open.Count} spells", _weaving?.Open.Count == 3); var age = _world.Age; await Run(0.5f); Check("the world waits while it is open", _world.Age == age);
+        await Run(Beat, () => new Intent { Weave = true }); Check($"the page offers {_weaving?.Open.Count} spells", _weaving?.Open.Count == 5 && _weaving.Pieces.Count == _fight.Weavable.Count); _weaving!.Pieces["magma_bolt"].GrabFocus(); Check($"one that takes a higher rank says so and can't be taken up: {_weaving.Told}", !_weaving.Open.ContainsKey("magma_bolt") && _weaving.Told.Contains("rank 2")); Check($"no button's words reach past its edge", Ui.Spilling(_weaving).Count == 0); var age = _world.Age; await Run(0.5f); Check("the world waits while it is open", _world.Age == age);
         _weaving!.Open["ember_bolt"].EmitSignal(BaseButton.SignalName.Pressed); Check("a press takes it up and closes the page", _weaving is null && _fight.Learning == "ember_bolt" && Slot("ember_bolt") == 1);
         Stand(_world.On(60, 40), 0); await Run(0.2f); Fill(); var motes = _fight.Life.Motes;
         await Run(0.8f, () => new Intent { Skill = _fight.Casting ? 0 : 1 }); var began = _fight.Casting; await Run(Beat, () => new Intent { Dodge = true, Move = Vector3.Back }); await Run(1.5f); Check("a dodge breaks it off: nothing counted, nothing paid", began && _fight.CastsOf("ember_bolt") == 0 && _cast == 0 && _fight.Life.Motes >= motes);
@@ -52,6 +52,19 @@ public partial class Main
             Check($"{id} hits for {400 - hp:0}, wakes it {angry}, moves it {far:0.0} m, burns {burned} times", hp < 400 && angry && (id == "tide_bolt" ? far > 1.6f : far < 1) && burned == (id == "ember_bolt" ? 4 : 0));
         }
         Calm(); boar.MoveTo(field); boar.Foe.Hp = 400; Stand(field + new Vector3(0, 0, -11), 0); await Run(2, () => new Intent { Skill = _bolts.Flying == 0 ? Slot("ember_bolt") : 0, Aim = To(boar.Position) }, () => boar.Foe.Hp < 400); boar.Foe.Hp = 0.1; await Run(2, until: () => !boar.Solid); Check("the burn alone can finish it, and it falls", !boar.Solid && !boar.Foe.Alive);
+
+        // Two elements on the same boar, with another one beside it that is awake, and one that is calm.
+        var beside = _creatures.First(c => c.Kind == Kind.Boar && c.Room < 0 && c != boar); var calm = _creatures.First(c => c.Kind == Kind.Boar && c.Room < 0 && c != boar && c != beside);
+        async System.Threading.Tasks.Task Two(string first, string second, Action? between = null)
+        {
+            Calm(); boar.Reset(); boar.MoveTo(field); boar.Foe.Hp = 400; beside.Reset(); beside.MoveTo(field + new Vector3(2, 0, 1)); beside.Foe.Hp = 400; calm.Reset(); calm.MoveTo(field + new Vector3(-2, 0, 2)); Stand(field + new Vector3(0, 0, -11), 0);
+            var marked = false; await Run(2, () => { Fill(); return new Intent { Skill = _bolts.Flying == 0 && !_fight.Casting ? Slot(first) : 0, Aim = To(boar.Position) }; }, () => _fight.MarkOn(boar.Foe) is not null || boar.Foe.Hp < 400); await Run(Beat * 2); marked = _hud.MarksShown.Count > 0; Check($"{first} leaves a sign over it: {string.Join(", ", _hud.MarksShown)}, and in its box: {_hud.FoeAils}", marked && _hud.FoeAils.Contains("Marked"));
+            beside.MoveTo(boar.Position + new Vector3(2, 0, 1)); beside.Provoke(); calm.MoveTo(boar.Position + new Vector3(-2, 0, 2)); between?.Invoke(); var had = _reactions; await Run(2.4f, () => { Fill(); return new Intent { Skill = _bolts.Flying == 0 && !_fight.Casting ? Slot(second) : 0, Aim = To(boar.Position) }; }, () => _reactions > had); Check($"{second} after it sets off a reaction", _reactions == had + 1);
+        }
+        await Two("ember_bolt", "tide_bolt"); await Run(Beat * 2); Check($"steam: a cloud lies there ({_patchesSeen.Count}), the fire is out, and neither boar strikes", _patchesSeen.Count == 1 && !_fight.Ails(boar.Foe).Contains("burn") && beside.BlowIn is null); await Run(4.5f, () => { Fill(); return new Intent(); }); Check("and it is gone after a while", _patchesSeen.Count == 0);
+        await Two("ember_bolt", "gale_bolt"); await Run(1.5f, () => { Fill(); return new Intent(); }); Check($"wildfire reaches the one beside it, down to {beside.Foe.Hp:0}, never the calm one", beside.Foe.Hp < 400 && calm.Foe.Hp >= calm.Foe.MaxHp && !calm.Angry);
+        await Two("ember_bolt", "stone_bolt"); await Run(Beat * 2); Check("magma: the ground burns", _patchesSeen.Count == 1); await Run(5, () => { Fill(); return new Intent(); }); Check("and stops", _patchesSeen.Count == 0);
+        calm.Reset(); beside.Reset(); boar.Reset(); Calm();
 
         // A blow in the middle of a cast.
         _fight.Life.Skills.Remove("radiant_bolt"); foreach (var c in _creatures) c.Forget(); _fight.Advance(30); _fight.Weave("radiant_bolt"); var other = _creatures.Last(c => c.Kind == Kind.Boar && c.Room < 0); Stand(other.Position + new Vector3(0, 0, -2.6f), 0); other.Provoke(); var threw = _cast; var broke = 0; _player.BrokeOff += () => broke++; var casts = _fight.CastsOf("radiant_bolt");
@@ -95,6 +108,12 @@ public partial class Main
         {
             var name = id[..id.IndexOf('_')]; if (!Wants($"{name}-flight", $"{name}-hit", $"{name}-after")) continue;
             await Face(8); wanted = id; await Run(2, Want, () => _bolts.Flying > 0); await Run(0.1f, Want); await Save($"{name}-flight"); await Run(1, Want, () => boar.Foe.Hp < 60); await Run(0.05f, Want); await Save($"{name}-hit"); await Run(id == "ember_bolt" ? 1.0f : 0.3f, Want); await Save($"{name}-after");
+        }
+        foreach (var (name, first, second) in new[] { ("steam", "ember_bolt", "tide_bolt"), ("magma", "ember_bolt", "stone_bolt"), ("wildfire", "ember_bolt", "gale_bolt") })
+        {
+            if (!Wants($"{name}-mark", $"{name}-reacts", $"{name}-stays")) continue; TrainSpells(_fight.Life);
+            await Face(8); boar.Foe.Hp = boar.Foe.MaxHp; wanted = first; await Run(3, Want, () => _fight.MarkOn(boar.Foe) is not null); await Run(0.3f, Want); await Save($"{name}-mark");
+            _fight.Life.Motes = _fight.MaxMotes; wanted = second; var had = _reactions; await Run(3, Want, () => _reactions > had); await Run(0.15f, Want); await Save($"{name}-reacts"); await Run(0.8f, Want); await Save($"{name}-stays");
         }
         Closing.Quit(GetTree());
     }

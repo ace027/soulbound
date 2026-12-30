@@ -129,7 +129,7 @@ public partial class Main : Node3D
             if (arg.StartsWith("--evolution-shots=")) { _evolutionShots = arg[18..]; _tryGifts = true; }
             if (arg.StartsWith("--birth-shots=")) _birthShots = arg[14..];
             if (arg.StartsWith("--clip=")) { clip = arg[7..]; _filming = _tryGifts = _trained = true; }
-            if (arg == "--delve") { var said = OS.GetCmdlineUserArgs(); _seed = int.Parse(said.FirstOrDefault(a => a.StartsWith("--seed="))?[7..] ?? "7"); _delve = new Delve(said.Contains("--unaided"), said.Contains("--tended")); _bot = new Bot((ulong)_seed, said.Contains("--careless"), said.Contains("--good"), said.Contains("--sneaks"), said.Contains("--plain")); _playFor = 1500; }
+            if (arg == "--delve") { var said = OS.GetCmdlineUserArgs(); _seed = int.Parse(said.FirstOrDefault(a => a.StartsWith("--seed="))?[7..] ?? "7"); _delve = new Delve(said.Contains("--unaided"), said.Contains("--tended")); _bot = new Bot((ulong)_seed, said.Contains("--careless"), said.Contains("--good"), said.Contains("--sneaks"), said.Contains("--plain"), said.Contains("--reacts")); _playFor = 1500; }
             if (arg.StartsWith("--hour=")) hour = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture);
         }
         _content = ContentSet.Load(DataFolder()); Body.Report(_content);
@@ -273,7 +273,7 @@ public partial class Main : Node3D
                 _fight.Dim = _den?.Dim(_player.Position) ?? (_world.Below is not null ? _dungeon.Dim(_player.Position) : _world.Dim(_player.Position));
         _player.Step(dt, want); StepDash();
         foreach (var b in _creatures) b.Step(dt);
-        StepWild(dt); StepBeasts(dt); StepTorch(); _bolts.Step(dt); _piles.Step(dt); StepTraps();
+        StepWild(dt); StepBeasts(dt); StepTorch(); _bolts.Step(dt); _piles.Step(dt); StepTraps(); StepReactions();
         LookAround(); if (_fight.Advance(_fallen is null ? dt : real ?? dt) is { } end) OnFightOver(end);
         if (_fight.Fallen && _fallen is null) Fall();   // a borrowed minute can run out when no one is fighting
         _gifts.Step(dt); StepDangers(dt); StepWater(dt);

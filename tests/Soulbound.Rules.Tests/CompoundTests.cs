@@ -96,6 +96,18 @@ public class CompoundTests
     }
 
     [Fact]
+    public void NoNewLifeDiesFromOneCastThatGoesWrong()
+    {
+        // Every race, at levels 1 to 3 and full health, with every spell a player can weave by hand and every one that is in the game.
+        var c = TestData.Content; var spells = c.Skills.Values.Where(s => s is { GameOnly: true, System: "magic" } && SkillPlans.Of(c, s) is { Total: > 0 }).ToList(); Assert.True(spells.Count >= 12);
+        foreach (var race in c.Races.Keys) for (var level = 1; level <= 3; level++)
+        {
+            var life = TestData.NewLife(race); life.LifeLevel = level; var most = LifeEngine.Derive(life).MaxHp;
+            foreach (var s in spells) foreach (var end in new[] { CastEnd.Backfire, CastEnd.Overload }) { var lost = M.Backlash(life, SkillPlans.Of(c, s)!.Total, end) / most; Assert.True(lost < 0.5, $"{s.Id} takes {lost:P0} of a {race} at level {level}"); }
+        }
+    }
+
+    [Fact]
     public void ABackfireHurtsItsCasterThroughTheirArmorAndConstructsNeverFeelIt()
     {
         var human = TestData.NewLife(); var stats = LifeEngine.Derive(human); var through = 1 - Formulas.Mitigation(TestData.Spec.Combat, stats.Armor, stats.LevelFactor);

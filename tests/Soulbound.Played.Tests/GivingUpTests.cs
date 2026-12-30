@@ -33,7 +33,7 @@ public class GivingUpTests
     }
 
     /// <summary>The first did most of the damage and the last blow, the second more than a fifth, and the third next to nothing.</summary>
-    private static Fray Kneels() { var t = new Fray(3, Knight); t.Hurts(0, 0.60); t.Hurts(1, 0.25); t.Hurts(2, 0.23); t.Hurts(0, 0.201); t.Strikes(0); Assert.True(t.Foe.Foe.GaveUp); return t; }
+    private static Fray Kneels(Bout? bout = null) { var t = new Fray(3, bout ?? Knight); t.Hurts(0, 0.60); t.Hurts(1, 0.25); t.Hurts(2, 0.23); t.Hurts(0, 0.201); t.Strikes(0); Assert.True(t.Foe.Foe.GaveUp); return t; }
 
     [Fact]
     public void WhoeverDidTheMostDamageIsAskedAndNobodyElseCanHurtIt()
@@ -41,6 +41,29 @@ public class GivingUpTests
         var t = Kneels(); Assert.Equal(Mood.Yield, t.Foe.Mood); Assert.True(t.Asked(0)); Assert.False(t.Asked(1)); Assert.False(t.Asked(2)); t.Pass(1);
         var hp = t.Foe.Foe.Hp; Assert.Equal(0, t.Strikes(1)); Assert.Equal(0, t.Strikes(2)); Assert.Equal(hp, t.Foe.Foe.Hp); t.Says(1, Press.Spare); t.Pass(0.5); Assert.Equal(1, t.Refused); Assert.True(t.Foe.Solid);
         var asked = t.Heard.Where(h => h.Heard.Kind == EventKind.GaveUp).ToList(); Assert.Equal(3, asked.Count); Assert.All(asked, a => { Assert.Equal(0, a.Heard.A); Assert.Equal(Choice, a.Heard.B); });
+    }
+
+    /// <summary>A player's spell hits a creature, as if their game had let it go just before it.</summary>
+    private static double Casts(Fray t, int who, string spell, Beast at)
+    {
+        var f = t.Who[who]; var life = f.Life; life.Skills[spell] = new SkillState { Id = spell, LastUsedMinute = life.ClockMinutes }; var damage = 0.0;
+        f.Do(() => { life.Motes = f.Fight.MaxMotes; f.Fight.Advance(2); Assert.Equal(SkillUse.Started, f.Fight.StartSkill(spell, [])); f.Fight.Advance(Given.Content.Config.Assumed.LiveCombat.CastSeconds + 0.05); damage = f.Fight.BoltLands(f.Fight.Release()!, at.Foe); }); return damage;
+    }
+
+    [Fact]
+    public void AReactionBesideItLeavesItToWhoeverIsAsked()
+    {
+        var t = Kneels(Bout.All[2]); var beside = t.Region.Beasts[1]; beside.Mind.MoveTo(t.Region.Map.Land.On(t.Foe.At + new Vector2(1, 0.5f))); beside.NextAttack = 1e9; beside.Foe.Hp = 1000; var hp = t.Foe.Foe.Hp;
+        Assert.True(Casts(t, 1, "ember_bolt", beside) > 0); Assert.Equal("fire", beside.Foe.Marks?.Now(t.Region.Now)); var reached = new List<string>(); t.Who[1].Fight.Reacted += (_, what) => reached.Add(what); Casts(t, 1, "gale_bolt", beside);
+        Assert.Equal(["wildfire"], reached); Assert.Equal(hp, t.Foe.Foe.Hp); Assert.True(t.Foe.Foe.Ailing?.Has("burn") != true); Assert.True(beside.Foe.Ailing?.Has("burn")); Assert.Equal(0, Casts(t, 1, "ember_bolt", t.Foe)); Assert.Equal(hp, t.Foe.Foe.Hp); Assert.Null(t.Foe.Foe.Marks);
+        beside.Mind.MoveTo(t.Region.Map.Land.On(t.Foe.At + new Vector2(30, 0))); t.Pass(3); Assert.Equal(hp, t.Foe.Foe.Hp);
+    }
+
+    [Fact]
+    public void WhateverTakesHeartAgainHasNoOldMark()
+    {
+        var t = new Fray(2, Knight); t.Hurts(0, 0.5); Casts(t, 1, "tide_bolt", t.Foe); Assert.Equal("water", t.Foe.Foe.Marks?.Now(t.Region.Now)); t.Hurts(0, 0.201); t.Strikes(0); Assert.True(t.Foe.Foe.GaveUp); Assert.Null(t.Foe.Foe.Marks);
+        foreach (var f in t.Who) f.Life.Hp = 0; t.Pass(0.2); Assert.False(t.Foe.Foe.GaveUp); Assert.Null(t.Foe.Foe.Marks); Assert.True(t.Foe.Foe.Ailing is null or { Running.Count: 0 });
     }
 
     [Fact]

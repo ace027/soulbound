@@ -1,7 +1,12 @@
 namespace Soulbound.Rules;
 
 /// <summary>A spell on its way. It hurts one foe, once.</summary>
-public sealed record Bolt(SkillDef Spell) { internal bool Landed { get; set; } }
+public sealed record Bolt(SkillDef Spell)
+{
+    internal bool Landed { get; set; }
+    /// <summary>What an overload makes of its power.</summary>
+    internal double Times { get; set; } = 1;
+}
 
 /// <summary>
 /// Magic in a played fight (Magic tab, and "Mana" in the Numbers tab). Spells are paid for in motes, which flow back at the pace of the region's aether.
@@ -38,14 +43,17 @@ public sealed partial class LiveCombat
     public bool CanPay(string id) => (TakesMotes(id) ? Life.Motes : Will) >= Price(id);
     private void Pay(string id) { if (IsSpell(id)) { Life.Motes -= MoteCost(id); _lastAspect = _c.Skills[id].Aspect; } else if (TakesMotes(id)) Life.Motes -= Price(id); else Will -= WillCost(id); }
 
-    /// <summary>The spells anyone can weave by hand: pure, stable weaves of magic rank 1. One that isn't offered yet is left out.</summary>
+    /// <summary>The spells that can be woven by hand, those of a higher magic rank included. One that isn't offered yet is left out.</summary>
     public IReadOnlyList<SkillDef> Weavable => [.. _c.Skills.Values.Where(s => s is { GameOnly: true, Offered: true } && IsWoven(s.Id))];
+    /// <summary>The magic rank it takes to weave a spell by hand. A spell that is known already needs none.</summary>
+    public int RankToWeave(string id) => _c.Skills[id].Weave is { } w ? _c.Magic.RankToWeave(w) : 1;
+    public bool MayWeave(string id) => LifeEngine.Rank(Life, "magic") >= RankToWeave(id);
     public double CastsOf(string id) => Life.Counter(LiveCounters.Casts(id));
 
     /// <summary>Take up a spell to learn. One at a time, and only in peace; the casts of one laid aside are kept.</summary>
     public bool Weave(string id)
     {
-        if (!AtPeace || Life.Skills.ContainsKey(id) || !Weavable.Any(s => s.Id == id)) return false;
+        if (!AtPeace || Life.Skills.ContainsKey(id) || !Weavable.Any(s => s.Id == id) || !MayWeave(id)) return false;
         Learning = id;
         return true;
     }
@@ -69,10 +77,10 @@ public sealed partial class LiveCombat
     public Bolt? Release()
     {
         if (Fallen || !Casting || Time + 1e-9 < CurrentTechnique!.ReadyAt) return null;
-        var id = CurrentTechnique.Id; CurrentTechnique.Landed = true; Pay(id); if (ComesApart(id)) return null; Life.Bump(LiveCounters.Casts(id));
+        var id = CurrentTechnique.Id; CurrentTechnique.Landed = true; Pay(id); var times = CastEnds(id); if (times <= 0 || Fallen) return null; Life.Bump(LiveCounters.Casts(id));
         if (!Mirrors && LifeEngine.CheckUnlocks(Life) is { Count: > 0 } learned) { if (Learning is { } was && Life.Skills.ContainsKey(was)) Learning = null; Learned?.Invoke(learned); }
-        if (Mends(id)) { MendSelf(_c.Skills[id]); return null; }
-        return new Bolt(_c.Skills[id]);
+        if (Mends(id)) { MendSelf(_c.Skills[id], times); return null; }
+        return new Bolt(_c.Skills[id]) { Times = times };
     }
 
     /// <summary>A bolt meets a foe. Returns the damage.</summary>
@@ -80,8 +88,9 @@ public sealed partial class LiveCombat
     {
         if (Fallen || !foe.Alive || bolt.Landed) return 0;
         bolt.Landed = true; Join(foe); var spell = bolt.Spell; if (GoesWide(_own)) return 0;
-        var damage = Deal(foe, spell.Power!.Value * Outfit.FocusPower(Life, spell.Aspect), 1, physical: false); _result.UsedMagic = true; CountUse(spell.Id);
-        if (spell.Weave!.Burn > 0 && foe.Alive) Inflict(foe, "burn", spell.Weave.Burn * Outfit.FocusPower(Life, spell.Aspect));
+        var plan = SkillPlans.Of(_c, spell)!; var times = Outfit.FocusPower(Life, spell.Aspect) * bolt.Times;
+        var damage = Deal(foe, plan.AtOnce * times * plan.Against(foe.Def.Tags), 1, physical: false); _result.UsedMagic = true; CountUse(spell.Id);
+        SpellTouches(foe, plan, times, damage);
         return damage;
     }
 
