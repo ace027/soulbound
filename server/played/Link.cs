@@ -74,6 +74,12 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     public SortedDictionary<int, (Vector3 At, Find What)> Piles { get; } = [];
     /// <summary>What isn't there to be picked now, by its place in <see cref="Map.Growing"/>.</summary>
     public SortedSet<int> Picked { get; } = [];
+    /// <summary>The soul as it was when this life began.</summary>
+    public byte[]? Soul { get; private set; }
+    /// <summary>The life is over and the soul is in the Drift, until the next one begins. There is no <see cref="Fight"/> meanwhile. A new one here means that the server knows of nothing that was chosen before.</summary>
+    public Ended? Over { get; private set; }
+    /// <summary>The next life, once the server has drawn it.</summary>
+    public Drawn? Drawn { get; private set; }
     /// <summary>The whole life as the server last told it.</summary>
     public byte[]? Life { get; private set; }
     /// <summary>The world the server spoke of last, for the tests.</summary>
@@ -102,7 +108,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>A connection begins. If there was one before, the server may have been started again since, and then its time and everything it counts begin anew.</summary>
     private void Begin(uint key)
     {
-        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); Traps.Clear(); Piles.Clear(); Picked.Clear(); _things.Clear(); _life = []; _offsets.Clear(); _first = _anew = true; foreach (var b in Beasts) b.Put = null;
+        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); Traps.Clear(); Piles.Clear(); Picked.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; _fell = null; _offsets.Clear(); _first = _anew = true; foreach (var b in Beasts) b.Put = null;
     }
 
     /// <summary>Blows are shown as soon as they are heard of. Everything else waits for its turn, and a lost part of a life can take a while to come again.</summary>
@@ -131,6 +137,9 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
 
     private void Lies() => Fight?.Lies(Traps.Values.Where(t => t.Owner == You).Select(t => t.Trap));
 
+    private Event? _fell;
+    private void Falls() { if (_fell is { } e && Fight is { } fight && e.Text.Split('|') is [var by, var cause]) { fight.ShowFall(e.A, by == "" ? null : by, cause == "" ? null : cause); _fell = null; } }
+
     private void Happen(Event e)
     {
         if (e.Kind == EventKind.Trap) { var (number, owner, _, trap) = Snares.Read(e); Traps[number] = (trap, owner); Lies(); }
@@ -141,6 +150,10 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
             // Things come in parts, one after the other. Only the last one is passed on, with all of them.
             if (e.Part == 0 || !_things.ContainsKey(e.Kind)) _things[e.Kind] = []; _things[e.Kind].AddRange(e.Bytes.Span); if (e.Part < e.Parts - 1) return; e = e with { Bytes = _things[e.Kind].ToArray() }; _things.Remove(e.Kind);
         }
+        if (e.Kind == EventKind.Soul) { Soul = e.Bytes.ToArray(); return; }
+        if (e.Kind == EventKind.Over) { Over = Ended.Read(e.Bytes.ToArray()); Drawn = null; Fight = null; _newLife = null; Life = null; return; }
+        if (e.Kind == EventKind.Drawn) { Drawn = Played.Drawn.Read(e.Bytes.ToArray()); return; }
+        if (e.Kind == EventKind.Fell) { _fell = e; Falls(); }
         if (e.Kind == EventKind.Pile) { if (e.Parts == 0) Piles.Remove(e.Who); else Piles[e.Who] = (new(e.A, e.C, e.B), Grounds.Read(content, e.Bytes.ToArray())); }
         if (e.Kind == EventKind.Grown) { if (e.A > 0) Picked.Add(e.Who); else Picked.Remove(e.Who); }
         if (e.Kind == EventKind.Found && (Finding)e.Who is Finding.Made or Finding.Ruined) Fight?.ShowMade();
@@ -167,7 +180,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         {
             // What was earned comes with the next quiet moment, so it never cuts a swing short.
             Fight = Renew(content, life, Fight); _newLife = null;
-            Lies(); if (Sight is not null) Look(Sight, Own);
+            Lies(); Falls(); if (Sight is not null) Look(Sight, Own);
         }
         if (dt > 0) Fight?.Advance(dt);
         // The same question the server asks when the blow lands there, see Fighter.Meet.
