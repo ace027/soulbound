@@ -10,7 +10,7 @@ public sealed record GiftRepeat(TechniquePlan Plan, double Share);
 /// It counts within the limits of the general skills. Where a skill does the same, the better one counts and they don't add up, unless a method says so.
 /// </summary>
 /// <param name="gift">Its way to the stronger form. The caller still tells it what the birthright did.</param>
-public sealed class GiftPowers(LifeState life, GiftAwakening gift, GeneralPowers skills)
+public sealed partial class GiftPowers(LifeState life, GiftAwakening gift, GeneralPowers skills)
 {
     private readonly ContentSet _c = life.Content;
     private double _handsUntil = double.NegativeInfinity, _handsReadyAt = double.NegativeInfinity; private bool _whole, _wholeUsed;
@@ -18,15 +18,16 @@ public sealed class GiftPowers(LifeState life, GiftAwakening gift, GeneralPowers
 
     private bool Is(string birthright) => life.Birthright?.Id == birthright;
     private bool Woke(string birthright) => gift.Record.Awakened && Is(birthright);
-    private double V(string name) => _c.Birthrights[life.Birthright!.Id].Values[name];
-    private double Strong(string name) => _c.Birthrights[life.Birthright!.Id].AwakenedValues[name];
+    private BirthrightDef Mine => _c.Birthrights[life.Birthright!.Id];
+    private double V(string name) => Mine.Values[name];
+    private double Strong(string name) => Mine.AwakenedValues[name];
 
     /// <summary>A new fight: what works once in a fight works again.</summary>
     public void BeginFight() { _wholeUsed = false; _pressed.Clear(); }
 
     // ---- what it can do only so often in a day ---------------------------------------------------------------
 
-    private int PerDay => (int)(!Is("loaded_dice") ? 0 : gift.Record.Awakened ? Strong("perDay") : V("perDay"));
+    private int PerDay => life.Birthright is null ? 0 : (int)(gift.Record.Awakened ? Mine.AwakenedValues : Mine.Values).GetValueOrDefault("perDay");
     /// <summary>How often it can still do today what it can do only so often in an in-game day of this life's own play.</summary>
     public int UsesLeft => Math.Max(0, PerDay - (gift.Record.UsedOn == gift.Today ? gift.Record.Uses : 0));
     private bool Uses() { if (UsesLeft <= 0) return false; var r = gift.Record; if (r.UsedOn != gift.Today) (r.UsedOn, r.Uses) = (gift.Today, 0); r.Uses++; return true; }

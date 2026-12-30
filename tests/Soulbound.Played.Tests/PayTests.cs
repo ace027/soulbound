@@ -28,6 +28,19 @@ public class PayTests
     }
 
     [Fact]
+    public void WhoeverOwnsASkillThatGrewHearsWhatItBecame()
+    {
+        var link = Given.Content.Growth.Evolutions.First(e => Given.Content.Skills.TryGetValue(e.From, out _) && Given.Content.Skills.TryGetValue(e.To, out _) && e is { Usage: null, Deed: null } && Learns(e)); var (region, b, players) = Given.Around(Given.Boar, 1, 1); var f = players[0]; Learns(link, f.Life); var heard = new List<Event>(); region.Told += (_, e) => heard.Add(e);
+        f.Do(() => f.Fight.Engage(b.Foe)); region.Hurts(f, b, b.Foe.Hp); for (var i = 0; i < 20; i++) region.Step();
+        Assert.Contains($"{link.From}>{link.To}", heard.Single(e => e.Kind == EventKind.Paid).Text.Split(',')); Assert.True(f.Life.Skills.ContainsKey(link.To)); Assert.Contains(heard, e => e.Kind == EventKind.Life);
+
+        static bool Learns(EvolutionLink e, LifeState? life = null)
+        {
+            life ??= LifeEngine.Create(Given.Content, Given.Content.Races["human"], 0); life.Skills[e.From] = new SkillState { Id = e.From, Level = e.AtMastery, UsesSingle = 5 }; return new SkillGrowth(life, life.Growth).Next(e.From) is { Waits: Waits.Nothing };
+        }
+    }
+
+    [Fact]
     public void IfNobodyDidAFifthWhoeverDidMostIsPaid()
     {
         var (_, players) = Shared(1, 0.18, 0.17, 0.17, 0.16, 0.16, 0.16);

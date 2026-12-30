@@ -74,7 +74,7 @@ public partial class Hud : CanvasLayer
     }
 
     private string Ui(string key) => _content.Strings.TryGetValue($"ui.{key}", out var s) ? s : key;
-    private string Ui(string key, params object[] with) => string.Format(Ui(key), with);
+    private string Ui(string key, params object[] with) => with.Length == 0 ? Ui(key) : string.Format(Ui(key), with);   // without values the text stays as it is, for callers that fill it in themselves
 
     // ---- every frame ---------------------------------------------------------
 
@@ -264,6 +264,9 @@ public partial class Hud : CanvasLayer
         _told.Enqueue((Ui("chronicle"), _content.Name("skill", skill), Ui("earned", _content.Text("skill", skill, "unlock")), What(skill)));
     }
 
+    /// <summary>A skill became another one, by itself.</summary>
+    public void Grew(string old, string skill) => _told.Enqueue((Ui("skills.grew"), _content.Name("skill", skill), Ui("skills.grew_from", _content.Name("skill", old), _content.Name("skill", skill)), What(skill)));
+
     private string What(string skill) => Now(_content, skill);
 
     /// <summary>What a skill does here, with its numbers, or the catalog's words.</summary>
@@ -271,18 +274,20 @@ public partial class Hud : CanvasLayer
     {
         if (TechniqueCards.Text(content, skill) is { } filled) return filled;
         if (!content.Strings.TryGetValue($"skill.{skill}.now", out var now)) return content.Text("skill", skill, "effect");
+        if (content.GrownSpell(skill) is { } grown)
+            return string.Format(now, grown.Skill.Meters, grown.Skill.AreaMeters, content.Config.Spec.Status.Effects["burn"].Seconds, grown.Motes, $"{grown.Behind * 100:0}", grown.Skill.Trail?.Seconds ?? 0, grown.Statuses.FirstOrDefault(s => s.Status == "blind")?.Seconds ?? 0, grown.Hit.SmiteTimes);
         var live = content.Config.Assumed.LiveCombat; var ails = content.Config.Spec.Status.Effects; var def = content.Skills[skill]; string Percent(double by) => $"{Math.Abs(by - 1) * 100:0}";
         var price = def.System == "magic" ? def.Weave?.Cost ?? Formulas.MoteCost(content.Config.Spec, content.Config.Assumed, def.Power ?? 0) : Formulas.WillCost(content.Config.Spec.Will, def.Power ?? 0);
         return string.Format(now, Percent(live.BattleCryFoeDamage), Percent(live.BattleCryOwnDamage), live.BattleCryLastsSeconds, $"{Math.Ceiling(price):0}", ails["burn"].Seconds, live.PushMeters,
             $"{(def.Power ?? 0) * content.Config.Spec.Healing.PerPower:0}", Percent(ails["slow"].Moves), ails["slow"].Seconds, ails["blind"].Seconds, $"{ails["blind"].Misses * 100:0}", live.LightFlareMeters,
-            Percent(ails["heavy_slow"].Moves), ails["heavy_slow"].Seconds, ails["bind"].Seconds, Percent(ails["weaken"].Deals), ails["weaken"].Seconds);
+            Percent(ails["heavy_slow"].Moves), ails["heavy_slow"].Seconds, ails["bind"].Seconds, Percent(ails["weaken"].Deals), ails["weaken"].Seconds, ails["poison"].Seconds);
     }
 
     /// <summary>Say all the time that this is a test start, not the game as it is meant to begin.</summary>
     public void TestStart(string words = "test_start") { var l = Text(Strong, 11, Gold); l.Text = Ui(words); l.HorizontalAlignment = HorizontalAlignment.Right; Pin(l, 1, 0, new Vector2(-264, 44), new Vector2(240, 16)); }
 
-    /// <summary>For an upright film: the foe's bar goes below the player's, because there is no room beside them.</summary>
-    public void MakeUpright() { _foeBox.OffsetTop += 128; _foeBox.OffsetBottom += 128; }
+    /// <summary>For an upright film: the foe's bar goes below the player's, because there is no room beside them. Long messages take two lines.</summary>
+    public void MakeUpright() { _notice.AutowrapMode = TextServer.AutowrapMode.WordSmart; _notice.OffsetLeft = -480; _notice.OffsetRight = 480; _foeBox.OffsetTop += 128; _foeBox.OffsetBottom += 128; }
 
     public void Titled(string title) => _told.Enqueue((Ui("title.earned"), _content.Name("title", title), Ui("earned", _content.Text("title", title, "earned")), _content.Strings.TryGetValue($"title.{title}.now", out var now) ? now : ""));
 
@@ -302,7 +307,7 @@ public partial class Hud : CanvasLayer
     public void Notice(string key, params object[] with) { _notice.Text = Ui(key, with); _noticeAge = 0; }
     /// <summary>A reminder that a form can be taken.</summary>
     public void CanEvolve(bool can) => _readyBox.Visible = can;
-    public string Word(string key) => Ui(key);
+    public string Word(string key, params object[] with) => Ui(key, with);
     /// <summary>What the use key would do here, or nothing.</summary>
     public void Offer(string? key, params object[] with) { _offerBox.Visible = key is not null; Offered = key is null ? null : Ui(key, with); if (key is not null) _offer.Text = Ui("interact", Ui("key.interact"), Ui(key, with)); }
     /// <summary>An offer whose words are ready.</summary>

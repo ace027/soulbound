@@ -81,6 +81,9 @@ public sealed partial class Heavens : Node3D
     /// <summary>In the caverns of the Underdeep: no sky either, but one sees much farther than in a dungeon.</summary>
     public bool Cavern { get; set; }
 
+    /// <summary>How much of the usual haze lies in the air. Films from high up take less of it, or the land would be lost in blue.</summary>
+    public float Haze { get; set; } = 1;
+
     public void Show(SkyNow now, float dt) { ShowSky(now, dt); if (Below is { } power) ShowBelow(power); else if (Cavern) { ShowBelow(0.4f); _air.FogDensity = 0.0055f; } else Sun.ShadowEnabled = true; }
 
     /// <summary>No sky, no weather: a soft light from above gives things their shape, and the lamps do the rest.</summary>
@@ -126,7 +129,7 @@ public sealed partial class Heavens : Node3D
 
         var level = light * (strength + flash * 0.4f); Daylight = new Color(Math.Min(level.R, 1), Math.Min(level.G, 1), Math.Min(level.B, 1)); Set("daylight", V(Daylight));
         Set("shade_tint", V(shade)); Set("sunlit", sunlit); Set("night", Night); Set("gust", _gust); Set("wet", Rain); Set("sun_way", way); Set("sky_low", V(horizon.Lerp(middle, 0.45f)));
-        _air.FogLightColor = horizon.Lerp(middle, 0.55f).LinearToSrgb(); _air.FogDensity = 0.0010f + 0.0006f * cloud + 0.0008f * Rain;
+        _air.FogLightColor = horizon.Lerp(middle, 0.55f).LinearToSrgb(); _air.FogDensity = (0.0010f + 0.0006f * cloud + 0.0008f * Rain) * Haze;
         void Paint(string name, Color c) => _sky.SetShaderParameter(Names.Of(name), V(c));
         Paint("top", top); Paint("middle", middle); Paint("horizon", horizon); Paint("cloud_lit", lit); Paint("cloud_shade", under); Paint("far_hills", hills); Paint("glow_color", glow);
         _sky.SetShaderParameter(Names.Of("to_sun"), toSun); _sky.SetShaderParameter(Names.Of("to_moon"), toMoon); _sky.SetShaderParameter(Names.Of("sun_up"), Mathf.SmoothStep(-0.10f, 0.02f, toSun.Y)); _sky.SetShaderParameter(Names.Of("stars"), stars); _sky.SetShaderParameter(Names.Of("overcast"), cloud);

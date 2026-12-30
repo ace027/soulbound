@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 15;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in
+    public const byte Format = 16;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what its skills grew into and which ones sleep
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -43,6 +43,8 @@ public static class SavedLife
         foreach (var x in l.Wrongs) { w.Write(x.Worth); w.Write(x.Coin); w.Write(x.Goods.Count); foreach (var (id, n) in x.Goods) { w.Write(id); w.Write(n); } }
         w.Write(l.Thefts.Count); foreach (var (from, t) in l.Thefts) { w.Write(from); w.Write(t.Minute); w.Write(t.Back); w.Write(t.Missed ?? ""); }
         w.Write(l.World is not null); if (l.World is { } world) { w.Write(world.Seed); w.Write(world.Land); }
+        w.Write(l.Growth.UsedUp.Count); foreach (var (id, used) in l.Growth.UsedUp) { w.Write(id); w.Write(used.Mastery); w.Write(used.Into); }
+        Write(w, l.Growth.Finishers); Write(w, l.Growth.Asleep); Write(w, l.Growth.RankDeeds);
     }
 
     private static void Write(BinaryWriter w, Dictionary<string, double> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }
@@ -81,7 +83,18 @@ public static class SavedLife
 
     public static LifeState Read(ContentSet c, BinaryReader r)
     {
-        var format = r.ReadByte(); if (format is < 1 or > Format) throw new InvalidDataException($"a saved life has format {format}; this version reads 1 to {Format}");
+        var l = Read(c, r, out var format); if (format < 16) Remembers(l); return l;
+    }
+
+    /// <summary>A life from before it was written down what a skill grew into: whatever it earned and holds no more, while it holds what that grows into, was spent for it.</summary>
+    private static void Remembers(LifeState l)
+    {
+        foreach (var e in l.Content.Growth.Evolutions.Where(e => l.EarnedThisLife.Contains(e.From) && l.Content.Skills.ContainsKey(e.From) && !l.Skills.ContainsKey(e.From) && l.Skills.ContainsKey(e.To))) l.Growth.UsedUp.TryAdd(e.From, new(e.AtMastery, e.To));
+    }
+
+    private static LifeState Read(ContentSet c, BinaryReader r, out byte format)
+    {
+        format = r.ReadByte(); if (format is < 1 or > Format) throw new InvalidDataException($"a saved life has format {format}; this version reads 1 to {Format}");
         var l = new LifeState { Content = c, Race = c.Races[r.ReadString()] }; l.FormId = r.ReadString(); l.CurrentRegion = r.ReadString();
         l.Stage = r.ReadInt32(); l.FormLevel = r.ReadInt32(); l.LifeLevel = r.ReadInt32(); l.Evolutions = r.ReadInt32(); l.SkillsUnlocked = r.ReadInt32(); l.RaceSkills = r.ReadInt32(); l.PlayerKills = r.ReadInt32();
         l.FormXp = r.ReadDouble(); l.XpEarned = r.ReadDouble(); l.ClockMinutes = r.ReadDouble(); l.PlayMinutes = r.ReadDouble(); l.BornClockMinutes = r.ReadDouble(); l.Hp = r.ReadDouble(); l.Motes = r.ReadDouble(); l.AteAtMinute = l.PlayMinutes;   // nobody comes back hungry from before there was food
@@ -140,6 +153,10 @@ public static class SavedLife
         for (var n = r.ReadInt32(); n > 0; n--) { var from = r.ReadString(); l.Thefts[from] = new Taken { Minute = r.ReadDouble(), Back = r.ReadDouble(), Missed = Text(r) }; }
         if (format < 15) return l;   // whoever goes on playing gives it one: see LifeWorld.Next
         if (r.ReadBoolean()) l.World = new LifeWorld(r.ReadUInt64(), r.ReadInt32());
+        if (format < 16) return l;
+        for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); l.Growth.UsedUp[id] = new(r.ReadInt32(), r.ReadString()); }
+        for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); l.Growth.Finishers[id] = r.ReadInt32(); }
+        foreach (var set in (HashSet<string>[])[l.Growth.Asleep, l.Growth.RankDeeds]) for (var n = r.ReadInt32(); n > 0; n--) set.Add(r.ReadString());
         return l;
     }
 

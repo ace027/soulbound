@@ -7,7 +7,7 @@ public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
-/// <param name="Text">For a <see cref="EventKind.Hit"/>, the skill or "arrow" it came from, or nothing for a swing. For <see cref="EventKind.Loosed"/>, that and how far it flies, how high it begins and how it rises. For <see cref="EventKind.Moved"/>, why no body can have gone where theirs did. For <see cref="EventKind.Land"/>, the danger of the land that <see cref="Omen"/> Who speaks of, where it was seen coming (A, B), and when it comes or what it took (C).</param>
+/// <param name="Text">For a <see cref="EventKind.Hit"/>, the skill or "arrow" it came from, or nothing for a swing. For <see cref="EventKind.Loosed"/>, that and how far it flies, how high it begins and how it rises. For <see cref="EventKind.Moved"/>, why no body can have gone where theirs did. For <see cref="EventKind.Land"/>, the danger of the land that <see cref="Omen"/> Who speaks of, where it was seen coming (A, B), and when it comes or what it took (C). For <see cref="EventKind.Paid"/>, what was learned, and "old>new" for a skill that grew.</param>
 /// <param name="Bytes">For <see cref="EventKind.Life"/>, a part of the saved life; A is which part and B how many there are. For <see cref="EventKind.Pile"/> and <see cref="EventKind.Found"/>, things.</param>
 /// <param name="Part">Which part of many this is, when things need more than one event.</param>
 public readonly record struct Event(EventKind Kind, int Who, float A = 0, float B = 0, float C = 0, string Text = "", ReadOnlyMemory<byte> Bytes = default, byte Part = 0, byte Parts = 0)
@@ -273,7 +273,7 @@ public sealed class PlayedRegion
     internal void Over(Fighter f, EncounterSummary end)
     {
         Journal.Add(new(Now, What.Over, -1, 0, f.Number, end.Xp, end.Kills, end.Loot.Coin));
-        Tell(f, new Event(EventKind.Paid, end.Kills, (float)end.Xp, end.Loot.Coin, end.LevelsGained, string.Join(',', end.NewSkills))); var things = new Find(); things.Add(end.Loot); things.Coin = 0; Grounds.Found(f, Finding.Loot, "", things, end.TooHeavy);
+        Tell(f, new Event(EventKind.Paid, end.Kills, (float)end.Xp, end.Loot.Coin, end.LevelsGained, string.Join(',', end.NewSkills.Concat(end.EvolvedSkills.Select(id => $"{f.Life.Growth.UsedUp.First(u => u.Value.Into == id).Key}>{id}"))))); var things = new Find(); things.Add(end.Loot); things.Coin = 0; Grounds.Found(f, Finding.Loot, "", things, end.TooHeavy);
     }
 
     internal void Raised(Fighter f, Fighter by)

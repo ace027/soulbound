@@ -105,6 +105,9 @@
     {"id": "thorn_bolt", "tier": "basic", "category": "active", "system": "magic", "tags": ["growth"], "power": 6, "aspect": "life", "unlock": [{"counter": "casts_thorn_bolt", "gte": 5}], "source": "designer", "target": "single", "weave": {"core": [{"aspect": "life", "count": 3, "energy": 2}, {"aspect": "life", "count": 1, "energy": 1}, {"aspect": "earth", "count": 1, "energy": 1}], "shape": "bolt"}},
     {"id": "dawn_bolt", "tier": "basic", "category": "active", "system": "magic", "tags": ["light"], "power": 8, "aspect": "light", "unlock": [{"counter": "casts_dawn_bolt", "gte": 5}], "source": "designer", "target": "single", "weave": {"core": [{"aspect": "light", "count": 2, "energy": 2}, {"aspect": "life", "count": 2, "energy": 2}], "shape": "bolt"}},
     {"id": "doubt_bolt", "tier": "basic", "category": "active", "system": "magic", "tags": ["mind"], "power": 4, "aspect": "wind", "unlock": [{"counter": "casts_doubt_bolt", "gte": 5}], "source": "designer", "target": "single", "weave": {"core": [{"aspect": "wind", "count": 3, "energy": 2}, {"aspect": "light", "count": 1, "energy": 2}], "shape": "bolt"}},
+    {"id": "umbra_bolt", "tier": "basic", "category": "active", "system": "magic", "tags": ["dark"], "power": 8, "aspect": "dark", "unlock": [{"counter": "casts_umbra_bolt", "gte": 5}], "source": "designer", "target": "single", "weave": {"core": [{"aspect": "dark", "count": 4, "energy": 2}], "shape": "bolt"}},
+    {"id": "necrotic_bolt", "tier": "basic", "category": "active", "system": "magic", "tags": ["dark"], "power": 6, "aspect": "dark", "unlock": [{"counter": "casts_necrotic_bolt", "gte": 5}], "source": "designer", "target": "single", "weave": {"core": [{"aspect": "dark", "count": 2, "energy": 2}, {"aspect": "life", "count": 2, "energy": 2}], "shape": "bolt"}},
+    {"id": "poison_bolt", "tier": "basic", "category": "active", "system": "magic", "tags": ["poison"], "power": 8, "aspect": "water", "unlock": [{"counter": "casts_poison_bolt", "gte": 5}], "source": "designer", "target": "single", "weave": {"core": [{"aspect": "water", "count": 2, "energy": 2}, {"aspect": "dark", "count": 2, "energy": 2}], "shape": "bolt"}},
     {
       "id": "mend",
       "tier": "basic",
@@ -175,6 +178,21 @@
       ],
       "source": "designer",
       "target": "single"
+    },
+    {
+      "id": "radiant_burst",
+      "number": 89,
+      "tier": "advanced",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "light"
+      ],
+      "power": 12,
+      "aspect": "light",
+      "unlock": null,
+      "source": "designer",
+      "target": "area"
     }
   ]
 }

@@ -13,7 +13,7 @@ public partial class CraftScreen : CanvasLayer
     private ContentSet _content = null!;
     private LiveCombat _fight = null!;
     private string _station = "";
-    private Control _all = null!;
+    private Control _all = null!, _left = null!, _card = null!;
     private VBoxContainer _list = null!, _parts = null!, _ways = null!;
     private HBoxContainer _actions = null!;
     private Label _name = null!, _time = null!, _answer = null!, _rank = null!, _doing = null!;
@@ -48,12 +48,28 @@ public partial class CraftScreen : CanvasLayer
         var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = Intro = anywhere ? Say("anywhere") : content.Text("station", station, "now"); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(900, 22));
         _rank = Hud.Text(Hud.Strong, 13, Hud.Gold); _rank.HorizontalAlignment = HorizontalAlignment.Right; Ui.Pin(_all, _rank, 1, 0, new Vector2(-628, 26), new Vector2(600, 50));
         _list = Hud.Stack<VBoxContainer>(8); _list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; var room = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; foreach (var side in new[] { "left", "right", "top", "bottom" }) room.AddThemeConstantOverride($"margin_{side}", 5); room.AddChild(_list);
-        var scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; scroll.AddChild(room); Ui.Fill(_all, scroll); scroll.OffsetLeft = 23; scroll.OffsetTop = 100; scroll.OffsetBottom = -84; scroll.AnchorRight = 0.5f; scroll.OffsetRight = -10;
+        var scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; scroll.AddChild(room); _left = scroll; Ui.Fill(_all, scroll); scroll.OffsetLeft = 23; scroll.OffsetTop = 100; scroll.OffsetBottom = -84; scroll.AnchorRight = 0.5f; scroll.OffsetRight = -10;
         _name = Hud.Text(Hud.Title, 24, Hud.Ink); _time = Hud.Text(Hud.Strong, 13, Hud.Dim); _parts = Hud.Stack<VBoxContainer>(3); _ways = Hud.Stack<VBoxContainer>(6); _actions = Hud.Stack<HBoxContainer>(10); _actions.CustomMinimumSize = new Vector2(0, 42); _answer = Ui.Para("", new Color("ffb36b"), 14);
         _doing = Hud.Text(Hud.Strong, 13, Hud.Gold); _bar = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(0, 9), MaxValue = 1, Step = 0.001, MouseFilter = Control.MouseFilterEnum.Ignore }; _bar.AddThemeStyleboxOverride("background", Ui.Box(new Color("1a2136"), Edge, 4, 0, 0)); _bar.AddThemeStyleboxOverride("fill", Ui.Box(Hud.Gold, Hud.Gold, 4, 0, 0));
-        var card = Ui.Panel(_name, _time, _parts, _ways, _doing, _bar, _actions, _answer); Ui.Pin(_all, card, 0.5f, 0, new Vector2(10, 104), new Vector2(0, 300)); card.AnchorRight = 1; card.OffsetRight = -28;
+        var card = Ui.Panel(_name, _time, _parts, _ways, _doing, _bar, _actions, _answer); _card = card; Ui.Pin(_all, card, 0.5f, 0, new Vector2(10, 104), new Vector2(0, 300)); card.AnchorRight = 1; card.OffsetRight = -28;
         Back = Ui.Button(Say("back"), false, () => Closed?.Invoke()); Ui.Pin(_all, Back, 0, 1, new Vector2(28, -66), new Vector2(210, 42));
         _picked = _fight.Work; Lay(); Step(0);
+    }
+
+    /// <summary>For an upright film, as wide as a phone: the choices on top, and the one that is picked below them.</summary>
+    internal void MakeUpright()
+    {
+        Upright = true; _left.AnchorRight = 1; _left.OffsetRight = -20; _left.AnchorBottom = 0; _left.OffsetTop = 170; _left.OffsetBottom = 530; _card.AnchorLeft = 0; _card.OffsetLeft = 28; _card.OffsetTop = 560; _card.OffsetBottom = 860;
+        _rank.OffsetTop = 112; _rank.OffsetBottom = 160; foreach (var line in _all.GetChildren().OfType<Label>()) if (line.Text == Intro) { line.AutowrapMode = TextServer.AutowrapMode.WordSmart; line.AnchorRight = 1; line.OffsetRight = -28; }
+    }
+    internal bool Upright { get; private set; }
+
+    /// <summary>For a film: closer to the last way it can turn out, up to twice as large.</summary>
+    internal void Nearer(float share)
+    {
+        if (_ways.GetChildren().OfType<Label>().LastOrDefault(l => l.Modulate == Colors.White && l.Text.Contains('%')) is not { } line) return;
+        _all.Scale = Vector2.One; _all.Position = Vector2.Zero; var at = _all.GetGlobalTransform().AffineInverse() * line.GetGlobalRect().GetCenter(); var to = _all.Size / 2; if (_all.Size.X < _all.Size.Y) { at.X = (_all.GetGlobalTransform().AffineInverse() * line.GlobalPosition).X; to.X = 22; }
+        _all.PivotOffset = at; _all.Scale = Vector2.One * Mathf.Lerp(1, 1.7f, share); _all.Position = (to - at) * share;
     }
 
     /// <summary>One step back: first from the thing that was pressed, then out of the page. The work goes on.</summary>

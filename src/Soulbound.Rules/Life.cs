@@ -49,6 +49,12 @@ public sealed class LifeState
     public double Motes { get; set; }
     /// <summary>The spell being learned by casting it over and over. Only the played game teaches spells this way.</summary>
     public string? Learning { get; set; }
+    /// <summary>What its skills grew into, and which ones it put to sleep. <see cref="SkillGrowth"/> has the rules.</summary>
+    public GrowthRecord Growth { get; } = new();
+    /// <summary>It is played, so its skills grow by <see cref="SkillGrowth"/>. The simulator keeps its own simpler rule until the others are measured.</summary>
+    public bool Played { get; internal set; }
+    /// <summary>In the simulator: the minutes of play at which a skill first grew into another. Not saved.</summary>
+    public double? GrewAtMinutes { get; internal set; }
     /// <summary>The order the player put their active skills in. Empty until they do: then it is the order they were earned in.</summary>
     public List<string> BarOrder { get; } = [];
     /// <summary>The share of max HP a hazard that caught this character unprepared takes each time it hurts again (0 = nothing lingers), and the play-seconds since it last did.</summary>
@@ -245,8 +251,9 @@ public static class LifeEngine
     public static double DormancyMinutes(LifeState l) => l.Content.Config.Spec.Time.SkillDormancyInGameDays * l.Content.Config.Spec.Time.InGameDayRealMinutes;
 
     /// <summary>A passive is on if owned and used within the dormancy window.</summary>
+    /// <remarks>What a skill did by itself goes on as long as the one it grew into is awake.</remarks>
     public static bool IsActive(LifeState l, string skillId) =>
-        l.Skills.TryGetValue(skillId, out var s) && l.ClockMinutes - s.LastUsedMinute <= DormancyMinutes(l);
+        l.Skills.TryGetValue(skillId, out var s) ? l.ClockMinutes - s.LastUsedMinute <= DormancyMinutes(l) && !l.Growth.Asleep.Contains(skillId) : l.Growth.UsedUp.TryGetValue(skillId, out var used) && IsActive(l, used.Into);
 
     public static void Touch(LifeState l, string skillId) { if (l.Skills.TryGetValue(skillId, out var s)) s.LastUsedMinute = l.ClockMinutes; }
 
@@ -358,7 +365,7 @@ public static class LifeEngine
         }
         if (c.Counter is { } ct && l.Counter(ct) + Lessons.More(l, forSkill, ct) < (c.Gte ?? 0)) return false;
         if (c.Distinct is { } ds && l.DistinctCount(ds) < (c.DistinctGte ?? 0)) return false;
-        if (c.Owns is { } o && !l.Skills.ContainsKey(o)) return false;
+        if (c.Owns is { } o && !Knows(l, o)) return false;
         if (c.Race is { } r && l.Race.Id != r) return false;
         if (c.TopAffinityAny is { } any && !TopAffinities(l).Overlaps(any)) return false;
         if (c.PacifismGte is { } p)
@@ -408,14 +415,17 @@ public static class LifeEngine
 
     /// <summary>Total mastery of every owned skill in a system; feeds ranks.</summary>
     public static int RankPoints(LifeState l, string system) =>
-        l.Skills.Values.Where(s => l.Content.Skills[s.Id].System == system).Sum(s => s.Level);
+        l.Skills.Values.Where(s => l.Content.Skills[s.Id].System == system).Sum(s => s.Level) + l.Growth.UsedUp.Where(u => l.Content.Skills[u.Key].System == system).Sum(u => u.Value.Mastery);
+    /// <summary>Whether a life has a skill, or one that it grew into. Whoever only asks whether something was learned asks this. Only a skill that is still held can be used.</summary>
+    public static bool Knows(LifeState l, string id) => l.Skills.ContainsKey(id) || l.Growth.UsedUp.ContainsKey(id);
 
     public static int Rank(LifeState l, string system) => Formulas.Rank(l.Content.Config.Spec.Ranks, RankPoints(l, system));
 
     /// <summary>At max mastery a skill evolves along the branch its usage log matches.</summary>
     public static List<string> EvolveSkills(LifeState l)
     {
-        var made = new List<string>();
+        if (l.Played) return new SkillGrowth(l, l.Growth).Evolve();
+        var made = new List<string>(); var trials = l.Content.Config.Assumed.Trials;
         foreach (var s in l.Skills.Values.ToList())
         {
             var def = l.Content.Skills[s.Id];
@@ -424,9 +434,11 @@ public static class LifeEngine
             if (total == 0) continue;
             double Share(string usage) => usage switch { "group" => s.UsesGroup, "single" => s.UsesSingle, "fleeing" => s.UsesFleeing, _ => 0 } / (double)total;
             var best = def.Evolves.MaxBy(e => Share(e.Usage))!;
+            if (trials.GrowthNeedsRank && l.Content.Skills[best.To] is { System: "magic" or "will" or "astral" } next && Rank(l, next.System) < l.Content.Magic.RankForTier(next.Tier)) continue;
+            if (trials.GrowthKeepsRank) l.Growth.UsedUp[s.Id] = new(s.Level, best.To);
             l.Skills.Remove(s.Id);
             l.Skills[best.To] = new SkillState { Id = best.To, LastUsedMinute = l.ClockMinutes };
-            l.SkillsUnlocked++; l.EarnedThisLife.Add(best.To); made.Add(best.To);
+            l.SkillsUnlocked++; l.EarnedThisLife.Add(best.To); made.Add(best.To); l.GrewAtMinutes ??= l.PlayMinutes;
         }
         return made;
     }
