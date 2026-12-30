@@ -189,6 +189,7 @@ public static class Eulogy
             lines.Add(skills.Count == 1 ? Say("one_skill", skills[0]) : Say("skills", string.Join(", ", skills.SkipLast(1)), skills[^1]));
         if (life.TitlesEarned.Select(id => c.Name("title", id)).ToList() is { Count: > 0 } titles)
             lines.Add(titles.Count == 1 ? Say("one_title", titles[0]) : Say("titles", string.Join(", ", titles.SkipLast(1)), titles[^1]));
+        if (life.Homes.Book.Standing.Any(h => h.Buildings.Count > 0)) lines.Add(Say("home"));
         lines.Add(endedBy is DeathCause.Fall or DeathCause.Drowning or DeathCause.Weave ? Say(endedBy) : endedBy is not null ? Say("hazard", c.Name("hazard", endedBy)) : killedBy is null ? Say("passed") : c.Creatures.ContainsKey(killedBy) ? Say("killed", c.Name("creature", killedBy)) : Say("died"));
         return lines;
     }
