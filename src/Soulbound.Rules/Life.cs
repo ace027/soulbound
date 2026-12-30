@@ -200,10 +200,13 @@ public static class LifeEngine
         l.LingeringDamage = Math.Max(l.LingeringDamage, damageFraction); l.LingeringSeconds = 0;
     }
 
+    /// <summary>The seconds after which a hazard that lingers hurts this life again.</summary>
+    public static double HazardRepeats(LifeState l) => l.Content.Config.Spec.EnvironmentalDangers.UnpreparedRepeatMinutes * 60 * l.Powers.LingersLater;
+
     /// <summary>Play time passes with a hazard lingering: it takes the same share of max HP each time its interval is up. Stops as soon as HP runs out.</summary>
     public static void PassHazardTime(LifeState l, double seconds)
     {
-        var interval = l.Content.Config.Spec.EnvironmentalDangers.UnpreparedRepeatMinutes * 60;
+        var interval = HazardRepeats(l);
         if (l.LingeringDamage <= 0 || interval <= 0) return;
         for (l.LingeringSeconds += seconds; l.LingeringSeconds >= interval && l.Hp > 0; l.LingeringSeconds -= interval)
             l.Hp -= l.LingeringDamage * Derive(l).MaxHp;
@@ -254,8 +257,8 @@ public static class LifeEngine
         if (l.Meal is not null) { maxHp *= 1 + Food.Adds(l, "health"); core *= 1 + Food.Adds(l, "core"); }
         if (IsActive(l, "endurance")) maxHp *= 1 + asm.SkillEffects.EnduranceHpBonus;
         if (IsDriftTouched(l)) maxHp *= asm.Revival.DriftTouchedHpMultiplier;
-        var armor = Outfit.Armor(l) * lf * fm * (IsActive(l, "stone_skin") ? 1 + asm.SkillEffects.StoneSkinArmorBonus : 1);
-        return new Stats(maxHp, core, resolve, lf * fm, armor, lf, spirit);
+        var armor = Outfit.Armor(l) * lf * fm * (1 + Math.Max(IsActive(l, "stone_skin") ? asm.SkillEffects.StoneSkinArmorBonus : 0, l.Powers.ArmorMore));
+        return new Stats(maxHp, core, resolve * (1 + l.Powers.ResolveMore), lf * fm, armor, lf, spirit);
     }
 
     public static double DormancyMinutes(LifeState l) => l.Content.Config.Spec.Time.SkillDormancyInGameDays * l.Content.Config.Spec.Time.InGameDayRealMinutes;
@@ -265,7 +268,7 @@ public static class LifeEngine
     public static bool IsActive(LifeState l, string skillId) =>
         l.Skills.TryGetValue(skillId, out var s) ? l.ClockMinutes - s.LastUsedMinute <= DormancyMinutes(l) && !l.Growth.Asleep.Contains(skillId) : l.Growth.UsedUp.TryGetValue(skillId, out var used) && IsActive(l, used.Into);
 
-    public static void Touch(LifeState l, string skillId) { if (l.Skills.TryGetValue(skillId, out var s)) s.LastUsedMinute = l.ClockMinutes; }
+    public static void Touch(LifeState l, string skillId) { if (l.Skills.TryGetValue(skillId, out var s)) { s.LastUsedMinute = l.ClockMinutes; l.Powers.Look(); } }
 
     // ---- time ---------------------------------------------------------------
 
@@ -427,7 +430,7 @@ public static class LifeEngine
         if (!l.Skills.TryGetValue(skillId, out var s)) return;
         s.Points += points * l.DepthMultiplier;
         s.Level = Formulas.MasteryLevel(l.Content.Config.Spec.Mastery, s.Points);
-        s.LastUsedMinute = l.ClockMinutes; if (s.Level >= 7) l.Mastery7AtMinutes ??= l.PlayMinutes; if (s.Level >= 10) l.Mastery10AtMinutes ??= l.PlayMinutes;
+        s.LastUsedMinute = l.ClockMinutes; l.Powers.Look(); if (s.Level >= 7) l.Mastery7AtMinutes ??= l.PlayMinutes; if (s.Level >= 10) l.Mastery10AtMinutes ??= l.PlayMinutes;
     }
 
     /// <summary>Total mastery of every owned skill in a system; feeds ranks.</summary>

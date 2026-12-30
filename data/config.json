@@ -119,7 +119,8 @@
         190,
         250,
         320
-      ]
+      ],
+      "passivePerDay": 25
     },
     "ranks": {
       "pointsForRank1To5": [
@@ -1411,7 +1412,21 @@
       "blowPower": {
         "rune_guardian": 2
       },
-      "inflicts": { "rune_guardian": { "status": "slow", "costs": 0.25, "onlySpells": true } }
+      "teachesDownTo": 5,
+      "plainBlows": { "winter_fae_knight": { "share": 0.5, "without": ["ice", "water"] } },
+      "inflicts": {
+        "rune_guardian": { "status": "slow", "costs": 0.25, "onlySpells": true },
+        "shadow_panther": { "status": "bleed", "costs": 0.25 },
+        "cave_bear": { "status": "bleed", "costs": 0.25 },
+        "dune_jackal": { "status": "bleed", "costs": 0.25 },
+        "ghoul": { "status": "bleed", "costs": 0.25 },
+        "glass_scorpion": { "status": "poison", "costs": 0.5 },
+        "wyvern": { "status": "poison", "costs": 0.5 },
+        "lamia": { "status": "sleep", "costs": 0.25, "onlySpells": true },
+        "lamplighter": { "status": "sleep", "costs": 0.25, "onlySpells": true },
+        "banshee": { "status": "fear", "costs": 0.25, "onlySpells": true },
+        "fae_trickster": { "status": "fear", "costs": 0.25, "onlySpells": true }
+      }
     },
     "liveWorld": {
       "_comment": "Time of day and weather in the client. The simulator reads none of this. The 40 minute day is from the World tab; the rest are first guesses, to be judged by playing.",

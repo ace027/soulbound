@@ -224,7 +224,7 @@ What the skills of the races and forms do, for the races that can't be played ye
 
 ## General skills (rules only)
 
-What the skills of the Skill Catalog do that the game doesn't have yet, in groups. All six groups are in: combat and resistance (34 skills), magic (17), senses and movement (18), crafts and people (20), the Unique tier (38) and the Mythic tier (15). Iron Stomach waits for food that has gone bad, Lie Sense for people in quests who lie, Climbing for climbing, Language Study and Polyglot for languages, Performance for performances, Scholarship for books and tablets, Chronicler for the Codex, Kingmaker for settlements, and Dungeon Heart for dungeons that somebody can claim. Nothing in the played game or the simulator uses it. The numbers are first values that nobody has played, in `data/general-skills.json`.
+What the skills of the Skill Catalog do that the game doesn't have yet, in groups. All six groups are in: combat and resistance (34 skills), magic (17), senses and movement (18), crafts and people (20), the Unique tier (38) and the Mythic tier (15). Iron Stomach waits for food that has gone bad, Lie Sense for people in quests who lie, Climbing for climbing, Language Study and Polyglot for languages, Performance for performances, Scholarship for books and tablets, Chronicler for the Codex, Kingmaker for settlements, and Dungeon Heart for dungeons that somebody can claim. The simulator uses none of it. The played game has the 22 of [the body](#general-skills-in-the-played-game) so far. The numbers are first values that nobody has played, in `data/general-skills.json`.
 
 - `GeneralSkills.cs` holds the data's shape and the validator. A skill is made of the blocks of a race skill and a few more. `Awake(life, growth)` lists those that work: a passive one goes on working in what it grew into, a skill to use is replaced by it. `Technique` plans those that are a form and intents of Battle Will.
 - `GeneralPowers.cs`: one `GeneralPowers` for a life asks its `RacePowers` and puts both together. Whoever connects this calls `Struck`, `Deals`, `Armor`, `Resolve`, `Holds`, `Ambush`, `FreeOf` and `Moves` here and no longer there.
@@ -282,6 +282,37 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 - **Always awake:** what a race tree needs, and the Soul skills, which count inside the 60%.
 - **On the server** everybody in a region lives in the world of that region, so they all know the same skills.
 - **Saved with a life** (format 17): the drawn set, what skills used up or absorbed (`SkillRecord`), and the last day on which each skill learned from being of use (`LearnedOn`).
+
+### General skills in the played game
+
+`LiveGeneral.cs` connects them, and the other `Live` files ask it in one line each. A skill stands in `data/skills.general.game.json` with the deed that earns it, so the simulator never meets it. A game that only shows a fight of the server throws no dice, counts no deed and pays nothing.
+
+**Connected: body and resistances (22).** Quick Draw, Steady Aim, Dual Wield, Ambush, Iron Fist, Executioner, Undead Bane, Heavy Lifting, Sprint, Survival, Iron Body, Undying Will, Iron Will, Unshakable, Poison, Shock and Sleep Resistance, Clotting, Poison Immunity, Flame Ward, Frost Heart and Storm Body.
+
+**What creatures leave behind** (`inflicts` in `assumed.liveCreatures`). The share of a blow given up for it is in `costs`. Of an effect that harms, that share is dealt over time, and it only begins on somebody who doesn't have it yet. Sleep and fear are on the shared control timer, only come with spells, which show a sign first, and a guard keeps them off. The Winter Fae Knight's sword is half plain (`plainBlows`), so Frost Heart doesn't make it harmless.
+
+**Learning.** A skill that works by itself gains 25 points for each in-game day of its own play in which it was of use (`passivePerDay`), beside 0.4 for each use. It was of use when:
+
+| Skill | |
+|---|---|
+| Stone Skin, Pain Tolerance, Endurance, Iron Body | a foe of at least the player's level minus 5 hurt the body |
+| Fire, Cold, Poison, Shock and Sleep Resistance, Clotting, Poison Immunity, Flame Ward, Frost Heart, Storm Body | a hit, an effect or a hazard of that kind came |
+| Fear Resistance, Iron Will, Unshakable | a foe that spreads terror was faced, or an effect came that the skill shortens |
+| Danger Sense | somebody lay in wait |
+| Quick Draw, Steady Aim | the first arrow of a fight, an arrow after standing for a second |
+| Dual Wield, Heavy Lifting, Iron Fist | a blow with two weapons, a heavy one, bare hands |
+| Ambush, Executioner, Undead Bane | a blow out of hiding, on a foe below 25% health, on an undead |
+| Undying Will | it kept the body alive, or a foe of at least the player's level minus 5 brought it below 25% health and it lived |
+| Sprint | 60 seconds of sprinting in that day |
+| Survival | a night from dusk to dawn outside, in a harsh land |
+
+What a use changes counts from the next moment on, so a dormant skill sleeps through one and then works.
+
+**In a 12 hour life** one such step to mastery 10 takes up to 8.5 hours. Deathless, Fate Reader and Archive Mind need two in a row, so they take the grown skill at mastery 5 (`grown` in `data/growth.json`). Every other fusion is as the catalog says.
+
+**Nobody can earn these yet:** Disease Resistance and Plague Bearer (no illness), Leadership and Commander (no parties), Many Faces (no disguises), Spirit Bond (no spirit to befriend), Truth Seer and Archive Mind (they grow from skills that wait), Void Step, Abyssal Tide and Tempest Lord (void rifts, the deep sea and great storms can't be met).
+
+**To measure a fight:** `--duels=wyvern --trained --skilled --good --gear=rare --longest=400` in the [game](client/game/README.md), with `--knows=` for the skills.
 
 ## Titles (rules only)
 

@@ -106,6 +106,7 @@ public sealed partial class LiveCombat
                 var x = k.It(p?.X ?? 0); var y = k.It(p?.Y ?? 0); var z = k.It(p?.Z ?? 0); var until = k.It(p?.Until ?? 0); var power = k.It(p?.Power ?? 0); p ??= new Patch(id, x, y, z, until, power, trail ? _trailMet : null); k.All(p.Met, k.Who); return p;
             });
         }
+        if (k.Since(18)) { KeepGeneral(k); _result.PoisonDamage = k.It(_result.PoisonDamage); }
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
@@ -185,7 +186,7 @@ public sealed partial class LiveCombat
         StopHandling(); CurrentSwing = null; CurrentTechnique = null; Guarding = false; _taking = null; _gathering = _work = null; _repairing = null; _workLeft = 0; _busyUntil = Math.Min(_busyUntil, Time);
         _foes.Clear(); _patches.Clear(); _trail = null; _trailUntil = 0; _trailAt = null; _trailMet = []; _result = new(); _ambushed = _windSpent = _instinctUsed = false; _bonusUsed.Clear(); Shared?.Clear();
         _ailing.Clear(); _shaken.Clear(); _watches.Clear(); _provoked.Clear(); _hurtAt.Clear(); _lost.Clear(); _gaveUp.Clear(); _wronged.Clear(); _snared.Clear(); _cameForMe.Clear(); _unwarned.Clear(); _taughtByTrap.Clear(); _lessons.Clear(); _unseen.Forget();
-        _lastStriker = _duel = _caught = _courted = _purse = null; Marked = null; _courting = null; _robbing = null; _pocket = null; Alarmed = false; foreach (var a in _own.Running.Values) { a.By = null; }
+        _lastStriker = _duel = _caught = _courted = _purse = null; Marked = null; _courting = null; _robbing = null; _pocket = null; Alarmed = false; GeneralAlone(); foreach (var a in _own.Running.Values) { a.By = null; }
     }
 
     /// <summary>Time went by outside the game while the player lay fallen. The hour in which they can be brought back is a real one, so it kept running. Nothing else did.</summary>

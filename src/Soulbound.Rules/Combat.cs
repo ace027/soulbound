@@ -98,6 +98,8 @@ public sealed class FightResult
     public double PlayerShare => TotalDamage <= 0 ? 0 : PlayerDamage / TotalDamage;
     public double FireDamage { get; set; }
     public double ColdDamage { get; set; }
+    /// <summary>Only the played game counts it.</summary>
+    public double PoisonDamage { get; set; }
     /// <summary>Whoever struck each blow the player blocked, once per block.</summary>
     public List<Foe> Blocked { get; } = [];
     public int Blocks => Blocked.Count;

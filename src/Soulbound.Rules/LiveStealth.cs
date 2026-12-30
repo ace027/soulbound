@@ -58,10 +58,10 @@ public sealed partial class LiveCombat
     private bool FromHiding(Foe foe) => Unaware(foe) || (Sneaking || Melded) && _unwarned.Contains(foe);
 
     /// <summary>What a blow is multiplied by for being critical. One that is <paramref name="always"/> critical has that in its power already. A blow nobody saw coming is critical too, and only the others roll, so two reasons never make a double critical.</summary>
-    private double Critical(Foe foe, bool always)
+    private double Critical(Foe foe, bool always, bool shot = false)
     {
-        var caught = _caught == foe; _caught = null; if (always || caught) { CriticalBlow = true; return always ? 1 : Sneaky.StrikeFromHiding; }
-        var times = Criticals.Roll(_c.Config, _criticalDice, out var critical); CriticalBlow = critical; return times;
+        var caught = _caught == foe; _caught = null; if (always || caught) { CriticalBlow = true; return !caught ? 1 : always ? Math.Max(1, OutOfHiding() / Number(Backstab, "critical")) : OutOfHiding(); }
+        var times = Criticals.Roll(_c.Config, _criticalDice, out var critical, CritChance(shot)); CriticalBlow = critical; return times;
     }
 
     /// <summary>The fight is on, or the player gave themselves away.</summary>
