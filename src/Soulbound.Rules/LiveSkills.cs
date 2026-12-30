@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What asking for a skill came to.</summary>
-public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater, NoCharge, ItemBroken }
+public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater, NoCharge, ItemBroken, NoWound }
 
 /// <summary>A strike in the making. It is paid for when it starts and lands once. A spell is only paid for once it leaves the hand.</summary>
 public sealed record Technique(string Id, double Seconds)
@@ -58,9 +58,9 @@ public sealed partial class LiveCombat
     /// <summary>A foe that lost its nerve to a Battle Cry hits softer until the cry fades.</summary>
     public bool Shaken(Foe foe) => foe.ShakenUntil > FoesTime;
 
-    private bool WorksHere(string id) => IsStrike(id) || IsWoven(id) || IsFlare(id) || IsShout(id) || LeavesTrail(id) || id is BattleCry or TacticalRetreat or GustStep or ManaShield or ShadowMeld;
+    private bool WorksHere(string id) => IsStrike(id) || Treats(id) || IsWoven(id) || IsFlare(id) || IsShout(id) || LeavesTrail(id) || id is BattleCry or TacticalRetreat or GustStep or ManaShield or ShadowMeld;
     /// <summary>A blow by hand: a technique, or a spell that works by touch.</summary>
-    private bool IsStrike(string id) => _c.Skills[id] is { Category: "active", Power: > 0, Target: not "area" } s && (s.System == "will" || s.System == "magic" && s.Tags.Contains("melee"));
+    private bool IsStrike(string id) => _c.Skills[id] is { Category: "active", Power: > 0, Target: not "area" } s && (s.System == "will" || s.System == "magic" && s.Tags.Contains("melee")) && !Treats(id);
     public double WillCost(string id) => Formulas.WillCost(Spec.Will, _c.Skills[id].Power ?? 0);
 
     /// <summary>Use a skill. <paramref name="reached"/> is who a strike is meant for, or who can hear a cry: the caller knows what stands in between. Nothing is spent unless it starts.</summary>
@@ -75,6 +75,7 @@ public sealed partial class LiveCombat
     {
         if (IsWoven(id)) return StartWeave(id, charge);
         if (Deep && (LeapMeters(id) > 0 || WeaponUseless && _c.Skills[id].System == "will" && IsStrike(id))) return SkillUse.InWater;   // a leap needs ground under the feet
+        if (Treats(id)) return Treat(id);
         if (id == TacticalRetreat) return Retreat();
         if (id == GustStep) return Gust();
         if (id == ManaShield) return RaiseShield();

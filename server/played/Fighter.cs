@@ -258,7 +258,7 @@ public sealed class Fighter : IRival
         var wet = _legs.Deep; var last = _been[^1]; var dt = (float)(s.At - last.At); var body = _region.Map.Player; var far = Vector2.Distance(s.Place, last.Place);
         if (Fight.Fallen) return; if (s.At > _leaps) _free = Math.Min(_free, MostSlack);   // what a leap left over isn't saved for later
         var speed = far > dt * body.Run * 1.1f + 0.05f && !_legs.Deep && _free <= Slack && dt > 0 && !Fight.Sprint(dt) ? body.Run : body.Sprint * (float)Fight.SprintMultiplier;
-        if (Fight.CurrentSwing is not null || Fight.CurrentTechnique is { } t && (Fight.Casting || !Fight.IsWoven(t.Id)) || Fight.Taking is not null) speed = body.Shuffle;   // the lunge has its own meters
+        if (Fight.CurrentSwing is not null || Fight.CurrentTechnique is { } t && (Fight.Casting || !Fight.IsWoven(t.Id)) || Fight.Taking is not null || Fight.Treating is not null) speed = body.Shuffle;   // the lunge has its own meters
         if (_legs.Deep) speed = body.Run * (float)Fight.WaterSpeed(far > dt * body.Run * (float)Fight.WaterSpeed(false) * 1.1f + 0.05f && dt > 0 && Fight.SwimFast(dt));
         var may = _free + speed * (float)Fight.MoveMultiplier * dt;
         if (_strike is { } on && Vector2.Distance(on.At.Where(Known), last.Place) - on.At.Kind.Bulk is > 0 and var gap && Vector2.Distance(on.At.Where(Known), s.Place) < Vector2.Distance(on.At.Where(Known), last.Place)) may = Math.Max(may, Math.Min(gap, StrikeSpeed * Math.Min(dt, (float)Patience)) + Slack);   // a strike goes after a creature that somebody else pushes away
@@ -392,7 +392,7 @@ public sealed class Fighter : IRival
         else if (target is not null && Open(target) && Vector2.Distance(target.Where(Known), At) < body.StrikeFrom + 1 && Sees(target)) reached.Add(target);
         Fight.Dim = _region.Dim(Feet); _flared.Clear(); Do(() => use = Fight.StartSkill(place, reached.ConvertAll(b => b.Foe)));
         if (use == SkillUse.CameApart) _swing = null; if (use != SkillUse.Started) return use;
-        _swing = null; _strike = null;
+        _swing = null; _strike = null; if (Fight.Treats(place)) { Shows(Doing.Raise, id); return use; }
         if (Fight.LeapMeters(id) is > 0 and var leap) { Loose((float)leap + 0.5f, (float)leap + MostSlack); _leaps = Known + Fight.LeapSeconds(id) + 0.3; Shows(Doing.Leap, id); }
         else if (Fight.IsWoven(id)) { Loose(0.8f); Shows(Doing.Cast, id); }   // a creature may run into the body, and on the player's screen it stands a little elsewhere
         else if (Fight.CurrentTechnique is null || target is null)
@@ -474,6 +474,14 @@ public sealed class Fighter : IRival
     /// <summary>Whether no wall stands between here and there.</summary>
     private bool Open(Vector2 to) { var land = _region.Map.Land; return land.Passes(Feet, new(to.X, land.Under(new(to.X, Height, to.Y)), to.Y), Tall); }
 
+    /// <summary>The other players who stand before this one, near enough for a hand to treat their wounds.</summary>
+    internal IEnumerable<IWounded> Wounded(double meters) => _region.Fighters.Where(f => f != this && f.Here && !f.Adrift && !f.Fight.Fallen && Faces(f.At, meters + Slack)).OrderBy(f => Vector2.Distance(f.At, At)).Select(f => new Wounds(f, Number));
+    private bool Faces(Vector2 at, double meters) { var way = at - At; var gap = way.Length(); return gap <= meters && (gap < 0.7f || Vector2.Dot(way / gap, Flat.Facing(Yaw)) > 0.2f); }
+    private sealed class Wounds(Fighter who, int by) : IWounded
+    {
+        public bool Needs(string[] ends) => who.Fight.WantsTreating(ends);
+        public bool Treat(double health, double seconds, string[] ends) { var counts = false; if (who.Here) who.Do(() => counts = who.Fight.IsTreated($"{by}", health, seconds, ends)); return counts; }
+    }
     private bool Reaches(Fighter who) => who != this && who.Here && who.Fight.Fallen && !who.Fight.LifeOver && !Fight.Fallen && Potions > 0 && Vector2.Distance(who.At, At) <= HelpMeters;
 
     private void HelpUp()

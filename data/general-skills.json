@@ -81,7 +81,7 @@
     {"id": "language_study", "number": 69, "tier": "basic", "kind": "social", "catalogTags": ["scholarship"], "deed": "talk_with_5_races", "waits": "languages"},
     {"id": "performance", "number": 70, "tier": "basic", "kind": "social", "catalogTags": ["social"], "deed": "perform_20_times", "waits": "performances", "bucket": "battle_state", "performs": {"seconds": 60, "people": 5, "coin": 5}, "rallies": {"meters": 15, "seconds": 600, "deals": 0.05}},
     {"id": "scholarship", "number": 79, "tier": "basic", "kind": "passive", "catalogTags": ["scholarship"], "deed": "read_30_books", "waits": "books", "loreMore": 0.1},
-    {"id": "first_aid", "number": 80, "tier": "basic", "kind": "active", "catalogTags": ["mercy"], "deed": "treat_20_wounds", "pays": "will", "power": 6, "meters": 2, "heals": true, "cures": ["bleed"], "restSeconds": 20},
+    {"id": "first_aid", "number": 80, "tier": "basic", "kind": "active", "catalogTags": ["mercy"], "pays": "will", "power": 6, "meters": 2, "heals": true, "cures": ["bleed"], "restSeconds": 20},
     {"id": "master_smith", "number": 119, "tier": "advanced", "kind": "craft", "catalogTags": ["crafting"], "masters": "smithing"},
     {"id": "grand_alchemist", "number": 120, "tier": "advanced", "kind": "craft", "catalogTags": ["crafting"], "masters": "alchemy", "mixes": 0.75},
     {"id": "gourmet", "number": 122, "tier": "advanced", "kind": "craft", "catalogTags": ["crafting"], "masters": "cooking", "mealsLend": true},

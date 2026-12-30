@@ -1,0 +1,22 @@
+using System.Linq;
+using Godot;
+using Soulbound.Played;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>Whose wounds the player's hand would treat: the hurt companion or player they look at. <see cref="LiveCombat"/> decides what it does.</summary>
+public partial class Main
+{
+    private void BeginTreating() => _fight.Beside = meters => _link is null ? _beasts.Where(b => b.Stands && Faces(b.Position, meters + b.Bulk)).OrderBy(b => b.Position.DistanceTo(_player.Position)).Select(b => _fight.Wounds(b.Beast))
+        : _partner is { Down: false } other && _link.Sight!.Fighters.FirstOrDefault(f => f.Name == other.Called) is { Name: not null } view && Faces(other.Position, meters) ? [new Seen(view, other)] : [];
+
+    private bool Faces(Vector3 at, double meters) { var way = (at - _player.Position) with { Y = 0 }; var gap = way.Length(); return gap <= meters && (gap < 0.7f || way.Dot(_player.Facing) / gap > 0.2f); }
+
+    /// <summary>Another player as this game knows them. The server treats them.</summary>
+    private sealed class Seen(FighterView view, Partner who) : IWounded
+    {
+        public bool Needs(string[] ends) => view.Health > 0 && (view.Health < view.MostHealth - 0.5f || ends.Any(who.Suffers));
+        public bool Treat(double health, double seconds, string[] ends) => false;
+    }
+}

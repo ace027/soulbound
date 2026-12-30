@@ -67,14 +67,14 @@ public sealed partial class LiveCombat
     private void Take(string id, UseDef use, IReadOnlyList<Foe>? near = null)
     {
         Spend(Life.Belongings!, id, 1); if (use.Potion) _potionReadyAt = Time + Spec.Healing.PotionWaitSeconds;
-        var stats = LifeEngine.Derive(Life); var helps = Works(use); Cure(use.Ends);
+        var stats = LifeEngine.Derive(Life); var helps = Works(use); var stanched = use.Ends.Contains(Bleeding) && _own.Has(Bleeding); Cure(use.Ends); CountsAsWound(use.Health * helps * stats.MaxHp, stanched);
         if (use.Meal is { } meal) { Food.Eat(Life, meal, use.Strength); WithinLimits(); Eats(_c.Materials[id].Plain ?? id); } else if (use.Boost is not null) Begin(use, helps, near ?? []); else if (use.Days > 0) Life.Prepared[use.Prepares ?? _c.Materials[id].Plain ?? id] = Life.PlayMinutes + use.Days * Spec.Time.InGameDayRealMinutes;
         if (use.Health <= 0 && use.Motes <= 0) { Took?.Invoke(id); return; }
         if (use.Over > 0) MendOver(use.Health * helps * stats.MaxHp, use.Over, use.OnlyInPeace); else Heal(use.Health * helps * stats.MaxHp);
         Life.Motes = Math.Min(stats.MaxMotes, Life.Motes + use.Motes * helps * stats.MaxMotes); Took?.Invoke(id);
     }
 
-    private void StopTaking() { StopGathering(); if (_taking is null) return; _taking = null; _busyUntil = Time; }
+    private void StopTaking() { StopGathering(); StopTreating(); if (_taking is null) return; _taking = null; _busyUntil = Time; }
 
     // ---- health ----------------------------------------------------------------------------
 
@@ -104,6 +104,6 @@ public sealed partial class LiveCombat
     private void MendSelf(SkillDef spell, double times, bool fromItem)
     {
         var amount = HealingOf(times * spell.Power!.Value * PowerOfSpell(spell, fromItem)); Used(spell.Id, fromItem);
-        if (Mirrors) return; if (Life.Race.Category == "undead") Life.Hp = Math.Max(Math.Min(1, Life.Hp), Life.Hp - amount); else Heal(amount);
+        if (Mirrors) return; if (Life.Race.Category == "undead") Life.Hp = Math.Max(Math.Min(1, Life.Hp), Life.Hp - amount); else { CountsAsWound(amount, false); Heal(amount); }
     }
 }

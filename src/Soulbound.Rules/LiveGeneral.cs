@@ -129,7 +129,7 @@ public sealed partial class LiveCombat
     private void HurtBy(Foe foe, double maxHp)
     {
         if (!InEarnest(foe)) return;
-        _hurtInEarnest = true; if (!Fallen && Life.Hp < maxHp * Teetering) _nearlyBeaten = true;
+        _hurtInEarnest = _wounded = true; if (!Fallen && Life.Hp < maxHp * Teetering) _nearlyBeaten = true;
     }
     /// <summary>Not so far below this life that a fight with it is no lesson.</summary>
     private bool InEarnest(Foe foe) => foe.Level >= Life.LifeLevel - _c.Config.Assumed.LiveCreatures.TeachesDownTo;

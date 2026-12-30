@@ -191,7 +191,7 @@ public partial class Main : Node3D
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
         BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginDangers(); BeginWater(); BeginThings(life); BeginWork(); BeginBeasts(again); BeginTraps(); BeginWays();
-        AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects); BeginFolk(); BeginStanding(life); BeginAmends(); BeginAttacks(); BeginTheft(); BeginMercy(); BeginWords(); BeginQuests(); BeginWild(); BeginWhere();
+        AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects); BeginFolk(); BeginStanding(life); BeginAmends(); BeginAttacks(); BeginTheft(); BeginMercy(); BeginWords(); BeginTreating(); BeginQuests(); BeginWild(); BeginWhere();
         if (life.Birthright is { } born && !again) _hud.BornHolding(born.Id);
         if (_trained && !_filming) _hud.TestStart();
     }
@@ -376,7 +376,7 @@ public partial class Main : Node3D
 
     private void OnRefused(SkillUse why)
     {
-        if (why is SkillUse.NotEnoughWill or SkillUse.NoTarget or SkillUse.NotEnoughMotes or SkillUse.NotReady or SkillUse.InFight or SkillUse.TooBright or SkillUse.InWater or SkillUse.NoCharge or SkillUse.ItemBroken) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word(why switch { SkillUse.NoTarget => "skill.no_target", SkillUse.NotEnoughMotes => "skill.no_motes", SkillUse.NotReady => "skill.not_ready", SkillUse.InFight => "skill.in_fight", SkillUse.TooBright => "skill.too_bright", SkillUse.InWater => "skill.in_water", SkillUse.NoCharge => "skill.no_charge", SkillUse.ItemBroken => "skill.item_broken", _ => "skill.no_will" }), new Color("d5def2"), 0.45f);
+        if (why is SkillUse.NotEnoughWill or SkillUse.NoTarget or SkillUse.NotEnoughMotes or SkillUse.NotReady or SkillUse.InFight or SkillUse.TooBright or SkillUse.InWater or SkillUse.NoCharge or SkillUse.ItemBroken or SkillUse.NoWound) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word(why switch { SkillUse.NoTarget => "skill.no_target", SkillUse.NotEnoughMotes => "skill.no_motes", SkillUse.NotReady => "skill.not_ready", SkillUse.InFight => "skill.in_fight", SkillUse.TooBright => "skill.too_bright", SkillUse.InWater => "skill.in_water", SkillUse.NoCharge => "skill.no_charge", SkillUse.ItemBroken => "skill.item_broken", SkillUse.NoWound => "skill.no_wound", _ => "skill.no_will" }), new Color("d5def2"), 0.45f);
     }
 
     private void OnAttacked(Creature by, Blow blow)

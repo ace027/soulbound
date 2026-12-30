@@ -235,13 +235,13 @@ public partial class Player : Actor
         else if (_swing is not null) speed = StepSwing(dt, move);
         else if (_strike is not null) speed = StepStrike(dt);
         else if (_cast is not null) speed = StepCast(dt, move);
-        else if (_fight.Taking is not null) { speed = move * Shuffle; if (move.LengthSquared() > 0.01f) TurnToward(YawTo(move), 13, dt); }   // drinking: a slow walk
+        else if (Tends) { speed = move * Shuffle; if (move.LengthSquared() > 0.01f) TurnToward(YawTo(move), 13, dt); }   // drinking: a slow walk
         else if (_fight.Guarding) { speed = move * Shuffle; if (Nearest(7) is { } foe) TurnToward(YawTo(foe.Position - Position), 14, dt); }
         else if (_fight.Riding && move.LengthSquared() > 0.01f) { speed = move * (float)_fight.RideSpeed; TurnToward(YawTo(move), 5, dt); }
         else if (_fight.Deep && move.LengthSquared() > 0.01f) { speed = move * Run * (float)(_fight.WaterSpeed(want.Sprint && _fight.SwimFast(dt)) * _fight.MoveMultiplier); TurnToward(YawTo(move), 8, dt); }
         else if (move.LengthSquared() > 0.01f) { want.Sprint = want.Sprint && _fight.Sprint(dt); speed = move * (want.Sprint ? Sprint * (float)_fight.SprintMultiplier : _fight.Sneaking ? Run * (float)_fight.SneakSpeed : Run) * (float)_fight.MoveMultiplier; TurnToward(YawTo(move), 13, dt); }
 
-        if (_leap <= 0 && _dodge <= 0 && (Attacking || _fight.Guarding || _fight.Taking is not null)) speed *= (float)_fight.Freedom;   // running counts it already
+        if (_leap <= 0 && _dodge <= 0 && (Attacking || _fight.Guarding || Tends)) speed *= (float)_fight.Freedom;   // running counts it already
 
         var ease = _dodge > 0 || Attacking ? 40 : _grounded ? 14 : 3.5f;
         _velocity = _velocity.Lerp(speed, 1 - Mathf.Exp(-ease * dt));
@@ -271,6 +271,9 @@ public partial class Player : Actor
         Settle(dt); Hang(dt);
     }
 
+    /// <summary>The hands are at a draught, a bandage or a wound.</summary>
+    private bool Tends => _fight.Taking is not null || _fight.Treating is not null;
+
     private void Pose(Vector3 move)
     {
         if (Down) return;
@@ -278,7 +281,7 @@ public partial class Player : Actor
         if (_fight.Riding) { _guardShown = false; Show("idle", 0.25f); return; }   // there is no clip for riding yet
         if (_fight.Afloat) { _guardShown = false; if (Speed > 0.35f) Show("walk", 0.2f, 0.8f); else Show("idle", 0.3f); return; }
         if (!_grounded) { if (_air < 1.5f) Show("fall", 0.2f); return; }
-        if (_fight.Taking is not null) { if (!_guardShown) Show("guard", 0.12f, 0.6f); _guardShown = true; return; }
+        if (Tends) { if (!_guardShown) Show("guard", 0.12f, 0.6f); _guardShown = true; return; }
         if (_fight.Guarding) { if (!_guardShown) Show("guard", 0.05f); _guardShown = true; return; }
         _guardShown = false;
         var v = Speed;   // short legs take more steps
@@ -345,13 +348,14 @@ public partial class Player : Actor
     {
         var bar = _fight.SkillBar; if (_slot > bar.Count) { _wantSkill = 0; return false; }
         var place = bar[_slot - 1]; var id = _fight.SkillOf(place); var cry = id == "battle_cry"; var flare = _fight.IsFlare(id); var shout = _fight.IsShout(id); var meters = (float)_fight.ReachOf(id);
-        var target = cry || flare || shout ? null : Nearest(StrikeFrom, seen: true);
+        var tends = _fight.Treats(place); var target = cry || flare || shout || tends ? null : Nearest(StrikeFrom, seen: true);
         var reached = new List<Creature>();
         if (target is not null) reached.Add(target); else if (cry || flare || shout) foreach (var c in Creatures) if (c.Solid && !c.Hidden && (c.Angry || !cry && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);
         var woven = _fight.IsWoven(id); var leaps = _fight.LeapMeters(id) is > 0; var use = _fight.StartSkill(place, reached.ConvertAll(c => c.Foe));
         if (use == SkillUse.Busy) return false;   // a press just before the last swing ends still counts
         _wantSkill = 0; if (use != SkillUse.Started) { Refused?.Invoke(use); return false; }
         _wantSwing = 0; _drawn = 2.5f; _swing = null; _swingDone = true; _guardShown = false; Tell(Press.Skill, target, place);
+        if (tends) { _busy = 0; return true; }
         if (leaps) { Leap(id, move); return true; }
         if (id == "mana_shield") { _busy = (float)_fight.CastSeconds(id); Show("guard", 0.08f); Shielded?.Invoke(); return true; }
         if (id == "shadow_meld") { _busy = (float)_fight.CastSeconds(id); Show("guard", 0.12f); Vanished?.Invoke(); return true; }

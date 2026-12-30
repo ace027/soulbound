@@ -110,7 +110,7 @@ public sealed partial class LiveCombat
     public bool Bandage(TamedBeast beast)
     {
         if (!AtPeace || BandageFor(beast) is not { } id) return false;
-        var use = _c.Materials[id].Use!; Spend(Life.Belongings!, id, 1); beast.MendsFor = Math.Max(use.Over, 1e-3); beast.Mends = use.Health / beast.MendsFor; return true;
+        var use = _c.Materials[id].Use!; Spend(Life.Belongings!, id, 1); beast.MendsFor = Math.Max(use.Over, 1e-3); beast.Mends = use.Health / beast.MendsFor; beast.MendsInAFight = false; BeastTreated(beast, use.Health); return true;
     }
 
     /// <summary>Something that would bring it back, while there is still time.</summary>
@@ -133,7 +133,7 @@ public sealed partial class LiveCombat
         Pack.Advance(); var rests = !InFight && Time - Math.Max(_lastBlow, _beastHurtAt) >= Spec.Healing.RestAfterSeconds;
         foreach (var b in Pack.All)
         {
-            if (b.FellAt is not null) continue; if (InFight) b.MendsFor = 0;
+            if (b.FellAt is not null) continue; if (InFight && !b.MendsInAFight) b.MendsFor = 0;
             var mends = Math.Min(seconds, b.MendsFor); b.Health = Math.Min(1, b.Health + mends * b.Mends + (rests ? All.Pacing.RestHpRegenPerSecond * seconds : 0)); b.MendsFor -= mends;
         }
         if (_mountAt > 0) { if (InFight || Fallen || Deep || !Pack.Carries) _mountAt = 0; else if (Time >= _mountAt) { _mountAt = 0; Riding = true; Sneaking = false; } }
@@ -165,7 +165,7 @@ public sealed partial class LiveCombat
     public double Bitten(Foe foe, TamedBeast beast)
     {
         if (!foe.Fights || HelplessFor(foe) > 0 || beast.FellAt is not null || Pack.MaxHp <= 0) return 0; var ails = foe.Ailing; if (GoesWide(ails)) return 0;
-        var damage = BlowOf(foe, LifeEngine.Derive(Life)) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1); _lastBlow = _beastHurtAt = Time; Pack.Hurt(beast, damage); if (beast.FellAt is not null) BeastFell?.Invoke(beast);
+        var damage = BlowOf(foe, LifeEngine.Derive(Life)) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1); _lastBlow = _beastHurtAt = Time; Pack.Hurt(beast, damage); BeastHurt(beast, foe); if (beast.FellAt is not null) BeastFell?.Invoke(beast);
         return damage;
     }
 
