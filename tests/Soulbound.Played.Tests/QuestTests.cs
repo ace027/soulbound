@@ -98,6 +98,18 @@ public class QuestTests
         var again = t.Comes(at + new Vector2(2, 14)); again.Life.Quests.Emptied.UnionWith(t.Foes("kettle").Select(b => b.ForQuest!.Mark)); var (coin, xp) = (again.Life.Belongings!.Coin, again.Life.FormXp); t.Pass(0.2); foreach (var b in t.Foes("kettle")) t.Beats(2, b); t.Rest(); Assert.Equal((coin, xp), (again.Life.Belongings.Coin, again.Life.FormXp));
     }
 
+    /// <summary>A drop that the dice chose is only for somebody who still gets something from these foes. Nobody uses their dice up on nothing.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheDiceChooseNothingFromFoesThatGiveNothing(bool before)
+    {
+        var at = Band("kettle"); var t = new Party(at + new Vector2(0, 14)); t.Takes(0, "kettle"); t.Pass(0.1); var foes = t.Foes("kettle");
+        var lucky = t.Comes(at + new Vector2(2, 14), with: l => l.Birthright = new BirthrightState { Id = "loaded_dice" }); if (before) lucky.Life.Quests.Emptied.UnionWith(foes.Select(b => b.ForQuest!.Mark)); t.Pass(0.2);
+        for (var n = 0; n < 2; n++) lucky.Do(() => lucky.Fight.UseGift(null)); Assert.Equal(LuckFor.Drop, lucky.Fight.DiceFor);
+        t.Beats(1, foes[0], 0.6); t.Beats(0, foes[0]); t.Rest(); Assert.False(foes[0].Foe.Alive); Assert.Equal(before ? LuckFor.Drop : LuckFor.Nothing, lucky.Fight.DiceFor); Assert.Equal(before ? 0 : 1, lucky.Life.Belongings!.Bag.Count);
+    }
+
     [Fact]
     public void MercyIsOnlyTheirsWhoShowedIt()
     {

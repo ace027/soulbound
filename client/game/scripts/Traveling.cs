@@ -65,7 +65,7 @@ public partial class Main
 
     private void Follow(string to)
     {
-        if (_map is not null) CloseMap(); _leyStood = _player.Position; if (_link is not null) { _link.Press(Press.Travel, skill: Ways.Ley + to); return; }
+        if (_map is not null) CloseMap(); _leyStood = _player.Position; if (_link is not null) { _link.Press(Press.Travel, skill: Passages.Ley + to); return; }
         if (_fight.StartTravel(to) is var use and not LeyUse.Started) StaysHere(use);
     }
     private void StaysHere(LeyUse why) => _hud.Notice(why switch { LeyUse.Hunted => "ley.hunted", LeyUse.NoMotes => "ley.no_motes", _ => "ley.not_now" });
