@@ -268,6 +268,8 @@ public static class People
     private static int ByStanding(LifeState l, PersonDef p) =>
         l.Content.Factions.Rules.Requests[Reputation.TierOf(l, p.Faction) switch { <= Tier.Hostile => "hostile", Tier.Wary => "wary", Tier.Trusted => "trusted", _ => "honored" }];
 
+    /// <summary>One of the leaders of a faction.</summary>
+    public static bool Leads(PersonDef p) => p.OneOf > 0 || p.Pick is { Leader: >= 0 };
     /// <summary>Whether this person speaks to this life at all. Inside a town that is closed to it, nobody does.</summary>
     public static bool Speaks(LifeState l, PersonDef p) => p.Outside || Reputation.TownOpen(l, p.Home);
     public const string TownHome = "dawnwick";
@@ -299,7 +301,7 @@ public sealed partial class LiveCombat
     {
         if (MayTalk(p) != TalkUse.Done) return null;
         var known = People.Known(Life, p); var trait = p.Traits.FirstOrDefault(t => !known.Seen.Contains(t)) ?? p.Traits[(People.DayOf(Life) + (known.Day == People.DayOf(Life) ? known.Lines : 0)) % p.Traits.Length];
-        Line(p); known.Seen.Add(trait);
+        Line(p); known.Seen.Add(trait); Audience(p);
         return trait;
     }
 

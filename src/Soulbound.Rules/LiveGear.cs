@@ -101,7 +101,7 @@ public sealed partial class LiveCombat
         if (Life.Belongings is null) return;
         foreach (var foe in _result.Killed) if (Shared?.Parts.GetValueOrDefault(foe) is { } part) summary.Loot.Add(part); else if (!foe.Spent && !Encounters.Emptied(Life, foe)) { var left = ChosenDrop(foe.Def, _rng)?.Left ?? Loot.From(_c, foe.Def, _rng, Titles.LootChance(Life, foe)); if (foe.Robbed) left.Coin = 0; summary.Loot.Add(left); }
         if (Shared is { } shared) foreach (var foe in _result.Spared) if (shared.Parts.GetValueOrDefault(foe) is { } handed) summary.Loot.Add(handed);
-        summary.TooHeavy = Take(summary.Loot);
+        summary.TooHeavy = Take(summary.Loot); CountCrystals(summary.Loot, summary.TooHeavy);
     }
 
     /// <summary>What a dungeon's chest, or its core once it is shattered, gives.</summary>

@@ -106,7 +106,7 @@ public sealed partial class LiveCombat
         if (q.Health <= 0) return;
         var ways = Quests.Open(Life, q).Where(w => w.Does == "bring").ToList(); if ((ways.Find(w => w.Via is { } via && q.Parts.Contains($"via:{via}")) ?? ways.Find(w => w.Via is null)) is not { } way) return;
         // Those who were attacked on the way, and are still here because of the player.
-        if (q.Parts.Contains("attacked")) Life.Bump(Counters.PeopleProtected);
+        if (q.Parts.Contains("attacked")) { Life.Bump(Counters.PeopleProtected); SavesLife(q.Id); }
         q.Health = 0; Finish(q, way);
     }
 

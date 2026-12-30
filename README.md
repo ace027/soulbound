@@ -71,8 +71,8 @@ Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and
 
 ## Content
 
-- Races: **Human**, **Slime** and **Mycelium**, each with its full evolution tree from the Races tab (24 + 22 + 24 forms). Where a condition has a close counter the rule uses it (Puffcap: `spares` 20, Mold Mat: `form_kills` 30, Deep Mat: `discoveries` 10, Glowcap: `heals` 30, Deep Root: `regions_visited` 3, Heart of the Network: `regions_visited` 6); the rest are locked (`rule: null`). Those six counter rules are proxies, not exact matches.
-- Races for the vertical slice: **Elf**, **Dwarf**, **Beastfolk** and **Goblin** (22 + 18 + 18 + 20 forms), copied from the Races tab. All their Stage 2 branches are open. Three Stage 3 forms are open too: Ranger (`regions_visited` 3), Ironwall (`blocks_made` 500) and Fang Warrior (`form_kills` 30 or `regions_visited` 3). The other forms are locked, because nothing counts their deeds yet. That includes every Goblin form past Stage 2. What the data can't say yet:
+- Races: **Human**, **Slime** and **Mycelium**, each with its full evolution tree from the Races tab (24 + 22 + 24 forms). Where a condition has a close counter the rule uses it (Puffcap: `spares` 20, Mold Mat: `form_kills` 30, Deep Mat: `discoveries` 10, Glowcap: `heals` 30, Deep Root: `regions_visited` 3, Heart of the Network: `regions_visited` 6); the rest of Mycelium's forms are locked (`rule: null`). Those six counter rules are proxies, not exact matches. Every Human and Slime form has its condition now, see "Conditions of the forms".
+- Races for the vertical slice: **Elf**, **Dwarf**, **Beastfolk** and **Goblin** (22 + 18 + 18 + 20 forms), copied from the Races tab. All their Stage 2 branches are open. Three Stage 3 forms are open too: Ranger (`regions_visited` 3), Ironwall (`blocks_made` 500) and Fang Warrior (`form_kills` 30 or `regions_visited` 3). The simulator keeps the other forms locked, because it doesn't count their deeds; that includes every Goblin form past Stage 2. The played game goes further, see "Conditions of the forms". What the data can't say yet:
   - Deep Delver counts `caves_explored` 20. The `caves` field in `regions.json` says how many of a region's discovery sites are caves. ASSUMED from our map: all 18 in Underdeep, Gloamcaverns, Crystal Warren, Abyssal Hollow and Blackroot Depths, and none elsewhere. The World tab calls the Underdeep "vast caverns" but gives no counts. Ironwall's other path, keeping 10 promises, isn't counted.
   - Nothing earns `honesty` or `cruelty` yet. An active block earns `defense` (weight 1, Numbers tab), but a kill earns `combat` at weight 5, so `defense` rarely becomes a top affinity and Shieldbearer still opens mainly on mercy.
   - ASSUMED, as for the first three races: a race's affinity bonus is 25% (the Races tab gives only the tags), and base armor follows the body kind (20).
@@ -369,6 +369,18 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 
 **To measure a fight:** `--duels=wyvern --trained --skilled --good --gear=rare --longest=400` in the [game](client/game/README.md), with `--knows=` for the skills.
 
+## Conditions of the forms
+
+All 124 forms of the six playable races (Human, Elf, Dwarf, Beastfolk, Goblin, Slime) have their condition in `races.json`. 66 of them ask only for what the played game counts. The other 58 wait for a part of the game that isn't there yet, such as settlements, sieges, oaths or animal spirits, and the evolution page says that they can't be reached yet.
+
+- **`FormDeeds` in `LiveDeeds.cs`** is the list: `Counted` and `CountedSets` are what the fight counts for forms, and `Waiting` names what nothing counts yet, with the part it waits for. A test compares it with the data, so a form can't ask for a word that is on neither.
+- **When you build a waiting part:** count the deed with one line, take its name off `Waiting`, add it to `assumed.slice.deeds` in `config.json`, and add what a player does for it to `ReachableDeedsTests`.
+- **What the words mean** (how near a guard stands, what a threat to the forest is, and so on) is in `assumed.formDeeds`. All are first values.
+- **Only foes in earnest count** for the kill counters added with them: at least the player's level minus 5. A person saved counts once a day, a foe called by a boss doesn't count, and a mirror counts nothing.
+- **Animal spirits, resting, reflection and the race skills** bring their own counters later.
+- **The simulator** still opens only the forms whose deeds it counted before (`FormDeeds.Simulated`), so its reports are the same byte for byte. Its bots don't do the new deeds.
+- **Saves:** life format 26 and play format 33 keep what the counting remembers. A form that a life has already is never taken away.
+
 ## Titles
 
 `data/titles.json` holds all 23 titles and `Titles.cs` what they do. The values are first ones that nobody has played.
@@ -467,7 +479,7 @@ How long stat changes take is in [server/stats-test](server/stats-test/README.md
 
 ## Known limits (read the report with these in mind)
 
-- **44 of 70 evolution forms are locked** (`"rule": null`): they need armies, factions, oaths, apprentices or Mythic foes. So no bot reaches Stage 6 or the apex, and the "apex in ~70 h" target cannot be judged yet. Stage 6 also needs a solo Champion kill, which the time-to-kill targets make a party fight.
+- **Most evolution forms stay locked in the simulator:** they need armies, factions, oaths, apprentices or Mythic foes. So no bot reaches Stage 6 or the apex, and the "apex in ~70 h" target cannot be judged yet. Stage 6 also needs a solo Champion kill, which the time-to-kill targets make a party fight.
 - **Mycelium now evolves** once bots steer toward their race's branches. Batch result (20 seeds, 1,000 bots): 62.9% of Mycelium lives reach Stage 2 and 6.4% reach Stage 4 (`reports/batch-run8.md`). Environmental hazards (Numbers tab) fire during any outdoor action, so every personality can die; none strike in Sanctuary regions.
 - **Static Palm** can now be earned (lightning creatures live in the Stormspire region cluster). An earlier single seed-42 run saw it earned by a few percent of lives and Ember Touch, Frost Grip, Shadow Meld and Light Flare almost never after the map grew; neither was re-tested in the batch, so treat both as single-seed observations.
 - Skills per life are judged against a 21-skill catalog, not the spec's 200+.

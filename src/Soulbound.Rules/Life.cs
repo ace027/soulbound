@@ -66,6 +66,8 @@ public sealed class LifeState
     public GiftRecord GiftRecord { get; } = new();
     /// <summary>The day of its own play on which a skill that works by itself last learned from having done something.</summary>
     public Dictionary<string, int> LearnedOn { get; } = [];
+    /// <summary>What it needs to count the deeds of its forms right.</summary>
+    public DeedRecord Deeds { get; } = new();
     private GeneralPowers? _powers;
     /// <summary>What its race's and general skills do for it.</summary>
     /// <summary>What it has learned of Battle Will. <see cref="WillArts"/> has the rules.</summary>
@@ -452,7 +454,7 @@ public static class LifeEngine
         if (!l.Skills.TryGetValue(skillId, out var s)) return;
         s.Points += points * l.DepthMultiplier;
         s.Level = Formulas.MasteryLevel(l.Content.Config.Spec.Mastery, s.Points);
-        s.LastUsedMinute = l.ClockMinutes; l.Powers.Look(); if (s.Level >= 7) l.Mastery7AtMinutes ??= l.PlayMinutes; if (s.Level >= 10) l.Mastery10AtMinutes ??= l.PlayMinutes;
+        s.LastUsedMinute = l.ClockMinutes; l.Powers.Look(); if (s.Level >= 7) l.Mastery7AtMinutes ??= l.PlayMinutes; if (s.Level >= 10) { l.Mastery10AtMinutes ??= l.PlayMinutes; if (l.Played) l.AddDistinct(FormDeeds.SkillsMastered, skillId); }
     }
 
     /// <summary>What some skills add to a rank. Of the techniques that a player built only the three best count, so that collecting many easy ones is no way up.</summary>

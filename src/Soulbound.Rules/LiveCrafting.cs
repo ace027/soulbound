@@ -52,7 +52,7 @@ public sealed partial class LiveCombat
         if (_rng.NextDouble() < (skill is null ? s.ShardChance : s.ShardChanceWithSkill.GetValueOrDefault(way, s.ShardChance))) find.Add("shard", 1);
         if (way == "plant") { Life.Bump(LiveCounters.PlantsPicked); Life.AddDistinct(LiveCounters.Plants, id); } else if (way == "ore") Life.Bump(LiveCounters.OreMined, find.Goods[id]); else if (way == "fish") Life.AddDistinct(LiveCounters.Fish, id);
         LifeEngine.AbsorbMaterial(Life, id, tier, way == "ore"); GiftFinds(m);
-        var sum = new EncounterSummary(); Teach(sum, "gather", id, Spec.Affinity.Base["gather"], tier, true, skill); var left = Take(find); Gathered?.Invoke(id, find, left, sum);
+        var sum = new EncounterSummary(); Teach(sum, "gather", id, Spec.Affinity.Base["gather"], tier, true, skill); var left = Take(find); CountCrystals(find, left); Gathered?.Invoke(id, find, left, sum);
     }
 
     /// <summary>One piece of peaceful work: the same event as in the simulator, and practice for the skill it belongs to, weighted as the affinity is.</summary>
@@ -124,7 +124,7 @@ public sealed partial class LiveCombat
         // It was made of what the player carried, so it is never too heavy.
         var own = Life.Belongings!; foreach (var (id, count) in got.Goods) own.Goods[id] = own.Goods.GetValueOrDefault(id) + count; own.Bag.AddRange(got.Gear); GiftMakes(r, quality, got.Gear.FirstOrDefault());
 
-        Life.Bump(Counters.Crafts);
+        Life.Bump(Counters.Crafts); CountWork(r, quality);
         if (quality is not null)
         {
             if (r.Craft == Crafting.Alchemy) Life.Bump(LiveCounters.PotionsBrewed, r.Count);
@@ -157,7 +157,7 @@ public sealed partial class LiveCombat
     public ItemUse Salvage(Gear g)
     {
         if (!AtPeace) return ItemUse.NotNow; if (Life.Belongings is not { } own || !own.Bag.Contains(g)) return ItemUse.NotHere; if (g.Starting) return ItemUse.NotForSale;
-        if (_repairing == g) _repairing = null; if (_setting == g) StopEnchanting(); own.Bag.Remove(g); if (Crafting.Salvage(Life, g) is > 0 and var n) own.Goods[g.Material] = own.Goods.GetValueOrDefault(g.Material) + n;
+        if (_repairing == g) _repairing = null; if (_setting == g) StopEnchanting(); own.Bag.Remove(g); if (Crafting.Salvage(Life, g) is > 0 and var n) { own.Goods[g.Material] = own.Goods.GetValueOrDefault(g.Material) + n; CountSalvage(g.Material, n); }
         return ItemUse.Done;
     }
 

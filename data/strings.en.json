@@ -1479,7 +1479,7 @@
     "form.moon_owl.condition": "Find 20 hidden things at night",
     "form.moon_owl.gains": "True Night Sight: see through darkness and invisibility at night",
     "form.moon_owl.name": "Moon Owl",
-    "form.moon_sentinel.condition": "Hunt under 10 full moons",
+    "form.moon_sentinel.condition": "Hunt under 2 full moons",
     "form.moon_sentinel.gains": "Moonlit Hunt: kills at night restore HP",
     "form.moon_sentinel.name": "Moon Sentinel",
     "form.moon_wolf.condition": "Spare 20 foes under the moon",

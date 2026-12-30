@@ -46,6 +46,7 @@ public class SavedLifeTests
         Fill(l.SkillRecord, ref next); l.SkillRecord.UsedOn["second_wind"] = ++next; l.SkillRecord.Spent.Add("one"); l.SkillRecord.Has.Add("two"); l.SkillRecord.Absorbed.Add("three"); l.SkillRecord.Copies.Add("four"); l.LearnedOn["iron_will"] = ++next;
         l.GolemRecord.Built = ++next; l.GolemRecord.BurnedTo = ++next; l.GolemRecord.All.AddRange([new Golem { Who = "golem 1", Material = "iron", Quality = "fine", Mount = true, Health = ++next, Fuel = ++next, BrokeAt = ++next, Dark = true }, new Golem { Who = "golem 2", Material = "oak", Quality = "crude", Mount = false }]);
         var sworn = new SwornOath { Id = "iron", AtBirth = true, Chosen = "fire", Since = ++next }; Fill(sworn, ref next); l.OathRecord.Sworn.AddRange([sworn, new SwornOath { Id = "text" }]); l.OathRecord.SleptIn.Add("sunfields");
+        Fill(l.Deeds, ref next); l.Deeds.Today.Add("text"); l.Deeds.Salvaged["iron"] = ++next;
         var gift = l.GiftRecord; Fill(gift, ref next); foreach (var set in (HashSet<string>[])[gift.Different, gift.Beaten, gift.Grudges, gift.Chests]) set.Add($"text {++next}"); gift.Faults.AddRange(["fire", "wind"]);
         gift.Pieces.AddRange([new GiftPiece { Piece = l.Belongings.Bag[0], Since = ++next, Level = 2, Name = "Longshot" }, new GiftPiece { Piece = l.Belongings.Main!, Since = ++next }]);
         var choice = new GiftChoice { Quest = held, Day = ++next, Evolutions = ++next, Payer = "the_crown" }; Fill(choice, ref next); choice.Goods["iron"] = ++next; choice.Affinity["fire"] = ++next; choice.Counters["kills"] = ++next; choice.Contexts["here"] = ++next; choice.Standings["the_crown"] = new GiftStanding { Now = ++next, Changed = ++next, Hurt = true, Grudge = true }; gift.Choice = choice;
@@ -61,7 +62,7 @@ public class SavedLifeTests
             else if (p.Name == "Standings") Assert.Equivalent(l.Standings, back.Standings, strict: true);
             else if (p.Name == "Pack") Assert.Equal(Keeper.Save(Content, 1, l.Pack.Keep), Keeper.Save(Content, 1, back.Pack.Keep));
             else if (p.Name == "Towns") Assert.True(back.Towns.Empty);   // a part of its own in the save: see TownsfolkTests
-            else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead" or "Patrol" or "Growth" or "SkillRecord" or "OathRecord" or "GiftRecord" or "Will" or "Bars" or "GolemRecord") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
+            else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead" or "Patrol" or "Growth" or "SkillRecord" or "OathRecord" or "GiftRecord" or "Will" or "Bars" or "GolemRecord" or "Deeds") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
             else if (p.Name != "Powers") Assert.Equal(p.GetValue(l), p.GetValue(back));
         Assert.Same(back.Belongings!.Bag[0], back.GiftRecord.Pieces[0].Piece); Assert.Same(back.Belongings.Main, back.GiftRecord.Pieces[1].Piece);   // the same thing, not one like it
         Assert.Equal(l.Bars.Laid, back.Bars.Laid);

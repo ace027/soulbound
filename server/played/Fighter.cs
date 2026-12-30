@@ -540,7 +540,7 @@ public sealed class Fighter : IRival
     private void HelpUp()
     {
         var who = _helping!.Value.Who; _helping = null; Shows(Doing.Nothing); if (Repairs(who)) { if (Fight.Mends(who.Fight)) foreach (var each in new[] { who, this }) _region.Tell(each, new Event(EventKind.Life, 0)); return; } if (!Reaches(who)) return;
-        var up = false; who.Do(() => up = who.Fight.Revive(Fight.RevivesWith)); if (!up) return; Fight.HelpedUp(who.Name);
+        var up = false; var foe = who.Fight.KilledBy is not null; who.Do(() => up = who.Fight.Revive(Fight.RevivesWith)); if (!up) return; Fight.HelpedUp(who.Name); if (foe) Fight.SavesLife($"player:{who.Name}");
         var bag = Life.Belongings!.Goods; var used = bag.Keys.First(id => Life.Content.Materials[id].Use?.Revives > 0); if (--bag[used] == 0) bag.Remove(used); _region.Tell(this, new Event(EventKind.Life, 0));
         who.Shows(Doing.Nothing); who._free = Slack; _region.Raised(who, this);
     }
