@@ -187,7 +187,7 @@ public sealed partial class LiveCombat
     {
         if (Pack.Mount is null) return MountUse.NoMount; if (InFight) return MountUse.InFight; if (!Pack.Carries) return MountUse.WontCarry;
         if (Fallen || Riding || _mountAt > 0 || Stuck) return MountUse.NotNow; if (!open || Deep) return MountUse.NoRoom;
-        _mountAt = Time + Tames.MountCallSeconds; return MountUse.Started;
+        LowerHeavy(); _mountAt = Time + Tames.MountCallSeconds; return MountUse.Started;
     }
 
     public void GetOff() { Riding = false; _mountAt = 0; }

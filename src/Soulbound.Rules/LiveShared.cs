@@ -136,7 +136,7 @@ public sealed partial class LiveCombat
     public void ShowBlow(Blow blow, double ago)
     {
         if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
-        if (blow.Outcome is BlowOutcome.Hit or BlowOutcome.Blocked) { StopGathering(); if (CurrentTechnique is not { } cast || cast.Began <= Time - ago) StopCasting(); }
+        if (blow.Outcome is BlowOutcome.Hit or BlowOutcome.Blocked) { StopGathering(); if (HeavyHeld ? _heavySince <= Time - ago : CurrentTechnique is not { } cast || cast.Began <= Time - ago) StopCasting(); }
     }
 
     /// <summary>A blow of the player landed there, a critical one or not.</summary>

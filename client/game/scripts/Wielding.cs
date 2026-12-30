@@ -13,7 +13,7 @@ public partial class Main
     /// <summary>The key for weaving opens the page that was read last.</summary>
     private bool _willLast;
     /// <summary>How often each thing was seen, for the tests.</summary>
-    private int _alsoHits, _wavesSeen, _cutsSeen;
+    private int _chargesSeen, _alsoHits, _wavesSeen, _cutsSeen;
 
     private void BeginWill()
     {
@@ -31,7 +31,7 @@ public partial class Main
     /// <summary>The same things on the other player of a shared world.</summary>
     private void WatchWill(Partner who)
     {
-        who.Waved += id => ShowWave(who, who.Tall, id, who.Facing); who.Surged += () => ShowSurge(who, who.Tall); who.Stood += id => ShowStance(who, who.Tall, id);
+        who.Waved += id => ShowWave(who, who.Tall, id, who.Facing); who.Surged += () => ShowSurge(who, who.Tall); who.Stood += id => ShowStance(who, who.Tall, id); who.Gathers += (full, now, just) => { if (just) { who.Flash(Gilt, 0.7f); _chargesSeen++; } if (now || just) _effects.Charge(who.HandPosition(), who.Position, who.Tall, full ? 1 : 0.4f, just); };
     }
 
     /// <summary>Somebody besides the one it was aimed at, or once more.</summary>
