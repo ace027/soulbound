@@ -7,6 +7,8 @@ public sealed class GeneralSkillSet
     public int SchemaVersion { get; set; }
     /// <summary>What no bonuses together can pass (Skill Interactions, hard caps). That of armor stands with the rules of a fight.</summary>
     public GeneralCaps Caps { get; set; } = new();
+    /// <summary>Which tab of the Skills page a skill stands on, where its kind doesn't say so.</summary>
+    public SkillTabs Groups { get; set; } = new();
     public List<GeneralSkillDef> Skills { get; set; } = [];
 
     private Dictionary<string, GeneralSkillDef>? _byId;
@@ -443,6 +445,7 @@ public static class GeneralSkills
         var spec = c.Config.Spec; string[] tiers = [.. spec.Items.Loot.Keys]; string[] kinds = ["active", "passive", "resistance", "sense", "craft", "social", "transformation"];
         foreach (var twice in c.GeneralSkills.Skills.GroupBy(s => s.Id).Where(g => g.Count() > 1)) errs.Add($"general skills: '{twice.Key}' is there twice"); if (errs.Count > 0) return;
         var caps = c.GeneralSkills.Caps; if (new[] { caps.CriticalChance, caps.Speed, caps.Cooldown, caps.Cost, caps.OwnDamageHeals, caps.Avoids }.Any(x => x is <= 0 or > 1)) errs.Add("general skills: a hard cap is missing");
+        foreach (var (id, _) in c.GeneralSkills.Groups.All.Where(x => !c.Skills.ContainsKey(x.Id) && !c.GeneralSkills.ById.ContainsKey(x.Id))) errs.Add($"general skills: a tab names '{id}', which nobody knows"); foreach (var twice in c.GeneralSkills.Groups.All.GroupBy(x => x.Id).Where(g => g.Count() > 1)) errs.Add($"general skills: '{twice.Key}' stands on two tabs");
         if (LessTaken(c, "basic", c.Config.Assumed.SkillEffects.StoneSkinArmorBonus) > spec.PowerBudgets.PassiveBonusCap["basic"]) errs.Add("general skills: Stone Skin takes off more than its tier may");
         foreach (var s in c.GeneralSkills.Skills)
         {

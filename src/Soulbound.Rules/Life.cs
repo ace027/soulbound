@@ -83,6 +83,8 @@ public sealed class LifeState
     public double? Mastery10AtMinutes { get; internal set; }
     /// <summary>The order the player put their active skills in. Empty until they do: then it is the order they were earned in.</summary>
     public List<string> BarOrder { get; } = [];
+    /// <summary>The other bars they laid out, and which skills they have looked at.</summary>
+    public SavedBars Bars { get; } = new();
     /// <summary>The share of max HP a hazard that caught this character unprepared takes each time it hurts again (0 = nothing lingers), and the play-seconds since it last did.</summary>
     public double LingeringDamage { get; set; }
     public double LingeringSeconds { get; set; }

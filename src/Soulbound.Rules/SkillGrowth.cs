@@ -149,7 +149,7 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
 
     private void Become(NextStep step)
     {
-        Spend(step.From, step.To); Gain(step.To); if (life.BarOrder.IndexOf(step.From) is not (>= 0 and var place)) return;
+        Spend(step.From, step.To); Gain(step.To); life.Bars.Becomes(step.From, step.To, _c.Skills[step.To].Category == "active"); if (life.BarOrder.IndexOf(step.From) is not (>= 0 and var place)) return;
         life.BarOrder.Remove(step.To); place = Math.Min(place, life.BarOrder.Count - 1); if (_c.Skills[step.To].Category == "active") life.BarOrder[place] = step.To; else life.BarOrder.Remove(step.From);   // it takes the old one's place on the bar, if it is pressed at all
     }
 

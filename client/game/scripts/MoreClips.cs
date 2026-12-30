@@ -367,7 +367,7 @@ public partial class Main
     private async Task SkillsPage(float seconds)
     {
         Live("human", false); Teach(_fight.Life, "power_strike", "battle_cry", "tactical_retreat", "backstab", "feint", "gust_step", "mana_shield", "radiant_bolt", "ember_bolt", "tide_bolt", "parry", "counterblow", "second_wind", "adrenaline", "berserker"); Light(10); await Prepare(0.3f); OpenSkills(); var t = 0f;
-        void Pick(string id) => Push(_skills!.Open[id]); var cues = new Cues((2, () => Pick("tide_bolt")), (3.6f, () => Pick("tactical_retreat")), (5.4f, () => Pick("ember_bolt")), (6.8f, () => Pick("battle_cry")), (seconds - 2.5f, () => { while (_skills is not null) _skills.Close(); }));
+        void Pick(string id) => Push(_skills!.At(id)); var cues = new Cues((2, () => Pick("tide_bolt")), (3.6f, () => Pick("tactical_retreat")), (5.4f, () => Pick("ember_bolt")), (6.8f, () => Pick("battle_cry")), (seconds - 2.5f, () => { while (_skills is not null) _skills.Close(); }));
         await Film(seconds, _ => { t += Step(); cues.Step(t); Fit(); if (_skills is null) Follow(_player.Yaw, 0.35f); }, () => _skills is null ? new Intent { Move = Vector3.Back } : new Intent(), show: true, heal: false);
     }
 
