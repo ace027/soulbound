@@ -508,7 +508,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--tour=FOLDER`: saves pictures of the region at set places, hours and weathers, with triangle and draw counts. Add `--only=valley,night` for some of them; the list is in `Tour.cs`. `square`, `square_close` and `square_evening` show Dawnwick's square with the player in it.
 - `--pace=8`: with `--tour`, also times the frames for that many seconds at each place and prints one `PACE` line. Needs a window.
 - `--plain-square`: draws Dawnwick's square like the rest of the world, to compare. Works with the others, for example `--tour`.
-- `--walk` and `--walk --race=slime`: run both, because the Slime's body is much lower than the others. Each sends the player over the bridge, up the temple steps, through a gate, the river and a field, and against walls, then runs from the Knight, the Slayer and the Battlemage. Prints what went wrong, if anything.
+- `--walk` and `--walk --race=slime`: run both, because the Slime's body is much lower than the others. Each sends the player over the bridge, up the temple steps, through a gate, the river and a field, and against walls, then runs from the Knight, the Slayer and the Battlemage. With `--patch` it also walks against the edge of the old ground; the whole world has none there. Prints what went wrong, if anything.
 
 ## Film it for a video
 
