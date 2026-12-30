@@ -67,6 +67,17 @@ public class QuestTests
     }
 
     [Fact]
+    public void CrossroadsTakesAChoiceBackForTheOneWhoMadeIt()
+    {
+        var def = C.Quests.ById["fence"]; var at = new Vector2(-60, 60); var t = new Party(); foreach (var awake in new[] { true, false }) t.Comes(at, with: l => { l.Birthright = new BirthrightState { Id = "crossroads", Points = 400, Level = 10 }; l.GiftRecord.Awakened = awake; }); t.Pass(0.2);
+        foreach (var e in def.Endings) t.People[Quests.EndsWith(def, e)] = at + new Vector2(1, 0); for (var i = 0; i < 2; i++) { t.Takes(i, "fence"); Assert.True(t.Who[i].Fight.FinishedBeside("fence", "turnips")); }
+        QuestAsk back = new(QuestAct.TakeBack, "fence"), choose = new(QuestAct.Choose, "fence", def.Endings[0].Id); var coin = t.Who[0].Life.Belongings!.Coin; Assert.Equal(QuestUse.NotHere, t.Does(0, back).Use);
+        for (var i = 0; i < 2; i++) { Assert.True(t.Does(i, choose).Done); Assert.Null(Held(t.Who[i], "fence")); } Assert.True(t.Who[0].Life.Belongings!.Coin > coin); Assert.Equal(QuestUse.NotHere, t.Does(0, new(QuestAct.TakeBack, "kettle")).Use);
+        Assert.Equal(QuestUse.NotHere, t.Does(1, back).Use); Assert.True(t.Does(0, back).Done); Assert.Contains(t.Heard, h => h.To == t.Who[0] && h.Heard.Kind == EventKind.Quest && (QuestNews)h.Heard.Who == QuestNews.Moved);
+        Assert.Equal(coin, t.Who[0].Life.Belongings!.Coin); Assert.True(Quests.Choosing(t.Who[0].Life, Held(t.Who[0], "fence")!)); Assert.Null(Held(t.Who[1], "fence")); Assert.True(t.Does(0, choose with { Way = def.Endings[1].Id }).Done); Assert.Equal(QuestUse.NotHere, t.Does(0, back).Use);   // once in a life
+    }
+
+    [Fact]
     public void FoesOfAQuestOnlyStandWhileSomebodyHoldsIt()
     {
         var t = new Party(Band("kettle") + new Vector2(0, 30)); Assert.All(t.Region.Beasts, b => Assert.False(b.Solid)); t.Takes(0, "kettle"); t.Pass(0.1); Assert.All(t.Foes("kettle"), b => Assert.True(b.Solid)); Assert.Equal(2, t.Region.Beasts.Count(b => b.Solid));
