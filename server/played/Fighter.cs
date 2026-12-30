@@ -212,7 +212,7 @@ public sealed class Fighter : IRival
         var may = _free + speed * (float)Fight.MoveMultiplier * dt;
         if (_strike is { } on && Vector2.Distance(on.At.Where(Known), last.Place) - on.At.Kind.Bulk is > 0 and var gap && Vector2.Distance(on.At.Where(Known), s.Place) < Vector2.Distance(on.At.Where(Known), last.Place)) may = Math.Max(may, Math.Min(gap, StrikeSpeed * Math.Min(dt, (float)Patience)) + Slack);   // a strike goes after a creature that somebody else pushes away
         var why = far > may ? "too fast" : _region.Map.Within(s.Place) != s.Place ? "off the map" : null; var tread = why is null ? _legs.Step(last.Place, s.Place, s.Height, s.At, Fight.Sinks) : new Tread(why);
-        if (tread.Why is { } no) { var down = _legs.Refused(Math.Max(s.At, last.At)); _been.Add(last with { At = Math.Max(s.At, last.At), Height = _legs.Height, Lift = _legs.Lift }); Moved++; _region.Refused(this, no); Lands(down, 0); return; }   // it stood there meanwhile, so refused steps don't save up for a leap
+        if (tread.Why is { } no) { var down = _legs.Refused(Math.Max(s.At, last.At)); _been.Add(last with { At = Math.Max(s.At, last.At), Height = _legs.Height, Lift = _legs.Lift }); Moved++; _region.Refused(this, no); Lands(down, 0, kills: false); return; }   // it stood there meanwhile, so refused steps don't save up for a leap
         _free = Math.Min(may - far, Math.Max(dt > 0.1f ? speed * Math.Min(dt, (float)Patience) : Slack, _free));   // after a hitch the body catches up in the next message
         if (dt > 1e-4f) Velocity = (s.Place - last.Place) / dt;
         At = s.Place; Yaw = s.Yaw; s = Stands(At, Yaw) with { At = s.At }; if (dt <= 0) _been[^1] = s; else _been.Add(s); if (_been.Count > 64) _been.RemoveRange(0, 32);
@@ -222,7 +222,7 @@ public sealed class Fighter : IRival
     }
 
     /// <summary>The body came down this far.</summary>
-    private void Lands(float fell, float water) { if (fell <= 0) return; var hurt = 0.0; Do(() => hurt = Fight.Land(fell, water)); if (hurt > 0) { _swing = null; _strike = null; if (Fight.Fallen) Falls(); } }
+    private void Lands(float fell, float water, bool kills = true) { if (fell <= 0) return; var hurt = 0.0; Do(() => hurt = Fight.Land(fell, water, kills)); if (hurt > 0) { _swing = null; _strike = null; if (Fight.Fallen) Falls(); } }
 
     private Spot Stands(Vector2 at, float yaw) => new(Known, at, yaw, _legs.Height, _legs.Lift);
 

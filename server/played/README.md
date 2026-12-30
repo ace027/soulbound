@@ -35,7 +35,7 @@ The first plays thousands of fights over a made-up network in about half a minut
 - **Spells and arrows:** the player's game says when one leaves the hand, which way and toward whom. The server knows when it is ready, takes the motes, flies it (`Soulbound.World/Flight.cs`, the same sums as in the game) past creatures as that player saw them, and decides what it does. In the game it is only a picture.
 - **Birthrights that move the body:** the player's game knows the ground and says where the body went. The server checks how far that may be, that the anchor was there, or that the player really came through that place at that time.
 - **The ground:** the server builds the same land as the game from the same numbers (`Soulbound.World/Terrain.cs`) and knows every wall, tree, box and floor. It works out by itself how far somebody fell and what that costs, how deep they swim, and when their breath ends.
-- **Lightning, falling rock, heat and cold** come by the server's dice, for one player at a time. Only that player's game shows them.
+- **Lightning, falling rock, heat and cold** come by the server's dice, for one player at a time. Only that player's game shows them. Friends side by side should see the same lightning one day.
 - **Battle Cry** shakes the creature, so it strikes everybody more softly. Every player near enough gains what the one who cried gains. Two cries never add up.
 - **Creatures** go for whoever they noticed first. After each of their blows they turn to whoever hurt them most in the last 10 seconds. They leave whoever fell, hid or got away, and never go for somebody who did nothing to them and whom they didn't notice.
 - **What a creature suffers from** is the same for everybody. Whoever strikes a sleeping one wakes it for all, and it bleeds once and not once for each player. What burns or bleeds is the doing of whoever did it, by the rule that the stronger one stays. If that player falls or leaves the fight, it stops hurting, but a sleep or a slow lasts its time.
@@ -136,10 +136,10 @@ What real games walking over the whole land found, for whoever changes how a bod
 ## Limits
 
 - **Two of everything that moves:** the creatures' minds and the test player's body exist here and in the game.
-- **The server's ground is a little kinder than the game's.** It allows for a late message, a steep slope and a slide into the water, so a cheat can hang in the air for about 0.3 s, or jump 0.6 m higher than the body can. Whoever is refused twice in one flight falls at once, and is hurt by the whole fall.
+- **The server's ground is a little kinder than the game's.** It allows for a late message, a steep slope and a slide into the water, so a cheat can hang in the air for about 0.3 s, or jump 0.6 m higher than the body can. Whoever is refused twice in one flight falls at once, and is hurt by the whole fall. That fall leaves 1 health, so that a mistake of the server's can't end an honest player's life.
 - **Creatures walk around trees, rocks and walls as circles on the map,** not by the real shapes. They stand on the bare ground.
 - **A cheat can still gain** up to 0.2 s of reaction time by keeping quiet until a blow has landed, and a meter or so from each dodge.
-- **At 120 ms each way** some messages come later than 0.2 s. Presses then count later than they were made, which makes early guards look timed. It helps more than it hurts.
+- **At 120 ms each way** some messages come later than 0.2 s. Presses then count later than they were made, which makes early guards look timed. It helps more than it hurts: such players win 5.8 of 100 fights more than those near the server (90% range 2.9 to 11.7). Counting presses from when they arrive would take 17.8 from them and stop no cheat, so it stays. Look at it again before outsiders join.
 - Nobody gives up here, also not when one player is measured alone, because whose word counts is open. Players can't hurt each other.
 - **Players can stand inside each other.** Nothing pushes them apart.
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
