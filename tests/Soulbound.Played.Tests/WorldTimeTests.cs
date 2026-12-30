@@ -28,6 +28,13 @@ public class WorldTimeTests
         }
     }
 
+    [Fact]
+    public void ABossTakesItsTimeHoweverManyWait()
+    {
+        var bosses = C.Creatures.Values.Where(d => d.Tier == "calamity").ToList(); Assert.NotEmpty(bosses); Assert.All(bosses, b => { foreach (var players in new[] { 0, 1, 8, 200 }) Assert.Equal(1, WorldLife.ReturnsFaster(C, b.Id, players)); });
+        Assert.All(C.Creatures.Values, d => Assert.True(WorldLife.ReturnsAfterMinutes(C, d.Id) > 0 && WorldLife.ReturnsFaster(C, d.Id, 200) >= 1));   // nobody on a server is without a time
+    }
+
     [Theory]
     [InlineData(1, 600)]
     [InlineData(8, 300)]
