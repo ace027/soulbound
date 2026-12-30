@@ -124,13 +124,13 @@ public sealed partial class LiveCombat
     private RaidRules RaidValues => QuestValues.Raids;
 
     /// <summary>They are here. The caller puts them on the road.</summary>
-    public Raid BeginRaid(ulong world, int day) => Life.Quests.Raid = Raids.Of(Life, world, day);
+    public Raid BeginRaid(ulong world, int day) { RaidBegins(); return Life.Quests.Raid = Raids.Of(Life, world, day); }
 
     /// <summary>A guard strikes a raider. Returns the harm.</summary>
     public double GuardStrikes(int guard, Foe foe)
     {
         if (Life.Quests.Raid is not { } raid || Raids.GuardStrikes(_c, raid, guard, foe, Variance) is not (> 0 and var harm)) return 0;
-        Wake(foe); return harm;
+        GuardHurts(foe, harm); GuardHelps(foe, guard); Wake(foe); return harm;
     }
 
     /// <summary>A raider strikes a guard. Returns the harm. The last one standing never falls: the gate holds.</summary>
@@ -146,7 +146,7 @@ public sealed partial class LiveCombat
     {
         if (raid is null || Fallen) return QuestUse.NotNow;
         var bandage = _c.Materials.Values.First(m => m.Kind == "bandage"); if (raid.Guards[guard] is >= 1 or < 0) return QuestUse.NotHere; if ((Life.Belongings?.Goods.GetValueOrDefault(bandage.Id) ?? 0) < 1) return QuestUse.NotEnough;
-        Spend(Life.Belongings!, bandage.Id, 1); var by = Math.Min(bandage.Use!.Health, 1 - raid.Guards[guard]); raid.Guards[guard] += by; var worth = by * Raids.GuardsHealth(_c, guard); if (Shared is not null) Shared.ForTheTown += worth; else raid.ByPlayer += worth; return QuestUse.Done;
+        Spend(Life.Belongings!, bandage.Id, 1); if (raid.Guards[guard] < FormWords.HealedBelow) SavesLife(RaidValues.Guards[guard]); var by = Math.Min(bandage.Use!.Health, 1 - raid.Guards[guard]); raid.Guards[guard] += by; var worth = by * Raids.GuardsHealth(_c, guard); if (Shared is not null) Shared.ForTheTown += worth; else raid.ByPlayer += worth; return QuestUse.Done;
     }
 
     /// <summary>The player stopped a raider's blow.</summary>
@@ -168,16 +168,17 @@ public sealed partial class LiveCombat
     {
         if (Life.Quests.Raid is not { } raid) return null;
         var share = RaidShare(foes); Life.Quests.Raid = null; Life.Quests.LastRaid = raid.Day;
-        return raid.Missed || Fallen || share < RaidValues.Share ? new RaidResult(false, share, raid.ByAChampion) : Defended(raid, share, raid.Killed);
+        return raid.Missed || Fallen || share < RaidValues.Share ? new RaidResult(false, share, raid.ByAChampion) : Defended(raid, share, raid.Killed, HeldGate(foes));
     }
 
     /// <summary>The end of a raid that belongs to the world. The region says who did their part.</summary>
     /// <param name="killed">This player killed one of them.</param>
-    public RaidResult RaidOver(Raid raid, bool defended, double share, bool killed) { Life.Quests.LastRaid = raid.Day; return defended ? Defended(raid, share, killed) : new RaidResult(false, share, raid.ByAChampion); }
+    /// <param name="alone">This player held the gate alone, see <see cref="FormDeeds.GatesHeld"/>.</param>
+    public RaidResult RaidOver(Raid raid, bool defended, double share, bool killed, bool alone = false) { Life.Quests.LastRaid = raid.Day; return defended ? Defended(raid, share, killed, alone) : new RaidResult(false, share, raid.ByAChampion); }
 
-    private RaidResult Defended(Raid raid, double share, bool killed)
+    private RaidResult Defended(Raid raid, double share, bool killed, bool alone)
     {
-        Life.Bump(Counters.TownsDefended); Deed(Reputation.TownRuler, "town_defended"); if (raid.ByAChampion && !killed) Karma.SavedATown(Life);
+        Life.Bump(Counters.TownsDefended); Deed(Reputation.TownRuler, "town_defended"); if (raid.ByAChampion && !killed) Karma.SavedATown(Life); CountRaid(raid, killed, alone);
         var earned = new EncounterSummary(); earned.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life)); QuestsAfterRaid();
         return new RaidResult(true, share, raid.ByAChampion, earned);
     }

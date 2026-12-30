@@ -57,6 +57,7 @@ public sealed partial class LiveCombat
     public EncounterSummary? Beaten(Foe foe, double own, double others, int players, Find? part)
     {
         if (!_foes.Contains(foe)) return part is null ? null : Owed(foe, own, others, players, part, foe.GaveUp);
+        if (foe.Patrol && !foe.GaveUp && _wronged.ContainsKey(foe) && !_result.Killed.Contains(foe)) OathShares(foe.Def);
         if (OthersDecide(foe)) Shared!.OthersWord.Add(foe); _result.Killed.Remove(foe); _result.TotalDamage += others; Shared!.Players = Math.Max(Shared.Players, players); if (players > 1) Shared.Helped.Add(foe); Shared.Settled.Add(foe);
         if (part is not null) { _result.Killed.Add(foe); Shared.Parts[foe] = part; }
         return null;
@@ -175,6 +176,8 @@ public sealed partial class LiveCombat
             case Said.Offers: Offers?.Invoke(id, amount > 0); break;
             case Said.Divided: BecameDivided?.Invoke(); break;
             case Said.Carried: CarriedOver?.Invoke(foe!, id); break;
+            case Said.OathWarned: OathWarned?.Invoke(id); break;
+            case Said.OathBroken: OathBroken?.Invoke(id); break;
             case Said.Titled: Titled?.Invoke(id); break;
             case Said.Awoke: GiftAwoke?.Invoke(id); break;
             case Said.Lands: Landed?.Invoke(amount); break;
@@ -188,14 +191,14 @@ public sealed partial class LiveCombat
         Healed += got => told(Said.Healed, "", got, null); Shielded += (saved, holds) => told(Said.Shield, "", holds ? saved : -saved, null); Fizzled += () => told(Said.CameApart, "", 0, null);
         Learned += skills => { foreach (var id in skills) told(Said.Learned, id, 0, null); }; EarnedInPeace += skills => { foreach (var id in skills) told(Said.Earned, id, 0, null); };
         Reacted += (foe, id) => told(Said.Reaction, id, 0, foe); Burst += (foe, id, damage) => told(Said.Burst, id, damage, foe); Backlashed += damage => told(Said.Backlash, "", damage, null); Titled += id => told(Said.Titled, id, 0, null); GiftAwoke += id => told(Said.Awoke, id, 0, null); Landed += meters => told(Said.Lands, "", meters, null);
-        SpellCut += foe => told(Said.Cut, "", 0, foe); Felt += (foe, how) => told(Said.Felt, "", (int)how, foe); Offers += (id, fits) => told(Said.Offers, id, fits ? 1 : 0, null); BecameDivided += () => told(Said.Divided, "", 0, null); CarriedOver += (foe, id) => told(Said.Carried, id, 0, foe);
+        SpellCut += foe => told(Said.Cut, "", 0, foe); Felt += (foe, how) => told(Said.Felt, "", (int)how, foe); Offers += (id, fits) => told(Said.Offers, id, fits ? 1 : 0, null); BecameDivided += () => told(Said.Divided, "", 0, null); CarriedOver += (foe, id) => told(Said.Carried, id, 0, foe); OathWarned += id => told(Said.OathWarned, id, 0, null); OathBroken += id => told(Said.OathBroken, id, 0, null);
     }
 
     /// <summary>A mirror takes the place of the one before it: whoever listened to that one listens to this one from now on.</summary>
     public void Replace(LiveCombat before)
     {
         SkillStirred = before.SkillStirred; GiftStirred = before.GiftStirred; Struck = before.Struck; Harmed = before.Harmed; Healed = before.Healed; Shielded = before.Shielded; Fizzled = before.Fizzled; Learned = before.Learned; EarnedInPeace = before.EarnedInPeace;
-        Took = before.Took; Flared = before.Flared; Broke = before.Broke; Reacted = before.Reacted; Burst = before.Burst; Backlashed = before.Backlashed; Titled = before.Titled; GiftAwoke = before.GiftAwoke; Landed = before.Landed; Drowns = before.Drowns; ReplaceWill(before); LandHurt = before.LandHurt; Treated = before.Treated; if (before.Dangers is { } land) Dangers?.Replace(land);
+        OathWarned = before.OathWarned; HeldThere = before.HeldThere; OathBroken = before.OathBroken; Took = before.Took; Flared = before.Flared; Broke = before.Broke; Reacted = before.Reacted; Burst = before.Burst; Backlashed = before.Backlashed; Titled = before.Titled; GiftAwoke = before.GiftAwoke; Landed = before.Landed; Drowns = before.Drowns; ReplaceWill(before); LandHurt = before.LandHurt; Treated = before.Treated; if (before.Dangers is { } land) Dangers?.Replace(land);
     }
 
     /// <summary>Another player's Battle Cry gives this one heart as well. Two never add up.</summary>
@@ -215,4 +218,4 @@ public sealed partial class LiveCombat
 public readonly record struct Within(double Hp, double Will, double Motes, double Cry, double Shield, double Ward, double Borrowed, int Momentum, Foe? Striker, IReadOnlyList<(string Effect, double Seconds, Foe? By)> Ails, double Surge = 0, double Imbued = 0, string? Stance = null);
 
 /// <summary>What a fight tells whoever shows it.</summary>
-public enum Said : byte { Skill, Gift, Effect, Harm, Healed, Shield, CameApart, Learned, Earned, Reaction, Burst, Backlash, Titled, Awoke, Lands, Cut, Felt, Offers, Divided, Carried }
+public enum Said : byte { Skill, Gift, Effect, Harm, Healed, Shield, CameApart, Learned, Earned, Reaction, Burst, Backlash, Titled, Awoke, Lands, Cut, Felt, Offers, Divided, Carried, OathWarned, OathBroken }

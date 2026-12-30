@@ -138,7 +138,7 @@ public sealed partial class LiveCombat
     {
         var (g, rune, instead, plain) = (_setting, _carving, _carvingInstead, _practicing); StopEnchanting();
         if ((plain is not null ? Items.Practice(plain) : Items.Carve(g!, rune!, instead)) != ImbueUse.Ready) return;
-        var spec = _c.Imbuing.Runes; Life.Bump(Counters.Crafts); var sum = new EncounterSummary(); var skill = Life.Skills.ContainsKey(spec.Skill) ? spec.Skill : null;
+        if (plain is null) CountRune(g!, instead); var spec = _c.Imbuing.Runes; Life.Bump(Counters.Crafts); var sum = new EncounterSummary(); var skill = Life.Skills.ContainsKey(spec.Skill) ? spec.Skill : null;
         Teach(sum, "carve", plain ?? rune!, Spec.Affinity.Base["craft"] * (plain is null ? 1 : Spec.Crafting.ShortWork), TierOf(_c.Materials[plain is null ? spec.Crystal : spec.Practice.Crystal].Grade), true, skill);
         Carved?.Invoke(g, plain ?? rune!, sum);
     }

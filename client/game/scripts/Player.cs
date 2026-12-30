@@ -221,7 +221,7 @@ public partial class Player : Actor
             if ((_fight.Riding || _fight.MountIn > 0) && (want.Attack || want.Heavy || want.Skill > 0 || want.Guard || want.Dodge || want.Take || want.Sneak)) _fight.GetOff();   // hands and feet of its own again
             if (want.Other) _fight.NextAtHand();
             if (want.Sneak) { if (_fight.Sneak(!_fight.Sneaking)) Tell(_fight.Sneaking ? Press.Sneak : Press.Stand); else if (_fight.InFight) Refused?.Invoke(SkillUse.InFight); }
-            _holding = want.Hold ? _holding + dt : 0; _wantHeavy -= dt; if (!want.Heavy && !want.Hold) _toldWhy = false;
+            _holding = want.Hold ? _holding + dt : 0; _wantHeavy -= dt; if (!want.Heavy && !want.Hold) _toldWhy = _vowed = false;
             if (want.Attack && _fight.WeaponUseless) { Refused?.Invoke(SkillUse.InWater); _toldWhy = true; }
             if (want.Take && firm && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Life.Content.Materials[thing].Use is { Trap: true } && Lays is not null ? Lays(thing) : _fight.Use(thing, Near); if (came == ItemUse.Done) { Tell(Press.Take, skill: thing); _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
             if (want.Attack) _wantSwing = 0.28f;   // a press just before the last swing ends still counts
@@ -231,7 +231,7 @@ public partial class Player : Actor
             else if (_wantSkill > 0 && firm && _dodge <= 0 && _leap <= 0 && UseSkill(move)) { }
             else if (_wantSwing > 0 && firm && _dodge <= 0 && _fight.StartSwing() is { } swing) { StartSwing(swing, move); Line?.Press(Press.Swing, Input.Of(swing)); }
             else if (_fight.HeavyHeld) { if (!want.Heavy && !want.Hold && !want.Guard) LetHeavyGo(move); }
-            else if ((_wantHeavy > 0 || _holding >= HoldsFor && _wantSwing <= 0) && firm && _dodge <= 0 && _leap <= 0 && !want.Guard) DrawHeavy();
+            else if ((_wantHeavy > 0 || _holding >= HoldsFor && _wantSwing <= 0) && firm && _dodge <= 0 && _leap <= 0 && !want.Guard && !_vowed) DrawHeavy();
             var guarded = _fight.Guarding;
             if (want.Guard && _grounded && _dodge <= 0) { _fight.RaiseGuard(); if (_fight.Guarding) _drawn = 2.5f; } else _fight.LowerGuard();
             if (_fight.Guarding != guarded) Tell(guarded ? Press.GuardDown : Press.GuardUp);
@@ -355,6 +355,8 @@ public partial class Player : Actor
     private const float HoldsFor = 0.3f; internal const float RaisedAt = 0.14f, RaisedIn = 0.25f;
     private float _holding, _wantHeavy;
     private bool _full, _toldWhy;
+    /// <summary>An oath held it back. Only a new press goes on, never a button that is still down.</summary>
+    private bool _vowed;
     /// <summary>The swing begun last. A server says a moment later what it hit.</summary>
     internal Swing? Swung { get; private set; }
     /// <summary>A heavy attack has all the charge it can take.</summary>
@@ -362,7 +364,7 @@ public partial class Player : Actor
 
     private void DrawHeavy()
     {
-        var use = _fight.StartHeavy(); if (use == SkillUse.Busy) return;
+        var use = _fight.StartHeavy(); if (use == SkillUse.Busy) return; _vowed = use == SkillUse.Oath;
         _wantHeavy = 0; if (use != SkillUse.Started) { if (!_toldWhy) Refused?.Invoke(use); _toldWhy = true; return; }   // said once for each time the button goes down
         _swing = _fight.CurrentSwing; _swingAge = 0; _swingDone = true; _full = false; _wantSwing = 0; _drawn = 2.5f; _busy = 0; _guardShown = false; Tell(Press.HeavyUp);
         if (_swing!.Shot) { _target = Aimed((float)_fight.Range); Show("guard", 0.12f); } else Show("swing3", 0.08f, RaisedAt / RaisedIn);

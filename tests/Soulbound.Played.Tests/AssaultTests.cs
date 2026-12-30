@@ -90,6 +90,13 @@ public class AssaultTests
     }
 
     [Fact]
+    public void WhoeverHadStruckThemHasBrokenTheOathNotToKill()
+    {
+        var t = new Town(Smith, 3, with: l => Assert.Equal(OathRefusal.None, l.Vows.Swear("gentle_path", true))); t.Attack(0, Smith); t.All[1].Fight.Shared!.After.Add(t.Body(Smith)!.Foe); t.Hit(1, Smith); t.Hit(0, Smith); Assert.All(t.All, f => Assert.True(f.Life.Vows.Any));
+        t.Kill(0, Smith); t.Region.Step(); Assert.Equal([true, true, false], t.All.Select(f => f.Life.Oathbreaker)); Assert.Equal([true, true, false], t.All.Select(f => t.Heard.Exists(h => h.To == f && h.Heard.Kind == EventKind.Said && h.Heard.Text.Contains("gentle_path"))));
+    }
+
+    [Fact]
     public void EachPlayerMayHearTheLastWords()
     {
         var t = new Town(Smith, 3); t.Attack(0, Smith); t.Kill(0, Smith); t.Pass(2); foreach (var f in t.All) f.Fight.CalmDown(); var body = t.Body(Smith)!; Assert.False(body.Mind.Buried); t.All[2].Led(body.At + new Vector2(1.2f, 0), 0);
