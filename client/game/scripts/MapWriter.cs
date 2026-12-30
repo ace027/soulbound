@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Godot;
+using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
@@ -13,8 +14,12 @@ namespace Soulbound.Game;
 /// </summary>
 public partial class Main
 {
+    /// <summary>Where a foe of a quest stands, as when the quest is taken.</summary>
+    private Vector3 FoeAt(QuestFoes g, int i) { var at = QuestSpots[g.At] + Vector2.FromAngle(i * Mathf.Tau / Math.Max(1, g.Count)) * (g.Count > 1 ? 2.4f : 0); return _world.Clear(_world.On(at.X, at.Y), 1.2f); }
+
     private async void WriteMap(string file)
     {
+        for (var i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);   // only then does the engine know what is solid
         static string N(float v) => MathF.Round(v, 3).ToString("0.###", CultureInfo.InvariantCulture);
         static string At(Vector2 p) => $"[{N(p.X)}, {N(p.Y)}]";
         static string Text(string s) => $"\"{s}\"";
@@ -28,6 +33,8 @@ public partial class Main
         Line("player", $"{{ \"run\": {N(Player.Run)}, \"sprint\": {N(Player.Sprint)}, \"gravity\": {N(Player.Gravity)}, \"jumpSpeed\": {N(Player.JumpSpeed)}, \"swingReach\": {N(Player.SwingReach)}, \"swingHalfAngle\": {N(Player.SwingHalfAngle)}, \"strikeFrom\": {N(Player.StrikeFrom)}, \"shuffle\": {N(Player.Shuffle)}, \"dodgeFast\": {N(Player.DodgeFast)}, \"dodgeSlow\": {N(Player.DodgeSlow)}, \"hitAt\": [{string.Join(", ", Player.HitAt.Select(N))}], \"strikes\": {{ {strikes} }}, \"trainedLevel\": {TrainedLevel} }}");
         List("lamps", [.. _world.Lamps.Select(l => $"[{N(l.At.X)}, {N(l.At.Y)}, {N(l.At.Z)}, {N(l.Reach)}]")]);
         List("creatures", [.. _creatures.Where(c => c.Room < 0 && !c.Kind.Townsfolk).Select(c => $"{{ \"kind\": {Text(c.Kind.Id)}, \"at\": {At(new Vector2(c.Position.X, c.Position.Z))} }}")]);
+        List("questFoes", [.. _content.Quests.Quests.SelectMany(q => q.Foes.SelectMany(g => Enumerable.Range(0, g.Count).Select(i => (Quest: q, Group: g, Number: i, At: FoeAt(g, i))))).Select(f => $"{{ \"quest\": {Text(f.Quest.Id)}, \"group\": {Text(f.Group.Id)}, \"number\": {f.Number}, \"kind\": {Text(f.Group.Creature)}, \"at\": {At(new Vector2(f.At.X, f.At.Z))}, \"yaw\": {N(f.Number * 2.1f)}, \"waits\": {(f.Group.Waits ? "true" : "false")} }}")]);
+        List("spots", [.. QuestSpots.Keys.Select(id => (Id: id, At: SpotAt(id))).Append((Id: "board", At: _world.On(BoardAt.X, BoardAt.Y))).Select(p => $"{{ \"id\": {Text(p.Id)}, \"at\": [{N(p.At.X)}, {N(p.At.Y)}, {N(p.At.Z)}] }}")]);
         List("camps", [$"{{ \"at\": {At(new Vector2(Wilds[0].X, Wilds[0].Z))}, \"snares\": [{string.Join(", ", _snares.Take(CampSnares.Length).Select(s => $"[{N((float)s.Trap.X)}, {N((float)s.Trap.Y)}, {N((float)s.Trap.Z)}]"))}] }}"]);
         List("growing", [.. _growing.All.Where(g => g.Find < 0 && !Dungeon.Under(g.At)).Select(g => $"{{ \"key\": {Text(g.Key)}, \"material\": {Text(g.Material)}, \"at\": [{N(g.At.X)}, {N(g.At.Y)}, {N(g.At.Z)}], \"reach\": {N(g.Reach)} }}")]);
         List("stations", [.. Stations.Places.Select(p => $"{{ \"id\": {Text(p.Id)}, \"at\": {At(p.At)} }}")]);

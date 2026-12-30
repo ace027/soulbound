@@ -56,6 +56,11 @@ public sealed partial class LiveCombat
 
     // ---- Threshold ---------------------------------------------------------------------------------------------
 
+    /// <summary>Whether two doors so far apart could open now, wherever they stand. Asked first, because looking for a way between them takes long.</summary>
+    public bool MayOpenDoors(double apart) => NextGift(null) == GiftUse.Doors && apart <= Value("meters");
+    /// <summary>They couldn't stand there. Nothing is used up, but the next try has to wait a moment, so that nobody makes a region look for ways without end.</summary>
+    public void DoorsFailed() => _giftReadyAt = Math.Max(_giftReadyAt, Time + DoorsAgainAfter);
+    public const double DoorsAgainAfter = 1;
     /// <summary>The player opens two doors.</summary>
     /// <returns>For how many seconds they stand open, or 0 if they can't open now.</returns>
     public double OpensDoors(double apart, bool bothInSight) { if (NextGift(null) != GiftUse.Doors) return 0; var open = Gifts.OpensDoors(apart, bothInSight, Time); if (open > 0) { _giftReadyAt = Time + Value("waitSeconds"); PracticeGift(); } return open; }

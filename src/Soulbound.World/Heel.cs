@@ -63,9 +63,9 @@ public sealed class Heel(Follower beast, Kind kind, int place, IRival tamer, IHe
     }
 
     /// <summary>It is suddenly somewhere else.</summary>
-    /// <summary>Something else moves it, such as a deck.</summary>
-    public void Carried() { _speed = 0; _foe = null; }
-    public void Stand(Vector3 at, float yaw) { body.At = body.On(at); body.Yaw = yaw; _speed = 0; _foe = null; body.Fresh(false); }
+    public void Stand(Vector3 at, float yaw) { body.At = body.On(at); body.Yaw = yaw; Halt(); body.Fresh(false); }
+    /// <summary>It stands still and goes for nobody, as on a ferry's deck.</summary>
+    public void Halt() { _speed = 0; _foe = null; }
 
     public void Step(float dt)
     {
