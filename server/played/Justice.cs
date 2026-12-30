@@ -27,7 +27,7 @@ public sealed class Justice(PlayedRegion region)
     }
 
     /// <summary>Those of the town who can see what this player does. Whoever is in a fight themselves has no eyes for it.</summary>
-    private IEnumerable<PersonDef> Around(Fighter f) => region.Content.People.People.Where(p => Losses.Lives(f.Life, p.Id) && region.Folk.At(p) is { } at && Vector3.Distance(at, f.Feet) < Rules.WitnessMeters);
+    private IEnumerable<PersonDef> Around(Fighter f) => region.Folk.Close(f.At).Where(p => Losses.Lives(f.Life, p.Id) && region.Folk.At(p) is { } at && Vector3.Distance(at, f.Feet) < Rules.WitnessMeters);
 
     /// <summary>Whoever a word is meant for hears it, but tells nobody of it on their own.</summary>
     internal void Speaks(PersonDef p, Action what) { _spokenTo = p; try { what(); } finally { _spokenTo = null; } }

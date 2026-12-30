@@ -14,11 +14,13 @@ public sealed class Townsfolk(PlayedRegion region)
     private const float Leeway = 0.3f;
 
     private readonly Dictionary<string, Rounds> _days = Days(region);
+    /// <summary>The people of Dawnwick and its farms, and after them those of each town of a whole world.</summary>
+    private readonly List<(Vector2 Middle, float Around, PersonDef[] All)> _places = [(region.Map.Town, Around, [.. region.Map.People.Select(p => region.Content.People.ById[p.Id])]), .. region.Map.Towns.Where(t => t.Haven).Select(t => (t.Middle, AroundATown, region.Content.People.Everybody.Where(p => p.Home == t.Id).ToArray()))];
 
     private static Dictionary<string, Rounds> Days(PlayedRegion region)
     {
         var hour = region.Content.Config.Assumed.LiveWorld.DayMinutes * 60 / WorldClock.Hours; static Post At(Vector3 p) => new(new(p.X, p.Y), p.Z);
-        return region.Map.People.Select((p, turn) => (p.Id, Day: new Rounds(At(p.Day), At(p.Evening), At(p.Night), [.. p.Ways.Select(w => new Route(w))], turn, hour, region.Content.People.ById[p.Id].Night == "home"))).ToDictionary(p => p.Id, p => p.Day);
+        return region.Map.People.Select((p, turn) => (p.Id, Day: new Rounds(At(p.Day), At(p.Evening), At(p.Night), [.. p.Ways.Select(w => new Route(w))], turn, hour, region.Content.People.ById[p.Id].Night == "home"))).Concat(region.Map.Towns.Where(t => t.Haven).SelectMany(t => t.People(region.Content, hour))).ToDictionary(p => p.Item1, p => p.Item2);
     }
 
     /// <summary>Where the person of this post is now, or null when they are indoors. It follows from the hour of the world. Tests may put them elsewhere.</summary>
@@ -40,16 +42,23 @@ public sealed class Townsfolk(PlayedRegion region)
     /// <summary>Whoever stands about looks up at the nearest player who comes close, unless that one sneaks up from behind. Then they turn back.</summary>
     internal void Step()
     {
-        if (_looks.Count == 0 && !region.Fighters.Exists(f => f.Here && Vector2.Distance(f.At, region.Map.Town) < Around)) return; var by = Rounds.Turns * (float)PlayedRegion.Seconds;
-        foreach (var post in region.Map.People)
+        foreach (var (middle, around, all) in _places) if (region.Fighters.Exists(f => f.Here && Vector2.Distance(f.At, middle) < around)) LookUp(all); else if (_looks.Count > 0) foreach (var p in all) _looks.Remove(p.Id);
+    }
+
+    private void LookUp(PersonDef[] all)
+    {
+        var by = Rounds.Turns * (float)PlayedRegion.Seconds;
+        foreach (var post in all)
         {
-            if (Away(post.Id) || Where(region.Content.People.ById[post.Id]) is not { } on || _days[post.Id].At(region.Hour) is not { Walks: false } day) { _looks.Remove(post.Id); continue; }
+            if (Away(post.Id) || Where(post) is not { } on || _days[post.Id].At(region.Hour) is not { Walks: false } day) { _looks.Remove(post.Id); continue; }
             var at = on.Down(); var now = _looks.GetValueOrDefault(post.Id, day.Yaw); Fighter? to = null; foreach (var f in region.Fighters) if (f.Here && Rounds.Heeds(at, now, f.At, f.Fight.Sneaking) && (to is null || Vector2.Distance(f.At, at) < Vector2.Distance(to.At, at))) to = f;
             if (to is not null) _looks[post.Id] = Flat.Turn(now, Flat.YawTo(to.At - at), by, 1); else if (_looks.ContainsKey(post.Id)) { now = Flat.Turn(now, day.Yaw, by, 1); if (MathF.Abs(Flat.Between(now, day.Yaw)) < 0.01f) _looks.Remove(post.Id); else _looks[post.Id] = now; }
         }
     }
     /// <summary>The people of the town and the farms around it are this near its middle.</summary>
-    private const float Around = 400;
+    private const float Around = 400, AroundATown = 260;
+    /// <summary>Those who could be near this place: everybody of Dawnwick, and the people of the town it lies at.</summary>
+    internal IEnumerable<PersonDef> Close(Vector2 at) { for (var i = 0; i < _places.Count; i++) if (i == 0 || Vector2.Distance(_places[i].Middle, at) < _places[i].Around) foreach (var p in _places[i].All) yield return p; }
     /// <summary>They have something else to do than their day.</summary>
     private bool Away(string post) => region.Assaults.Turned(post) || region.Quests.On(post) is not null || region.Raids.On(post) is not null || region.Assaults.On(post) is not null;
 
@@ -85,6 +94,9 @@ public sealed class Townsfolk(PlayedRegion region)
         var a = Read(p) is { } s ? Do(f, s) : Reply.No; if (a.Done) region.Tell(f, new Event(EventKind.Life, 0));
         region.Tell(f, Tells(p.Number, a)); if (a.Earned is { } sum) region.Grounds.Taught(f, sum);
     }
+
+    /// <summary>Whether a trader of one of the other towns stands here and sells to this player. In Dawnwick there are stalls for that.</summary>
+    internal bool Trades(Fighter f) => Close(f.At).Any(p => p.Role is "trader" or "gate_trader" && region.Map.Towns.Any(t => t.Id == p.Home) && Merchant.Serves(f.Life, p.Outside) && Near(f, p, Reach + Lets));
 
     /// <summary>The words as they travel with a press, and back.</summary>
     public static (byte What, string Words, Vector2 Which) Put(Say s) => ((byte)s.What, $"{s.Person}|{s.About}|{s.How}", new(s.Count, s.Place));

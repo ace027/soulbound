@@ -50,6 +50,6 @@ public partial class Main
         List("built", [.. _world.Solid.Take(_world.Built).Select(o => $"[{R(o.At.X)}, {R(o.At.Y)}, {R(o.Radius)}]")]);
         // One long list, but one to a line, so that a change to the land is easy to read.
         List("solid", [.. _world.Solid.Where(o => o.At.DistanceTo(Land.Middle) < Land.PlayRadius + 8).Select(o => $"[{N(o.At.X)}, {N(o.At.Y)}, {N(o.Radius)}]")], last: true);
-        File.WriteAllText(file, s.Append("}\n").ToString()); var solid = SolidThings(); var walls = Path.ChangeExtension(file, ".solid"); using (var to = File.Create(walls)) solid.Write(to); GD.Print($"The map is in {file}, and what is solid in {walls}: {solid.Houses.Count} things of {solid.Hulls.Count} shapes, {solid.Trunks.Count} trunks and {solid.Rocks.Count} rocks."); Closing.Quit(GetTree(), await SameGround(walls) ? 0 : 1);
+        File.WriteAllText(file, s.Append("}\n").ToString()); var solid = SolidThings(); var walls = Path.ChangeExtension(file, ".solid"); using (var to = File.Create(walls)) solid.Write(to); var kit = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file))!, "towns.solid"); using (var to = File.Create(kit)) TownThings().Write(to); GD.Print($"The map is in {file}, and what is solid in {walls}: {solid.Houses.Count} things of {solid.Hulls.Count} shapes, {solid.Trunks.Count} trunks and {solid.Rocks.Count} rocks."); Closing.Quit(GetTree(), await SameGround(walls) ? 0 : 1);
     }
 }
