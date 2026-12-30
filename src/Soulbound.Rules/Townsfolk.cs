@@ -114,8 +114,11 @@ public sealed class LifeTowns
     internal IReadOnlyList<string> Today(LifeState l, string town)
     {
         var now = (l.Quests.BoardDay, l.Dead.Count); if (_listed != now) { _today.Clear(); _listed = now; }
-        return _today.TryGetValue(town, out var list) ? list : _today[town] = Rules.Errands.On(l, town, l.Quests.BoardDay);
+        if (!_today.TryGetValue(town, out var list)) _today[town] = list = Rules.Errands.On(l, town, l.Quests.BoardDay);
+        return HasGround is { } has && list.Any(id => !has(Quests.Of(l, id))) ? [.. list.Where(id => has(Quests.Of(l, id)))] : list;
     }
+    /// <summary>Whether there is a place for an errand. Around one town in several hundred the ground is too narrow for somebody to be led two ways. The caller knows the land, and it isn't saved.</summary>
+    public Func<QuestDef, bool>? HasGround { get; set; }
     public void KeepDone(Keeper k) => k.All(Done, k.Text, k.It);
 
     public bool Empty => Lists == 1 && ShutUntil.Count == 0;

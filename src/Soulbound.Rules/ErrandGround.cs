@@ -36,27 +36,32 @@ public sealed class ErrandGround
         var spots = new List<(double X, double Z, double Off, double Wild, bool Own)>(); var wide = (int)(_r.To * 1.5 / Step);
         for (var i = -wide; i <= wide; i++) for (var j = -wide; j <= wide; j++)
             {
-                double x = home.X + i * Step, z = home.Z + j * Step, off = Off(i * Step, j * Step); if (off < _r.From || off > _r.To * 1.5 || _g.WayGap(x, z, _r.Road) is not { } gap || gap < _r.Near + _r.Room || _g.AreaAt(x, z) is not { } area || _g.LandAt(x, z) != home.Land) continue;
+                double x = home.X + i * Step, z = home.Z + j * Step, off = Off(i * Step, j * Step); if (off < _r.From || off > _r.To * 1.5 || _g.WayGap(x, z, _r.Road) is not { } gap || gap < _r.Near + _r.Room || _g.AreaAt(x, z) is not { } area || !Within(x, z)) continue;
                 var clear = wild.Count == 0 ? 999 : wild.Min(o => Off(o.X - x, o.Z - z)); if (clear < Close || !Lies(x, z, 0, null, "out") || !FromRoad(x, z)) continue; spots.Add((x, z, off, clear, area.Id == town));
             }
         foreach (var def in _c.Quests.Towns.Errands)
         {
             if (def.Spots.Count == 0) continue; var stream = SeedDraw.Bits(_seed, $"errand.{town}.{def.Id}", 0); Dictionary<string, (double X, double Z)>? at = null; var fits = spots.Where(p => def.Spots.Values.Where(s => s.At == "out").All(s => _g.Standable(p.X + s.X, p.Z + s.Z))).Select((p, n) => (Spot: p, By: SeedDraw.Bits(stream, "spot", (long)Math.Round((p.X - home.X) / Step) * 1000 + (long)Math.Round((p.Z - home.Z) / Step)))).OrderBy(p => p.By).Select(p => p.Spot).ToList();
             var roles = def.Spots.Values.Select(s => s.At).Where(a => a != "out").Distinct().OrderByDescending(a => a, StringComparer.Ordinal).ToList();
-            // On narrow ground they lie closer together, then farther out, and at last beyond the haven's own area.
-            foreach (var (apart, to, own) in ((double, double, bool)[])[(_r.Apart, _r.To, true), (Close, _r.To, true), (Close, _r.To * 1.5, true), (Close, _r.To * 1.5, false)])
+            // On narrow ground they lie closer together, then farther out, then beyond the haven's own area. Where even that leaves nothing, two of them share a place.
+            foreach (var (apart, to, own) in ((double, double, bool)[])[(_r.Apart, _r.To, true), (Close, _r.To, true), (Close, _r.To * 1.5, true), (Close, _r.To * 1.5, false), (0, _r.To * 1.5, false)])
             {
+                var before = taken; if (apart == 0) taken = [];
                 // Where nobody could walk there in two ways is no goal for somebody who has to be brought there.
                 foreach (var p in fits.Where(p => p.Off <= to && p.Wild >= apart && (p.Own || !own) && !taken.Exists(o => Off(o.X - p.X, o.Z - p.Z) < apart)).Take(roles.Count == 0 ? 1 : 12))
                 {
                     var all = new Dictionary<string, (double X, double Z)> { ["out"] = (p.X, p.Z) }; taken.Add((p.X, p.Z)); foreach (var role in roles) if (OnTheWay(home, (p.X, p.Z), role, def) is { } way) { taken.Add(way); all[role] = way; }
                     if (all.Count > roles.Count) { at = all; break; } taken.RemoveRange(taken.Count - all.Count, all.Count);
                 }
+                if (apart == 0) taken = [.. before, .. taken];
                 if (at is not null) break;
             }
             foreach (var (role, spot) in at ?? []) found[$"{def.Id}.{role}"] = spot;
         }
         return found;
+
+        // With all its ground in the town's own land.
+        bool Within(double x, double z) => _g.LandAt(x, z) == home.Land && Around.All(a => _g.LandAt(x + a.X * _r.Room, z + a.Z * _r.Room) == home.Land);
 
         // Level, dry and with nothing else around it.
         bool Lies(double x, double z, double apart, ErrandDef? def, string role)
@@ -75,7 +80,7 @@ public sealed class ErrandGround
                     var off = over * 9.0; if (role == "between" ? Math.Abs(off) > 27 : Math.Abs(off) < 80) continue; var worth = Math.Abs(along - middle) + (role == "between" ? 2 * Math.Abs(off) : Math.Abs(Math.Abs(off) - 100) + (off * side > 0 ? 0 : 60));
                     may.Add((worth, home.X + dx * along - dz * off, home.Z + dz * along + dx * off));
                 }
-            var tries = 0; foreach (var (_, x, z) in may.OrderBy(m => m.Worth)) if (Lies(x, z, Close, def, role)) { if (Joined((x, z), goal)) return (x, z); if (++tries == 20) break; }
+            var tries = 0; foreach (var (_, x, z) in may.OrderBy(m => m.Worth)) if (Within(x, z) && Lies(x, z, Close, def, role)) { if (Joined((x, z), goal)) return (x, z); if (++tries == 20) break; }
             return null;
         }
     }
