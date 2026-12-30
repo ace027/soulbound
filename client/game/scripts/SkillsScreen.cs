@@ -28,8 +28,11 @@ public partial class SkillsScreen : CanvasLayer
     public Action<string>? Fuses { get; init; }
     /// <summary>The player said yes to what this skill would become.</summary>
     public event Action<string>? Grows;
+    /// <summary>The Chronicle is asked about this skill.</summary>
+    public event Action<string>? Asks;
     private bool _sure;
-    private const string Ready = "grow:";
+    private const string Ready = "grow:"; internal const string Question = "ask:";
+    private const int MostQuestions = 6;
     private NextStep? Offered(string id) => id.StartsWith(Ready) ? _fight.Growth.Offers().Find(o => o.From == id[Ready.Length..]) : null;
     /// <summary>The buttons of the skills this life knows, by id.</summary>
     internal Dictionary<string, Button> Open { get; } = [];
@@ -110,6 +113,12 @@ public partial class SkillsScreen : CanvasLayer
         if (own.Count > 0) { _rows.AddChild(Ui.Header(Say("passive"), Hud.Gold)); _rows.AddChild(Flow(own.Select(id => Skill(id, -2)))); }
         if (_fight.CanFuse(_found) is { Count: > 0 } fuses) { _rows.AddChild(Ui.Header(Say("fusion"), Hud.Gold)); _rows.AddChild(Flow(fuses.Select(Fusion))); }
         if (sleeps.Count > 0) { _rows.AddChild(Ui.Header(Say("asleep"), Hud.Gold)); _rows.AddChild(Flow(sleeps.Select(id => Skill(id, -3)))); }
+        if (_fight.MayAsk(MostQuestions) is { Count: > 0 } unknown) { _rows.AddChild(Ui.Header(Say("ask"), Hud.Gold)); _rows.AddChild(Flow(unknown.Select(s => Ask(s.Id)))); }
+        if (_fight.Gifts.Told is { } answer)
+        {
+            var (have, need) = _fight.Life.Skills.ContainsKey(answer) ? (0, 0) : _fight.Toward(_content.Skills[answer]); Answer = Say(need > 0 ? "ask.told_far" : "ask.told", _content.Name("skill", answer), _content.Text("skill", answer, "unlock"), $"{Math.Floor(have):0}", $"{need:0}");
+            _rows.AddChild(Ui.Header(Say("ask.answer"), Hud.Gold)); var words = Ui.Para(Answer, new Color("dde3f0"), 14); words.CustomMinimumSize = new Vector2(_inRow * 306, 0); _rows.AddChild(words);
+        }
         if (_fight.Growth.Offers() is { Count: > 0 } offers) { _rows.AddChild(Ui.Header(Say("becomes"), Hud.Gold)); _rows.AddChild(Flow(offers.Select(Offer))); }
         (focus is not null && Open.TryGetValue(focus, out var there) ? there : Open.Values.FirstOrDefault() ?? Back).GrabFocus();
         if (Open.Count == 0) { _name.Text = Say("none"); _what.Text = Say("none_yet"); Rest.Disabled = true; }
@@ -178,6 +187,18 @@ public partial class SkillsScreen : CanvasLayer
         var id = Ready + o.From; var b = Ui.Button(Say("becomes.from_to", _content.Name("skill", o.From), _content.Name("skill", o.To)), false, () => { Tell(id); Rest.GrabFocus(); }); b.CustomMinimumSize = new Vector2(400, 40); b.FocusEntered += () => Tell(id); b.MouseEntered += () => Tell(id); return Open[id] = b;
     }
 
+    /// <summary>What the Chronicle told, for the tests.</summary>
+    internal string Answer { get; private set; } = "";
+    /// <summary>A skill that the Chronicle can be asked about.</summary>
+    private Button Ask(string skill)
+    {
+        var id = Question + skill; var b = Ui.Button(_content.Name("skill", skill), false, () => { Tell(id); Rest.GrabFocus(); }); b.CustomMinimumSize = new Vector2(196, 40); b.FocusEntered += () => Tell(id); b.MouseEntered += () => Tell(id); return Open[id] = b;
+    }
+    private void TellQuestion(string id)
+    {
+        if (_told != id) _sure = false; _told = id; Hides.Visible = false; _name.Text = _content.Name("skill", id[Question.Length..]); _what.Text = Say("ask.what"); _how.Text = Say("ask.once"); Rest.Text = Say(_sure ? "ask.sure" : "ask.do"); Rest.Disabled = !_fight.AtPeace;
+    }
+
     /// <summary>What becomes of it, before anybody says yes.</summary>
     private void TellOffer(string id, NextStep o)
     {
@@ -188,7 +209,7 @@ public partial class SkillsScreen : CanvasLayer
     private void Tell(string id)
     {
         if (Together(id) is { } fuse) { TellFusion(id, fuse); return; }
-        if (Offered(id) is { } offer) { TellOffer(id, offer); return; }
+        if (Offered(id) is { } offer) { TellOffer(id, offer); return; } if (id.StartsWith(Question)) { TellQuestion(id); return; }
         if (_fight.ItemOf(id) is { } item)
         {
             _told = id; Hides.Visible = Carry.Visible = false; _name.Text = $"{_content.Name("skill", _fight.SkillOf(id))}: {Things.Name(_content, item)}"; _what.Text = Hud.Now(_content, _fight.SkillOf(id)); _how.Text = Say("from_item", _content.Imbuing.Enchanting.WaitSeconds); Rest.Text = Say(_fight.Unplaced.Contains(id) ? "put_on" : "take_off"); Rest.Disabled = false; return;
@@ -214,6 +235,7 @@ public partial class SkillsScreen : CanvasLayer
     {
         if (_told is not { } id) return; if (Together(id) is { } fuse) { if (!_sure) { _sure = true; TellFusion(id, fuse); return; } _sure = false; if (Fuses is { } fuses) { fuses(fuse.Link.To); _told = null; } else if (_fight.Fuse(fuse)) { _told = null; Lay(fuse.Link.To); } return; }
         if (Offered(id) is { } offer) { if (!_sure) { _sure = true; TellOffer(id, offer); return; } _sure = false; Rest.Disabled = true; Grows?.Invoke(offer.From); if (Moves is null) { _told = null; Lay(offer.To); } return; }
+        if (id.StartsWith(Question)) { if (!_sure) { _sure = true; TellQuestion(id); return; } _sure = false; Rest.Disabled = true; Asks?.Invoke(id[Question.Length..]); if (Moves is null) { _told = null; Lay(null); } return; }
         if (_fight.Unplaced.Contains(id)) Move(id, Math.Min(_fight.Usable.Count, _fight.Places - 1)); else if (Rests is { } rests) rests(id, Comes(id) || !_fight.Asleep(id)); else if (Comes(id)) _fight.TakeOff(id); else _fight.Sleep(id, !_fight.Asleep(id)); Picked = null; Lay(id);
     }
     /// <summary>What comes onto the bar with a thing or with a rank, and is taken off it rather than put to sleep.</summary>
