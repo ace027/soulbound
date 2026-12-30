@@ -37,6 +37,17 @@ public partial class GiftPowersTests
         var other = ContentSet.Load(DataDir); other.Birthrights["glimpse"].Playable = true; other.Birthrights["pathless"].Values["x"] = 1; var wrong = ContentValidator.Validate(other); Assert.Contains(wrong, e => e.StartsWith("birthright glimpse: it waits", StringComparison.Ordinal)); Assert.Contains(wrong, e => e.StartsWith("birthright pathless: it waits", StringComparison.Ordinal));
     }
 
+    /// <summary>Whoever connects the deal to these bodies reads it from the data. Nothing is dealt differently yet.</summary>
+    [Fact]
+    public void SomeDoNothingForSomeBodies()
+    {
+        string[] For(string body) => [.. C.Birthrights.Values.Where(b => b.NothingFor.Contains(body)).Select(b => b.Id).Order()];
+        Assert.Equal(["deep_lungs", "hollow_core", "iron_gut", "leyline_child", "thick_blood"], For("spirit"));   // it has no Core, no blood and no lungs, and never eats. Of the constructs one breathes, the Homunculus
+        Assert.Equal(["iron_gut", "thick_blood"], For("construct")); Assert.Equal(["deep_lungs", "iron_gut"], For("undead")); Assert.All(C.Races.Values.Select(r => r.Category).Distinct().Except(["spirit", "construct", "undead"]), body => Assert.Empty(For(body)));
+        Assert.Equal(C.Config.Spec.Food.NeverHungry.Order(), C.Birthrights["iron_gut"].NothingFor.Order());
+        var other = ContentSet.Load(DataDir); other.Birthrights["iron_gut"].NothingFor = ["cloud"]; Assert.Contains(ContentValidator.Validate(other), e => e.StartsWith("birthright iron_gut: no body", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void TheChecksKnowThoseWithRules()
     {

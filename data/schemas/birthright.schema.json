@@ -123,6 +123,12 @@
           "waits": {
             "type": "string"
           },
+          "nothingFor": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "needsPast": {
             "type": "boolean"
           },

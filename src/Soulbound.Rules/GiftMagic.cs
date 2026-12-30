@@ -1,6 +1,6 @@
 namespace Soulbound.Rules;
 
-// Birthrights tab, "Weaving and aether". A spirit has no Core and most of this does nothing for it: whoever connects this has to keep those from being dealt to it.
+// Birthrights tab, "Weaving and aether". A spirit has no Core, so Leyline Child and Hollow Core do nothing for it (BirthrightDef.NothingFor). What takes motes from a price takes as much from the Resonance it pays with.
 public sealed partial class GiftPowers
 {
     // ---- Mote Sight ------------------------------------------------------------------------------------------
@@ -15,7 +15,8 @@ public sealed partial class GiftPowers
 
     // ---- Thrifty Weave and Fault Line --------------------------------------------------------------------------
 
-    private bool Small(Weave w) => Is("thrifty_weave") && w.Cost <= V("upTo");
+    /// <summary>Whether a weave is one of the small ones that Thrifty Weave helps. Its deed asks for fights won with nothing else.</summary>
+    public bool Small(Weave w) => Is("thrifty_weave") && w.Cost <= V("upTo");
     /// <summary>What a spell costs it, as <see cref="GeneralPowers.Motes"/>. The limits of prices hold for Thrifty Weave too.</summary>
     public double Motes(Weave w, string? last = null, double since = 0)
     {

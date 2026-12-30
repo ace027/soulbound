@@ -19,9 +19,10 @@ public partial class GiftPowersTests
     [Fact]
     public void ThriftyWeaveSavesOnSmallOnes()
     {
-        var small = Of("bolt", ("wind", 3, 2)); var big = Of("bolt", ("wind", 4, 2)); var tiny = Of("bolt", ("wind", 1, 2)); Assert.Equal((4, 5, 2), (small.Cost, big.Cost, tiny.Cost));
-        var one = With("thrifty_weave").Now; Assert.Equal((3, 5, 1), (one.Motes(small), one.Motes(big), one.Motes(tiny))); Assert.Equal(4, Other().Now.Motes(small)); Assert.True(one.Motes(Of("self", ("null", 0, 1))) >= 1);
-        var hot = Of("bolt", ("wind", 3, 4)); var plain = C.Magic.StabilityOf(hot); Assert.True(plain is > 0 and < .9); Assert.Equal(plain, one.StabilityOf(hot)); var awake = Awake("thrifty_weave").Now; Assert.Equal(plain + .1, awake.StabilityOf(hot), 9); var hotBig = Of("bolt", ("wind", 4, 4)); Assert.Equal(C.Magic.StabilityOf(hotBig), awake.StabilityOf(hotBig));
+        var small = Of("bolt", ("wind", 4, 2)); var big = Of("bolt", ("wind", 5, 2)); var tiny = Of("bolt", ("wind", 1, 2)); Assert.Equal((5, 6, 2), (small.Cost, big.Cost, tiny.Cost));
+        var one = With("thrifty_weave").Now; Assert.Equal((4, 6, 1), (one.Motes(small), one.Motes(big), one.Motes(tiny))); Assert.True(one.Small(small)); Assert.False(one.Small(big)); Assert.Equal(5, Other().Now.Motes(small)); Assert.True(one.Motes(Of("self", ("null", 0, 1))) >= 1);
+        Assert.InRange(Sparring.Of(C, [Traits.Of(C, C.Birthrights["thrifty_weave"])!]).Most, 1, 1.32);   // the practice fights take a mote off every spell, so this is the most it can be
+        var hot = Of("bolt", ("wind", 3, 4)); var plain = C.Magic.StabilityOf(hot); Assert.True(plain is > 0 and < .9); Assert.Equal(plain, one.StabilityOf(hot)); var awake = Awake("thrifty_weave").Now; Assert.Equal(plain + .1, awake.StabilityOf(hot), 9); var hotBig = Of("bolt", ("wind", 5, 4)); Assert.Equal(C.Magic.StabilityOf(hotBig), awake.StabilityOf(hotBig));
     }
 
     [Fact]
