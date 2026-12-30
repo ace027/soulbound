@@ -45,7 +45,7 @@ public sealed partial class LiveCombat
     private HitPlan PlanOf(SkillDef spell) => Grown(spell.Id) is { } g ? g.Hit with { AtOnce = g.Each, Statuses = g.Statuses, Total = g.Hit.Total * (g.Skill.Everyone ? _c.RaceSkills.AreaShare : 1) } : SkillPlans.Of(_c, spell)!;
 
     /// <summary>What the caster's focus and the conflict of opposed spells make of a spell's power.</summary>
-    private double PowerOfSpell(SkillDef spell, bool fromItem = false) => fromItem ? 1 : Outfit.FocusPower(Life, spell.Aspect) * StrengthOf(spell.Id);
+    private double PowerOfSpell(SkillDef spell, bool fromItem = false, bool heals = false) => fromItem ? 1 : (Outfit.FocusPower(Life, spell.Aspect) + (heals ? 0 : Imbuing.Adds(Life, Imbuing.Spells))) * StrengthOf(spell.Id);
 
     /// <summary>A picture of a spell that somebody else let go. It does nothing.</summary>
     public Bolt Seen(string id) => Loose(id, 0);

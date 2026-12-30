@@ -179,12 +179,12 @@ Compounds and reactions work in the played game (`client/game/README.md`, "Marks
 
 ## Enchanting and runes
 
-Enchanting is in the played game, see `client/game/README.md`. Runes are rules only. The simulator uses neither. The numbers are first values that nobody has played, in `data/imbuing.json`.
+Both are in the played game, see `client/game/README.md`. The simulator uses neither. The numbers are first values that nobody has played, in `data/imbuing.json`.
 
 - `Imbuing.cs`: one `Imbuing` for a life. `CanEnchant` and `Enchant` set a spell into an item, `CanTrigger` and `Trigger` use a charge, `Rest` and `Refill` fill it again, `CanCarve` and `Carve` put runes in. `Bucket` and `ArmorValue` add worn runes to what gear does.
 - A new rune is a line in `imbuing.json` and two texts. A new spell needs nothing: whatever has a `weave` can be set.
 - **In the played game** `LiveImbuing.cs` does it: `StartEnchanting` for the work, `RefillCharge` for the motes. What is in an item is in `Gear.In`, so it is saved with it and goes where it goes. In a shared world both are chores (`LiveChores.cs`), and the server says when the work is done.
-- **For whoever connects runes:** the skill Runecraft still needs its entry in a skills file.
+- **Runes** are carved with `StartCarving`, practiced with `StartPractice`. Only a Runesmith can yet: the skill Runecraft is learned from books, which are not in the game, and still needs its entry in a skills file.
 
 ## Golems (rules only)
 

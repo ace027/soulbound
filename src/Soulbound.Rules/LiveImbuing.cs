@@ -83,9 +83,9 @@ public sealed partial class LiveCombat
     /// <summary>The station an item is enchanted at.</summary>
     public string EnchantsAt(Gear g) => Items.Station(g);
     /// <summary>The item being worked on, and the spell that goes into it.</summary>
-    public Gear? Enchanting => _setting;
+    public Gear? Enchanting => _settingSpell is null ? null : _setting;
     public string? EnchantingWith => _settingSpell;
-    public double EnchantingShare => _setting is null ? 0 : Math.Clamp(1 - (_setAt - Time) / (_c.Imbuing.Enchanting.Minutes * 60), 0, 1);
+    public double EnchantingShare => Enchanting is null ? 0 : Math.Clamp(1 - (_setAt - Time) / (_c.Imbuing.Enchanting.Minutes * 60), 0, 1);
 
     /// <summary>Begin to set a spell into an item. The crystal is spent when the work is done, not before; whoever walks away begins again.</summary>
     public ImbueUse StartEnchanting(Gear g, string spell, string crystal)
@@ -95,14 +95,62 @@ public sealed partial class LiveCombat
         return ImbueUse.Ready;
     }
 
-    private void StopEnchanting() { _setting = null; _settingSpell = _settingCrystal = null; }
+    private void StopEnchanting() { _setting = null; _settingSpell = _settingCrystal = null; _carving = _carvingInstead = _practicing = null; }
+
+    // ---- runes ------------------------------------------------------------------------------------------
+
+    /// <summary>The rune that is being carved, and the one whose place it takes.</summary>
+    private string? _carving, _carvingInstead;
+    /// <summary>The plain piece that a practice rune goes into.</summary>
+    private string? _practicing;
+
+    /// <summary>A rune was carved into an item, or a practice one into a plain piece, and what the work taught.</summary>
+    public event Action<Gear?, string, EncounterSummary>? Carved;
+    /// <summary>What keeps this life from carving a rune into an item, station aside.</summary>
+    public ImbueUse CanCarve(Gear g, string rune, string? instead = null) => Items.CanCarve(g, rune, instead);
+    public ImbueUse CanPractice(string material) => Items.CanPractice(material);
+    public int RuneSlots(Gear g) => Items.Slots(g);
+    /// <summary>The runes that work for this life now.</summary>
+    public IReadOnlySet<string> RunesWorn => Items.Worn;
+    public Gear? CarvingInto => _carving is null ? null : _setting;
+    public string? Carving => _carving;
+    public string? Practicing => _practicing;
+    /// <summary>Where the spell, the rune or the practice piece that is being worked on belongs, or null.</summary>
+    public string? ImbuesAt => _setting is { } g ? EnchantsAt(g) : _practicing is { } plain ? Crafting.For(_c.Materials[plain].Kind).Station : null;
+    /// <summary>How much of the rune is done, a practice one too.</summary>
+    public double CarvingShare => _carving is null && _practicing is null ? 0 : Math.Clamp(1 - (_setAt - Time) / (_c.Imbuing.Runes.Minutes * 60), 0, 1);
+
+    /// <summary>Begin to carve a rune. As with a spell, the crystal is spent when the work is done, and only then is a rune in its place lost.</summary>
+    public ImbueUse StartCarving(Gear g, string rune, string? instead = null)
+    {
+        if (!AtPeace || Stuck) return ImbueUse.NotNow; if (CanCarve(g, rune, instead) is not ImbueUse.Ready and var why) return why;
+        StopGathering(); StopWork(); (_setting, _carving, _carvingInstead) = (g, rune, instead); _setAt = Time + _c.Imbuing.Runes.Minutes * 60; return ImbueUse.Ready;
+    }
+
+    /// <summary>Begin to carve a rune that does nothing into a plain piece of stone or wood.</summary>
+    public ImbueUse StartPractice(string material)
+    {
+        if (!AtPeace || Stuck) return ImbueUse.NotNow; if (CanPractice(material) is not ImbueUse.Ready and var why) return why;
+        StopGathering(); StopWork(); _practicing = material; _setAt = Time + _c.Imbuing.Runes.Minutes * 60; return ImbueUse.Ready;
+    }
+
+    private void CarvingDone()
+    {
+        var (g, rune, instead, plain) = (_setting, _carving, _carvingInstead, _practicing); StopEnchanting();
+        if ((plain is not null ? Items.Practice(plain) : Items.Carve(g!, rune!, instead)) != ImbueUse.Ready) return;
+        var spec = _c.Imbuing.Runes; Life.Bump(Counters.Crafts); var sum = new EncounterSummary(); var skill = Life.Skills.ContainsKey(spec.Skill) ? spec.Skill : null;
+        Teach(sum, "carve", plain ?? rune!, Spec.Affinity.Base["craft"] * (plain is null ? 1 : Spec.Crafting.ShortWork), TierOf(_c.Materials[plain is null ? spec.Crystal : spec.Practice.Crystal].Grade), true, skill);
+        Carved?.Invoke(g, plain ?? rune!, sum);
+    }
 
     private void AdvanceImbuing(double seconds)
     {
         if (OnLeyline && !Fallen) Items.Rest(seconds);
-        if (_setting is not { } g) return;
+        if (_setting is null && _practicing is null) return;
         if (!AtPeace || Helpless) { if (Mirrors) return; StopEnchanting(); EnchantingStopped?.Invoke(); return; }
         if (Time < _setAt || Mirrors) return;   // what comes of it, the region says
+        if (_carving is not null || _practicing is not null) { CarvingDone(); return; }
+        var g = _setting!;
         var (spell, crystal) = (_settingSpell!, _settingCrystal!); StopEnchanting(); if (Items.Enchant(g, spell, crystal) != ImbueUse.Ready) return;
         Life.Bump(Counters.Crafts); var sum = new EncounterSummary(); var skill = _c.Imbuing.Enchanting.Skill;
         Teach(sum, "enchant", spell, Spec.Affinity.Base["craft"], TierOf(_c.Materials[crystal].Grade), true, Life.Skills.ContainsKey(skill) ? skill : null); Enchanted?.Invoke(g, sum);
@@ -112,6 +160,8 @@ public sealed partial class LiveCombat
     {
         _chargeAt = k.It(_chargeAt); _setAt = k.It(_setAt); _settingSpell = k.It(_settingSpell); _settingCrystal = k.It(_settingCrystal); OnLeyline = k.It(OnLeyline); _trailFromItem = k.It(_trailFromItem); _result.UsedCharge = k.It(_result.UsedCharge);
         var at = k.It(_setting is { } g && Life.Belongings is { } own ? own.All.ToList().IndexOf(g) : -1); if (k.Loading) _setting = at < 0 ? null : Life.Belongings?.All.ElementAtOrDefault(at);
-        if (k.Loading && _setting is not null && !k.Content.Skills.ContainsKey(_settingSpell!)) throw new UnknownContentException(_settingSpell!);
+        if (k.Loading && _settingSpell is { } spell && !k.Content.Skills.ContainsKey(spell)) throw new UnknownContentException(spell);
+        if (!k.Since(21)) return; _carving = k.It(_carving); _carvingInstead = k.It(_carvingInstead); _practicing = k.It(_practicing);
+        if (k.Loading) { foreach (var rune in new[] { _carving, _carvingInstead }.OfType<string>()) if (!k.Content.Imbuing.Runes.Kinds.ContainsKey(rune)) throw new UnknownContentException(rune); if (_practicing is { } plain && !k.Content.Materials.ContainsKey(plain)) throw new UnknownContentException(plain); }
     }
 }

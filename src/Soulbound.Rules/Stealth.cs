@@ -30,7 +30,7 @@ public static class Stealth
     /// <summary>The distance at which a creature notices this player. Someone who doesn't sneak is noticed at its <paramref name="usual"/> distance, from any side and in any light.</summary>
     public static double NoticeMeters(LifeState l, double usual, Approach how)
     {
-        var s = Spec(l); if (!how.Sneaking && !(how.Melded && how.Dim)) return usual;
+        usual *= 1 + Imbuing.Adds(l, Imbuing.Noticed); var s = Spec(l); if (!how.Sneaking && !(how.Melded && how.Dim)) return usual;
         if (how.Melded && how.Dim) return Math.Min(usual, s.LeastMeters);
         var meters = usual * (Water.HeavyArmor(l) ? s.SneakingInHeavyArmor : s.Sneaking) * (how.OffFace > 180 - s.BehindDegrees / 2 ? s.Behind : 1) * (how.Dim ? s.DimLight : 1);
         return Math.Min(usual, Math.Max(s.LeastMeters, meters));

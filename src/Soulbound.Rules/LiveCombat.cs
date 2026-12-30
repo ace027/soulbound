@@ -139,7 +139,7 @@ public sealed partial class LiveCombat
     {
         if (foe.OutOfReach) return 0;
         var damage = Formulas.Damage(Spec.Combat, power * (1 + foe.TakesMore), LifeEngine.Derive(Life).AttackScalar, ignoresArmor ? 0 : Formulas.Mitigation(Spec.Combat, foe.Armor * (physical ? 1 - Math.Max(PiercesArmor, Unarmed ? Powers.UnarmedIgnoresArmor : 0) : 1), foe.Lf)) * Variance();
-        if (physical) damage *= Outfit.Edge(Life);
+        if (physical) damage *= Outfit.Edge(Life) + Imbuing.Adds(Life, Imbuing.Blows);
         if (physical && IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt * _own.Deals(Status) * Adds(foe, physical);
@@ -249,7 +249,7 @@ public sealed partial class LiveCombat
         var made = foe.Made(melee); var blow = BlowOf(foe, stats, BoostOf("armor")); var damage = blow * (boss?.Power ?? 1) * (1 + foe.HitsMore);
         var leaves = Leaves(foe, melee); var lingers = leaves is not null && Status.Effects[leaves.Status].Harms; var begins = lingers && !Guarding && !_own.Has(leaves!.Status);   // one that harms begins only on somebody who doesn't have it yet
         string[] tags = lingers ? [.. made.Where(t => t != leaves!.Status)] : made;   // the blade isn't the poison on it
-        var (plain, ofNature) = Reaches(foe, damage, tags, !melee, breath); damage = plain + ofNature; var nature = damage > 0 ? ofNature / damage : 0;   // the part of it that is of the foe's own nature
+        var (plain, ofNature) = Reaches(foe, damage, tags, !melee, breath); damage = plain + ofNature; var nature = damage > 0 ? ofNature / damage : 0; if (!melee && foe.Def.Power == "magic") damage *= 1 + Imbuing.Adds(Life, Imbuing.SpellsTaken);   // the part of it that is of the foe's own nature
         if (LifeEngine.IsActive(Life, "pain_tolerance")) damage *= 1 - fx.PainToleranceReduction;
         damage *= GiftDamageFrom(foe, stats) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1) * (lingers && !begins ? 1 : 1 - (leaves?.Costs ?? 0));
         if (boss is not null || foe.CalledBy is not null) { damage = Math.Min(damage, MostFrom(foe, boss, stats) * (begins ? 1 - leaves!.Costs : 1)); TakenBy(foe, damage, stats); }   // what goes on harming is part of the most it may take

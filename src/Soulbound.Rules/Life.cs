@@ -260,10 +260,10 @@ public static class LifeEngine
             core = Formulas.CoreAt(spec.Levels, s.Core * fm, l.LifeLevel) * l.Race.CoreMultiplier;
             resolve = Formulas.ResolveAt(spec.Levels, s.Resolve * fm, l.LifeLevel);
         }
-        if (l.Meal is not null) { maxHp *= 1 + Food.Adds(l, "health"); core *= 1 + Food.Adds(l, "core"); }
+        maxHp *= 1 + Food.Adds(l, "health") + Imbuing.Adds(l, Imbuing.Health); if (l.Meal is not null) { core *= 1 + Food.Adds(l, "core"); }
         if (IsActive(l, "endurance")) maxHp *= 1 + asm.SkillEffects.EnduranceHpBonus;
         if (IsDriftTouched(l)) maxHp *= asm.Revival.DriftTouchedHpMultiplier;
-        var armor = Outfit.Armor(l) * lf * fm * (1 + Math.Max(IsActive(l, "stone_skin") ? asm.SkillEffects.StoneSkinArmorBonus : 0, l.Powers.ArmorMore));
+        var armor = Imbuing.ArmorValue(l) * lf * fm * (1 + Math.Max(IsActive(l, "stone_skin") ? asm.SkillEffects.StoneSkinArmorBonus : 0, l.Powers.ArmorMore));
         return new Stats(maxHp, core, resolve * (1 + l.Powers.ResolveMore), lf * fm, armor, lf, spirit);
     }
 

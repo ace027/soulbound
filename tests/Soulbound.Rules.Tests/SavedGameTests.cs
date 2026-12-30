@@ -53,6 +53,9 @@ public class SavedGameTests
         var mount = new TamedBeast { Who = "mount", Kind = "cave_bear" }; Fill(mount, "Who", "Kind"); typeof(Pack).GetProperty("Mount")!.SetValue(pack, mount); Fill(pack, "_life", "_companions", "Mount");
     }
 
+    /// <summary>What names something of the content has to name something real, or the save is refused.</summary>
+    private static void Real(LiveCombat f) { foreach (var (field, id) in new[] { ("_trail", "ember_trail"), ("_settingSpell", "ember_bolt"), ("_carving", "rune_of_embers"), ("_carvingInstead", "rune_of_stone"), ("_practicing", "iron") }) typeof(LiveCombat).GetField(field, Inside)!.SetValue(f, id); }
+
     private static string Name(FieldInfo f) => f.Name.StartsWith('<') ? f.Name[1..f.Name.IndexOf('>')] : f.Name;
 
     /// <summary>Everything inside an object as text, with each creature as a number, so two that point to the same ones read the same.</summary>
@@ -102,7 +105,7 @@ public class SavedGameTests
         var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice", "_courting"]); typeof(LiveCombat).GetField("_courting", Inside)!.SetValue(f, new Courtship(f.Life, ((Foe)typeof(LiveCombat).GetField("_courted", Inside)!.GetValue(f)!).Def) { Waited = 12.5 }); f.Dangers!.Advance(1e7, new("sunfields", 5)); Fill(f.Dangers, "_life", "_rng");   // the land throws the fight's own hazard dice, so they stay the same ones
         foreach (var (foe, ails) in (Dictionary<Foe, Ailing>)typeof(LiveCombat).GetField("_ailing", Inside)!.GetValue(f)!) { typeof(Foe).GetProperty("Ailing")!.SetValue(foe, ails); foe.Marks = (Marks)Some(typeof(Marks)); foe.Marks.Lit(ails, null); foe.Marks.Keep(ails); foreach (var it in ails.Running.Values) typeof(Ailment).GetProperty("Whose", Inside)!.SetValue(it, typeof(LiveCombat).GetField("_me", Inside)!.GetValue(f)); }   // a creature knows itself what it suffers from
         foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_shaken", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("ShakenUntil")!.SetValue(foe, until);
-        typeof(LiveCombat).GetField("_trail", Inside)!.SetValue(f, "ember_trail");
+        Real(f);
         var back = New(NewLife(), new Random(1));
         Assert.NotEqual(Told(f, GivenAgain), Told(back, GivenAgain));
         Keeper.Load(Content, Bytes(f), SavedGame.PlayFormat, back.Keep);
@@ -119,7 +122,7 @@ public class SavedGameTests
     {
         var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice", "_courting"]); typeof(LiveCombat).GetField("_courting", Inside)!.SetValue(f, new Courtship(f.Life, ((Foe)typeof(LiveCombat).GetField("_courted", Inside)!.GetValue(f)!).Def) { Waited = 12.5 });
         foreach (var (foe, ails) in (Dictionary<Foe, Ailing>)typeof(LiveCombat).GetField("_ailing", Inside)!.GetValue(f)!) { typeof(Foe).GetProperty("Ailing")!.SetValue(foe, ails); foe.Marks = (Marks)Some(typeof(Marks)); foe.Marks.Lit(ails, null); foe.Marks.Keep(ails); }
-        typeof(LiveCombat).GetField("_trail", Inside)!.SetValue(f, "ember_trail");
+        Real(f);
         var foes = new List<Foe>(); Told(f, GivenAgain, foes); Assert.True(foes.Count > 10); var boss = new Foe { Def = Content.Creatures["bone_regent"], Level = 46, Lf = 1, Hp = 1, MaxHp = 1, Armor = 0 };
         for (var i = first; i < foes.Count; i += every) typeof(Foe).GetProperty("CalledBy")!.SetValue(foes[i], boss);
         var back = New(NewLife(), new Random(1)); var before = Told(f, GivenAgain); var saved = Bytes(f); Assert.Equal(before, Told(f, GivenAgain)); Keeper.Load(Content, saved, SavedGame.PlayFormat, back.Keep); Assert.Equal(saved, Bytes(back));
