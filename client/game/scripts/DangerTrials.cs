@@ -39,7 +39,7 @@ public partial class Main
         await Run(12); Check("and nobody can rest it off", 1 - _fight.Life.Hp / Full() > 0.095); _fight.Advance(19 * 60 + 55); land.Clear(); await Run(0.1f); Check($"after twenty minutes it hurts again: {1 - _fight.Life.Hp / Full():P0}", Math.Abs(1 - _fight.Life.Hp / Full() - 0.2) < 0.005);
         _player.Place(_world.On(Land.Town.X + 1.5f, Land.Town.Y + 11), 0); await Run(0.2f); Check($"the town ends it: {_fight.Sheltered}, {_hud.Land}", !_fight.Lingers && _hud.Land == ""); await Run(14); Check("and there the body rests", _fight.Life.Hp > Full() * 0.8);
 
-        Fresh(); await Run(1.2f); Comes("heat"); await Run(6);   // where the player is, the game asks only now and then Check($"heat creeps in: {_hud.Land}", land.Coming is { Sudden: false } && !_spot.Visible); await Save("heat");
+        Fresh(); await Run(1.2f); Comes("heat"); await Run(6); Check($"heat creeps in: {_hud.Land}", land.Coming is { Sudden: false } && !_spot.Visible); await Save("heat");   // where the player is, the game asks only now and then
         boar.Reset(); boar.MoveTo(_player.Position + new Vector3(0, 0, 3)); boar.Provoke(); _fight.Engage(boar.Foe); await Run(0.2f); var left = land.SecondsLeft; await Run(4, () => { _fight.Life.Hp = Full(); return new Intent { Guard = true }; });
         Check($"a fight holds it back: {_hud.Land}", land.Waiting && land.SecondsLeft == left); await Save("heat-waits"); boar.Forget(); boar.MoveTo(field + new Vector3(150, 0, 0));
         await Run(20, until: () => !_fight.InFight); await Run(0.1f); Check($"then it goes on: {_hud.Land}", !land.Waiting && land.SecondsLeft < left);
