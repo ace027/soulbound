@@ -31,9 +31,10 @@ public class SkillTests
     private sealed class Hands
     {
         public readonly PlayedRegion Region; public readonly Beast Boar; public readonly Fighter[] Who; private readonly int[] _presses;
-        public Hands(int players, float from, params string[] also)
+        public Hands(int players, float from, params string[] also) : this(players, from, 1, also) { }
+        public Hands(int players, float from, int beasts, params string[] also)
         {
-            Region = new PlayedRegion(Given.Content, Given.Boar.On(Given.Map), 1) { Also = also }; Boar = Region.Beasts[0]; _presses = new int[players];
+            Region = new PlayedRegion(Given.Content, (Given.Boar with { Count = beasts }).On(Given.Map), 1) { Also = also }; Boar = Region.Beasts[0]; _presses = new int[players];
             Who = [.. Enumerable.Range(0, players).Select(i => Region.Join($"P{i}", Region.NewLife("human"), Boar.At + new Vector2(i * 1.5f, -from)))];
         }
         public Input Press(Press what, int who = 0, byte other = Input.Nobody, string skill = "", Vector2 to = default) { Region.Step(); var p = new Input(++_presses[who], what, Region.Now, other, skill, to); var f = Who[who]; f.Hear(Region.Now, new Spot(Region.Now, what == Soulbound.Played.Press.Gift && to != default ? to : f.At, f.Yaw), f.Moved, [p]); return p; }
@@ -71,6 +72,15 @@ public class SkillTests
         Throws(0, "ember_bolt"); h.Pass(2, () => h.Boar.Foe.Marks?.Now(h.Region.Now) is not null); Assert.Equal("fire", h.Who[1].Fight.MarkOn(h.Boar.Foe)); Assert.Empty(said);   // the other one sees it as well
         Throws(1, "tide_bolt"); h.Pass(2, () => said.Count > 0); Assert.Equal((1, "steam"), Assert.Single(said)); Assert.Null(h.Boar.Foe.Marks!.Now(h.Region.Now)); Assert.DoesNotContain("burn", h.Boar.Foe.Ailing!.Running.Keys);
         Assert.Single(h.Who[1].Fight.Patches); h.Pass(5); Assert.Empty(h.Who[1].Fight.Patches);
+    }
+
+    [Fact]
+    public void WhoeverAReactionReachesJoinsTheFight()
+    {
+        var h = new Hands(1, 12, beasts: 2, "ember_bolt", "gale_bolt"); var beside = h.Region.Beasts[1]; Keeps(); h.Pass(0.2); void Keeps() => beside.Mind.MoveTo(h.Region.Map.Land.On(h.Boar.At + new Vector2(3, 2)));
+        void Throws(string spell) { h.Press(Press.Skill, skill: spell); h.Pass(Woven); h.Press(Press.Loose, other: 0, to: new(0, 1)); }
+        Throws("ember_bolt"); h.Pass(2, () => h.Boar.Foe.Marks?.Now(h.Region.Now) is not null); Assert.False(beside.Angry); Throws("gale_bolt"); h.Pass(2, () => { Keeps(); return beside.Foe.Ailing?.Running.ContainsKey("burn") == true; });
+        Assert.Contains("burn", beside.Foe.Ailing!.Running.Keys); h.Pass(0.2); Assert.True(beside.Angry); Assert.Same(h.Who[0], beside.Target);
     }
 
     /// <summary>What the other player's game is told: whose mark it is doesn't matter, and neither does whose cloud.</summary>
