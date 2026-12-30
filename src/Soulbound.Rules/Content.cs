@@ -708,11 +708,13 @@ public static class ContentValidator
         foreach (var id in (string[])[r.Raids.Raider, r.Raids.Leader, r.Raids.ChampionRaider, r.Raids.Champion]) if (!c.Creatures.ContainsKey(id)) errs.Add($"raids: unknown creature '{id}'"); foreach (var id in r.Raids.Guards) if (!c.People.ById.ContainsKey(id)) errs.Add($"raids: unknown guard '{id}'");
         foreach (var twice in set.Quests.GroupBy(q => q.Id).Where(g => g.Count() > 1)) errs.Add($"two quests are called {twice.Key}");
         foreach (var v in set.Voices) if (c.People.ById.ContainsKey(v.Id)) errs.Add($"voice {v.Id}: is a person already");
-        foreach (var q in set.Quests)
+        // An errand is checked with everything in it, once for each of the towns where it can come up.
+        var before = errs.Count; Errands.Check(c, errs); var errands = errs.Count > before ? [] : c.Lands.Lands.Where(l => c.People.Towns.Towns.Exists(t => t.Id == l.Areas[0])).SelectMany(l => set.Towns.Errands.Where(e => !e.NotIn.Contains(l.Id)).Select(e => Errands.Fill(c, 1, l, e)));
+        foreach (var q in set.Quests.Concat(errands))
         {
-            void Bad(string why) => errs.Add($"quest {q.Id}: {why}"); void Text(string key) { if (!c.Strings.ContainsKey($"quest.{q.Id}.{key}")) Bad($"no text for {key}"); }
+            void Bad(string why) => errs.Add($"quest {q.Id}: {why}"); void Text(string key) { if (!c.Strings.ContainsKey(q.From is { } from ? $"errand.{from.Def.Id}.{key.Replace(from.Town + ".", "")}" : $"quest.{q.Id}.{key}")) Bad($"no text for {key}"); }
             bool Someone(string id) => c.People.ById.ContainsKey(id) || set.Voices.Exists(v => v.Id == id);
-            if (!QuestKinds.Contains(q.Kind)) Bad($"unknown kind '{q.Kind}'"); if (!c.People.ById.ContainsKey(q.Giver)) { Bad($"unknown giver '{q.Giver}'"); continue; } if (!c.Regions.ContainsKey(q.Region)) Bad($"unknown region '{q.Region}'");
+            if (!QuestKinds.Contains(q.Kind)) Bad($"unknown kind '{q.Kind}'"); if (!c.People.ById.ContainsKey(q.Giver)) { Bad($"unknown giver '{q.Giver}'"); continue; } if (q.From is null && !c.Regions.ContainsKey(q.Region)) Bad($"unknown region '{q.Region}'");
             if (q.Steps.Count == 0 || q.Steps.Exists(s => s.Ways.Count == 0)) Bad("a step without a way"); if (q.Endings.Count != (q.Small ? 0 : 2)) Bad(q.Small ? "a small task has no choice" : "needs a choice of two");
             foreach (var f in q.Foes) if (!c.Creatures.ContainsKey(f.Creature) || f.Count < 1 || f.At == "") Bad($"its foes '{f.Id}' make no sense");
             foreach (var w in q.Steps.SelectMany(s => s.Ways))

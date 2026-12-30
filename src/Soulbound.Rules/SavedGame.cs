@@ -24,13 +24,15 @@ public sealed class SavedGame
 
     /// <summary>What the life did to the towns of its world. It has a part of its own, so that a life from before there were any needs nothing.</summary>
     private const string TownsPart = "towns";
+    /// <summary>When the life last did what the people of those towns asked for.</summary>
+    private const string ErrandsPart = "errands";
 
     public byte[] Write(ContentSet c)
     {
         using var room = new MemoryStream(); using var w = new BinaryWriter(room);
         w.Write(Magic); w.Write(Format); w.Write(SavedAtUtc.Ticks);
         Part(w, SavedSoul.Write(c, Soul)); w.Write(Life is not null); if (Life is not null) Part(w, LifeBytes(Life));
-        var parts = new Dictionary<string, byte[]>(Parts); parts.Remove(TownsPart); if (Life is { Towns.Empty: false }) parts[TownsPart] = Keeper.Save(c, PlayFormat, Life.Towns.Keep);
+        var parts = new Dictionary<string, byte[]>(Parts); parts.Remove(TownsPart); parts.Remove(ErrandsPart); if (Life is { Towns.Done.Count: > 0 }) parts[ErrandsPart] = Keeper.Save(c, PlayFormat, Life.Towns.KeepDone); if (Life is { Towns.Empty: false }) parts[TownsPart] = Keeper.Save(c, PlayFormat, Life.Towns.Keep);
         w.Write(parts.Count); foreach (var (name, bytes) in parts.OrderBy(p => p.Key, StringComparer.Ordinal)) { w.Write(name); Part(w, bytes); }
         w.Flush(); w.Write(SHA256.HashData(room.GetBuffer().AsSpan(0, (int)room.Length))); w.Flush();
         return room.ToArray();
@@ -49,6 +51,7 @@ public sealed class SavedGame
             var at = new DateTime(r.ReadInt64(), DateTimeKind.Utc); var soul = SavedSoul.Read(c, Part(r)); var life = r.ReadBoolean() ? LifeFrom(c, Part(r)) : null;
             var parts = new Dictionary<string, byte[]>(); for (var n = r.ReadInt32(); n > 0; n--) { var name = r.ReadString(); parts[name] = Part(r); if (parts[name] is [var made, ..] && made > Newest(name)) throw new NewerSaveException(); }
             if (life is not null && parts.TryGetValue(TownsPart, out var towns)) Keeper.Load(c, towns, PlayFormat, life.Towns.Keep);
+            if (life is not null && parts.TryGetValue(ErrandsPart, out var errands)) Keeper.Load(c, errands, PlayFormat, life.Towns.KeepDone);
             Known(c, soul, life); life?.BelongTo(soul);
             return new SavedGame { SavedAtUtc = at, Soul = soul, Life = life, Parts = parts };
         }
@@ -78,7 +81,7 @@ public sealed class SavedGame
         foreach (var id in life.Belongings?.Goods.Keys ?? Enumerable.Empty<string>()) Has(c.Materials.ContainsKey(id), id);
         foreach (var id in life.Begun.Keys) Has(c.Recipes.ContainsKey(id), id);
         foreach (var id in life.People.Keys.Concat(life.Dead.Keys.Select(Losses.Post)).Concat(life.Wrongs.Select(w => w.Person)).Concat(life.Quests.Held.Select(q => q.For).OfType<string>())) Has(c.People.ById.ContainsKey(id), id);
-        foreach (var id in life.Quests.Held.Select(q => q.Id).Concat(life.Quests.Board)) Has(c.Quests.ById.ContainsKey(id), id);
+        foreach (var id in life.Quests.Held.Select(q => q.Id).Concat(life.Quests.Board)) Has(Quests.Find(life, id) is not null, id);
         if (life.Lesson is { } lesson) Has(c.Skills.ContainsKey(lesson.Skill), lesson.Skill); foreach (var id in life.Quests.Raid?.Foes ?? []) Has(c.Creatures.ContainsKey(id), id);
         foreach (var id in life.Standings.Keys.Concat(life.Patrol is { } hunt ? [hunt.Faction] : Array.Empty<string>())) Has(c.Factions.ById.ContainsKey(id), id);
         if (life.Birthright is { } born) Has(c.Birthrights.ContainsKey(born.Id), born.Id); foreach (var id in life.Titles.Concat(life.TitlesEarned)) Has(c.Titles.ContainsKey(id), id);

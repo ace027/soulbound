@@ -92,7 +92,7 @@ public sealed partial class LiveCombat
             var def = Quests.Def(Life, q); if (!Losses.CanBeDone(Life, def, q.Step)) { if (MadeUpBy(q) is { } w) w.Job = null; NoLongerPossible(q); }
             else if (p.Close.Contains(def.Giver)) q.Since += Losses.MourningMinutes(Life);
         }
-        Life.Quests.Board.RemoveAll(id => !Losses.CanBeDone(Life, _c.Quests.ById[id]));
+        Life.Quests.Board.RemoveAll(id => !Losses.CanBeDone(Life, Quests.Of(Life, id)));
     }
 
     /// <summary>The player bends down to somebody who is dying.</summary>

@@ -66,10 +66,10 @@ public static class Amends
     /// <summary>The small job this person asks for instead of coin: one without any foes that this life can do now. The world's seed picks it, so asking again changes nothing.</summary>
     public static QuestDef? Job(LifeState l, ulong world, Wrong w)
     {
-        if (l.Content.People.Towns.Towns.Exists(t => t.Id == l.Content.People.ById[w.Person].Home)) return null;   // the other towns have no jobs to give yet
+        var home = l.Content.People.ById[w.Person].Home; var elsewhere = l.Content.People.Towns.Towns.Exists(t => t.Id == home); if (elsewhere && l.World is null) return null; var all = elsewhere ? l.Towns.Errands(l.Content, l.World!.Seed).Values.Where(q => q.Town == home) : l.Content.Quests.Quests;
         var state = world ^ (ulong)(People.DayAt(l, w.Minute) + 1) * 0x9E3779B97F4A7C15UL; foreach (var letter in w.Person) state = (state ^ letter) * 0x100000001B3UL;
         ulong By(QuestDef q) { var z = state; foreach (var letter in q.Id) z = (z ^ letter) * 0x100000001B3UL; z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL; return z ^ (z >> 27); }
-        return l.Content.Quests.Quests.Where(q => q.Small && q.Foes.Count == 0 && Quests.Holds(l, q.Id) is null && Losses.CanBeDone(l, q) && (Reputation.TownOpen(l) || Quests.Outside(l.Content, q))).MinBy(By);
+        return all.Where(q => q.Small && q.Foes.Count == 0 && Quests.Holds(l, q.Id) is null && Losses.CanBeDone(l, q) && (Reputation.TownOpen(l, elsewhere ? home : People.TownHome) || Quests.Outside(l.Content, q))).MinBy(By);
     }
 
     /// <summary>Half of what was lost comes back with every faction that lost through it. Whoever gained by it gives that back, or lying and paying for it would buy the friendship of somebody's enemies.</summary>
