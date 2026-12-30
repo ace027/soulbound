@@ -84,6 +84,33 @@ public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? rui
         return false;
     }
 
+    /// <summary>How deep a Human wades. In deeper water a body swims.</summary>
+    private const float Wades = 1.4f;
+
+    /// <summary>
+    /// Whether a body can walk from one place to another, around whatever is in the way: up no wall and no cliff, and through no deep water. It may jump down from anywhere. It looks no farther than <paramref name="around"/> meters from where it starts.
+    /// </summary>
+    /// <param name="tall">How tall it is, against a Human.</param>
+    /// <param name="sinks">Deep water doesn't stop it, because it walks on the bottom.</param>
+    public bool CanWalk(Vector3 from, Vector3 to, float tall, bool sinks = false, float around = 60)
+    {
+        const float step = 1; if (Drowns(to, tall, sinks)) return false;
+        float Left(Vector3 p) => Space.Length(Space.Flat(to - p)); var seen = new HashSet<(int, int, int)> { (0, 0, 0) }; var next = new PriorityQueue<(int X, int Z, Vector3 At), float>(); next.Enqueue((0, 0, from), Left(from));
+        while (next.TryDequeue(out var here, out _))
+        {
+            if (Left(here.At) <= step * 1.5f && Math.Abs(here.At.Y - to.Y) < 1.5f && Passes(here.At, to, tall)) return true;
+            foreach (var (x, z) in (ReadOnlySpan<(int, int)>)[(1, 0), (-1, 0), (0, 1), (0, -1)])
+            {
+                int nx = here.X + x, nz = here.Z + z; if (nx * nx + nz * nz > around * around) continue;
+                var there = new Vector3(from.X + nx * step, here.At.Y + step, from.Z + nz * step); there.Y = Under(there); if (!seen.Add((nx, nz, (int)MathF.Round(there.Y / 2)))) continue;   // a bridge and what is below it are two places
+                var up = there.Y - here.At.Y; if (up > StepUp && (up > step * 1.3f || Normal(there.X, there.Z).Y < Steepest) || Drowns(there, tall, sinks) || !Passes(here.At, there, tall)) continue;
+                next.Enqueue((nx, nz, there), Left(there));
+            }
+        }
+        return false;
+    }
+    private bool Drowns(Vector3 foot, float tall, bool sinks) => !sinks && Water(foot.X, foot.Z) - foot.Y > Wades * tall;
+
     /// <summary>Whether somebody who stands here can see that. A creature stands a little elsewhere on every screen, so its middle and its upper end both count.</summary>
     public bool Sees(Vector3 foot, float tall, Vector3 there, float middle)
     {
