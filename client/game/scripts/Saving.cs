@@ -55,7 +55,7 @@ public partial class Main
         if ((_store.Now.Game ?? _store.Before.Game) is { } known) LookAhead(known);
         GetViewport().Disable3D = true; Hold(false);
         AddChild(_start = new StartScreen()); _start.Setup(_content, _store, mine, why, Peek);
-        _start.Continued += Continue;
+        _start.Continued += Continue; _start.Ready = () => _landAhead is not { IsCompleted: false };
         _start.Anew += () => { CloseStart(); _store.BeginAnew(); BeginNew(); };
         _start.Retried += () => { CloseStart(); OpenStore(); };
         _start.Unsaved += () => { CloseStart(); _store.Dispose(); _store = null; BeginNew(); };

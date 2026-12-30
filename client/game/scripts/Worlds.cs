@@ -23,7 +23,7 @@ public partial class Main
     /// <summary>Begin working out the next life's land.</summary>
     private void LookAhead() { if (_worlds) LookAt(LifeWorld.Next(_soul, Luck)); }
     /// <summary>The same for a life that may go on, while its player is still at the first page.</summary>
-    private void LookAhead(SavedGame saved) { if (_worlds && saved.Life?.World is { } there) LookAt(there.Seed); }
+    private void LookAhead(SavedGame saved) { if (_worlds && saved.Life is { } life) LookAt(life.World?.Seed ?? LifeWorld.Next(saved.Soul, Luck)); }
     private void LookAt(ulong seed) => _landAhead = Task.Run(() => new Land(new WideLand(_content, seed)));
 
     /// <summary>A life without a world gets one: a new life, or one from before lives had worlds. Then the game puts that world around it.</summary>
