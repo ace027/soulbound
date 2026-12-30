@@ -25,8 +25,9 @@ public partial class Main
         async Task Save(string name)
         {
             if (_wayShots is null || OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',') is { } only && !only.Contains(name)) return;
-            Directory.CreateDirectory(_wayShots); for (var i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_wayShots, name + ".png")); GD.Print($"Saved {name}");
+            Directory.CreateDirectory(_wayShots); RenderingServer.RenderLoopEnabled = true; for (var i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_wayShots, name + ".png")); GD.Print($"Saved {name}"); RenderingServer.RenderLoopEnabled = false;   // only pictures are drawn, or it takes many minutes without a graphics card
         }
+        if (_wayShots is not null) RenderingServer.RenderLoopEnabled = false;
         async Task To(double x, double z) { var at = _world.Wide!.Here(x, z); Stand(_world.On(at.X, at.Y), 0); for (var i = 0; i < 8 || !_world.Far!.Solid(_player.Position); i++) await Frame(); Stand(_world.On(at.X, at.Y), 0); await Run(0.6f); }
         _chance = new SavedLuck(7); BeginLife(Holding(null)); await Frame(); _world.Hold = new SkyNow(12, Weather.Clear, Weather.Clear, 1); await Run(0.6f); var hid = SignChoice.Hidden; SignChoice.Hidden = false;
         var life = _fight.Life; var land = _world.Wide!; var earth = land.Earth; double Count(string deed) => life.Counters.GetValueOrDefault(deed); bool Sign() => _sensed.Exists(s => s.Kind == SenseKind.Thing); double Points(string id) => life.Skills[id].Points;

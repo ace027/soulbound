@@ -102,7 +102,7 @@ public class LiveWaysTests
     public void OnlyInTheWildAndInPeaceAndNothingIsLostByLeavingOff()
     {
         Assert.Null(Start().MayForage); var f = Start("foraging"); f.Outside = f.Outside with { Safe = true }; Assert.Null(f.MayForage); f.Outside = f.Outside with { Safe = false, Below = true }; Assert.Null(f.MayForage); f.Outside = f.Outside with { Below = false };
-        f.Forage(); Wait(f, 5); f.StopGathering(); Assert.False(f.Foraging); Wait(f, 10); Assert.Equal(0, Of(f, LiveCombat.WildFood)); Assert.Equal(ItemUse.Done, f.Forage());
+        f.Forage(); Wait(f, 5); f.StopGathering(); Assert.False(f.Foraging); Wait(f, 10); Assert.Equal(0, Of(f, LiveCombat.WildFood)); Assert.Equal(ItemUse.Done, f.Forage()); f.Alone(); Assert.False(f.Foraging);
         Wait(f, 5); f.Engage(Beast()); Wait(f, 1); Assert.False(f.Foraging); Assert.Null(f.MayForage);
         foreach (var race in Content.Races.Values.Where(r => Config.Spec.Food.NeverHungry.Contains(r.Category)).Select(r => r.Id)) Assert.Null(Born(race, "foraging").MayForage);
     }
