@@ -64,10 +64,13 @@ public sealed class Grounds(PlayedRegion region)
     private void Gathered(Fighter f, Find found, Find left)
     {
         if (f.Holds.Picking is not { } place) return; f.Holds.Picking = null; var g = region.Map.Growing[place]; var back = region.Now + Content.Config.Spec.Gathering.GrowsBackDays * Day;
-        if (Shared(g)) { _shared[g.Key] = back; foreach (var o in region.Fighters) { if (o != f && o.Holds.Picking == place && o.Fight.Gathering is not null) { o.Holds.Picking = null; o.Fight.StopGathering(); region.Tell(o, new Event(EventKind.Stopped, 0)); } region.Tell(o, Grown(place, gone: true)); } }
+        if (Shared(g)) { _shared[g.Key] = back; region.Takes(f, g.Key, back - region.Now); foreach (var o in region.Fighters) { if (o != f && o.Holds.Picking == place && o.Fight.Gathering is not null) { o.Holds.Picking = null; o.Fight.StopGathering(); region.Tell(o, new Event(EventKind.Stopped, 0)); } region.Tell(o, Grown(place, gone: true)); } }
         else { f.Holds.Picked[g.Key] = back; region.Tell(f, Grown(place, gone: true)); }
         Found(f, Finding.Gathered, "", found, left);
     }
+
+    /// <summary>What was taken before this region began, and isn't back yet.</summary>
+    internal void Wake(IReadOnlyList<Accounts.TakenThing> finds, DateTime now) { foreach (var f in finds) if (f.Back > now) _shared[f.Place] = region.Now + (f.Back - now).TotalSeconds; }
 
     private static Event Grown(int place, bool gone) => new(EventKind.Grown, place, gone ? 1 : 0);
 

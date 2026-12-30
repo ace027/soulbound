@@ -56,7 +56,9 @@ public class TableTests
     [Fact]
     public void ABodyNobodyHoldsStaysForAMinuteAtMost()
     {
-        var (region, b, players) = Given.Around(Given.Boar, 1); var f = players[0]; var far = region.Join("Far", region.NewLife("human"), b.At + new Vector2(0, -20)); far.LetGo(); region.Step(); Assert.False(far.Here);   // no fight: it goes at once
+        var (region, b, players) = Given.Around(Given.Boar, 1); var f = players[0]; var far = region.Join("Far", region.NewLife("human"), b.At + new Vector2(0, -20)); far.LetGo();
+        var rests = region.Join("Rests", region.NewLife("human"), Vector2.Zero); rests.LetGo(); region.Step(); Assert.False(rests.Here);   // at the shrine, it goes at once
+        for (var i = 0; i < 198; i++) region.Step(); Assert.True(far.Here); for (var i = 0; i < 3; i++) region.Step(); Assert.False(far.Here);   // elsewhere without a fight, after ten seconds
         f.LetGo(); for (var i = 0; i < 1190; i++) { f.Life.Hp = f.Most(); f.Do(() => { f.Fight.Engage(b.Foe); f.Fight.FoeStrikes(b.Foe, false, true); }); region.Step(); }
         Assert.True(f.Here); for (var i = 0; i < 20; i++) region.Step(); Assert.False(f.Here);
     }

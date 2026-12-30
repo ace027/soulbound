@@ -264,6 +264,8 @@
             "strongFromWay",
             "fromWalls",
             "returnMinutes",
+            "crowd",
+            "returnMinutesAtLeast",
             "returnsUnseen",
             "findSquare",
             "peacefulFind",
@@ -344,6 +346,38 @@
               "exclusiveMinimum": 0
             },
             "returnMinutes": {
+              "type": "object",
+              "required": [
+                "lesser",
+                "common",
+                "elite",
+                "champion"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "lesser": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "common": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "elite": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "champion": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            "crowd": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "returnMinutesAtLeast": {
               "type": "object",
               "required": [
                 "lesser",

@@ -90,7 +90,7 @@ public class SnareTests
     [Fact]
     public void WhoeverLeavesTakesTheirTrapsAlong()
     {
-        var t = Boar(2, "snare"); t.Lays(0); t.Who[0].LetGo(); t.Pass(1); Assert.False(t.Who[0].Here); Assert.Empty(t.Region.Snares.All); Assert.Equal(5, t.Has(0)); Assert.Single(t.Told(1, EventKind.Sprung));
+        var t = Boar(2, "snare"); t.Lays(0); t.Who[0].LetGo(); t.Pass(9); Assert.True(t.Who[0].Here); t.Pass(1.2); Assert.False(t.Who[0].Here); Assert.Empty(t.Region.Snares.All); Assert.Equal(5, t.Has(0)); Assert.Single(t.Told(1, EventKind.Sprung));
     }
 
     [Fact]
