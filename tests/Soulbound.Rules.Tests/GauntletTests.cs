@@ -175,6 +175,12 @@ public class GauntletTests
         var chain = Woven("bolt", ("fire", 2, 3), ("wind", 2, 3)); chain.Modifiers = [new() { Kind = "chain", Motes = 1 }]; Assert.Equal("chain_lightning", Checks.Check(Spell(chain), Life("human", ("lightning", 300))).Existing);
     }
 
+    /// <summary>Radiant Burst blinds. A burst like it is the same skill all the same, but a plain cone differs in two parts.</summary>
+    [Theory]
+    [InlineData("burst", "radiant_burst")]
+    [InlineData("cone", null)]
+    public void WhetherASkillHoldsItsTargetIsAPartOfIt(string shape, string? same) => Assert.Equal(same, Checks.Check(Spell(Woven(shape, ("light", 4, 3))), Life("human", ("light", 400), ("combat", 200))).Existing);
+
     /// <summary>Ranger deals and moves more as well, but only in the wild.</summary>
     [Fact]
     public void WhenAPassiveWorksIsAPartOfIt() => Assert.True(Checks.Check(Habit("advanced", Bonus("damage"), Bonus("takes_less")), Fighter()).Accepted);

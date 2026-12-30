@@ -142,13 +142,15 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
     }
 
     /// <summary>What a skill is made of, for "fewer than two parts differ". How it is earned is no part of it. An empty part isn't known and differs from none.</summary>
-    private static string[] PartsOf(ContentSet c, SkillDef s, WillTechnique? technique, IReadOnlyList<PassivePart> passive, string? what = null)
+    private static string[] PartsOf(ContentSet c, SkillDef s, WillTechnique? technique, IReadOnlyList<PassivePart> passive, string? what = null, SkillTraits? traits = null)
     {
         static string Number(double? x) => x?.ToString("0.##", CultureInfo.InvariantCulture) ?? "";
         if (s.Category == "passive")
             return ["passive", string.Join(",", passive.Select(p => $"{p.Does}:{p.Stat ?? p.Gives}:{p.Status}").Order(StringComparer.Ordinal)), string.Join(",", passive.Select(p => $"{p.On}:{p.Against}:{Number(p.Below)}:{p.Rises}").Order(StringComparer.Ordinal)), string.Join(",", passive.Select(p => Number(p.Amount)).Order(StringComparer.Ordinal))];
         if (s.System == "will") return ["will", technique?.Form ?? "", string.Join(",", (technique?.Intents ?? []).Order(StringComparer.Ordinal))];
-        return [s.System, string.Join(",", s.Tags.Order(StringComparer.Ordinal)), string.Join(",", (s.Weave?.Aspects ?? (s.Aspect is { } a ? [a] : [])).Order(StringComparer.Ordinal)), s.Weave?.Shape ?? "", what ?? (s.Weave is { } w && c.Gauntlet.Proposals.Shapes.TryGetValue(w.Shape, out var does) ? does : s.Target), Number(s.Weave?.Power ?? s.Power), string.Join(",", (s.Weave?.Modifiers ?? []).Select(m => $"{m.Kind}{m.Motes}").Order(StringComparer.Ordinal))];
+        return [s.System, string.Join(",", s.Tags.Order(StringComparer.Ordinal)), string.Join(",", (s.Weave?.Aspects ?? (s.Aspect is { } a ? [a] : [])).Order(StringComparer.Ordinal)), s.Weave?.Shape ?? "", what ?? (s.Weave is { } w && c.Gauntlet.Proposals.Shapes.TryGetValue(w.Shape, out var does) ? does : s.Target), Number(s.Weave?.Power ?? s.Power), string.Join(",", (s.Weave?.Modifiers ?? []).Select(m => $"{m.Kind}{m.Motes}").Order(StringComparer.Ordinal)),
+            // Whether it holds its target, not for how long.
+            (traits ?? Traits.Of(c, s)).Moves.Any(m => m.Statuses.Any(x => c.Config.Spec.Status.Effects.GetValueOrDefault(x.Status)?.Control == true)) ? "holds" : "free"];
     }
 
     private static int Differs(string[] a, string[] b)
@@ -295,7 +297,7 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
             var mine = PartsOf(c, DefOf(c, "", _p, _tier, _tags), _p.Technique, _p.Passive ?? []);
             var others = c.Skills.Values.Where(s => !c.GeneralSkills.ById.ContainsKey(s.Id)).Where(s => s.System == _p.System || s.Category == "passive" && _p.Passive is not null).Where(s => s.Category == "passive" == _p.Passive is not null && (s.Category == "passive" ? Traits.Of(c, s).Parts.Count > 0 : s.Power > 0)).Select(s => (s.Id, Parts: PartsOf(c, s, c.Will.Skills.GetValueOrDefault(s.Id), s.Category == "passive" ? Traits.Of(c, s).Parts : [])))
                 .Concat(c.GeneralSkills.Skills.Select(s => (Def: s, Traits: Traits.Of(c, s))).Where(s => _p.Technique is not null && s.Def.Technique is not null || _p is { Weave: not null, System: "magic" } && s.Def.Weave is not null || _p.Passive is not null && s.Traits is { Moves.Count: 0, Parts.Count: > 0 })
-                    .Select(s => (s.Def.Id, Parts: PartsOf(c, new() { System = s.Traits.System, Category = _p.Passive is null ? "active" : "passive", Tags = [.. s.Traits.Tags], Power = s.Def.Power, Weave = s.Def.Weave }, s.Def.Technique, s.Traits.Parts, s.Def.Shield ? "shield" : s.Def.Everyone ? "area" : "single"))))
+                    .Select(s => (s.Def.Id, Parts: PartsOf(c, new() { System = s.Traits.System, Category = _p.Passive is null ? "active" : "passive", Tags = [.. s.Traits.Tags], Power = s.Def.Power, Weave = s.Def.Weave }, s.Def.Technique, s.Traits.Parts, s.Def.Shield ? "shield" : s.Def.Everyone ? "area" : "single", s.Traits))))
                 .Concat(all._made.Where(g => g.Recipe.System == _p.System).Select(g => (g.Id, Parts: PartsOf(c, g.Def(c), g.Recipe.Technique, g.Recipe.Passive ?? []))));
             var (id, differs) = others.Select(o => (o.Id, Differs: Differs(mine, o.Parts))).OrderBy(o => o.Differs).ThenBy(o => o.Id, StringComparer.Ordinal).FirstOrDefault(); if (id is null || differs >= 2) return Fine();
             if (life.Skills.Contains(id)) return No($"it is nearly the same as '{id}', which this life has"); Existing = id; return No($"it is nearly the same as '{id}'");
