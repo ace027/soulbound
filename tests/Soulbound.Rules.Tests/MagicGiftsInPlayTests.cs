@@ -166,4 +166,13 @@ public class MagicGiftsInPlayTests
         var f = Hollow(false, out var at); void Beats(double far, string kind) { var foe = Foe(kind); at.Foes[foe] = (far, 0, 0); f.Engage(foe); var bolt = Cast(f, "ember_bolt")!; f.Advance(0.01); foe.Hp = 0.01; f.BoltLands(bolt, foe); End(f); }
         Beats(9, Caster); Assert.Equal(1, Done(f)); Beats(11, Caster); Assert.Equal(1, Done(f)); Beats(9, "dire_boar"); Assert.Equal(1, Done(f)); Beats(3, Caster); Assert.Equal(2, Done(f));
     }
+
+    /// <summary>Play formats 26 and 27 belong to others and know no stolen spell. A fight that was left in the middle of a technique has to be read as they wrote it.</summary>
+    [Fact]
+    public void ASaveFromBeforeStolenSpellsIsReadInTheMiddleOfATechnique()
+    {
+        var f = Struck(false, out _, "ember_bolt"); Assert.Equal(GiftUse.GiveBack, f.UseGift(null)); Assert.True(f.CurrentTechnique is { Stolen: true, Landed: false });
+        Technique Back(byte format) { var back = SavedGameTests.New(SavedGameTests.Again(f.Life), new Random(1)); Keeper.Load(Content, Keeper.Save(Content, format, f.Keep), SavedGame.PlayFormat, back.Keep); Assert.Equal(f.Time, back.Time); return back.CurrentTechnique!; }
+        Assert.True(Back(28).Stolen); foreach (var format in (byte[])[25, 26, 27]) { var t = Back(format); Assert.Equal(("ember_bolt", f.CurrentTechnique!.ReadyAt, false), (t.Id, t.ReadyAt, t.Stolen)); }
+    }
 }

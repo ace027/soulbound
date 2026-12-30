@@ -14,6 +14,9 @@ internal static class Given
     /// <summary>The same, but nobody gives up: for tests that need a long fight.</summary>
     public static readonly ContentSet Stubborn = Unbent();
     private static ContentSet Unbent() { var c = ContentSet.Load(Data); foreach (var d in c.Creatures.Values) d.GivesUp = null; return c; }
+    /// <summary>The same, but every thinking foe that is nearly beaten surrenders: for tests of what happens then.</summary>
+    public static readonly ContentSet Yielding = Kneel();
+    private static ContentSet Kneel() { var c = ContentSet.Load(Data); c.Config.Spec.Sparing.FightsOnChance = 0; return c; }
     public static readonly Map Map = Map.Load();
     public static Bout Boar => Bout.All[0];
     public static Bout Knight => Bout.All[3];

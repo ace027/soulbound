@@ -5,12 +5,12 @@ using static Soulbound.Rules.Tests.TestData;
 
 namespace Soulbound.Rules.Tests;
 
-/// <summary>The map of a seed as ground to walk on, and what lives and grows there. Set SOULBOUND_ALL_WORLDS to try 400 seeds in place of 12.</summary>
+/// <summary>The map of a seed as ground to walk on, and what lives and grows there. Set SOULBOUND_ALL_WORLDS to try 400 seeds in place of 12, or to "1-100" and so on to try them in parts, because all of them at once take more than 10 GB of memory.</summary>
 public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private sealed record Made(ulong Seed, SeededWorld World, WorldGround Ground, WorldLife Life);
-    private static readonly int Count = Environment.GetEnvironmentVariable("SOULBOUND_ALL_WORLDS") is null ? 12 : 400;
-    private static readonly Lazy<List<Made>> All = new(() => [.. Enumerable.Range(1, Count).AsParallel().AsOrdered().Select(s => Make((ulong)s))]);
+    private static readonly int[] Seeds = Environment.GetEnvironmentVariable("SOULBOUND_ALL_WORLDS") is not { } said ? [1, 12] : said.Split('-') is [var from, var to] ? [int.Parse(from), int.Parse(to)] : [1, 400];
+    private static readonly Lazy<List<Made>> All = new(() => [.. Enumerable.Range(Seeds[0], Seeds[1] - Seeds[0] + 1).AsParallel().AsOrdered().Select(s => Make((ulong)s))]);
     private static Made Make(ulong seed) { var w = WorldGenerator.Build(Content.Lands, seed); var g = WorldGround.Of(Content.Lands, w); return new(seed, w, g, new(Content, g)); }
     private static double Off(double x, double z) => Math.Sqrt(x * x + z * z);
     private static FillRules Fill => Content.Areas.Rules.Fill;
@@ -20,6 +20,9 @@ public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
     {
         for (var i = 1; i < way.Line.Count; i++) { var (a, b) = (way.Line[i - 1], way.Line[i]); var n = (int)(Off(b.X - a.X, b.Z - a.Z) / 4) + 1; for (var k = 0; k < n; k++) yield return (a.X + (b.X - a.X) * k / n, a.Z + (b.Z - a.Z) * k / n); }
     }
+
+    /// <summary>The groups on the hand-made ground come from no seed. HomeGroundTests looks at them.</summary>
+    private static bool AtHome(WorldGroup b) => b.Number is >= WorldLife.HomeNumbers and < WorldLife.DeepNumbers;
 
     /// <summary>A seed with ferries and with a lair in the sea. The first seed has neither.</summary>
     private const ulong Sailors = 3;
@@ -32,10 +35,10 @@ public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
         {
             var (_, _, g, life) = Make(seed);
             for (var z = 0.0; z < g.Depth; z += 97) for (var x = 0.0; x < g.Width; x += 97) text.Append((long)Math.Round(g.Height(x, z) * 100)).Append(g.Water(x, z) is null ? ' ' : '~');
-            foreach (var b in life.Groups) text.Append(b.Number).Append(b.Creature).Append(b.Level).Append(b.Count).Append((long)b.X).Append((long)b.Z); foreach (var f in life.Finds) text.Append(f.Number).Append(f.Material).Append((long)f.X).Append((long)f.Z);
+            foreach (var b in life.Groups.Where(b => !AtHome(b))) text.Append(b.Number).Append(b.Creature).Append(b.Level).Append(b.Count).Append((long)b.X).Append((long)b.Z); foreach (var f in life.Finds) text.Append(f.Number).Append(f.Material).Append((long)f.X).Append((long)f.Z);
             foreach (var b in g.Boats) text.Append(b.Id).Append((long)b.A.X).Append((long)b.A.Z).Append((long)b.B.X).Append((long)b.B.Z).Append((long)b.Meters);
         }
-        Assert.Equal((2, "1FE2DE3B2D6590DE"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
+        Assert.Equal((3, "268FFC822EA9E898"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
     }
 
     [Fact]
@@ -97,7 +100,7 @@ public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
         foreach (var (seed, world, g, _) in All.Value)
         {
             var above = g.Places.Where(p => !g.IsDeep(p.Z)).ToList();   // UnderdeepTests has the others
-            foreach (var p in above) if (p.Kind is not (PlaceKind.Haven or PlaceKind.Wellspring) && world.LandOf[g.SpotAt(p.X, p.Z).Y * world.Width + g.SpotAt(p.X, p.Z).X] != SeededWorld.NoLand) Assert.True(g.Ways.Any(w => w.To == p.Id && Off(w.Line[^1].X - p.X, w.Line[^1].Z - p.Z) < 1), $"{seed}: no way to {p.Id}");
+            foreach (var p in above) if (p.Kind is not (PlaceKind.Haven or PlaceKind.Wellspring) && !Content.Lands[p.Land].Dens.Contains(p.Id) && world.LandOf[g.SpotAt(p.X, p.Z).Y * world.Width + g.SpotAt(p.X, p.Z).X] != SeededWorld.NoLand) Assert.True(g.Ways.Any(w => w.To == p.Id && Off(w.Line[^1].X - p.X, w.Line[^1].Z - p.Z) < 1), $"{seed}: no way to {p.Id}");
             foreach (var p in above.Where(p => p.Kind != PlaceKind.Boss)) Assert.NotEqual(SeededWorld.NoLand, world.LandOf[g.SpotAt(p.X, p.Z).Y * world.Width + g.SpotAt(p.X, p.Z).X]);
             Assert.True(g.Ways.Count(w => w.Road) >= world.Lands.Count(l => !l.Below) - 1 - world.Roads.Count(r => r.Ferry));
         }
@@ -145,7 +148,7 @@ public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
             var p = g.Patch; Assert.True(p.Height >= Content.Lands.Rules.Ground.Patch.LeastHeight); foreach (var other in g.Places.Where(o => o.Id != "dawnwick")) Assert.True(Off(other.X - p.X, other.Z - p.Z) > p.Radius + other.Radius, $"{seed}: {other.Id} lies in the patch");
             foreach (var (dx, dz) in ((double, double)[])[(300, 200), (-430, 0), (0, 430), (0, -430), (200, 150)]) if (g.RiverGap(p.X + dx, p.Z + dz) is null) Assert.InRange(g.Height(p.X + dx, p.Z + dz) - p.Height, -6, 6);
             Assert.All(g.Ways, w => Assert.All(w.Line, q => Assert.True(Off(q.X - p.X, q.Z - p.Z) >= p.Radius - .1))); Assert.Contains(g.Ways, w => w.From == "dawnwick" || w.To == "dawnwick");
-            Assert.All(life.Groups, b => Assert.True(Off(b.X - p.X, b.Z - p.Z) > p.Radius)); Assert.Equal(p.Height, g.Places.First(o => o.Id == "dawnwick").Height, 6);
+            Assert.All(life.Groups.Where(b => !AtHome(b)), b => Assert.True(Off(b.X - p.X, b.Z - p.Z) > p.Radius)); Assert.Equal(p.Height, g.Places.First(o => o.Id == "dawnwick").Height, 6);
             // its river leaves it here and goes on to the sea
             var rule = Content.Lands.Rules.Ground.Patch; var goes = Assert.Single(g.Rivers, r => Off(r[0].X - p.X - rule.RiverOut[0], r[0].Z - p.Z - rule.RiverOut[1]) < 1); Assert.True(goes[0].Height <= p.Height - rule.RiverDrop + .01); Assert.All(goes, q => Assert.True(Off(q.X - p.X, q.Z - p.Z) > p.Radius - 30));
         }
@@ -186,7 +189,7 @@ public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
         foreach (var (seed, _, g, life) in All.Value)
         {
             var towns = g.Places.Where(p => p.Kind is PlaceKind.Haven or PlaceKind.Wellspring).ToList(); var posts = g.Places.Where(p => p.Kind == PlaceKind.Outpost).Select(p => p.Id).ToHashSet();
-            foreach (var b in life.Groups.Where(b => !posts.Contains(b.Area) && !Content.Bosses.ById.ContainsKey(b.Creature)))   // a way leads into every lair
+            foreach (var b in life.Groups.Where(b => !AtHome(b) && !posts.Contains(b.Area) && !Content.Bosses.ById.ContainsKey(b.Creature)))   // a way leads into every lair
             {
                 var strong = Content.Creatures[b.Creature].Tier is not ("lesser" or "common"); Assert.True(g.WayGap(b.X, b.Z, 90) is not { } gap || gap >= (strong ? Fill.StrongFromWay : Fill.FromWay), $"{seed}: {b.Creature} by the way");
                 Assert.True(g.Standable(b.X, b.Z)); Assert.All(towns, t => Assert.True(Off(t.X - b.X, t.Z - b.Z) >= t.Radius + Fill.FromWalls)); Assert.InRange(b.Count, 1, strong ? 1 : 4);
@@ -220,7 +223,7 @@ public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
         var r = Fill.Snares; var camps = 0; var most = 0; var least = int.MaxValue; var hidden = 0;
         foreach (var (seed, _, g, life) in All.Value)
         {
-            var by = life.Snares.ToLookup(s => s.Group); var here = life.Groups.Where(b => b.Creature == r.Creature && b.Count >= r.Least).ToList(); camps += here.Count; (least, most) = (Math.Min(least, here.Count), Math.Max(most, here.Count)); Assert.Equal(here.Sum(c => by[c.Number].Count()), life.Snares.Count);
+            var by = life.Snares.ToLookup(s => s.Group); var here = life.Groups.Where(b => b.Creature == r.Creature && b.Count >= r.Least && !AtHome(b)).ToList(); camps += here.Count; (least, most) = (Math.Min(least, here.Count), Math.Max(most, here.Count)); Assert.Equal(here.Sum(c => by[c.Number].Count()), life.Snares.Count);
             foreach (var c in here)
             {
                 var laid = by[c.Number].ToList(); Assert.Equal(Enumerable.Range(0, laid.Count), laid.Select(s => s.Nth)); if (laid.Count < r.Count[0]) hidden++; Assert.True(laid.Count <= r.Count[1]);

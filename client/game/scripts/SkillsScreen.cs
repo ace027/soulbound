@@ -23,6 +23,7 @@ public partial class SkillsScreen : CanvasLayer
     /// <summary>In a shared world the server moves a skill to a place on the bar, puts one to sleep or wakes it. The page shows it when the life comes back so. Null in the game played alone.</summary>
     public Action<string, int>? Moves { get; init; }
     public Action<string, bool>? Rests { get; init; }
+    public Action<string, string?>? Carries { get; init; }
     /// <summary>The player said yes to what this skill would become.</summary>
     public event Action<string>? Grows;
     /// <summary>The Chronicle is asked about this skill.</summary>
@@ -36,6 +37,8 @@ public partial class SkillsScreen : CanvasLayer
     internal Button Back { get; private set; } = null!;
     /// <summary>Puts the skill that was looked at last to sleep, or wakes it.</summary>
     internal Button Rest { get; private set; } = null!;
+    /// <summary>Changes the spell that a technique carries. Only there for whoever knows Spellblade.</summary>
+    internal Button Carry { get; private set; } = null!;
     private string? _told;
     /// <summary>The words about it, for the tests.</summary>
     internal string Told => $"{_what.Text} {_how.Text}";
@@ -58,6 +61,7 @@ public partial class SkillsScreen : CanvasLayer
         var card = Ui.Panel(_name, _what, _how); _card = card; card.CustomMinimumSize = new Vector2(940, 124); Ui.Pin(_all, card, 1, 1, new Vector2(-968, -150), new Vector2(940, 124));
         Back = Ui.Button(Say("back"), false, () => Closed?.Invoke()); Ui.Pin(_all, Back, 0, 1, new Vector2(28, -66), new Vector2(210, 42));
         Rest = Ui.Button(Say("sleep"), false, Sleep); Ui.Pin(_all, Rest, 0, 1, new Vector2(28, -118), new Vector2(210, 42));
+        Carry = Ui.Button("", false, NextSpell); Ui.Pin(_all, Carry, 0, 1, new Vector2(28, -222), new Vector2(270, 42)); Carry.Visible = false;
         Hides = Ui.Button("", false, () => { SignChoice.Hidden = !SignChoice.Hidden; SaySigns(); }); Ui.Pin(_all, Hides, 0, 1, new Vector2(28, -170), new Vector2(210, 42)); SaySigns();
         Lay(null); Step(0);
     }
@@ -132,13 +136,28 @@ public partial class SkillsScreen : CanvasLayer
     {
         var item = _fight.ItemOf(id); var skill = _fight.SkillOf(id); var learning = id == _fight.Learning || id == _fight.Trying; var spell = _fight.IsSpell(id); var tint = spell ? Aspects.Tint(_content.Skills[skill].Aspect) : Hud.Gold; var picked = Picked == id;
         var name = Hud.Text(Hud.Title, 18, place <= -2 ? Hud.Ink : tint); name.Text = _content.Name("skill", skill); var low = place <= -2;
-        var sub = Hud.Text(Hud.Strong, 12, Hud.Dim); sub.Text = low ? "" : learning ? Say("learning", place + 1) : (place >= 0 ? $"{place + 1}  ·  " : "") + (item?.In?.Weave is { } w ? Say("from", Things.Name(_content, item), $"{Math.Floor(w.Charges + 1e-9):0}", w.Most) : Say(_fight.TakesMotes(id) ? "motes" : "will", $"{Math.Ceiling(_fight.Price(id)):0}")); sub.Visible = sub.Text != "";
+        var sub = Hud.Text(Hud.Strong, 12, Hud.Dim); sub.Text = low ? "" : learning ? Say("learning", place + 1) : (place >= 0 ? $"{place + 1}  ·  " : "") + (item?.In?.Weave is { } w ? Say("from", Things.Name(_content, item), $"{Math.Floor(w.Charges + 1e-9):0}", w.Most) : Say(_fight.TakesMotes(id) ? "motes" : "will", $"{Math.Ceiling(_fight.Price(id)):0}")); if (item is null && !low && !learning && _fight.CarriedBy(skill) is { } rides) sub.Text = (place >= 0 ? $"{place + 1}  ·  " : "") + Say("carry_both", $"{Math.Ceiling(_fight.Price(id)):0}", $"{Math.Ceiling(_fight.MoteCost(rides)):0}", _content.Name("skill", rides)); sub.Visible = sub.Text != "";
         var words = Hud.Stack<VBoxContainer>(0, name, sub); words.Alignment = BoxContainer.AlignmentMode.Center;
         var b = new Button { CustomMinimumSize = new Vector2(low ? 196 : 298, low ? 40 : 58), MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         b.AddThemeStyleboxOverride("normal", Ui.Box(picked ? new Color("2c2612") : Panel, picked ? Hud.Gold : Edge, 10, 14, 6, picked ? 2 : 1)); b.AddThemeStyleboxOverride("hover", Ui.Box(Panel.Lightened(0.08f), Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("pressed", Ui.Box(Panel, Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(10));
         Ui.Fill(b, words, 8); b.FocusEntered += () => Tell(id); b.MouseEntered += () => Tell(id);
         if (!low && !learning) b.Pressed += () => Press(id);
         return Open[id] = b;
+    }
+
+    /// <summary>The next spell for the technique the page tells of: from nothing through all of them, and back to nothing.</summary>
+    private void NextSpell()
+    {
+        if (_told is not { } id || !_fight.CanCarry(id)) return; var spells = _fight.Life.Skills.Keys.Where(_fight.CanBeCarried).ToList(); var at = _fight.CarriedBy(id) is { } now ? spells.IndexOf(now) : -1;
+        var next = at + 1 < spells.Count ? spells[at + 1] : null; if (Carries is { } carries) carries(id, next); else _fight.Carry(id, next); Picked = null; Lay(id); Carry.GrabFocus();
+    }
+
+    /// <summary>What a technique carries, on the button that changes it.</summary>
+    private void TellCarry(string id)
+    {
+        Carry.Visible = !LiveCombat.IsCharge(id) && !WillPlaces.All.Contains(id) && _fight.CanCarry(id); if (!Carry.Visible) return; var spell = _fight.CarriedBy(id); Carry.Text = Say("carry", spell is null ? Say("carry_nothing") : _content.Name("skill", spell));
+        Carry.Disabled = !_fight.AtPeace || spell is null && !_fight.Life.Skills.Keys.Any(_fight.CanBeCarried); if (spell is null) return;
+        var (blow, magic) = _fight.PowerCarried(id, spell); _how.Text = Say("carried", _content.Name("skill", id), $"{blow:0.#}", _content.Name("skill", spell), $"{magic:0.#}", $"{Math.Ceiling(_fight.Price(id)):0}", $"{Math.Ceiling(_fight.MoteCost(spell)):0}");
     }
 
     /// <summary>A skill that is ready to become one that works by itself.</summary>
@@ -162,7 +181,7 @@ public partial class SkillsScreen : CanvasLayer
     /// <summary>What becomes of it, before anybody says yes.</summary>
     private void TellOffer(string id, NextStep o)
     {
-        if (_told != id) _sure = false; _told = id; Hides.Visible = false; var (old, into) = (_content.Name("skill", o.From), _content.Name("skill", o.To)); _name.Text = Say("becomes.from_to", old, into); _what.Text = $"{into}: {Hud.Now(_content, o.To)}";
+        if (_told != id) _sure = false; _told = id; Hides.Visible = Carry.Visible = false; var (old, into) = (_content.Name("skill", o.From), _content.Name("skill", o.To)); _name.Text = Say("becomes.from_to", old, into); _what.Text = $"{into}: {Hud.Now(_content, o.To)}";
         _how.Text = Say("becomes.takes", old, into); Rest.Text = Say(_sure ? "becomes.sure" : "becomes.do"); Rest.Disabled = !_fight.AtPeace;
     }
 
@@ -171,11 +190,11 @@ public partial class SkillsScreen : CanvasLayer
         if (Offered(id) is { } offer) { TellOffer(id, offer); return; } if (id.StartsWith(Question)) { TellQuestion(id); return; }
         if (_fight.ItemOf(id) is { } item)
         {
-            _told = id; Hides.Visible = false; _name.Text = $"{_content.Name("skill", _fight.SkillOf(id))}: {Things.Name(_content, item)}"; _what.Text = Hud.Now(_content, _fight.SkillOf(id)); _how.Text = Say("from_item", _content.Imbuing.Enchanting.WaitSeconds); Rest.Text = Say(_fight.Unplaced.Contains(id) ? "put_on" : "take_off"); Rest.Disabled = false; return;
+            _told = id; Hides.Visible = Carry.Visible = false; _name.Text = $"{_content.Name("skill", _fight.SkillOf(id))}: {Things.Name(_content, item)}"; _what.Text = Hud.Now(_content, _fight.SkillOf(id)); _how.Text = Say("from_item", _content.Imbuing.Enchanting.WaitSeconds); Rest.Text = Say(_fight.Unplaced.Contains(id) ? "put_on" : "take_off"); Rest.Disabled = false; return;
         }
-        if (WillPlaces.All.Contains(id)) { _told = id; Hides.Visible = false; _name.Text = _content.Name("skill", id); _what.Text = Hud.Now(_content, id); _how.Text = Say("place"); Rest.Text = Say(_fight.Unplaced.Contains(id) ? "put_on" : "take_off"); Rest.Disabled = false; return; }
+        if (WillPlaces.All.Contains(id)) { _told = id; Hides.Visible = Carry.Visible = false; _name.Text = _content.Name("skill", id); _what.Text = Hud.Now(_content, id); _how.Text = Say("place"); Rest.Text = Say(_fight.Unplaced.Contains(id) ? "put_on" : "take_off"); Rest.Disabled = false; return; }
         _name.Text = _content.Name("skill", id); _what.Text = Hud.Now(_content, id); _told = id; Hides.Visible = _content.GeneralSkills.ById.GetValueOrDefault(id) is { } sense && (sense.SeesMagic > 0 || sense.Unveils is not null); Rest.Text = Say(_fight.Asleep(id) ? "wake" : "sleep"); Rest.Disabled = !_fight.Life.Skills.ContainsKey(id);
-        _how.Text = _fight.Asleep(id) ? Say("asleep_now") : Next(id) ?? Hud.How(_content, id);
+        _how.Text = _fight.Asleep(id) ? Say("asleep_now") : Next(id) ?? Hud.How(_content, id); TellCarry(id);
     }
 
     /// <summary>What a skill will become, why that and not another, and what is still missing. Null for one that never grows.</summary>

@@ -40,6 +40,14 @@ public class MoreGiftsInPlayTests
     }
 
     [Fact]
+    public void AHeavyShotFromStillnessPiercesTooAndASwordNever()
+    {
+        Swing Heavy(LiveCombat f) { Assert.Equal(SkillUse.Started, f.StartHeavy()); return f.LetHeavyGo()!; }
+        var bow = Play("steady_hands", true, "bow"); bow.Advance(1.2); var shot = Heavy(bow); Assert.Equal(1, shot.Pierces); bow.Advance(shot.Seconds + 0.1); Assert.Equal(0, Heavy(bow).Pierces);
+        var sword = Play("steady_hands", true, "sword"); sword.Advance(1.2); Assert.Equal(0, Heavy(sword).Pierces);
+    }
+
+    [Fact]
     public void AFoeCountsThatFellFromAfarWithoutTouchingAnybody()
     {
         var f = Play("steady_hands", weapon: "bow"); var foe = Foe(hp: 0.01); Shoot(f, foe); End(f); Assert.Equal(1, Done(f));
