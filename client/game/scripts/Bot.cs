@@ -41,7 +41,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         if (plain) return 0;   // for comparing: a player who only strikes, guards and dodges
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
         if (reacts && Mix(fight, foe, gap, me) is > 0 and var mixed) return mixed;
-        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : bar[i] switch
+        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.SkillOf(bar[i]) switch
         {
             "tactical_retreat" => false,   // only from a blow, below
             "gust_step" => false,          // it has nowhere to be
@@ -56,7 +56,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     private static int Mix(LiveCombat fight, Creature foe, float gap, Player me)
     {
         if (gap >= 15 || !me.Sees(foe)) return 0;
-        var c = fight.Life.Content; var bar = fight.SkillBar; string Of(string id) => c.Skills[id].Aspect!; var mark = fight.MarkOn(foe.Foe);
+        var c = fight.Life.Content; var bar = fight.SkillBar; string Of(string id) => c.Skills[fight.SkillOf(id)].Aspect!; var mark = fight.MarkOn(foe.Foe);
         for (var i = 0; i < bar.Count; i++)
         {
             if (!fight.IsBolt(bar[i]) || !fight.CanPay(bar[i])) continue;

@@ -58,7 +58,7 @@ public sealed partial class LiveCombat
     /// <summary>One piece of peaceful work: the same event as in the simulator, and practice for the skill it belongs to, weighted as the affinity is.</summary>
     private void Teach(EncounterSummary sum, string action, string what, double weight, int tier, bool well, string? skill)
     {
-        var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags[action == "gather" ? "gather" : "craft"], weight, Formulas.WorkRisk(Spec.Affinity.Risk, Region.DangerTier, Life.Stage), Formulas.Context(action, what, Region.Id), well ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure, tier);
+        var ev = LifeEngine.AddEvent(Life, action == "enchant" ? [.. All.Bots.ActionTags["craft"], "magic"] : All.Bots.ActionTags[action == "gather" ? "gather" : "craft"], weight, Formulas.WorkRisk(Spec.Affinity.Risk, Region.DangerTier, Life.Stage), Formulas.Context(action, what, Region.Id), well ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure, tier);
         if (skill is not null) LifeEngine.Practice(Life, skill, ev.Weight);
         sum.Xp = ev.Xp; sum.LevelsGained = LifeEngine.GainXp(Life, ev.Xp); sum.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life));
     }
@@ -80,13 +80,13 @@ public sealed partial class LiveCombat
     {
         if (!AtPeace || Stuck) return WorkUse.NotNow; if (count < 1 || !_c.Recipes.TryGetValue(id, out var r)) return WorkUse.NotHere;
         if (CanMake(r) is not WorkUse.Ready and var why) return why;
-        StopGathering(); _repairing = null; _work = id; _workLeft = count;
+        StopGathering(); StopWork(); _work = id; _workLeft = count;
         return WorkUse.Ready;
     }
     /// <summary>One more is made, the region says. This mirror only counts.</summary>
     public void ShowMade() { if (_workLeft > 1) _workLeft--; }
     /// <summary>The player walked away. What is done stays done.</summary>
-    public void StopWork() { _work = null; _workLeft = 0; _repairing = null; }
+    public void StopWork() { _work = null; _workLeft = 0; _repairing = null; StopEnchanting(); }
 
     private void AdvanceWork(double seconds)
     {
@@ -154,7 +154,7 @@ public sealed partial class LiveCombat
     public ItemUse Salvage(Gear g)
     {
         if (!AtPeace) return ItemUse.NotNow; if (Life.Belongings is not { } own || !own.Bag.Contains(g)) return ItemUse.NotHere; if (g.Starting) return ItemUse.NotForSale;
-        if (_repairing == g) _repairing = null; own.Bag.Remove(g); if (Crafting.Salvage(Life, g) is > 0 and var n) own.Goods[g.Material] = own.Goods.GetValueOrDefault(g.Material) + n;
+        if (_repairing == g) _repairing = null; if (_setting == g) StopEnchanting(); own.Bag.Remove(g); if (Crafting.Salvage(Life, g) is > 0 and var n) own.Goods[g.Material] = own.Goods.GetValueOrDefault(g.Material) + n;
         return ItemUse.Done;
     }
 

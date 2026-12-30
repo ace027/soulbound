@@ -21,7 +21,9 @@ internal static class Things
     public static string Full(ContentSet c, Gear g) => Say(c, "quality", c.Name("quality", g.Quality), Name(c, g));
     public static string Name(ContentSet c, string material, int count) => count == 1 ? c.Name("material", material) : Say(c, "count", c.Name("material", material), count);
     /// <summary>The line under the name: how good it is and how whole.</summary>
-    public static string State(ContentSet c, Gear g) => g.Broken ? Say(c, "broken", c.Name("quality", g.Quality)) : $"{c.Name("quality", g.Quality)}  ·  {Whole(c, g)}";
+    public static string State(ContentSet c, Gear g) => (g.Broken ? Say(c, "broken", c.Name("quality", g.Quality)) : $"{c.Name("quality", g.Quality)}  ·  {Whole(c, g)}") + (g.In?.Weave is { } w ? $"  ·  {Charges(c, w)}" : "");
+    /// <summary>A spell in an item, and how often it can still be used.</summary>
+    public static string Charges(ContentSet c, SetWeave w) => Say(c, "charges", c.Name("skill", w.Skill), Math.Floor(w.Charges + 1e-9), w.Most);
     private static string Whole(ContentSet c, Gear g) => Say(c, "condition", $"{Math.Max(1, Math.Round(g.Condition * 100)):0}");
 
     /// <summary>What a piece does in words, and then in numbers.</summary>
@@ -34,6 +36,7 @@ internal static class Things
         if (life.Race.MetalDrains && def.MetalDrain > 0 && c.Materials[g.Material].Kind == "metal") more.Add(Say(c, "elf", Round(def.MetalDrain)));
         if (c.Strings.TryGetValue($"material.{g.Material}.now", out var made)) more.Add(made);
         if (def.Fizzle > 0) more.Add(Say(c, "strikes_back", $"{(1 - c.Magic.GoingWrong.Fizzle) * 100:0}"));
+        if (g.In?.Weave is { } set) more.Add(Say(c, "weave", c.Name("skill", set.Skill), Math.Floor(set.Charges + 1e-9), set.Most));
         if (g.Starting) more.Add(Say(c, "starting"));
         return (string.Join(" ", new[] { c.Strings[$"gear.{g.Kind}.now"] }.Concat(more)), string.Join("   ·   ", facts));
     }

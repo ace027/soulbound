@@ -181,11 +181,12 @@ public partial class BagScreen : CanvasLayer
         {
             var def = _content.Gear[gear!.Kind]; if (Outfit.CanHold(Life)) Add("wear", Say("wear"), () => With(ChoreKind.Wear));
             if (Outfit.CanHold(Life) && def is { Slot: "weapon", Hands: 1 } && Own.Main is { } main && _content.Gear[main.Kind].Hands == 1) Add("second", Say("second"), () => With(ChoreKind.Second));
-            Kit(gear); if (!gear.Starting && Crafting.Salvage(Life, gear) is > 0 and var back) Add("salvage", Say("salvage", back, _content.Name("material", gear.Material)), () => With(ChoreKind.Salvage));
+            Kit(gear); Fill(gear); if (!gear.Starting && Crafting.Salvage(Life, gear) is > 0 and var back) Add("salvage", Say("salvage", back, _content.Name("material", gear.Material)), () => With(ChoreKind.Salvage));
             Add("drop", Say("drop"), () => With(ChoreKind.Drop));
         }
-        else if (gear is not null) { Add("off", Say("off_now"), () => With(ChoreKind.TakeOff)); Kit(gear); }
+        else if (gear is not null) { Add("off", Say("off_now"), () => With(ChoreKind.TakeOff)); Kit(gear); Fill(gear); }
         void Kit(Gear g) { if (g.Condition < 1 && Crafting.Kit(_content, g) is { } kit && Own.Goods.ContainsKey(kit.Id)) Add("kit", Say("kit", _content.Name("material", kit.Id)), () => { var came = With(ChoreKind.Kit); if (came == ItemUse.Done) Closed?.Invoke(); return came; }); }
+        void Fill(Gear g) { if (g.In?.Weave is { } w && w.Charges < w.Most) Add("fill", Say("fill", _content.WeaveOf(w.Skill)!.Cost), () => With(ChoreKind.Fill)); }
         if (Actions.Count > 0) Actions.Values.First().GrabFocus(); else if (_shop && t.Gear is not null) _answer.Text = Shop("whole");
     }
 
@@ -212,6 +213,7 @@ public partial class BagScreen : CanvasLayer
         if (!IsInsideTree() || IsQueuedForDeletion()) return; if (came is not { } use) { _waits = true; return; } var t = _picked!; if (use == ItemUse.Done) { Lay(t); return; }
         _answer.Text = use switch
         {
+            ItemUse.TooPoor when !_shop => Say("no_motes"),
             ItemUse.TooPoor => Shop("poor", (t.Where == Lies.Stock ? Price(t) : Merchant.RepairCost(Life, t.Gear!)) - Own.Coin), ItemUse.TooHeavy => Shop("too_heavy"), ItemUse.NoNeed => Shop("whole"), ItemUse.CantHold => Say("cant_hold"), _ when Actions.ContainsKey("use") => Main.Refusal(_content, _fight, t.Material!, use), _ => Say("not_now"),
         };
     }

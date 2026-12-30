@@ -108,7 +108,8 @@ public sealed class Grounds(PlayedRegion region)
     internal ItemUse Do(Fighter f, Chore c)
     {
         if (c.Trades && StallNear(f) is null) return ItemUse.NotHere;
-        var came = f.Fight.Do(c, out var laid); if (laid is not null) Lay(f, laid); if (came == ItemUse.Done && c.What != ChoreKind.Look) region.Tell(f, new Event(EventKind.Life, 0)); return came;
+        if (c.What == ChoreKind.Enchant && f.Fight.PieceOf(c) is { } piece && !At(f.Fight.EnchantsAt(piece), f)) return ItemUse.NotHere;
+        var came = f.Fight.Do(c, out var laid); if (laid is not null) Lay(f, laid); if (came == ItemUse.Done && c.What is not (ChoreKind.Enchant or ChoreKind.Look)) region.Tell(f, new Event(EventKind.Life, 0)); return came;
     }
 
     private bool At(string station, Fighter f) => Crafting.Anywhere(f.Life, station) || region.Map.Stations.Any(s => s.Id == station && Gap(s.At, f) < StationReach + Leeway);
@@ -123,8 +124,8 @@ public sealed class Grounds(PlayedRegion region)
     private WorkUse Refused(Fighter f, WorkUse why) { region.Tell(f, new Event(EventKind.Life, 0)); return why; }
 
     /// <summary>The body has moved. Whoever walks away from their work leaves it.</summary>
-    internal void Moved(Fighter f) { if (f.Fight.Work is { } work && !At(work.Station, f)) Stops(f, work, WorkUse.NotHere); }
-    private void Stops(Fighter f, Recipe r, WorkUse why) { f.Fight.StopWork(); region.Tell(f, new Event(EventKind.Stopped, 1, (int)why, Text: r.Id)); region.Tell(f, new Event(EventKind.Life, 0)); }
+    internal void Moved(Fighter f) { if (f.Fight.Work is { } work && !At(work.Station, f)) Stops(f, work.Id, WorkUse.NotHere); else if (f.Fight.Enchanting is { } g && !At(f.Fight.EnchantsAt(g), f)) Stops(f, "", WorkUse.NotHere); }
+    private void Stops(Fighter f, string recipe, WorkUse why) { f.Fight.StopWork(); region.Tell(f, new Event(EventKind.Stopped, 1, (int)why, Text: recipe)); region.Tell(f, new Event(EventKind.Life, 0)); }
 
     // ---- everything together --------------------------------------------------------------------------------
 
@@ -135,6 +136,8 @@ public sealed class Grounds(PlayedRegion region)
         fight.Foraged += (found, left) => Found(f, Finding.Gathered, "", found, left);
         fight.Made += done => { Found(f, done.Quality is null ? Finding.Ruined : Finding.Made, done.Recipe.Id, done.Got, new Find()); Taught(f, done.Summary); };
         fight.WorkStopped += (r, why) => { region.Tell(f, new Event(EventKind.Stopped, 1, (int)why, Text: r.Id)); region.Tell(f, new Event(EventKind.Life, 0)); };
+        fight.EnchantingStopped += () => region.Tell(f, new Event(EventKind.Stopped, 1, (int)WorkUse.NotNow));
+        fight.Enchanted += (g, sum) => { region.Tell(f, new Event(EventKind.Stopped, 3, f.Life.Belongings!.All.ToList().IndexOf(g), Text: g.In!.Weave!.Skill)); region.Tell(f, new Event(EventKind.Life, 0)); Taught(f, sum); };
         fight.Repaired += g => { region.Tell(f, new Event(EventKind.Stopped, 2, Text: Chore.Like(g))); region.Tell(f, new Event(EventKind.Life, 0)); };
     }
 

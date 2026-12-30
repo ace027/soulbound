@@ -3,7 +3,7 @@
   "_comment": "Numbers tab, Crafting (enchanting and runes), and Items and Crafting tab, Imbuing. First values, not yet played. Only the rules in Imbuing.cs read them. A rune adds to the wearer's gear bucket: it is never multiplied with an item's quality.",
   "enchanting": {
     "skill": "enchanting", "charges": 6, "chargesUntaught": 3, "untaught": ["shard"], "holds": { "shard": 8, "crystal": 22, "heart": 36 },
-    "slots": ["weapon", "shield"], "neverShapes": ["construct"], "minutes": 3, "waitSeconds": 30, "leylineSeconds": 100
+    "slots": ["weapon", "shield"], "neverShapes": ["construct"], "minutes": 3, "waitSeconds": 30, "leylineSeconds": 100, "leylineMeters": 5
   },
   "runes": {
     "skill": "runecraft", "forms": ["runesmith"], "crystal": "crystal", "minutes": 3,

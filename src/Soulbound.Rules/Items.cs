@@ -136,6 +136,8 @@ public sealed class Gear
     /// <summary>A life began with it, so it can't be sold.</summary>
     public bool Starting { get; set; }
     public bool Broken => Condition <= 0;
+    /// <summary>The weave and the runes that were put into it, if any.</summary>
+    public Imbued? In { get; internal set; }
 }
 
 /// <summary>What one life carries and wears. It all stays behind when the life ends.</summary>
@@ -176,8 +178,10 @@ public static class Outfit
 
     public static double Price(ContentSet c, MaterialDef m) => m.Price ?? c.Config.Spec.Items.GradePrices[m.Grade];
 
-    /// <summary>The price of a piece as new: its materials, by how well the work came out against what they aim for.</summary>
-    public static double Price(ContentSet c, Gear g)
+    /// <summary>The price of a piece as new, with what was put into it.</summary>
+    public static double Price(ContentSet c, Gear g) => PlainPrice(c, g) + (g.In?.Price(c) ?? 0);
+    /// <summary>Its materials, by how well the work came out against what they aim for.</summary>
+    public static double PlainPrice(ContentSet c, Gear g)
     {
         var s = c.Config.Spec.Items; var def = c.Gear[g.Kind]; var material = c.Materials[g.Material]; var ranks = s.Quality.Keys.ToList();
         var off = ranks.IndexOf(g.Quality) - ranks.IndexOf(s.GradeAims[material.Grade]);
@@ -363,10 +367,10 @@ public static class Merchant
     public static int Pays(ContentSet c, MaterialDef m) => Down(Outfit.Price(c, m) * c.Config.Spec.Economy.SellToNpcFraction);
     /// <summary>What they give for a piece as it is now: worn gear is worth less.</summary>
     public static int Pays(ContentSet c, Gear g) => Down(Outfit.Price(c, g) * c.Config.Spec.Economy.SellToNpcFraction * g.Condition);
-    /// <summary>A full repair costs a tenth of the price, a partial one less. Something broken costs a quarter.</summary>
+    /// <summary>A full repair costs a tenth of the price, a partial one less. Something broken costs a quarter. What was put into it doesn't wear, and costs nothing here.</summary>
     public static int RepairCost(LifeState l, Gear g)
     {
-        var spec = l.Content.Config.Spec; var price = Outfit.Price(l.Content, g);
+        var spec = l.Content.Config.Spec; var price = Outfit.PlainPrice(l.Content, g);
         return Up((g.Broken ? price * spec.Items.BrokenRepairFraction : Economy.RepairCost(spec.Economy, price, g.Condition)) * Markup(l));
     }
 }

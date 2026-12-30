@@ -10,6 +10,7 @@ public class SkillTests
     [Theory]
     [InlineData("ember_bolt", "ember_bolt")]
     [InlineData("tide_bolt", "tide_bolt")]
+    [InlineData("held:ember_bolt", "ember_bolt", 2)]
     [InlineData("ember_touch", "ember_touch")]
     [InlineData("light_flare", "light_flare")]
     [InlineData("bow", "arrow")]
@@ -18,10 +19,10 @@ public class SkillTests
     [InlineData("anchor_point", "")]
     [InlineData("rewind", "")]
     [InlineData("duelists_call", "")]
-    public void ItLandsAndNobodyIsPutBack(string also, string lands)
+    public void ItLandsAndNobodyIsPutBack(string also, string lands, int least = 5)
     {
         var table = new Table(Given.Stubborn, Given.Boar.On(Given.Map), Network.Usual, 2, also); for (ulong i = 0; i < 2; i++) table.Sit($"Bot {i}", "human", 20 + i, false); table.Run(40);
-        Assert.Equal(0, table.Different); Assert.All(table.Seats, s => { Assert.True(s.Hits.GetValueOrDefault(lands) >= 5, $"{lands} landed {s.Hits.GetValueOrDefault(lands)} times"); Assert.Equal(1, s.PlacedBack); Assert.InRange(s.Refused, 0, 2); });   // everybody is placed once, at the start
+        Assert.Equal(0, table.Different); Assert.All(table.Seats, s => { Assert.True(s.Hits.GetValueOrDefault(lands) >= least, $"{lands} landed {s.Hits.GetValueOrDefault(lands)} times"); Assert.Equal(1, s.PlacedBack); Assert.InRange(s.Refused, 0, 2); });   // everybody is placed once, at the start
     }
 
     /// <summary>Long enough for a known spell, and not so long that it is lost.</summary>
@@ -109,6 +110,16 @@ public class SkillTests
         for (var i = 1; i <= 12; i++) h.Goes(from + new Vector2(i * 0.4f, 0)); Assert.InRange(h.Who[0].Fight.Patches.Count, 3, 5); Assert.Empty(h.Who[1].Fight.Patches);
         Sight s = null!; Assert.True(Packets.Read(Packets.State(5, Sight.Of(h.Region), new Own(1, 1, 1, 1), [], out _), (_, r) => { r.ReadUInt32(); s = Packets.ReadState(r).Sight; })); Assert.Equal(h.Who[0].Fight.Patches.Count, s.Patches.Length); Assert.All(s.Patches, p => Assert.Equal("ember_trail", Magic.Named(Given.Content, p.Reaction)));
         h.Boar.Mind.MoveTo(h.Region.Map.Land.On(from + new Vector2(1, 0.5f))); h.Pass(1.5, () => h.Boar.Foe.Hp < whole); Assert.True(h.Boar.Foe.Hp < whole); Assert.True(h.Boar.Angry); h.Pass(12); Assert.Empty(h.Who[0].Fight.Patches);
+    }
+
+    [Fact]
+    public void ASpellInAWeaponCostsAChargeThenWaitsAndFillsUpAtTheShrine()
+    {
+        var h = new Hands(1, 10, "held:ember_bolt"); h.Pass(0.2); var me = h.Who[0]; var set = me.Life.Belongings!.Main!.In!.Weave!; var (whole, motes) = (h.Boar.Foe.Hp, me.Life.Motes); Assert.False(me.Life.Skills.ContainsKey("ember_bolt"));
+        void Throws() { var to = h.Boar.At - me.At; h.Press(Press.Skill, skill: LiveCombat.MainCharge); h.Pass(Woven); h.Press(Press.Loose, other: 0, to: to / to.Length()); }
+        Throws(); h.Pass(2, () => h.Boar.Foe.Hp < whole); Assert.True(h.Boar.Foe.Hp < whole); Assert.Equal(5, set.Charges, 6); Assert.True(me.Life.Motes >= motes);
+        h.Press(Press.Skill, skill: LiveCombat.MainCharge); h.Pass(1); Assert.Equal(5, set.Charges, 6); Assert.InRange(me.Fight.ChargeWait, 20, 30); Assert.False(me.Fight.OnLeyline);
+        var near = new Hands(1, 10, "held:ember_bolt"); var f = near.Region.Join("Near", near.Region.NewLife("human"), new Vector2(3, 0)); near.Region.Step(); f.Stands(near.Region.Now); near.Region.Step(); Assert.True(f.Fight.OnLeyline);
     }
 
     [Fact]

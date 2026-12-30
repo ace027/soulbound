@@ -95,6 +95,8 @@ public sealed class PlayedRegion
     /// <summary>A life that begins or goes on here belongs to this place.</summary>
     internal void Settle(LifeState life) { life.CurrentRegion = _place.Id; life.VisitedRegions.Add(_place.Id); }
 
+    /// <summary>"held:ember_bolt" sets that spell into the weapon, on the first place of the skill bar.</summary>
+    public const string Held = "held:";
     public LifeState NewLife(string race)
     {
         var life = LifeEngine.Create(Content, Content.Races[race], 0);
@@ -106,7 +108,8 @@ public sealed class PlayedRegion
             else if (Content.Birthrights.TryGetValue(id, out var born) && born.Playable) life.Birthright = new BirthrightState { Id = id };
             else if (Content.Materials.TryGetValue(id, out _)) life.Belongings.Goods[id] = 5;
             else if (Outfit.FirstWeapons(Content).Find(g => g.Kind == id) is { } weapon) life.Belongings.Main = weapon;
-            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use or first weapon");
+            else if (id.StartsWith(Held) && Content.WeaveOf(id[Held.Length..]) is not null) { Imbued.Give(life.Belongings.Main!, id[Held.Length..], "crystal", Content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
+            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use, first weapon or \"held:\" with a spell");
         return life;
     }
 
