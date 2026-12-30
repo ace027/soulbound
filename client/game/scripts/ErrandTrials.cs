@@ -106,7 +106,7 @@ public partial class Main
                 Check($"there is Will for a war cry: {_fight.Will:0} of {Price("war_cry"):0}", await Until(() => _fight.Will >= Price("war_cry") && !_player.Down && _creatures.Any(c => c.Angry && c.Foe.Alive && c.Position.DistanceTo(_player.Position) < 8), 70)); await Once(new Intent { Skill = Place("war_cry") });
                 Check($"it lifts whoever gave it: {_fight.CrySecondsLeft:0.0} s", await Until(() => _fight.CrySecondsLeft > 5, 1.5)); Fights(); await Wait(3);
             }
-            else Check($"the war cry of another lifts them too: {_fight.CrySecondsLeft:0.0} s", await Until(() => _fight.CrySecondsLeft > 5, 140));
+            else { var lifted = await Until(() => _fight.CrySecondsLeft > 5, 140); Check($"the war cry of another lifts them too: {_fight.CrySecondsLeft:0.0} s", lifted); }
         }
         else if (asked == "beasts")
         {

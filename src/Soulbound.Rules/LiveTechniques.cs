@@ -231,7 +231,7 @@ public static partial class TechniqueCards
     public static string? Text(ContentSet c, string skill)
     {
         if (!c.Strings.TryGetValue($"skill.{skill}.now", out var text)) return null;
-        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers)) { if (c.GeneralSkills.ById.GetValueOrDefault(skill) is not { } general) return null; numbers = general.Kind == "active" ? ByHand(c, general) : Numbers(c, general); }
+        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers)) { if (c.GeneralSkills.ById.GetValueOrDefault(skill) is not { } general || general.Kind == "active" && c.Skills.GetValueOrDefault(skill)?.System != "will") return null; numbers = Numbers(c, general); if (general.Kind == "active") foreach (var (name, n) in ByHand(c, general)) numbers[name] = n; }
         if (skill == "shadow_meld") numbers = new(numbers) { ["lasts"] = c.Config.Spec.Stealth.MeldSeconds, ["meters"] = c.Config.Spec.Stealth.LeastMeters };   // the spec's own numbers
         if (skill == "swimming") numbers = new(numbers) { ["faster"] = c.Config.Spec.Moving.Swimming.SkillSpeedBonus };
         if (skill == Theft.Lockpicking) numbers = new(numbers) { ["seconds"] = c.Factions.Rules.Theft.LockSecondsWithSkill, ["without"] = c.Factions.Rules.Theft.LockSeconds };
