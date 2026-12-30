@@ -16,6 +16,7 @@ public sealed partial class Creature
     private Move _move = null!;
     private float _deadFor;
     private const float LongGone = 60;
+    private bool _wasInSight;
 
     /// <summary>A server decides everything about it, so nothing that happens here changes it.</summary>
     internal bool Told { get; init; }
@@ -27,10 +28,10 @@ public sealed partial class Creature
     /// <param name="time">The time on this player's screen.</param>
     internal void Follow(Seen seen, double time, float dt)
     {
-        var v = seen.View; var fresh = v.Turn != _turnTold; var mood = v.Mood; _move ??= Kind.Moves[0]; var after = (float)(time - v.BlowAt); Mind.Mirror(seen.Foe, mood, seen.Angry, Array.IndexOf(Kind.Moves, _move), mood == Mood.Strike ? _move.Seconds - _move.Impact - after : -after - _move.Impact, after >= 0);
+        var v = seen.View; var fresh = v.Turn != _turnTold || seen.InSight && !_wasInSight; _wasInSight = seen.InSight; var mood = v.Mood; _move ??= Kind.Moves[0]; var after = (float)(time - v.BlowAt); Mind.Mirror(seen.Foe, mood, seen.Angry, Array.IndexOf(Kind.Moves, _move), mood == Mood.Strike ? _move.Seconds - _move.Impact - after : -after - _move.Impact, after >= 0);
         var at = World.On(seen.At.X, seen.At.Y); var off = Flat(at - Position).Length();
         if (fresh) { _turnTold = v.Turn; _hpTold = v.Health; _told = Mood.Rest; _deadFor = 0; ((IBody)this).Arm(true); Model.Position = Vector3.Zero; _mark.Visible = false; Thaw(); Show(Kind.Rests[0], 0); if (mood is Mood.Dead or Mood.Gone) { _told = mood; _deadFor = LongGone; } }   // it was away before this game came
-        var gap = Flat(_player.Position - at).Length(); Visible = gap <= Mind.SeenFrom || Angry;
+        var gap = Flat(_player.Position - at).Length(); Visible = seen.InSight && (gap <= Mind.SeenFrom || Angry);
         Position = fresh || off > 3 ? at : World.On(Mathf.Lerp(Position.X, at.X, 1 - Mathf.Exp(-22 * dt)), Mathf.Lerp(Position.Z, at.Z, 1 - Mathf.Exp(-22 * dt)));
         if (fresh) Yaw = v.Yaw; else TurnToward(v.Yaw, 12, dt);
         var fast = (float)v.Velocity.Length(); var began = mood != _told; if (began && _told is Mood.Yield && mood is not (Mood.Dead or Mood.Gone)) ((IBody)this).Arm(true); _told = mood; if (v.Health < _hpTold - 0.01) Flash(Colors.White, 0.45f); _hpTold = v.Health;

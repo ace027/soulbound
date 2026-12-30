@@ -11,6 +11,8 @@ namespace Soulbound.Game;
 public sealed partial class Partner : Actor
 {
     private Label3D _plate = null!;
+    /// <summary>From nearer than this the plate says more than a name.</summary>
+    private const float Close = 15;
     private MeshInstance3D? _sword;
     private Body _body = null!;
     private Doing _doing;
@@ -20,6 +22,8 @@ public sealed partial class Partner : Actor
 
     public string Called { get; private set; } = "";
     public string Race { get; private set; } = "";
+    /// <summary>Tells them from whoever had their number before.</summary>
+    public byte Came { get; private set; }
     public bool Down => _doing == Doing.Down;
     private List<string> _ails = [];
     public bool Suffers(string effect) => _ails.Contains(effect);
@@ -28,7 +32,7 @@ public sealed partial class Partner : Actor
 
     public void Setup(World world, ContentSet content, FighterView v)
     {
-        Called = v.Name; Race = v.Race; Name = $"player_{v.Number}"; _body = Body.Of(content, content.Races[v.Race]); Load(world, _body.Model, "idle", "ready", "walk", "run", "sprint", "guard", "fall"); Model.Scale = _body.Stretch; _sword = Part("sword");
+        Called = v.Name; Race = v.Race; Came = v.Came; Name = $"player_{v.Number}"; _body = Body.Of(content, content.Races[v.Race]); Load(world, _body.Model, "idle", "ready", "walk", "run", "sprint", "guard", "fall"); Model.Scale = _body.Stretch; _sword = Part("sword");
         AddChild(_plate = new Label3D { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0011f, FontSize = 30, OutlineSize = 10, Position = Vector3.Up * (2.05f * _body.Tall + 0.15f), Font = Hud.Strong, NoDepthTest = true });
     }
 
@@ -39,7 +43,9 @@ public sealed partial class Partner : Actor
         Position = (!_seen || off > 4 ? on : stand.Lerp(on, ease)) + Vector3.Up * _lift; if (_seen) TurnToward(v.Yaw, 16, dt); else Yaw = v.Yaw; _seen = true;
         _speed = Mathf.Lerp(_speed, v.Velocity.Length(), ease); _busy -= dt; Act(v, (float)(time - v.Since));
         if (_sword is not null) _sword.Visible = v.Doing is Doing.Guard or Doing.Swing or Doing.Strike || _armed > time && v.Doing != Doing.Cast; if (v.Doing is Doing.Guard or Doing.Swing or Doing.Strike or Doing.Dodge) _armed = time + 2.5;
-        _plate.Text = $"{v.Name}\n{Ui.Word(content, "together.plate", content.Name("race", v.Race), v.Level, $"{Math.Ceiling(v.Health):0}", $"{v.MostHealth:0}")}" + (v.Health <= 0 ? "\n" + Ui.Word(content, "together.down") : v.Adrift ? "\n" + Ui.Word(content, "together.adrift") : "") + (v.Ails == 0 ? "" : "\n" + string.Join(" ", Suffering.Read(content, v.Ails).Ails.Select(a => $"{Marks.Sign(a)} {content.Name("effect", a)}")));
+        // Many names in one place would cover each other. Far off only the name is left, unless they are hurt.
+        var near = v.Health < v.MostHealth / 2 || (GetViewport().GetCamera3D() is { } eye ? eye.GlobalPosition.DistanceTo(Position) : 0) < Close;
+        _plate.Text = v.Name + (!near ? "" : "\n" + Ui.Word(content, "together.plate", content.Name("race", v.Race), v.Level, $"{Math.Ceiling(v.Health):0}", $"{v.MostHealth:0}")) + (v.Health <= 0 ? "\n" + Ui.Word(content, "together.down") : v.Adrift ? "\n" + Ui.Word(content, "together.adrift") : "") + (v.Ails == 0 ? "" : "\n" + string.Join(" ", Suffering.Read(content, v.Ails).Ails.Select(a => $"{Marks.Sign(a)} {content.Name("effect", a)}")));
         _plate.Modulate = v.Health <= 0 ? Hud.Foe : v.Adrift ? Hud.Dim : Hud.Ink; Settle(dt); Hang(dt);
     }
     private double _armed;
