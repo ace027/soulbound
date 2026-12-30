@@ -103,9 +103,9 @@ public partial class Main
     }
 
     /// <summary>What the farmer hears about the three piglets.</summary>
-    private async Task Piglets(float seconds, string? says)
+    private async Task Piglets(float seconds, string? says, string? gift = null)
     {
-        Live("human", false); Light(12); Quiet(); WellThoughtOf(); LookAtBoard(); OnBoard("fence"); _fight.Take(_content.Quests.ById["fence"], false); QuestTouched(); await Prepare(0.2f); var q = _fight.Life.Quests.Held[0]; _fight.Use(q, Quests.Open(_fight.Life, q).First(w => w.Id == "turnips"), "far_meadow_edge");
+        if (gift is null) Live("human", false); else { Gifted(gift, awake: false); await Prepare(9); } Light(12); Quiet(); WellThoughtOf(); LookAtBoard(); OnBoard("fence"); _fight.Take(_content.Quests.ById["fence"], false); QuestTouched(); await Prepare(0.2f); var q = _fight.Life.Quests.Held[0]; _fight.Use(q, Quests.Open(_fight.Life, q).First(w => w.Id == "turnips"), "far_meadow_edge");
         var who = _folk.All.First(p => p.Def.Id == "hollis_furrow"); NextTo(who, 1.4f); await Prepare(0.2f); var t = 0f; var begun = false; Enlarge(1060);
         await Prepare(0.2f, () => { var use = !begun; begun = true; return new Intent { Use = use }; }); PushTalk("quest.fence"); Fit(); var cues = new Cues((says is null ? 999 : 3.5f, () => PushTalk("end." + says)));
         await Film(seconds, _ => { t += Step(); cues.Step(t); Fit(); }, show: true, heal: false);
