@@ -61,14 +61,14 @@ public partial class Main
     {
         In(FirstWorld); Quiet(); var door = DoorsTo(PlaceKind.Dungeon).MaxBy(d => _doors.Plan(d.Place).Rooms.Count)!; await Before(door, 2); await Inside(door); var den = _den!; var stairs = den.Plan.Halls.Where(h => h.DownB - h.DownA > 1).MinBy(h => h.From)!; foreach (var c in den.All.ToList()) c.MoveTo(c.Position + new Vector3(0, 0, 400)); GD.Print($"{door.Place.Id}, {den.Plan.Rooms.Count} rooms, {den.Plan.Rooms.Max(r => r.Floor) + 1} floors");
         Vector3 On(double x, double z, double down) => den.GlobalPosition + new Vector3((float)x, 0.1f - (float)down, (float)z); var top = On(stairs.AX, stairs.AZ, stairs.DownA); var foot = On(stairs.BX, stairs.BZ, stairs.DownB); var way = ((foot - top) with { Y = 0 }).Normalized(); var from = top - way * 3; Stand(from, Mathf.Atan2(way.X, way.Z)); await Prepare(0.4f); _camera.Distance = 4.6f; _camera.Pitch = -0.3f; _camera.Yaw = _player.Yaw; _camera.Snap(_player.Position, _world);
-        await Film(seconds, _ => LeadOn(0.05f), Through([foot, den.Middle(stairs.To)], 0.62f), show: true);
+        await Film(seconds, _ => LeadOn(0.05f), Through([foot, den.Middle(stairs.To)], 1), show: true);
     }
 
     /// <summary>The Core Warden by its core. Its heavy blow is made of what the core is made of.</summary>
     private async Task Warden(float seconds)
     {
         In(FirstWorld); Quiet(); var door = DoorsTo(PlaceKind.Dungeon).First(d => _doors.Plan(d.Place).Groups.Any(g => g.Creature == "core_warden")); await Before(door, 2); await Inside(door); var den = _den!; var foe = den.All.First(c => c.Kind.Id == "core_warden"); foreach (var c in den.All.Where(c => c != foe).ToList()) c.MoveTo(c.Position + new Vector3(0, 0, 400)); GD.Print($"{door.Place.Id}: {den.Plan.Core} of {den.Plan.Aspect}");
-        foe.Toughen(6); var core = den.Middle(foe.Room); Stand(foe.Position + new Vector3(0, 0, -5.5f), 0); await Prepare(0.4f); foe.Provoke(); _camera.Distance = 5.6f; _camera.Pitch = -0.16f; _camera.Yaw = 0.35f; _camera.Snap(_player.Position, _world); var t = 0f; var move = "";
+        foe.Toughen(6); Stand(foe.Position + new Vector3(-5, 0, 0), Mathf.Pi / 2); await Prepare(0.4f); foe.Provoke(); _camera.Distance = 5.6f; _camera.Pitch = -0.16f; _camera.Yaw = _player.Yaw + 0.35f; _camera.Snap(_player.Position, _world); var t = 0f; var move = "";
         await Film(seconds, _ => { Follow(YawOf(Toward(foe.Position)), 0.35f); _camera.Fov = Lens(60); }, () =>
         {
             t += Step(); if (foe.Mind.Mood is Soulbound.World.Mood.WindUp && move != "x") { move = "x"; GD.Print($"Winds up at {t:0.0}, reach {foe.Reach:0.0}"); } else if (foe.Mind.Mood is not Soulbound.World.Mood.WindUp) move = "";
