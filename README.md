@@ -323,7 +323,7 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 
 What a use changes counts from the next moment on, so a dormant skill sleeps through one and then works.
 
-**In a 12 hour life** one such step to mastery 10 takes up to 8.5 hours. Deathless, Fate Reader and Archive Mind need two in a row, so they take the grown skill at mastery 5 (`grown` in `data/growth.json`). Every other fusion is as the catalog says.
+**In a 12 hour life** one such step to mastery 10 takes up to 8.5 hours. Deathless, Fate Reader and Archive Mind need two in a row, so they take the grown skill at mastery 5 (`grown` in `data/growth.json`). Mind's Eye and True Sight grow from two senses, which learn once an in-game day at most, so both are needed at mastery 5 only: about 6 to 9 hours instead of 13 to 16. Every other fusion is as the catalog says.
 
 **Nobody can earn these yet:** Disease Resistance and Plague Bearer (no illness), Leadership and Commander (no parties), Many Faces (no disguises), Spirit Bond (no spirit to befriend), Truth Seer and Archive Mind (they grow from skills that wait), Void Step, Abyssal Tide and Tempest Lord (void rifts, the deep sea and great storms can't be met).
 
