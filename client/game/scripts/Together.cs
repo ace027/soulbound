@@ -50,7 +50,7 @@ public partial class Main
 
     private void Meet()
     {
-        if (_link!.Soul is { } soul) _soul = SavedSoul.Read(_content, soul); var life = _link.Fight!.Life; var me = _link.Me!.Value; _fight = _knownFight = _link.Fight; TellThemApart(); var body = Body.Of(_content, life.Race); _waiting!.Text = "";
+        if (_link!.Fight!.Life.Soul is { } soul) _soul = soul; var life = _link.Fight!.Life; var me = _link.Me!.Value; _fight = _knownFight = _link.Fight; TellThemApart(); var body = Body.Of(_content, life.Race); _waiting!.Text = "";
         AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body, () => SoulLight.Of(_content, _soul, life)); _player.Line = _link; _player.Creatures = _creatures; _player.Loosed += (shot, from, way, to) => _bolts.Shoot(shot, from, way, to, _player.Told); _player.Cried += OnCried; _player.Refused += OnRefused; _camera.Eye = 1.25f * body.Tall;
         AddChild(_stations = new Stations()); _stations.Setup(_world); AddChild(_growing = new Growing()); _growing.Setup(_world, null, _content); AddChild(_piles = new Piles()); _piles.Setup(_world, _fight);
         Stand(_world.On(me.At.X, me.At.Y), me.Yaw);

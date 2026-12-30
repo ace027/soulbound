@@ -73,7 +73,8 @@ public sealed partial class LiveCombat
     public FormDef? Evolve(string form)
     {
         if (!AtPeace || LifeEngine.EvolutionCandidates(Life).Find(f => f.Id == form) is not { } chosen) return null;
-        return LifeEngine.Evolve(Life, _ => chosen);
+        var became = LifeEngine.Evolve(Life, _ => chosen); if (became is not null && Life.Soul is { } soul) SoulQuests.Evolved(soul, soul.Story, Life);
+        return became;
     }
 
     /// <summary>How much faster than usual the player moves right now: Hunt Frenzy, what skills add, and what is worn and carried.</summary>

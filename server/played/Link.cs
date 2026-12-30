@@ -80,7 +80,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     public SortedDictionary<int, (Vector3 At, Find What)> Piles { get; } = [];
     /// <summary>What isn't there to be picked now, by its place in <see cref="Map.Growing"/>.</summary>
     public SortedSet<int> Picked { get; } = [];
-    /// <summary>The soul as it was when this life began.</summary>
+    /// <summary>The soul as the server last told it.</summary>
     public byte[]? Soul { get; private set; }
     /// <summary>The life is over and the soul is in the Drift, until the next one begins. There is no <see cref="Fight"/> meanwhile. A new one here means that the server knows of nothing that was chosen before.</summary>
     public Ended? Over { get; private set; }
@@ -197,7 +197,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         if (e.Kind != EventKind.Life) { Happened.Enqueue(e); return; }   // what comes of these is for whoever shows the fight
         if (e.A == 0) _life = new byte[(int)e.B][];
         if (e.A < _life.Length) _life[(int)e.A] = e.Bytes.ToArray(); if (_life.Length == 0 || _life.Any(p => p is null)) return;
-        Life = [.. _life.SelectMany(p => p!)]; _life = []; using var r = new BinaryReader(new MemoryStream(Life)); _newLife = SavedLife.Read(content, r);
+        Life = [.. _life.SelectMany(p => p!)]; _life = []; using var r = new BinaryReader(new MemoryStream(Life)); _newLife = SavedLife.Read(content, r); if (Soul is not null) _newLife.BelongTo(SavedSoul.Read(content, Soul));
     }
 
     // ---- the player's own time ---------------------------------------------------------------
