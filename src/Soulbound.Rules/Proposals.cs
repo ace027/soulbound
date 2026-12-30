@@ -299,7 +299,8 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
                 .Concat(c.GeneralSkills.Skills.Select(s => (Def: s, Traits: Traits.Of(c, s))).Where(s => _p.Technique is not null && s.Def.Technique is not null || _p is { Weave: not null, System: "magic" } && s.Def.Weave is not null || _p.Passive is not null && s.Traits is { Moves.Count: 0, Parts.Count: > 0 })
                     .Select(s => (s.Def.Id, Parts: PartsOf(c, new() { System = s.Traits.System, Category = _p.Passive is null ? "active" : "passive", Tags = [.. s.Traits.Tags], Power = s.Def.Power, Weave = s.Def.Weave }, s.Def.Technique, s.Traits.Parts, s.Def.Shield ? "shield" : s.Def.Everyone ? "area" : "single", s.Traits))))
                 .Concat(all._made.Where(g => g.Recipe.System == _p.System).Select(g => (g.Id, Parts: PartsOf(c, g.Def(c), g.Recipe.Technique, g.Recipe.Passive ?? []))));
-            var (id, differs) = others.Select(o => (o.Id, Differs: Differs(mine, o.Parts))).OrderBy(o => o.Differs).ThenBy(o => o.Id, StringComparer.Ordinal).FirstOrDefault(); if (id is null || differs >= 2) return Fine();
+            // Of several that are as close, the one nearest in tier: a small idea shouldn't end in a Mythic skill.
+            var (id, differs) = others.Select(o => (o.Id, Differs: Differs(mine, o.Parts))).OrderBy(o => o.Differs).ThenBy(o => Math.Abs(Array.IndexOf(GeneralSkills.Tiers, all.TierOf(o.Id)) - Array.IndexOf(GeneralSkills.Tiers, _tier))).ThenBy(o => o.Id, StringComparer.Ordinal).FirstOrDefault(); if (id is null || differs >= 2) return Fine();
             if (life.Skills.Contains(id)) return No($"it is nearly the same as '{id}', which this life has"); Existing = id; return No($"it is nearly the same as '{id}'");
         }
 

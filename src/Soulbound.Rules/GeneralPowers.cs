@@ -353,13 +353,10 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     /// <summary>The skill that it has copied, until the fight is over. One at a time.</summary>
     public string? Copied { get; private set; }
     /// <summary>Whether it can copy a skill that somebody has used in this fight: one to use, up to a tier. Never a birthright, a Soul or Mythic skill, an apex form's, or one that copies.</summary>
-    public bool MayCopy(string id)
-    {
-        if (All(s => s.Mimics).FirstOrDefault() is not { } m) return false; bool Fits(string tier) => Array.IndexOf(GeneralSkills.Tiers, tier) is >= 0 and var at && at <= Array.IndexOf(GeneralSkills.Tiers, m.UpTo);
-        if (_c.GeneralSkills.ById.TryGetValue(id, out var g)) return g is { Kind: "active", Waits: null, Mimics: null, Absorbs: null } && Fits(g.Tier);
-        if (_c.Skills.TryGetValue(id, out var s)) return s.Category == "active" && Fits(s.Tier);
-        return _c.RaceSkills.Skills.Find(x => x.Id == id) is { Kind: "active", Waits: null, Changes: null, SoulKeeps: null } r && Fits(_c.RaceSkills.TierOfStage[r.Form is null ? 1 : _c.Races[r.Race].Forms.First(f => f.Id == r.Form).Stage]);
-    }
+    public bool MayCopy(string id) => All(s => s.Mimics).LastOrDefault() is { } m && TierOf(id) is { } tier && Array.IndexOf(GeneralSkills.Tiers, tier) is >= 0 and var at && at <= Array.IndexOf(GeneralSkills.Tiers, m.UpTo) && (
+        _c.GeneralSkills.ById.TryGetValue(id, out var g) ? g is { Kind: "active", Waits: null, Mimics: null, Absorbs: null } :
+        _c.Skills.TryGetValue(id, out var s) ? s.Category == "active" : _c.RaceSkills.Skills.Find(x => x.Id == id) is { Kind: "active", Waits: null, Changes: null, SoulKeeps: null });
+    private string? TierOf(string id) => _c.GeneralSkills.ById.GetValueOrDefault(id)?.Tier ?? _c.Skills.GetValueOrDefault(id)?.Tier ?? (_c.RaceSkills.Skills.Find(x => x.Id == id) is { } r ? _c.RaceSkills.TierOfStage[r.Form is null ? 1 : _c.Races[r.Race].Forms.First(f => f.Id == r.Form).Stage] : null);
     /// <summary>It copies the skill, at its own level and with its own body. What it had copied before is gone.</summary>
     public bool Copies(string id) { if (!MayCopy(id)) return false; Copied = id; return true; }
     public void FightEnds() => Copied = null;
@@ -380,4 +377,86 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
         foreach (var old in race.Record.UsedOn.Where(x => x.Key.StartsWith("beast ", StringComparison.Ordinal) && x.Value != Today).Select(x => x.Key).ToList()) race.Record.UsedOn.Remove(old);
         race.Record.UsedOn["beast " + who] = Today; return t;
     }
+
+    // ---- the Mythic tier -------------------------------------------------------------------------------------------
+
+    private bool Used(string id) => race.Record.UsedOn.GetValueOrDefault(id, -1) == Today;
+    /// <summary>One that has this block and hasn't been used today.</summary>
+    private GeneralSkillDef? Ready(Func<GeneralSkillDef, bool> which) => Skills.FirstOrDefault(s => which(s) && !Used(s.Id));
+
+    /// <summary>A hit would kill it now. The seconds in which nothing hurts it after that hit did nothing at all, or null. Ask this before <see cref="Holds"/> and <see cref="Rise"/>: it is the one death save of the fight.</summary>
+    public double? Denies(bool saved) => saved ? null : All(s => s.Denies).FirstOrDefault()?.Seconds;
+
+    /// <summary>With its feet on the ground nothing pushes, draws or throws it.</summary>
+    public bool Unmoved(bool onGround) => onGround && Skills.Any(s => s.Anchored);
+    /// <summary>Whether something staggers it. A parry and a broken guard always do.</summary>
+    public bool Staggered(bool onGround, bool parried = false, bool guardBroken = false) => parried || guardBroken || !Unmoved(onGround);
+
+    /// <summary>Whether it can make this foe fight for it: one that is afraid, or has too little health left. Never whom a spirit can't possess.</summary>
+    /// <param name="ruled">Those it rules now.</param>
+    public bool MayRule(Foe foe, bool afraid, double meters, int ruled) => Skills.FirstOrDefault(s => s.Puppets is not null) is { } s && ruled < s.Puppets!.Count && meters <= s.Meters && SpiritBody.MayTake(foe, s.Puppets.Tiers, s.Puppets.Below, afraid);
+
+    /// <summary>The pack that it has called and that still fights for it: a skill of its race or its own. Companions, golems and bodies that stay until they fall are none.</summary>
+    public string? Pack { get; private set; }
+    /// <summary>It calls a pack. Only one fights at a time, so this gives the one that leaves, or null.</summary>
+    public string? Calls(string id)
+    {
+        if (race.Skills.Concat(Skills).All(s => s.Id != id || s.Raises is not { Seconds: > 0 })) return null;
+        var gone = Pack; Pack = id; return gone == id ? null : gone;
+    }
+    public void PackLeaves() => Pack = null;
+
+    /// <summary>
+    /// How long it has to stand still before it goes to a place far away, or null if it can't: only once a day, in peace, alone, and to a place that the map shows as found. Never into a dungeon, and not with a patrol on its heels.
+    /// When it has arrived, <see cref="Arrived"/>. If a blow breaks it off, the day's use stays.
+    /// </summary>
+    /// <param name="sinceFight">Seconds since its last fight ended.</param>
+    public double? Journeys(bool found, bool inFight, double sinceFight, bool hunted, bool dungeon) =>
+        found && !inFight && !hunted && !dungeon && Ready(s => s.Journeys is not null)?.Journeys is { } j && sinceFight >= j.PeaceSeconds ? j.StandSeconds : null;
+    public void Arrived() { if (Ready(s => s.Journeys is not null) is { } s) race.Record.UsedOn[s.Id] = Today; }
+
+    /// <summary>The seconds it needs beside an ally who fell so long ago, and the health that one comes back with. Null if it can't. When it is done, <see cref="Revived"/>. A blow breaks it off, and the day's use stays.</summary>
+    public GeneralRevives? Revives(double fallenSeconds) => Ready(s => s.Revives is not null)?.Revives is { } r && fallenSeconds < r.Within ? r : null;
+    public void Revived() { if (Ready(s => s.Revives is not null) is { } s) race.Record.UsedOn[s.Id] = Today; }
+
+    /// <summary>
+    /// The seconds that it goes back now, or null if it can't: once a day, not once it has fallen, and not over the threshold of a dungeon or a boss's arena.
+    /// The caller gives it back its place, health, motes, Will and what ailed or helped it. Everything else stays as it is: foes, other players, coin, experience, and whatever it has picked up, made, given away or used up.
+    /// </summary>
+    /// <param name="crossed">It has gone into or out of a dungeon or an arena since then.</param>
+    public double? GoesBack(bool fallen, bool crossed)
+    {
+        if (fallen || crossed || Ready(s => s.GoesBack is not null) is not { } s) return null;
+        race.Record.UsedOn[s.Id] = Today; return s.GoesBack!.Seconds;
+    }
+    /// <summary>For how many days ahead it now knows the weather of the region. 0 if it can't, or has asked today.</summary>
+    public double Forecasts(bool inFight) { if (inFight || Ready(s => s.ForecastDays > 0) is not { } s) return 0; race.Record.UsedOn[s.Id] = Today; return s.ForecastDays; }
+
+    /// <summary>How long the moment for a parry or a dodge lasts for it, in a fight.</summary>
+    public double Reacts(double seconds) => seconds * (1 + Sum(s => s.ReactsLonger));
+
+    /// <summary>It can do the work of this station anywhere, in peace.</summary>
+    public bool Anywhere(string station) => race.Anywhere(station) || Skills.Any(s => s.Stations.Contains(station));
+    /// <summary>The minutes that a recipe takes it. Only what no stall sells is ever done at once.</summary>
+    public double Minutes(Recipe r) => r.Station == Crafting.Forge && Skills.Any(s => s.ForgesAtOnce.Contains(r.Grade)) ? 0 : r.Minutes;
+
+    /// <summary>The chance that it learns what a fallen creature teaches, and the health that it gets back. Null without the skill for it, or if somebody has used this body already.</summary>
+    public (double Chance, double Health)? Absorbs(Foe foe, bool usedUp) => !usedUp && !foe.Alive && Skills.LastOrDefault(s => s.Absorbs is not null)?.Absorbs is { } a ? (a.Of(foe.Def.Tier), a.Health) : null;
+    /// <summary>It has learned this from one of the fallen.</summary>
+    public void Absorbed(string id) => race.Record.Absorbed.Add(id);
+    /// <summary>Whether a skill works for it. One that it learned from the fallen may never fall asleep by itself, however long nobody uses it and whatever its body becomes. What the player put to sleep sleeps.</summary>
+    public bool Works(string id) => new SkillGrowth(life, growth).Works(id) || life.Skills.ContainsKey(id) && !growth.Asleep.Contains(id) && race.Record.Absorbed.Contains(id) && All(s => s.Absorbs).Any(a => a.Stays);
+
+    /// <summary>What a copy counts for that stays: the most power of its tier.</summary>
+    private double Weight(string id) => _c.Config.Spec.PowerBudgets.ForTier(TierOf(id)!);
+    /// <summary>The copies that stay for the rest of its life. They grow from level 1, and never into another skill.</summary>
+    public IReadOnlyCollection<string> Kept => All(s => s.Mimics).Any(m => m.Keeps > 0) ? race.Record.Copies : [];
+    /// <summary>What it has copied in this fight stays for good, if there is room for it.</summary>
+    public bool Keeps()
+    {
+        if (Copied is not { } id || race.Record.Copies.Contains(id) || race.Record.Copies.Sum(Weight) + Weight(id) > All(s => s.Mimics).Select(m => m.Keeps).DefaultIfEmpty(0).Max()) return false;
+        race.Record.Copies.Add(id); return true;
+    }
+    /// <summary>It lets go of one, to make room. Only in peace.</summary>
+    public bool LetsGo(string id, bool inFight) => !inFight && race.Record.Copies.Remove(id);
 }
