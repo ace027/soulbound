@@ -14,7 +14,7 @@ public partial class Main
 
     private async void TryGifts()
     {
-        var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(','); var bad = 0;
+        var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(','); var bad = 0; var pages = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--page-shots="))?[13..]; if (pages is not null) { RenderingServer.RenderLoopEnabled = false; GetViewport().Disable3D = true; }
         async System.Threading.Tasks.Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         async System.Threading.Tasks.Task<bool> Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null, bool heal = false)
         {
@@ -123,6 +123,64 @@ public partial class Main
                 default: Check("has no trial", false); break;
             }
         }
+        // Awake: what needs a body in the world. The rest is in the tests of the rules.
+        async System.Threading.Tasks.Task<bool> Awake(string id, bool already = true)
+        {
+            if (only is not null && !only.Contains(id)) return false; CloseFallen(); _soul.LastBirthright = null; var life = Holding(id); life.Birthright!.Points = 1000; life.Birthright.Level = 10; life.GiftRecord.Awakened = already; if (!already) life.GiftRecord.Done = 1000;
+            BeginLife(life); _blows.Clear(); await Run(0.2f); return true;
+        }
+        if (await Awake("momentum", already: false))
+        {
+            await Run(12);
+            Check($"awakens once everything is done: {_hud.Unlocked}", _fight.GiftAwake && _hud.Unlocked.Contains(_content.Text("birthright", "momentum", "awakened"))); OpenSkills(); Check($"and the page says so: {_skills!.Birth}", _skills.Birth.Contains("awakened")); _skills.Close();
+            BeginLife(Holding("momentum")); await Run(0.1f); OpenSkills(); Check($"before that: {_skills!.Birth}", _skills.Birth.Contains("0 of 10") && Ui.Spilling(_skills).Count == 0); _skills.Close();
+        }
+        if (only is null || only.Contains("page"))
+        {
+            // Everything there is on that page at once: nothing lies on anything else, and whatever is looked at scrolls into view.
+            var full = Holding("momentum"); Teach(full, [.. _content.Skills.Values.Where(k => k.Tier == "basic").Select(k => k.Id).Order().Take(40), "power_strike"]); full.Skills["power_strike"].Level = 10; full.Growth.Finishers["power_strike"] = 3; full.Counters[LiveCounters.Offered("executioner")] = 1; BeginLife(full); await Run(0.1f);
+            foreach (var (across, down, upright) in new[] { (1280, 720, false), (660, 1173, true) })
+            {
+                var window = GetWindow(); var was = (window.ContentScaleSize, window.Size); window.Size = new(across, down); window.ContentScaleSize = new(across, down); OpenSkills(); if (upright) _skills!.MakeUpright(); await Run(0.2f);
+                var page = _skills!; var screen = GetViewport().GetVisibleRect(); var fixedOnes = new[] { page.Card, page.Back, page.Rest, page.Hides }.Where(c => c.Visible).ToArray(); var lost = new List<string>();
+                foreach (var (id, b) in page.Open) { b.GrabFocus(); await Run(0.05f); if (!page.Scroll.GetGlobalRect().Grow(1).Encloses(b.GetGlobalRect())) lost.Add(id); if (!screen.Grow(1).Encloses(page.Card.GetGlobalRect())) lost.Add($"the words about {id}"); }
+                var over = fixedOnes.SelectMany((x, i) => fixedOnes.Skip(i + 1).Append(page.Scroll).Where(y => x.GetGlobalRect().Intersects(y.GetGlobalRect()))).Count();
+                Check($"with {page.Open.Count} skills{(upright ? ", upright" : "")}, everything can be reached and nothing lies on anything else: {over} {string.Join(", ", lost)}", over == 0 && lost.Count == 0 && page.Open.Keys.Any(k => k.StartsWith("grow:")) && fixedOnes.All(c => screen.Grow(1).Encloses(c.GetGlobalRect())) && Ui.Spilling(page).Count == 0);
+                if (pages is not null)
+                {
+                    page.Scroll.ScrollVertical = 0; Directory.CreateDirectory(pages); RenderingServer.RenderLoopEnabled = true; for (var i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    GetViewport().GetTexture().GetImage().SavePng(Path.Combine(pages, upright ? "skills-upright.png" : "skills-wide.png")); RenderingServer.RenderLoopEnabled = false;
+                }
+                page.Close(); (window.ContentScaleSize, window.Size) = was;
+            }
+        }
+        if (await Awake("featherstep"))
+        {
+            await Open(60, 40, 0); var hp = _fight.Life.Hp; _player.Carry(_player.Position + Vector3.Up * 12); var time = 0f; var from = _player.Position; await Run(9, () => { time += Beat; return new Intent { Holds = true, Move = Vector3.Back }; }, () => _player.Grounded); var way = ((_player.Position - from) with { Y = 0 }).Length(); var down = from.Y - _player.Position.Y;
+            Check($"glides {way:0} m far and {down:0.0} m down in {time:0.0} s, unhurt", down / time is > 2.7f and < 3.3f && way > 12 && _fight.Life.Hp >= hp); await Open(60, 40, 0); _player.Carry(_player.Position + Vector3.Up * 12); await Run(3, until: () => _player.Grounded); Check($"without the key it falls: {_fight.Life.Hp / Full():P0}", _fight.Life.Hp < Full());
+        }
+        if (await Awake("fleetfoot"))
+        {
+            var best = 0f; for (var i = 0; i < 12; i++)
+            {
+                var off = Vector3.Back.Rotated(Vector3.Up, i * Mathf.Tau / 12); var town = new Vector3(Land.Town.X, 0, Land.Town.Y); var by = town + off * (Land.TownRadius + 4); Stand(_world.On(by.X, by.Z), 0); await Frame(); for (var s = 0; s < 40; s++) by = _player.WalkTest(s == 0 ? _player.Position : by, -off * 0.15f); _player.Place(by, 0);
+                var n = 0; var held = 0f; Vector3 Along() => ((_player.Position - town) with { Y = 0 }).Normalized().Rotated(Vector3.Up, Mathf.Pi / 2) - ((_player.Position - town) with { Y = 0 }).Normalized() * 0.25f;
+                await Run(2.6f, () => { n++; if (_player.OnWall) held += Beat; return new Intent { Move = Along(), Sprint = true, Jump = n == 12, Holds = n >= 12 }; }); best = Math.Max(best, held);
+            }
+            Check($"runs along the town's wall for {best:0.00} s", best is > 1.3f and < 1.6f);
+        }
+        if (await Awake("cats_fall"))
+        {
+            var boar = await Beside(Kind.Boar, 3, angry: false); var was = boar.Foe.Hp; _player.Carry(_player.Position + Vector3.Up * 8); await Run(3, until: () => _player.Grounded); Check($"the boar beside the landing loses {was - boar.Foe.Hp:0} HP and is angry {boar.Angry || !boar.Foe.Alive}", boar.Foe.Hp < was - 5);
+        }
+        if (await Awake("stubborn_heart"))
+        {
+            const string drink = "swiftness"; _fight.Life.Belongings!.Goods[drink] = 2; await Beside(Kind.Boar, 3); _fight.Life.Hp = 1; await Run(20, until: () => _fallen is not null); while (_fight.AtHand != drink) _fight.NextAtHand(); for (var i = 0; i < 2; i++) { await Run(Beat, () => new Intent { Take = true }); await Run(1); }
+            var spot = _player.Position; await Run(4, () => new Intent { Move = Vector3.Forward }); Check($"fallen, it still drinks one thing ({_fight.Life.Belongings.Goods.GetValueOrDefault(drink)} left) and crawls {_player.Position.DistanceTo(spot):0.0} m in 4 s", _fight.Life.Belongings.Goods.GetValueOrDefault(drink) == 1 && _player.Position.DistanceTo(spot) is > 3.3f and < 5 && _fight.Fallen);
+        }
+        if (await Awake("blink")) { await Open(60, 40, 0); var from = _player.Position; await Run(Beat, () => new Intent { Gift = true }); await Run(0.3f); var first = _player.Position.DistanceTo(from); await Run(Beat, () => new Intent { Gift = true }); Check($"blinks twice: {first:0.0} m, then {_player.Position.DistanceTo(from):0.0} m", first > 7 && _player.Position.DistanceTo(from) > 14 && _gifts.Press(default) == GiftUse.NotReady); }
+        if (await Awake("beast_friend")) { await Open(60, 40, 0); await Run(3); Check($"{_beasts.Count} beast walks along: {string.Join(", ", _beasts.Select(b => b.Beast.Kind))}", _beasts.Count == 1); }
+        if (await Awake("grudgebearer")) { await Beside(Kind.Boar, 3); await Run(20, until: () => _blows.GetValueOrDefault(BlowOutcome.Hit) > 0, heal: true); await Run(0.1f, () => new Intent { Gift = true }); await Run(0.2f); Check($"the way to the grudge: {_hud.Way}", _hud.Way.Contains("grudge")); }
         GD.Print(bad == 0 ? "Every birthright works." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }
 

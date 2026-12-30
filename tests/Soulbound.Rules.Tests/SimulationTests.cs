@@ -19,6 +19,19 @@ public class SimulationTests
     public void TheSameSeedReplaysTheSameReportExactly() => Assert.Equal(RunReport(5, 12, 6), RunReport(5, 12, 6));
 
     [Fact]
+    public void WatchingWhenBirthrightsAwakenChangesNoLifeAndRepeatsExactly()
+    {
+        var file = Path.GetTempFileName(); File.WriteAllText(file, "{\"momentum\": {\"deedsPerFight\": [0.5], \"usesPerFight\": [1]}}");
+        try
+        {
+            var told = Awakenings.Report(Content, file, 2, 6, 12); Assert.Equal(told, Awakenings.Report(Content, file, 2, 6, 12)); Assert.Equal(Awakenings.Playable(Content).Length, told.Split('\n').Count(l => l.StartsWith("| ")) - 1);
+            var watch = new Awakenings(Content, [], 1); var seen = new Simulator(Content, 6) { Onlooker = watch }; var alone = new Simulator(Content, 6); var a = BotFactory.Build(Content, 4, 6); var b = BotFactory.Build(Content, 4, 6); a.ForEach(seen.Run); b.ForEach(alone.Run);
+            Assert.Equal(b.SelectMany(x => x.Lives).Select(l => (l.BotId, l.LifeLevel, l.Essence)), a.SelectMany(x => x.Lives).Select(l => (l.BotId, l.LifeLevel, l.Essence))); Assert.Equal(a.Sum(x => x.Lives.Count), watch.Seen.Count);
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
     public void ADifferentSeedPlaysDifferently() => Assert.NotEqual(RunReport(5, 12, 6), RunReport(6, 12, 6));
 
     [Fact]
