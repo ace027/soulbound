@@ -70,7 +70,9 @@ public readonly record struct WalkView(byte Who, Vector2 At, float Height, float
 {
     private const float Steps = 20;
     internal const int Bytes = 16;
-    public static WalkView Of(ContentSet c, Walking w) => new((byte)c.People.People.FindIndex(p => p.Id == w.Who.Id), w.At.Down(), w.At.Y, Rough.Of(w.Yaw), w.Walks ? (byte)Math.Clamp(MathF.Round(w.Pace * Steps), 1, 255) : (byte)0);
+    public static WalkView Of(ContentSet c, Walking w) => Of(c, w.Who, w.At, w.Yaw, w.Walks ? w.Pace : 0);
+    public static WalkView Of(ContentSet c, Afoot a) => Of(c, a.Who, a.At, a.Yaw, a.Walks ? a.Pace : 0);
+    private static WalkView Of(ContentSet c, PersonDef who, Vector3 at, float yaw, float pace) => new((byte)c.People.People.FindIndex(p => p.Id == who.Id), at.Down(), at.Y, Rough.Of(yaw), pace > 0 ? (byte)Math.Clamp(MathF.Round(pace * Steps), 1, 255) : (byte)0);
     public float Speed => Pace / Steps;
     public PersonDef? Named(ContentSet c) => c.People.People.ElementAtOrDefault(Who);
 }
@@ -83,8 +85,12 @@ public sealed record Sight(int Update, FighterView[] Fighters, BeastView[] Beast
     public PetView[] Pets { get; init; } = [];
     /// <summary>People of the town who are on the road with a player.</summary>
     public WalkView[] Walks { get; init; } = [];
+    /// <summary>The raid that is on its way or here.</summary>
+    public RaidView? Raid { get; init; }
+    /// <summary>Those who are out for this player.</summary>
+    public HuntView? Hunted { get; init; }
     /// <summary>Everything there is.</summary>
-    public static Sight Of(PlayedRegion r) => new(r.Steps, [.. r.Fighters.Where(f => f.Here).Select(FighterView.Of)], [.. r.Beasts.Where(b => !b.Absent).Select(BeastView.Of)], [.. r.Fighters.Where(f => f.Here).SelectMany(f => f.Fight.Patches.Select(p => PatchView.Of(p, f.Fight))).OrderByDescending(p => p.Left).Take(PatchView.Most)]) { Pets = [.. r.Fighters.Where(f => f.Here).SelectMany(f => r.Companions.Of(f).Select(PetView.Of))], Walks = [.. r.Quests.Walking.Select(w => WalkView.Of(r.Content, w))] };
+    public static Sight Of(PlayedRegion r) => new(r.Steps, [.. r.Fighters.Where(f => f.Here).Select(FighterView.Of)], [.. r.Beasts.Where(b => !b.Absent).Select(BeastView.Of)], [.. r.Fighters.Where(f => f.Here).SelectMany(f => f.Fight.Patches.Select(p => PatchView.Of(p, f.Fight))).OrderByDescending(p => p.Left).Take(PatchView.Most)]) { Pets = [.. r.Fighters.Where(f => f.Here).SelectMany(f => r.Companions.Of(f).Select(PetView.Of))], Walks = [.. r.Quests.Walking.Select(w => WalkView.Of(r.Content, w)), .. r.Assaults.OnFoot.Select(a => WalkView.Of(r.Content, a))] };
     public bool Same(Sight o) => Update == o.Update && Fighters.Select(Nameless).SequenceEqual(o.Fighters.Select(Nameless)) && Beasts.SequenceEqual(o.Beasts) && Patches.SequenceEqual(o.Patches) && Pets.SequenceEqual(o.Pets) && Walks.SequenceEqual(o.Walks);
     private static FighterView Nameless(FighterView f) => f with { Name = "", Race = "" };
 }
@@ -136,36 +142,39 @@ public static class Suffering
 }
 
 /// <summary>What only this player is told in every packet: the last press the server has dealt with, and what their own fight knows.</summary>
-/// <param name="Fighting">One bit for each creature of the player's fight.</param>
+/// <param name="Fighting">The numbers of the creatures in the player's fight.</param>
 /// <param name="Striker">The creature that struck them last, or -1.</param>
-/// <param name="Answers">One bit for each creature that kneels and waits for this player's word.</param>
+/// <param name="After">The numbers of those soldiers and people of a town who have to do with this player. Null for none.</param>
+/// <param name="Answers">The numbers of those that kneel and wait for this player's word. Null for none.</param>
 /// <param name="Surge">Seconds a Surge still lasts, and then the same for Will in the weapon, and the stance they stand in.</param>
 /// <param name="Ails">What they suffer from, for how many seconds still, and from which creature, or -1. Null for nothing.</param>
-public readonly record struct Own(int LastInput, float Will, byte Potions, ulong Fighting, float Motes = 0, float Cry = 0, float Shield = 0, float Ward = 0, float Borrowed = 0, byte Momentum = 0, sbyte Striker = -1, (byte Effect, float Seconds, sbyte By)[]? Ails = null, ulong Answers = 0, (sbyte Beast, float Share)? Courts = null, float? Mount = null, float Surge = 0, float Imbued = 0, string Stance = "")
+public readonly record struct Own(int LastInput, float Will, byte Potions, byte[] Fighting, float Motes = 0, float Cry = 0, float Shield = 0, float Ward = 0, float Borrowed = 0, byte Momentum = 0, sbyte Striker = -1, (byte Effect, float Seconds, sbyte By)[]? Ails = null, byte[]? Answers = null, (sbyte Beast, float Share)? Courts = null, float? Mount = null, float Surge = 0, float Imbued = 0, string Stance = "", byte[]? After = null)
 {
     /// <summary>For <see cref="Mount"/>: somebody carries them.</summary>
     public const float Rides = -1;
     public static Own Of(PlayedRegion region, Fighter f)
     {
-        var w = f.Fight.Within; var fighting = 0ul; var answers = 0ul; sbyte Number(Foe? foe) => (sbyte)(foe is null ? -1 : region.Beasts.FindIndex(b => b.Foe == foe)); foreach (var b in region.Beasts) { if (f.Fight.Foes.Contains(b.Foe)) fighting |= 1ul << b.Number; if (f.Fight.Surrendered(b.Foe)) answers |= 1ul << b.Number; }
-        return new(f.LastInput, (float)w.Will, (byte)Math.Min(255, f.Potions), fighting, (float)w.Motes, (float)w.Cry, (float)w.Shield, (float)w.Ward, (float)w.Borrowed, (byte)w.Momentum, Number(w.Striker), w.Ails.Count == 0 ? null : [.. w.Ails.Select(a => (Suffering.Place(region.Content, a.Effect), (float)a.Seconds, Number(a.By)))], answers, f.Fight.Courting is { } fed ? (Number(fed), (float)f.Fight.CourtShare) : null, f.Fight.Riding ? Rides : f.Fight.MountIn > 0 ? (float)f.Fight.MountIn : null, (float)w.Surge, (float)w.Imbued, w.Stance ?? "");
+        var w = f.Fight.Within; var fighting = new List<byte>(); var answers = new List<byte>(); var after = new List<byte>(); sbyte Number(Foe? foe) => (sbyte)(foe is null ? -1 : region.Beasts.FindIndex(b => b.Foe == foe)); foreach (var b in region.Beasts) { if (f.Fight.Foes.Contains(b.Foe)) fighting.Add((byte)b.Number); if (f.Fight.Surrendered(b.Foe)) answers.Add((byte)b.Number); if (!b.Absent && f.Fight.Shared!.After.Contains(b.Foe)) after.Add((byte)b.Number); }
+        return new(f.LastInput, (float)w.Will, (byte)Math.Min(255, f.Potions), [.. fighting], (float)w.Motes, (float)w.Cry, (float)w.Shield, (float)w.Ward, (float)w.Borrowed, (byte)w.Momentum, Number(w.Striker), w.Ails.Count == 0 ? null : [.. w.Ails.Select(a => (Suffering.Place(region.Content, a.Effect), (float)a.Seconds, Number(a.By)))], answers.Count == 0 ? null : [.. answers], f.Fight.Courting is { } fed ? (Number(fed), (float)f.Fight.CourtShare) : null, f.Fight.Riding ? Rides : f.Fight.MountIn > 0 ? (float)f.Fight.MountIn : null, (float)w.Surge, (float)w.Imbued, w.Stance ?? "", after.Count == 0 ? null : [.. after]);
     }
 
-    private const int Asked = 16, Feeds = 32, Mounts = 64, Surges = 128, Holds = 256, Stands = 512, More = 1024;   // more creatures than the first 32
+    private const int Asked = 16, Feeds = 32, Mounts = 64, Surges = 128, Holds = 256, Stands = 512, Concerned = 1024;
     internal void Put(BinaryWriter w)
     {
-        w.Write(LastInput); w.Write(Will); w.Write(Potions); w.Write((uint)Fighting); w.Write(Motes); w.Write(Momentum); w.Write(Striker);
+        w.Write(LastInput); w.Write(Will); w.Write(Potions); Put(w, Fighting ?? []); w.Write(Motes); w.Write(Momentum); w.Write(Striker);
         // Most of the time none of these is running.
-        float[] rare = [Cry, Shield, Ward, Borrowed]; var has = 0; for (var i = 0; i < rare.Length; i++) if (rare[i] > 0) has |= 1 << i; if (Answers != 0) has |= Asked; if (Courts is not null) has |= Feeds; if (Mount is not null) has |= Mounts; var more = (Fighting | Answers) >> 32 != 0; if (more) has |= More; if (Surge > 0) has |= Surges; if (Imbued > 0) has |= Holds; if (Stance is { Length: > 0 }) has |= Stands;
-        w.Write((ushort)has); foreach (var v in rare) if (v > 0) w.Write(v); if (Answers != 0) w.Write((uint)Answers); if (Courts is var (beast, share)) { w.Write(beast); w.Write(share); } if (Mount is { } mount) w.Write(mount);
-        if (Surge > 0) w.Write(Surge); if (Imbued > 0) w.Write(Imbued); if (Stance is { Length: > 0 }) w.Write(Stance); if (more) { w.Write((uint)(Fighting >> 32)); w.Write((uint)(Answers >> 32)); }
+        float[] rare = [Cry, Shield, Ward, Borrowed]; var has = 0; for (var i = 0; i < rare.Length; i++) if (rare[i] > 0) has |= 1 << i; if (Answers is not null) has |= Asked; if (Courts is not null) has |= Feeds; if (Mount is not null) has |= Mounts; if (After is not null) has |= Concerned; if (Surge > 0) has |= Surges; if (Imbued > 0) has |= Holds; if (Stance is { Length: > 0 }) has |= Stands;
+        w.Write((ushort)has); foreach (var v in rare) if (v > 0) w.Write(v); if (Answers is not null) Put(w, Answers); if (Courts is var (beast, share)) { w.Write(beast); w.Write(share); } if (Mount is { } mount) w.Write(mount);
+        if (Surge > 0) w.Write(Surge); if (Imbued > 0) w.Write(Imbued); if (Stance is { Length: > 0 }) w.Write(Stance); if (After is not null) Put(w, After);
         w.Write((byte)(Ails?.Length ?? 0)); foreach (var (effect, seconds, by) in Ails ?? []) { w.Write(effect); w.Write(seconds); w.Write(by); }
     }
+    private static void Put(BinaryWriter w, byte[] numbers) { w.Write((byte)numbers.Length); w.Write(numbers); }
+    private static byte[] Numbers(BinaryReader r) { int n = r.ReadByte(); var numbers = r.ReadBytes(n); return numbers.Length == n ? numbers : throw new EndOfStreamException(); }
     internal static Own Read(BinaryReader r)
     {
-        var own = new Own(r.ReadInt32(), r.ReadSingle(), r.ReadByte(), r.ReadUInt32(), r.ReadSingle()) { Momentum = r.ReadByte(), Striker = r.ReadSByte() }; int has = r.ReadUInt16(); float Rare(int i) => (has >> i & 1) != 0 ? r.ReadSingle() : 0;
-        own = own with { Cry = Rare(0), Shield = Rare(1), Ward = Rare(2), Borrowed = Rare(3) }; if ((has & Asked) != 0) own = own with { Answers = r.ReadUInt32() }; if ((has & Feeds) != 0) own = own with { Courts = (r.ReadSByte(), r.ReadSingle()) }; if ((has & Mounts) != 0) own = own with { Mount = r.ReadSingle() };
-        if ((has & Surges) != 0) own = own with { Surge = r.ReadSingle() }; if ((has & Holds) != 0) own = own with { Imbued = r.ReadSingle() }; if ((has & Stands) != 0) own = own with { Stance = r.ReadString() }; if ((has & More) != 0) own = own with { Fighting = own.Fighting | (ulong)r.ReadUInt32() << 32, Answers = own.Answers | (ulong)r.ReadUInt32() << 32 }; int n = r.ReadByte(); if (n == 0) return own;
+        var own = new Own(r.ReadInt32(), r.ReadSingle(), r.ReadByte(), Numbers(r), r.ReadSingle()) { Momentum = r.ReadByte(), Striker = r.ReadSByte() }; int has = r.ReadUInt16(); float Rare(int i) => (has >> i & 1) != 0 ? r.ReadSingle() : 0;
+        own = own with { Cry = Rare(0), Shield = Rare(1), Ward = Rare(2), Borrowed = Rare(3) }; if ((has & Asked) != 0) own = own with { Answers = Numbers(r) }; if ((has & Feeds) != 0) own = own with { Courts = (r.ReadSByte(), r.ReadSingle()) }; if ((has & Mounts) != 0) own = own with { Mount = r.ReadSingle() };
+        if ((has & Surges) != 0) own = own with { Surge = r.ReadSingle() }; if ((has & Holds) != 0) own = own with { Imbued = r.ReadSingle() }; if ((has & Stands) != 0) own = own with { Stance = r.ReadString() }; if ((has & Concerned) != 0) own = own with { After = Numbers(r) }; int n = r.ReadByte(); if (n == 0) return own;
         var ails = new (byte, float, sbyte)[n]; for (var i = 0; i < n; i++) ails[i] = (r.ReadByte(), r.ReadSingle(), r.ReadSByte()); return own with { Ails = ails };
     }
 }
@@ -173,7 +182,7 @@ public readonly record struct Own(int LastInput, float Will, byte Potions, ulong
 public static class Packets
 {
     /// <summary>A server and a game of different versions don't play together.</summary>
-    public const byte Format = 30;
+    public const byte Format = 31;
     /// <summary>The most bytes in one packet, so that no network on the way has to split it.</summary>
     public const int MostBytes = 1200;
     /// <summary>What IPv4 and UDP add to every packet.</summary>
@@ -212,7 +221,7 @@ public static class Packets
         w.Write(key); w.Write(number); w.Write(lastEvent); w.Write(moved); w.Write(now.At); Put(w, now.Place); w.Write(now.Yaw); w.Write(now.Height); var n = Math.Min(MostPresses, presses.Count); w.Write((byte)n);
         for (var i = 0; i < n; i++) { var p = presses[i]; w.Write(p.Number); w.Write((byte)p.What); w.Write(p.At); w.Write(p.Other); if (Named(p.What)) w.Write(p.Skill); if (Placed(p.What)) Put(w, p.To); }
     });
-    private static bool Named(Press what) => what is Press.Skill or Press.Take or Press.Lay or Press.Chore or Press.Work or Press.Evolve or Press.Carry or Press.Born or Press.Grow or Press.Say or Press.Arrange or Press.Sleep or Press.Weave or Press.Tend or Press.Quest or Press.Reborn or Press.Title or Press.Ask or Press.Order;
+    private static bool Named(Press what) => what is Press.Skill or Press.Take or Press.Lay or Press.Chore or Press.Work or Press.Evolve or Press.Carry or Press.Born or Press.Grow or Press.Say or Press.Arrange or Press.Sleep or Press.Weave or Press.Tend or Press.Quest or Press.Steal or Press.Reborn or Press.Title or Press.Ask or Press.Order;
     private static bool Placed(Press what) => what is Press.Loose or Press.Gift or Press.Doors or Press.Door or Press.Lay or Press.Chore or Press.Work or Press.Say;
     public static (uint Number, int LastEvent, int Moved, Spot Now, Input[] Presses) ReadPlay(BinaryReader r)
     {
@@ -247,6 +256,8 @@ public static class Packets
             w.Write((byte)s.Patches.Length); foreach (var p in s.Patches) { w.Write(p.Reaction); w.Write(p.X); w.Write(p.Y); w.Write(p.Z); w.Write(p.Left); }
             w.Write((byte)s.Pets.Length); foreach (var p in s.Pets) Put(w, p);
             w.Write((byte)s.Walks.Length); foreach (var p in s.Walks) { w.Write(p.Who); Put(w, p.At); w.Write(p.Height); w.Write(Rough.Bytes(p.Yaw)); w.Write(p.Pace); }
+            w.Write((byte)(s.Raid is not { } raid ? 0 : raid.Coming ? 1 : 2 + raid.Guards.Length)); if (s.Raid is { } on) { w.Write(on.Left); w.Write(on.Share); w.Write(on.Guards); }
+            w.Write((byte)(s.Hunted is { } hunt ? hunt.Left + 1 : 0)); w.Write(s.Hunted?.GiveUpIn ?? 0);
             Put(w, events, put);
         });
         sent = put; return packet;
@@ -263,7 +274,9 @@ public static class Packets
         int lie = r.ReadByte(); if (lie > PatchView.Most) throw new FormatException(); var patches = new PatchView[lie]; for (var i = 0; i < lie; i++) patches[i] = new(r.ReadByte(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadByte());
         var pets = new PetView[r.ReadByte()]; for (var i = 0; i < pets.Length; i++) pets[i] = ReadPet(r);
         var walks = new WalkView[r.ReadByte()]; for (var i = 0; i < walks.Length; i++) walks[i] = new(r.ReadByte(), Pair(r), r.ReadSingle(), Rough.Yaw(r.ReadUInt16()), r.ReadByte());
-        return (new Sight(update, fighters, beasts, patches) { Pets = pets, Walks = walks }, own, ReadTold(r));
+        int stage = r.ReadByte(); RaidView? raid = null; if (stage > 0) { var (left, share) = (r.ReadByte(), r.ReadByte()); var guards = r.ReadBytes(Math.Max(0, stage - 2)); if (guards.Length < stage - 2) throw new EndOfStreamException(); raid = new(stage == 1, left, share, guards); }
+        int after = r.ReadByte(); var gives = r.ReadByte();
+        return (new Sight(update, fighters, beasts, patches) { Pets = pets, Walks = walks, Raid = raid, Hunted = after == 0 ? null : new((byte)(after - 1), gives) }, own, ReadTold(r));
     }
     internal static List<(int Number, Event Event)> ReadTold(BinaryReader r) { var events = new List<(int, Event)>(); while (r.BaseStream.Position < r.BaseStream.Length) events.Add(ReadEvent(r)); return events; }
 

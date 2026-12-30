@@ -114,7 +114,7 @@ public sealed partial class LiveCombat
     public double StrikesCompanion(HeldQuest q, Foe foe)
     {
         if (q.Health <= 0 || HelplessFor(foe) > 0) return 0;
-        var harm = BlowOf(foe) * Variance();
+        var harm = Raids.BlowOf(_c, foe) * Variance();
         q.Parts.Add("attacked"); q.Health = Math.Max(0, q.Health - harm); if (q.Health <= 0) Lose(q);
         return harm;
     }

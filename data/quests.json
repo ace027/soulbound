@@ -9,7 +9,7 @@
     "failed": -3, "broken": -10,
     "weight": 15, "taskWeight": 5, "promiseWeight": 5,
     "companionHealth": 100,
-    "raids": {"everyDays": 2, "championDays": 10, "count": [6, 10], "raider": "goblin_raider", "leader": "hobgoblin_captain", "leaderFromStage": 3, "championRaider": "skeleton", "champion": "death_knight", "bellMinutes": 5, "hours": [10, 17], "share": 0.5, "guardTier": "elite", "guards": ["wenna_straik", "jory_latch", "maud_kersey", "ansel_tuck"]}
+    "raids": {"everyDays": 2, "championDays": 10, "count": [6, 10], "raider": "goblin_raider", "leader": "hobgoblin_captain", "leaderFromStage": 3, "championRaider": "skeleton", "champion": "death_knight", "bellMinutes": 5, "hours": [10, 17], "share": 0.5, "moreEach": 3, "most": 30, "partOfOne": 0.2, "guardTier": "elite", "guards": ["wenna_straik", "jory_latch", "maud_kersey", "ansel_tuck"]}
   },
   "voices": [
     {"id": "road_raiders", "role": "raider", "traits": ["hasty", "sly", "brave"], "level": 3},

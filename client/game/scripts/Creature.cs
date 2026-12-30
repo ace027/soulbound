@@ -54,7 +54,7 @@ public sealed partial class Creature : Actor, IBody
     /// <summary>Nothing is left to see.</summary>
     public bool Buried => Mind.Buried;
     /// <summary>Where nobody who walks the town strikes the player.</summary>
-    public Func<Vector3, bool>? Haven { set => Mind.Haven = value is null ? null : at => value(at.Seen()); }
+    public Func<Vector3, bool>? Haven { set => Mind.Haven = value is null ? null : r => value(r.At.Seen()); }
     /// <summary>Its hands are free for somebody other than the player.</summary>
     public new bool Free => Mind.Free;
     /// <summary>It has surrendered and waits for the player's word.</summary>
@@ -135,7 +135,7 @@ public sealed partial class Creature : Actor, IBody
     public void Follow() => Mind.Follow();
     public void Forget() => Mind.Forget();
     /// <summary>A blow at somebody other than the player.</summary>
-    public void Swing(Vector3 at) => Mind.Swing(at.Plain());
+    public void Swing(Vector3 at) { Mind.Swing(at.Plain()); _swings = 0.55f; }
     /// <summary>Somebody other than the player struck it.</summary>
     public void StruckByAnother(Vector3 from) => Mind.StruckByAnother(from.Plain());
     /// <param name="push">Meters it is thrown back. 0 is only the jolt of the blow.</param>

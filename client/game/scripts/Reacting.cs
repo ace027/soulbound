@@ -19,7 +19,7 @@ public partial class Main
         public IEnumerable<Foe> Near((double X, double Y, double Z) place, double meters)
         {
             var at = new Vector3((float)place.X, (float)place.Y, (float)place.Z); var found = new List<(Creature Who, float Gap)>();
-            foreach (var c in game._creatures) if (c.Solid && !c.Hidden && (c.Angry || c.Hostile) && c.Position.DistanceTo(at) is var gap && gap <= meters && c.CanAnswer) found.Add((c, gap));
+            foreach (var c in game._creatures) if (c.Solid && !c.Hidden && game._fight.Concerns(c.Foe) && (c.Angry || c.Hostile) && c.Position.DistanceTo(at) is var gap && gap <= meters && c.CanAnswer) found.Add((c, gap));
             found.Sort((a, b) => a.Gap.CompareTo(b.Gap)); foreach (var f in found) game._reached.Add(f.Who); return found.ConvertAll(f => f.Who.Foe);
         }
     }

@@ -184,7 +184,7 @@ public sealed partial class LiveCombat
 
     private void GeneralAlone() { SensesAfterFight(); _twoWeapons = _saved = _hurtInEarnest = _nearlyBeaten = false; _outlived.Clear(); _enduring.Clear(); }
 
-    private void CountUndead(Foe foe) { if (Mirrors || foe.Person is not null || !foe.Def.Tags.Contains("undead")) return; Life.Bump(LiveCounters.UndeadDestroyed); Life.AddDistinct(LiveCounters.Undead, foe.Def.Id); }
+    private void CountUndead(Foe foe) { if (Mirrors || !Counts(foe) || !foe.Def.Tags.Contains("undead")) return; Life.Bump(LiveCounters.UndeadDestroyed); Life.AddDistinct(LiveCounters.Undead, foe.Def.Id); }
 
     /// <summary>The tags of what an effect does, for whoever resists it.</summary>
     private static string[] TagsOf(string effect) => effect switch { "burn" => ["fire"], "chill" => ["ice"], _ => [effect] };

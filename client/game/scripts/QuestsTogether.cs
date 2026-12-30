@@ -10,18 +10,18 @@ namespace Soulbound.Game;
 /// <summary>Quests in a world that a server decides. The places, the foes and the people are the same on every screen, and each player has their own quests. The game asks, and the server says what came of it.</summary>
 public partial class Main
 {
-    private int _asksQuest;
+    private int _asksQuest, _dresses = -1;
     /// <summary>The place that was used last, to show that something was done there.</summary>
     private string? _usedAt;
     /// <summary>Who is on the road with a player now.</summary>
     private readonly HashSet<Person> _onRoad = [];
 
     /// <summary>What the player does for a quest, on its way to the server.</summary>
-    private void AsksQuest(QuestAsk what) { if (what.What != QuestAct.Use) _usedAt = null; _asksQuest = _link!.Do(what); }
+    private void AsksQuest(QuestAsk what) { if (what.What != QuestAct.Use) _usedAt = null; _dresses = -1; _asksQuest = _link!.Do(what); }
 
     private void OnQuestReply(Event e)
     {
-        if (e.Who != _asksQuest) return; var came = QuestGround.Read(e); var page = _quests is not null || _talk is not null; _quests?.Answered(); _talk?.Answered(came);
+        if (e.Who != _asksQuest) return; var came = QuestGround.Read(e); if (_dresses >= 0 && came.Done) { var guard = Guard(_dresses); _effects.Ring(guard.Position + Vector3.Up, 1.4f, new Color("8ff0c8"), 0.5f, 0); _hud.Notice("raid.dressed", guard.Called); } _dresses = -1; var page = _quests is not null || _talk is not null; _quests?.Answered(); _talk?.Answered(came);
         if (!page && !came.Done) _hud.Notice($"talk.quest.{TalkScreen.Word(came.Use)}"); if (came.Done && _usedAt is { } at) _effects.Ring(SpotAt(at) + Vector3.Up * 0.6f, 1.4f, new Color("ffe08a"), 0.6f); _usedAt = null;
     }
 
@@ -52,6 +52,6 @@ public partial class Main
             var at = new Vector3(w.At.X, w.Height, w.At.Y) + Vector3.Back.Rotated(Vector3.Up, w.Yaw) * w.Speed * (float)Math.Clamp(_link.Time - _link.Sight!.At, 0, 0.25); who.Led = who.Led is { } was && was.DistanceTo(at) < 4 ? was.Lerp(at, 1 - Mathf.Exp(-16 * dt)) : at; who.LedYaw = w.Yaw; who.LedWalks = w.Pace > 0; who.LedPace = Math.Max(w.Speed, 0.5f);
         }
         foreach (var p in _onRoad) if (!seen.Contains(p)) { p.Led = null; p.LedWalks = false; } _onRoad.Clear(); _onRoad.UnionWith(seen);
-        StepMarks(dt); if (!_fight.AtPeace || _player.Down) { if (_quests is not null) CloseQuests(); if (_talk is not null && _speaker is null) CloseTalk(); }
+        StepAssaultsTogether(); StepRaidTogether(); StepMarks(dt); if (!_fight.AtPeace || _player.Down) { if (_quests is not null) CloseQuests(); if (_talk is { Fined: false } && _speaker is null) CloseTalk(); }
     }
 }

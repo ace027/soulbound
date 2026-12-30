@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What a player can say to somebody, or do while they talk.</summary>
-public enum SayKind : byte { Chat = 1, Ask, Give, Learn, Pay, WorkOff, LastWords, PayFine, RefuseFine }
+public enum SayKind : byte { Chat = 1, Ask, Give, Learn, Pay, WorkOff, LastWords, PayFine, RefuseFine, Attack, GoOn, LastWord }
 
 /// <summary>
 /// One such thing in words that can travel to a server. The page it was said on may be older than the life, so it names what it is about and is looked at anew.
