@@ -36,11 +36,12 @@ internal sealed class Eyes(PlayedRegion region, Fighter who)
         var fighters = region.Fighters.Where(f => f.Here && (f == who || Sees(f.At, _others.Contains(f)))).ToArray(); _others.Clear(); _others.UnionWith(fighters);
         foreach (var f in fighters) if (_met.Add(f)) tell(Met(f));
         var pets = fighters.SelectMany(f => f != who && f.Fight.Riding ? [PetView.Carrying(f)] : region.Companions.Of(f).Take(f == who ? 2 : 1).Select(PetView.Of)).ToArray();   // of another player one is enough to see
-        var beasts = region.Beasts.Where(b => Mine(b) || Sees(b.At, _beasts.Contains(b))).OrderByDescending(b => b.Target == who).ThenByDescending(Mine).ThenBy(b => Vector2.Distance(b.At, who.At)).ThenBy(b => b.Number).Take(MostBeasts).ToList();
-        var views = beasts.Select(BeastView.Of).ToList(); var bodies = fighters.Select(FighterView.Of).ToArray(); var room = Packets.MostBytes - Rest - bodies.Sum(Packets.Size) - pets.Sum(Packets.Size); var fit = 0; while (fit < views.Count && (room -= Packets.Size(views[fit])) >= 0) fit++;
+        var walks = region.Quests.Walking.Where(w => Sees(w.At.Down(), false)).Select(w => WalkView.Of(region.Content, w)).ToArray();
+        var beasts = region.Beasts.Where(b => !b.Absent && (Mine(b) || Sees(b.At, _beasts.Contains(b)))).OrderByDescending(b => b.Target == who).ThenByDescending(Mine).ThenBy(b => Vector2.Distance(b.At, who.At)).ThenBy(b => b.Number).Take(MostBeasts).ToList();
+        var views = beasts.Select(BeastView.Of).ToList(); var bodies = fighters.Select(FighterView.Of).ToArray(); var room = Packets.MostBytes - Rest - bodies.Sum(Packets.Size) - pets.Sum(Packets.Size) - walks.Length * WalkView.Bytes; var fit = 0; while (fit < views.Count && (room -= Packets.Size(views[fit])) >= 0) fit++;
         _beasts.Clear(); _beasts.UnionWith(beasts.Take(fit)); foreach (var b in beasts.Take(fit)) if (b.Foe.Who is { } name && _named.Add(name)) tell(new Event(EventKind.Named, b.Number, (byte)b.Turn, Text: name)); room = Math.Max(0, room);
         var patches = region.Fighters.Where(f => f.Here).SelectMany(f => f.Fight.Patches.Where(p => Sees(new((float)p.X, (float)p.Z), false)).Select(p => PatchView.Of(p, f.Fight))).OrderByDescending(p => p.Left).Take(Math.Min(PatchView.Most, room / PatchView.Bytes));
-        return new(region.Steps, bodies, [.. views.Take(fit).OrderBy(b => b.Number)], [.. patches]) { Pets = pets };
+        return new(region.Steps, bodies, [.. views.Take(fit).OrderBy(b => b.Number)], [.. patches]) { Pets = pets, Walks = walks };
     }
 
     /// <summary>Who has the body with this number. A number is given to somebody else once its body has left, so it goes with a count of those who came.</summary>
