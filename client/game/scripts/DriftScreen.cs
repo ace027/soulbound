@@ -33,6 +33,11 @@ public partial class DriftScreen : CanvasLayer
     private BirthrightCards? _birthrights;
     private Control? _bodies;
     private SoulPage? _page;
+    private OathScreen? _vows;
+    private Label? _sworn;
+    /// <summary>Opens the page of the oaths, under the birthrights.</summary>
+    internal Button? ToOaths { get; private set; }
+    internal OathScreen? Vows => _vows;
 
     private BirthrightDeal? _deal;
     /// <summary>The birthright an echo kept that does nothing for the new body.</summary>
@@ -248,7 +253,7 @@ public partial class DriftScreen : CanvasLayer
         var middle = Hud.Stack<VBoxContainer>(8, title, line, Gap(8)); middle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         foreach (var told in Eulogy.Tell(_content, life, _soul.KilledBy, _soul.EndedBy)) { var l = Ui.Centered(Hud.Title, 19, new Color("dde3f0")); l.Text = told; _eulogy.Add(l); middle.AddChild(l); }
         middle.AddChild(Gap(4)); middle.AddChild(Ui.Header(Ui.Word(_content, "chronicle"), Hud.Gold, 2)); middle.AddChild(Gap(8));
-        middle.AddChild(_death = Hud.Stack<VBoxContainer>(10, DeathCard(), FinishedCard()));
+        middle.AddChild(_death = Hud.Stack<VBoxContainer>(10, DeathCard(), FinishedCard(), KeptCard()));
 
         // Right: Essence, imprints and the draw.
         _left = Hud.Text(Hud.Strong, 21, Hud.Gold); var of = Hud.Text(Hud.Body, 13, Hud.Dim); of.Text = Say("essence_left", record.EssenceBank); of.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
@@ -308,6 +313,12 @@ public partial class DriftScreen : CanvasLayer
         var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore }; card.AddThemeStyleboxOverride("panel", Ui.Box(new Color("2a2414") with { A = 0.94f }, Hud.Gold, 12, 18, 14)); card.AddChild(rows); return card;
     }
 
+    /// <summary>The oaths that this life kept to its end.</summary>
+    private Control KeptCard()
+    {
+        if (_soul.OathsKept.Count == 0) return Gap(0); var line = Ui.Centered(Hud.Strong, 15, Hud.Gold); line.Text = Ui.Word(_content, "oath.kept_to_the_end", string.Join(", ", _soul.OathsKept.Select(id => OathWords.Name(_content, id)))); return line;
+    }
+
     /// <summary>The way to the page of the soul. While nothing is on it, nothing tells of it.</summary>
     private Control Lead()
     {
@@ -337,10 +348,17 @@ public partial class DriftScreen : CanvasLayer
         if (_letGo is { } gone) Line(Ui.Word(_content, "birth.let_go", _content.Name("birthright", gone), _content.Config.Assumed.Birthrights.EchoCost), Hud.Gold);
         if (_deal is { } deal) _bornText.AddChild(_birthrights = new BirthrightCards(_content, deal, firstLife: false));
         else if (next.Birthright is { } kept) Line(Ui.Word(_content, "birth.echo", _content.Name("birthright", kept.Id)), Hud.Gold);
-        _wake = Ui.Button(Say("wake"), true, Wake); _wake.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _bornText.AddChild(_wake);
+        _sworn = Line("", Hud.Gold, 14); ToOaths = Ui.Button(Ui.Word(_content, "oath.open_birth"), false, () => OpenOaths(next)); TellOaths(next);
+        _wake = Ui.Button(Say("wake"), true, Wake); var buttons = Hud.Stack<HBoxContainer>(16, ToOaths, _wake); buttons.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _bornText.AddChild(buttons);   // side by side, or the page is higher than the window
         if (_birthrights is null) return;
         _wake.Disabled = true; _wake.Modulate = new Color(1, 1, 1, 0.4f); _birthrights.Picked += () => { _wake.Disabled = false; _wake.Modulate = Colors.White; _wake.GrabFocus(); };
     }
+
+    private void OpenOaths(LifeState next)
+    {
+        if (_vows is not null || _waking >= 0) return; AddChild(_vows = new OathScreen { Others = Elsewhere }); _vows.Setup(_content, next, birth: true); _vows.Changed += () => TellOaths(next); _vows.Closed += () => { _vows?.QueueFree(); _vows = null; ToOaths!.GrabFocus(); };
+    }
+    private void TellOaths(LifeState next) { _sworn!.Text = string.Join(", ", next.Vows.Kept.Select(o => OathWords.NameOf(_content, o))) is { Length: > 0 } names ? Ui.Word(_content, "oath.sworn_birth", names) : ""; _sworn.Visible = _sworn.Text != ""; }
 
     /// <summary>The world went on while the soul was away, so this says when it will really wake.</summary>
     private void TellTheHour() { if (_when is not null) _when.Text = Say("turning", Ui.Word(_content, $"day.{_outside().ToString().ToLowerInvariant()}"), Areas.NameOf(_content, _soul.Life.CurrentRegion)); }

@@ -108,6 +108,31 @@ public class RaidTests
         var t = new Town(Usual, Bell(Usual) - 0.02, new Vector2(-74, 101)); t.ToTheRaid(); var began = t.Region.Now; t.Pass(100, () => t.Region.Raids.Now is null); Assert.InRange(t.Region.Now - began, RaidGround.AwaySeconds - 1, RaidGround.AwaySeconds + 1); t.Pass(12); Assert.All(t.Region.Beasts.Where(b => b.Came is not null), b => Assert.True(b.Absent));
     }
 
+    [Theory]
+    [InlineData(0.9, false, 30, "1,1 1,0 0,0")]
+    [InlineData(0.7, false, 30, "1,0 1,0 0,0")]   // the guards did too much of it
+    [InlineData(0.9, true, 30, "1,0 1,0 0,0")]    // the first went away for a moment
+    [InlineData(0.9, false, 5, "1,0 1,0 0,0")]    // somebody else was at the gate as well
+    public void ASavedTownIsADeedOfEachDefender(double part, bool strays, float off, string deeds)
+    {
+        // The first fights the Champion at the gate, the second a raider from afar, and the third does nothing. The server stops in the middle.
+        var gate = Given.Map.Posts[1]; Vector2[] at = [gate + new Vector2(0, 3), gate + new Vector2(-off, 3), gate + new Vector2(-34, 3)]; var t = new Town(Mighty, Bell(Mighty) - 0.02, at); t.ToTheRaid(); void Well() { foreach (var f in t.Who) f.Life.Hp = 1000; }
+        if (strays) { t.Who[0].Led(gate + new Vector2(0, 30), 0); t.Pass(0.2, null, Well); t.Who[0].Led(at[0], 0); } t.Pass(0.2, null, Well); var foes = t.Region.Raids.Foes; var (one, lead) = (foes[0], foes[^1]); Assert.Equal(Rules.Champion, lead.Kind.Id);
+        t.Region.Hurts(t.Who[1], one, one.Foe.MaxHp * 0.25); t.Region.Hurts(t.Who[0], lead, lead.Foe.MaxHp * part); var lives = t.Who.Select(f => f.Life).ToList(); t.Again(1); for (var i = 0; i < 3; i++) t.Comes(at[i], $"P{i}", lives[i]);
+        foreach (var b in t.Region.Raids.Foes) if (b.Solid) { var left = b.Foe.Hp; b.Foe.Hp = 0; t.Region.WoundedByTown(b, left, Vector3.Zero); }
+        t.Pass(60, () => t.Region.Raids.Now is null && lives.TrueForAll(l => l.Quests.LastRaid == Mighty), Well); Assert.Equal(deeds, string.Join(" ", lives.Select(l => $"{l.Counter(FormDeeds.TownsSaved)},{l.Counter(FormDeeds.GatesHeld)}")));
+        Assert.Equal([1, 1, 0], lives.Select(l => (int)l.Counter(FormDeeds.TownsSavedGently))); Assert.Equal([Rules.Guards.Length, Rules.Guards.Length, 0], lives.Select(l => (int)l.Counter(FormDeeds.LivesSaved)));
+    }
+
+    [Fact]
+    public void AGuardWhoIsNearlyGoneIsSavedByABandageAndCountsAsAnAlly()
+    {
+        var t = new Town(Usual, Bell(Usual) - 0.02, Given.Map.Posts[1] + new Vector2(0, 1.5f)); t.ToTheRaid(); var f = t.Who[0]; f.Life.Belongings!.Goods["bandage"] = 9; var guards = t.Region.Raids.Now!.Guards;
+        guards[1] = 0.5; Assert.Equal(QuestUse.Done, t.Does(0, new(QuestAct.Dress, "", At: Rules.Guards[1])).Use); Assert.Equal(0, f.Life.Counter(FormDeeds.LivesSaved)); guards[1] = 0.1; Assert.Equal(QuestUse.Done, t.Does(0, new(QuestAct.Dress, "", At: Rules.Guards[1])).Use); Assert.Equal(1, f.Life.Counter(FormDeeds.LivesSaved));
+        t.Pass(90, () => t.Region.Raids.Now is null || t.Region.Raids.Foes.Any(b => b.Foe.Alive && b.Foe.Hp < b.Foe.MaxHp && f.Fight.Foes.Contains(b.Foe)), () => f.Life.Hp = 1000); foreach (var b in t.Region.Raids.Foes) if (b.Solid) { b.Foe.Hp = 0; t.Region.WoundedByTown(b, 1, Vector3.Zero); }
+        t.Pass(30, () => f.Fight.AtPeace, () => f.Life.Hp = 1000); Assert.True(f.Life.DistinctCount(FormDeeds.AlliesLed) > 0);
+    }
+
     [Fact]
     public void AMightyLeaderTurnsBackWhenItIsAlone()
     {

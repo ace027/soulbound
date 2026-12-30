@@ -52,10 +52,11 @@ public partial class QuestScreen : CanvasLayer
     }
 
     /// <summary>For an upright film, as wide as a phone: the names on top, and the one that is picked below them.</summary>
-    internal void MakeUpright()
+    /// <param name="half">Two games share the picture, one above the other, so each is hardly higher than wide.</param>
+    internal void MakeUpright(bool half = false)
     {
-        Upright = true; foreach (var old in _all.GetChildren().OfType<Label>()) if (old != _shut) { old.OffsetLeft = -310; old.OffsetRight = 120; } foreach (var c in new[] { _left, _right, _shut }) _all.RemoveChild(c);
-        Ui.Pin(_all, _left, 0.5f, 0, new Vector2(-310, 170), new Vector2(620, 310)); Ui.Pin(_all, _right, 0.5f, 0, new Vector2(-310, 510), new Vector2(620, 420)); Ui.Pin(_all, _shut, 0.5f, 0, new Vector2(140, 48), new Vector2(170, 42));
+        Upright = true; foreach (var old in _all.GetChildren().OfType<Label>()) if (old != _shut) { old.OffsetLeft = -310; old.OffsetRight = half && old.OffsetTop > 80 ? 310 : 120; } foreach (var c in new[] { _left, _right, _shut }) _all.RemoveChild(c);
+        Ui.Pin(_all, _left, 0.5f, 0, new Vector2(-310, half ? 122 : 170), new Vector2(620, half ? 120 : 310)); Ui.Pin(_all, _right, 0.5f, 0, new Vector2(-310, half ? 254 : 510), new Vector2(620, half ? 320 : 420)); Ui.Pin(_all, _shut, 0.5f, 0, new Vector2(140, 48), new Vector2(170, 42));
     }
     internal bool Upright { get; private set; }
 
@@ -101,7 +102,7 @@ public partial class QuestScreen : CanvasLayer
         {
             if (held.Promised) _card.AddChild(Ui.Para(Say("promised"), Hud.Dim)); if (_shows != Shows.Held) return;
             if (!_sure) Add("give_up", Say("give_up"), false, () => { _sure = true; Lay(); Choices["keep"].GrabFocus(); });
-            else { _card.AddChild(Ui.Para(Say(held.For is not null ? "sure.owed" : held.Promised ? "sure.promised" : "sure"), Hud.Ink)); Add("keep", Say("keep"), true, () => { _sure = false; Lay(); }); Add("really", Say("give_up"), false, () => { _sure = false; Does(new(QuestAct.GiveUp, held.Id)); }); }
+            else { _card.AddChild(Ui.Para(Say(held.For is not null ? "sure.owed" : held.Promised ? "sure.promised" : "sure"), Hud.Ink)); if (held.Promised && held.For is null && Life.Vows.Against(OathAct.Lie).FirstOrDefault() is { } vow) _card.AddChild(Ui.Para(Ui.Word(_content, "oath.promise", OathWords.Name(_content, vow)), Hud.Ink)); Add("keep", Say("keep"), true, () => { _sure = false; Lay(); }); Add("really", Say("give_up"), false, () => { _sure = false; Does(new(QuestAct.GiveUp, held.Id)); }); }
             return;
         }
         var may = Quests.MayTake(Life, def); if (may != QuestUse.Done) { _card.AddChild(Ui.Para(Say($"why.{TalkScreen.Word(may)}", _content.Name("faction", Quests.Giver(_content, def).Faction)), Hud.Dim, 15)); return; }

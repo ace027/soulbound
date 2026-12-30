@@ -63,7 +63,7 @@ public sealed partial class LiveCombat
     // ---- spells ------------------------------------------------------------------------
 
     /// <summary>How well a spell holds together, from 0 to 1: its weave and what the birthright adds, less what armor takes, and less while magic and Will pull the soul two ways and there is much Will. What isn't there is the chance that the cast goes wrong.</summary>
-    public double StabilityOf(string id, bool carried = false) => _c.WeaveOf(id) is { } w ? _arts.StabilityOf(w, Will / MaxWill, Gifts.Steadied(w) - Outfit.Fizzle(Life), carried) : Math.Clamp(1 - Outfit.Fizzle(Life), 0, 1);
+    public double StabilityOf(string id, bool carried = false) => _c.WeaveOf(id) is { } w ? Powers.Stability(_arts.StabilityOf(w, Will / MaxWill, Gifts.Steadied(w) - Outfit.Fizzle(Life), carried)) : Powers.Stability(Math.Clamp(1 - Outfit.Fizzle(Life), 0, 1));
 
     /// <summary>Whether a spell holds together now: what becomes of its power, and 0 if it came apart. One that goes wrong can hurt its caster. The dice are only thrown where they could fall badly.</summary>
     private double CastEnds(string id, bool carried = false)
@@ -101,7 +101,7 @@ public sealed partial class LiveCombat
         if (Life.Belongings is null) return;
         foreach (var foe in _result.Killed) if (Shared?.Parts.GetValueOrDefault(foe) is { } part) summary.Loot.Add(part); else if (!foe.Spent && !Encounters.Emptied(Life, foe)) { var left = ChosenDrop(foe.Def, _rng)?.Left ?? Loot.From(_c, foe.Def, _rng, Titles.LootChance(Life, foe)); if (foe.Robbed) left.Coin = 0; summary.Loot.Add(left); }
         if (Shared is { } shared) foreach (var foe in _result.Spared) if (shared.Parts.GetValueOrDefault(foe) is { } handed) summary.Loot.Add(handed);
-        summary.TooHeavy = Take(summary.Loot);
+        summary.TooHeavy = Take(summary.Loot); CountCrystals(summary.Loot, summary.TooHeavy);
     }
 
     /// <summary>What a dungeon's chest, or its core once it is shattered, gives.</summary>

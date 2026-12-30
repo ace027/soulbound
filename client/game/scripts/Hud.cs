@@ -230,7 +230,7 @@ public partial class Hud : CanvasLayer
         }
         var lasting = fight.HandsSecondsLeft > 0 ? Ui("gift.hands_left", $"{Math.Ceiling(fight.HandsSecondsLeft):0}") : fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
         var shield = fight.ShieldSecondsLeft > 0 ? Ui("skill.shield_left", $"{Math.Ceiling(fight.ShieldSecondsLeft):0}") : ""; var meld = fight.Melded ? Ui("skill.meld_left", $"{Math.Ceiling(fight.MeldSecondsLeft):0}") : ""; var low = fight.Sneaking ? Ui(fight.Dim ? "sneaking_dim" : "sneaking") : ""; var mending = fight.Mending ? Ui("belt.mending", $"{Math.Ceiling(fight.MendingFor):0}") : ""; var potion = fight.Boost is { } boost ? Ui($"potion.{boost}", $"{Math.Ceiling(fight.BoostFor):0}") : ""; var hungry = Food.Hungry(fight.Life) ? Ui("food.hungry") : ""; var torch = fight.LitFor > 0 ? Ui("belt.torch", $"{Math.Ceiling(fight.LitFor):0}") : ""; var stance = fight.Stance is { } stands ? Ui("will.stance_now", _content.Name("skill", stands), $"{fight.Price(stands):0.#}") : ""; var imbued = fight.ImbuedSecondsLeft > 0 ? Ui("will.imbued_left", $"{Math.Ceiling(fight.ImbuedSecondsLeft):0}") : "";
-        _state.Text = string.Join("     ", new[] { stance, imbued, low, torch, lasting, shield, meld, mending, potion, hungry }.Where(s => s != ""));
+        _state.Text = string.Join("     ", new[] { stance, imbued, low, torch, lasting, shield, meld, mending, potion, hungry, fight.Vowing ? Ui("oath.vowing") : "" }.Concat(fight.OathsInDanger.Select(o => Ui("oath.danger", _content.Text("oath", o.Oath, "name"), $"{Math.Ceiling(o.SecondsLeft):0}"))).Where(s => s != ""));
     }
 
     /// <summary>A skill is lit while there is enough to pay for it: gold for Will, the aspect's own color for motes. The second four places only show once they hold something.</summary>
@@ -542,7 +542,7 @@ public partial class Hud : CanvasLayer
 
     private void BuildKeys()
     {
-        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -240), new Vector2(400, 162));
+        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; l.GrowVertical = Control.GrowDirection.Begin; Pin(l, 1, 1, new Vector2(-424, -240), new Vector2(400, 162));
     }
 }
 

@@ -143,7 +143,7 @@ public sealed class Acquaintance
 public enum Feeling { Enemy, Stranger, Friend, CloseFriend }
 
 /// <summary>Why a person won't have it, or that they will.</summary>
-public enum TalkUse { Done, NotNow, Refused, AskedToday, ToldAlready, NotForThem, WontListen, NotHere, GivenToday, TooLittle }
+public enum TalkUse { Done, NotNow, Refused, AskedToday, ToldAlready, NotForThem, WontListen, NotHere, GivenToday, TooLittle, Oath }
 
 /// <summary>What people think of a life, and what a request comes to. Nothing here rolls or changes anything but <see cref="Remember"/>.</summary>
 public static class People
@@ -268,6 +268,8 @@ public static class People
     private static int ByStanding(LifeState l, PersonDef p) =>
         l.Content.Factions.Rules.Requests[Reputation.TierOf(l, p.Faction) switch { <= Tier.Hostile => "hostile", Tier.Wary => "wary", Tier.Trusted => "trusted", _ => "honored" }];
 
+    /// <summary>One of the leaders of a faction.</summary>
+    public static bool Leads(PersonDef p) => p.OneOf > 0 || p.Pick is { Leader: >= 0 };
     /// <summary>Whether this person speaks to this life at all. Inside a town that is closed to it, nobody does.</summary>
     public static bool Speaks(LifeState l, PersonDef p) => p.Outside || Reputation.TownOpen(l, p.Home);
     public const string TownHome = "dawnwick";
@@ -299,7 +301,7 @@ public sealed partial class LiveCombat
     {
         if (MayTalk(p) != TalkUse.Done) return null;
         var known = People.Known(Life, p); var trait = p.Traits.FirstOrDefault(t => !known.Seen.Contains(t)) ?? p.Traits[(People.DayOf(Life) + (known.Day == People.DayOf(Life) ? known.Lines : 0)) % p.Traits.Length];
-        Line(p); known.Seen.Add(trait);
+        Line(p); known.Seen.Add(trait); Audience(p);
         return trait;
     }
 
@@ -321,6 +323,7 @@ public sealed partial class LiveCombat
         if (MayAsk(p, request, manner) is not TalkUse.Done and var why) return new Answer(why);
         if (manner.Kind == "threat" && p.Child) return new Answer(TalkUse.NotForThem);
         if (!People.Listens(Life, p, manner)) return new Answer(TalkUse.WontListen);   // and so it isn't the day's try
+        if (OathStopsWords(manner)) return new Answer(TalkUse.Oath);
         var chance = Chance(p, request, manner); var works = _rng.NextDouble() * 100 < chance || GiftTries(chance / 100.0); var known = People.Known(Life, p);
         HasTried(known.Asked, request.Id, manner, works); if (works) { known.Told.Add(request.Id); Won(p, manner.Kind); }
         Line(p); if (manner.Kind == "threat") Wronged(p, "threat", Watched?.Invoke() == true); else if (manner.Kind == "lie" && !works) Wronged(p, "lie", true);

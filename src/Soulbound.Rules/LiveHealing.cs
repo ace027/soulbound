@@ -51,7 +51,7 @@ public sealed partial class LiveCombat
         if (use.Prepares == Light && LitFor > 0) { PutOut(); return ItemUse.Done; }   // that torch is done, and no new one is spent
         if (use.Potion && PotionReadyIn > 0) return ItemUse.NotYet;
         IReadOnlyList<Foe> around = OnFoes(use) && near is not null ? [.. near(use.Meters).Where(f => f.Fights)] : [];
-        if (OnFoes(use) ? around.Count == 0 : !Needs(use)) return ItemUse.NoNeed;
+        if (OnFoes(use) ? around.Count == 0 : !Needs(use)) return ItemUse.NoNeed; if (OathStops(use)) return ItemUse.Oath;
         StopGathering(); LowerGuard(); CurrentSwing = null;
         if (use.Seconds <= 0) { Take(id, use, around); return ItemUse.Done; }
         _taking = id; _takenAt = _busyUntil = Time + use.Seconds;
