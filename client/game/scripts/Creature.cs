@@ -30,6 +30,8 @@ public sealed partial class Creature : Actor, IBody
     public float Bulk => Kind.Bulk;
     /// <summary>How many degrees from the way it faces a point lies: 0 is right in front, 180 right behind.</summary>
     public float OffFace(Vector3 at) => Space.Off(Yaw, (at - Position).Plain());
+    /// <summary>The same, and to which side: above 0 or below.</summary>
+    public float AroundFace(Vector3 at) => Space.Around(Yaw, (at - Position).Plain());
     public Vector3 Middle => Position + Vector3.Up * Kind.Middle;
     public bool Solid => Mind.Solid;
     public bool Angry => Mind.Angry;
@@ -94,9 +96,11 @@ public sealed partial class Creature : Actor, IBody
     /// <summary>It has seen the player and gives them time to leave.</summary>
     public Action<Creature>? Warned;
 
+    /// <summary>What its choices and its weak spot follow from. It stays the same while the list of creatures changes.</summary>
+    public ulong Luck { get; private set; }
     public void Setup(Kind kind, World world, LiveCombat fight, Effects effects, Player player, Vector3 home, float yaw, ulong seed, Soulbound.World.IDen? den = null, int room = -1, int level = 1, int herd = -1)
     {
-        Kind = kind; _fight = fight; _effects = effects; _player = player; _den = den;
+        Luck = seed; Kind = kind; _fight = fight; _effects = effects; _player = player; _den = den;
         Load(world, kind.Model, kind.Stand == "ready" && !kind.Hides ? ["idle", "ready", "walk", "run"] : [.. new HashSet<string>([.. kind.Rests, kind.Stand, kind.RunClip, .. kind.Roams > 0 || kind.FourLegs ? [kind.Floats ? "drift" : "walk"] : Array.Empty<string>()])]);
         Model.Scale = Vector3.One * kind.Scale;
         if (kind.StandIn is { } color) PaintPlain(new Color(color));
@@ -190,7 +194,7 @@ public sealed partial class Creature : Actor, IBody
     private void Arm(bool armed) { if (Part("sword") is { } blade) blade.Visible = armed && !_bare; }
     void IBody.Fresh(bool whole) { if (whole) Model.Position = Vector3.Zero; else Thaw(); }
     void IBody.Sink(float meters) => Model.Position = new Vector3(0, -meters, 0);
-    void IBody.Settle(float dt, bool slope) { Settle(dt); if (slope) LieAlong(); if (Kind.Rises > 0 && Solid) Rise(dt); if (Kind.LiesLow > 0) LieLow(dt); Hang(dt); }
+    void IBody.Settle(float dt, bool slope) { Settle(dt); Stirs(dt); if (slope) LieAlong(); if (Kind.Rises > 0 && Solid) Rise(dt); if (Kind.LiesLow > 0) LieLow(dt); Hang(dt); }
     private float _aloft, _low = 1;
     /// <summary>Up while it draws back, and down in time for its blow.</summary>
     private void Rise(float dt) { _aloft = Mathf.MoveToward(_aloft, Mind.Aloft, dt * Kind.Rises * 2.5f); Model.Position = Vector3.Up * _aloft; }
@@ -217,10 +221,20 @@ public sealed partial class Creature : Actor, IBody
     void IBody.Springs(IRival at) { if (LifeEngine.IsActive(_fight.Life, "danger_sense")) Sprung?.Invoke(this); }
     /// <summary>It springs an ambush, and the player feels where it comes from.</summary>
     public Action<Creature>? Sprung { get; init; }
+    /// <summary>It let its blow go, whether that reaches anybody or not.</summary>
+    public Action<Creature, Move>? Released { get; init; }
+    /// <summary>It is about to let a spell go.</summary>
+    internal bool Weaves => Mind.Mood == Mood.WindUp && !(Told ? _move : Mind.Move).Melee && LiveCombat.Casts(Foe);
+    /// <summary>It isn't standing still.</summary>
+    internal bool Moves { get; private set; }
+    private Vector3 _stood; private float _stoodFor;
+    private void Stirs(float dt) { if (Flat(Position - _stood).Length() > 0.3f * dt + 0.002f) _stoodFor = 0; else _stoodFor += dt; _stood = Position; Moves = _stoodFor < 0.4f; }
+    /// <summary>No wall stands between its body and somebody who stands there.</summary>
+    internal bool InSight(Vector3 foot) => GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(foot + Vector3.Up, Middle, Feet.Ground)).Count == 0;
     private void Begins(Move move) { Show(move.WindClip, 0.08f, move.WindSpeed); Flash(new Color(move.Tint), 0.35f); }
     void IBody.Strikes(Move move, V3 prey)
     {
-        if (move.StrikeClip is { } clip) Show(clip, 0.03f); else Pace(1);
+        Released?.Invoke(this, move); if (move.StrikeClip is { } clip) Show(clip, 0.03f); else Pace(1);
         if (move.Slash is { } step) _effects.Slash(this, step, Kind.Scale);
         if (move.Bolt) _effects.Bolt(Middle + Facing * 0.5f, Position + Facing * move.Length + Vector3.Up * Kind.Middle, move.Length / 38, new Color(move.Tint));
         else if (move.Lunge > 0 && !Kind.Floats) _effects.Dust(Position - Facing * Bulk, 8);

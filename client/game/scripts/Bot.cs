@@ -18,6 +18,18 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     /// <summary>The way through a den of the seed.</summary>
     public Den? Deep { get; set; }
 
+    /// <summary>It goes around a creature that prepares a blow, to the weak spot it sees.</summary>
+    public bool Flanks { get; set; } = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--flanks") >= 0;
+    /// <summary>It goes the same way without seeing the weak spot, to tell what the skill does from what walking does.</summary>
+    public bool Circles { get; set; } = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--circles") >= 0;
+    private float _circles;
+    private Vector3? Around(Player me, LiveCombat fight, Creature foe)
+    {
+        if (!Circles && !(Flanks && fight.Powers.SeesWeakSpots) || (_circles += 1 / 60f) > 1) return null;   // a second at most for each blow: some turn as fast as it runs
+        var (creature, clock) = fight.TellsApart!(foe.Foe); var off = ((WeakSpots.At(fight.Life.Content.Config.Assumed.Senses, creature, clock, out _) - foe.AroundFace(me.Position)) % 360 + 540) % 360 - 180; if (Mathf.Abs(off) <= 30) return null;
+        var from = me.Position - foe.Position; from.Y = 0; var way = from.Normalized().Rotated(Vector3.Up, 1.57f); var turned = foe.AroundFace(me.Position + way * 0.2f) - foe.AroundFace(me.Position); if (Mathf.Abs(turned) > 180) turned = -turned; return Mathf.Sign(turned) == Mathf.Sign((float)off) ? way : -way;
+    }
+
     internal void Keep(Keeper k, IReadOnlyList<Creature> creatures) { _rng.State = k.It(_rng.State); _lead = k.It(_lead); _seen = k.One(creatures, _seen); _dodges = k.It(_dodges); }
 
     /// <summary>Go somewhere, or stand still once there.</summary>
@@ -89,9 +101,10 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         var to = foe.Position - me.Position; to.Y = 0; var gap = to.Length();
         if (!careless && foe.BlowIn is { } blow && gap < Mathf.Max(5, foe.Reach + 1))
         {
-            if (_seen != foe) { _seen = foe; _lead = _rng.RandfRange(0.05f, good ? 0.25f : 0.5f); _dodges = _rng.Randf() < 0.12f; }
+            if (_seen != foe) { _seen = foe; _circles = 0; _lead = _rng.RandfRange(0.05f, good ? 0.25f : 0.5f); _dodges = _rng.Randf() < 0.12f; }
             if (_dodges) want.Dodge = blow < 0.15f; else want.Guard = blow < _lead + 0.1f;
             if (want.Dodge) want.Move = to.Normalized().Rotated(Vector3.Up, 1.4f);
+            if (!want.Guard && !want.Dodge && gap < 4 + foe.Bulk && Around(me, fight, foe) is { } side) { want.Move = side; want.Sprint = true; return want; }
             if (blow > _lead + 0.75f) want.Attack = true;
             if (blow > 0.6f) want.Skill = Skill(me, creatures, fight, foe, gap);   // it lands first, and stops the blow
             if (Retreat(fight, blow) is > 0 and var away) want = new Intent { Skill = away };

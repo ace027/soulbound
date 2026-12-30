@@ -9,6 +9,8 @@ public sealed class EncounterSummary
     public int LevelsGained { get; set; }
     public List<string> NewSkills { get; } = [];
     public List<string> EvolvedSkills { get; } = [];
+    /// <summary>Skills that are ready to become something else as soon as the player says yes. Told once, in played lives only.</summary>
+    public List<NextStep> Offers { get; } = [];
     /// <summary>Titles earned, in played fights only.</summary>
     public List<string> NewTitles { get; } = [];
     /// <summary>What the defeated left, and the part of it that was too heavy to take. Played fights only.</summary>
@@ -138,7 +140,7 @@ public static class Encounters
 
         sum.LevelsGained = LifeEngine.GainXp(l, sum.Xp);
         sum.NewSkills.AddRange(LifeEngine.CheckUnlocks(l));
-        sum.EvolvedSkills.AddRange(LifeEngine.EvolveSkills(l));
+        sum.EvolvedSkills.AddRange(LifeEngine.EvolveSkills(l)); if (l.Played) sum.Offers.AddRange(new SkillGrowth(l, l.Growth).NewOffers());
         return sum;
     }
 }

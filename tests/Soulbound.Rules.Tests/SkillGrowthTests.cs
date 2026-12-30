@@ -41,13 +41,17 @@ public class SkillGrowthTests
         var one = TestData.Content.Growth.Fusions.Single(f => f.To == "deathless"); Assert.Equal((10, 5), (one.MasteryOf("last_stand"), one.MasteryOf("undying_will")));
     }
 
+    /// <summary>Two senses at mastery 10 would take longer than a life.</summary>
+    [Fact]
+    public void TwoFusionsOfSensesAskForMasteryFive() => Assert.Equal(["minds_eye", "true_sight"], TestData.Content.Growth.Fusions.Where(f => f.AtMastery == 5).Select(f => f.To).Order(StringComparer.Ordinal));
+
     [Fact]
     public void AllTwoHundredGeneralSkillsAreLinkedAsTheCatalogSays()
     {
         var g = TestData.Content.Growth; int N(string id) => g.ById[id].Number; string[] Of(string text) => [.. text.Split((char[])[' ', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal)];
         Assert.Equal(Enumerable.Range(1, 200), g.Catalog.Select(x => x.Number).Order());
         Assert.Equal(Of(Evolutions), g.Evolutions.Select(e => $"{N(e.From)}>{N(e.To)}{e.Usage switch { "group" => "g", "single" => "s", "fleeing" => "f", "finisher" => "x", _ => "" }}{(e.Deed is null ? "" : "!")}").Order(StringComparer.Ordinal)); Assert.All(g.Evolutions, e => Assert.Equal(10, e.AtMastery));
-        Assert.Equal(Of(Fusions), g.Fusions.Select(f => $"{string.Join("+", f.From.Select(x => string.Join("/", x.Select(N))))}>{N(f.To)}{(f.AtMastery == 10 ? "m" : "")}{(f.Deed is null ? "" : "!")}").Order(StringComparer.Ordinal));
+        Assert.Equal(Of(Fusions), g.Fusions.Select(f => $"{string.Join("+", f.From.Select(x => string.Join("/", x.Select(N))))}>{N(f.To)}{(f.AtMastery is 10 or 5 ? "m" : "")}{(f.Deed is null ? "" : "!")}").Order(StringComparer.Ordinal));
         Assert.Equal(Of(Asks), g.Asks.Select(a => $"{N(a.Skill)}>{N(a.To)}").Order(StringComparer.Ordinal));
         var counts = g.Catalog.Where(x => x.Tier != "title").CountBy(x => x.Tier).ToDictionary(); Assert.Equal((80, 40, 15, 10), (counts["basic"], counts["unique"], counts["mythic"], counts["soul"])); Assert.Equal(55, 200 - 80 - 40 - 15 - 10);
         // One tier up each, but for Ashen Shade, which the catalog makes a Unique out of two Basics.
@@ -76,9 +80,9 @@ public class SkillGrowthTests
     {
         var (l, g) = Life(With(("earthshaker", "will", null), ("executioner", "will", null), ("endless_maw", "none", null), ("iron_body", "none", null)), ("power_strike", 10), ("parry", 10), ("devourer", 10), ("stone_skin", 10));
         l.Skills["power_strike"].UsesSingle = 50; Assert.Equal(Waits.Usage, g.Next("power_strike")!.Waits);   // neither on groups nor as a finisher
-        l.Skills["power_strike"].UsesGroup = 3; g.Record.Finishers["power_strike"] = 4; Assert.Equal(("executioner", Waits.Nothing), (g.Next("power_strike")!.To, g.Next("power_strike")!.Waits));
+        l.Skills["power_strike"].UsesGroup = 3; g.Record.Finishers["power_strike"] = 4; Assert.Equal(("executioner", Waits.Choice), (g.Next("power_strike")!.To, g.Next("power_strike")!.Waits));
         Assert.Equal(Waits.NotBuilt, g.Next("parry")!.Waits); Assert.Equal(Waits.Deed, g.Next("devourer")!.Waits); Assert.Null(g.Next("pain_tolerance"));
-        Assert.Equal(0, g.Next("stone_skin")!.RankNeeded); Assert.Equal(["executioner", "iron_body"], g.Evolve().Order());   // a skill of no system has no gate
+        Assert.Equal(0, g.Next("stone_skin")!.RankNeeded); Assert.Equal(["iron_body"], g.Evolve()); Assert.Equal("executioner", g.Agree("power_strike", true));   // a skill of no system has no gate
     }
 
     [Fact]

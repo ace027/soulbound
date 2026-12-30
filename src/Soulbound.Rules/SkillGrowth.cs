@@ -66,8 +66,8 @@ public sealed class GrowthRecord
     public HashSet<string> RankDeeds { get; } = [];
 }
 
-/// <summary>What still keeps a skill from growing. Known: this life has the skill it would become, or used it up, so nothing is spent for it. Unknown: this world doesn't have it.</summary>
-public enum Waits { Nothing, NotBuilt, Unknown, UsedUp, Known, Mastery, Usage, Deed, Rank }
+/// <summary>What still keeps a skill from growing. Known: this life has the skill it would become, or used it up, so nothing is spent for it. Unknown: this world doesn't have it. Choice: only for the player's yes, see <see cref="SkillGrowth.NeedsYes"/>.</summary>
+public enum Waits { Nothing, NotBuilt, Unknown, UsedUp, Known, Mastery, Usage, Deed, Rank, Choice }
 
 public sealed record NextStep(string From, string To, Waits Waits, int RankNeeded);
 
@@ -113,22 +113,44 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
         if (record.UsedUp.ContainsKey(id)) return new(id, record.UsedUp[id].Into, Waits.UsedUp, 0);
         if (!life.Skills.TryGetValue(id, out var s)) return null;
         var link = built.MaxBy(e => Uses(s, e.Usage))!; var need = RankNeeded(_c.Skills[link.To]);
-        var waits = Knows(link.To) ? Waits.Known : s.Level < link.AtMastery ? Waits.Mastery : link.Usage is not null && Uses(s, link.Usage) == 0 ? Waits.Usage : link.Deed is not null ? Waits.Deed : need > Rank(_c.Skills[link.To].System) ? Waits.Rank : Waits.Nothing;
+        var waits = Knows(link.To) ? Waits.Known : s.Level < link.AtMastery ? Waits.Mastery : link.Usage is not null && Uses(s, link.Usage) == 0 ? Waits.Usage : link.Deed is not null ? Waits.Deed : need > Rank(_c.Skills[link.To].System) ? Waits.Rank : NeedsYes(id, link.To) ? Waits.Choice : Waits.Nothing;
         return new(id, link.To, waits, need);
     }
 
     private int Uses(SkillState s, string? usage) => usage switch { "group" => s.UsesGroup, "single" => s.UsesSingle, "fleeing" => s.UsesFleeing, "finisher" => record.Finishers.GetValueOrDefault(s.Id), _ => 0 };
 
-    /// <summary>Every skill that is ready grows. This happens by itself.</summary>
+    /// <summary>A skill that is pressed and would become one that works by itself takes something out of the player's hands. It waits for their yes, however long that takes.</summary>
+    public bool NeedsYes(string from, string to) => _c.Skills[from].Category == "active" && _c.Skills[to].Category != "active";
+
+    /// <summary>Every skill that is ready grows. This happens by itself, except where the player is asked first.</summary>
     public List<string> Evolve()
     {
         var made = new List<string>();
-        foreach (var id in life.Skills.Keys.ToList()) if (Next(id) is { Waits: Waits.Nothing } step) 
-        {
-            Spend(id, step.To); Gain(step.To); made.Add(step.To);
-            if (life.BarOrder.IndexOf(id) is >= 0 and var place) { life.BarOrder.Remove(step.To); life.BarOrder[Math.Min(place, life.BarOrder.Count - 1)] = step.To; }   // it takes the old one's place on the bar
-        }
+        foreach (var id in life.Skills.Keys.ToList()) if (Next(id) is { Waits: Waits.Nothing } step) { Become(step); made.Add(step.To); }
         return made;
+    }
+
+    /// <summary>The skills that only wait for the player's yes.</summary>
+    public List<NextStep> Offers() => [.. life.Skills.Keys.ToList().Select(Next).OfType<NextStep>().Where(n => n.Waits == Waits.Choice)];
+
+    /// <summary>The offers nobody has told the player of yet. Each is told once in a life.</summary>
+    public List<NextStep> NewOffers()
+    {
+        var fresh = Offers().Where(o => life.Counter(LiveCounters.Offered(o.To)) == 0).ToList(); foreach (var o in fresh) life.Counters[LiveCounters.Offered(o.To)] = 1;
+        return fresh;
+    }
+
+    /// <summary>The player said yes, at rest. Returns what the skill became.</summary>
+    public string? Agree(string id, bool resting)
+    {
+        if (!resting || Next(id) is not { Waits: Waits.Choice } step) return null;
+        Become(step); life.Powers.Look(); return step.To;
+    }
+
+    private void Become(NextStep step)
+    {
+        Spend(step.From, step.To); Gain(step.To); if (life.BarOrder.IndexOf(step.From) is not (>= 0 and var place)) return;
+        life.BarOrder.Remove(step.To); place = Math.Min(place, life.BarOrder.Count - 1); if (_c.Skills[step.To].Category == "active") life.BarOrder[place] = step.To; else life.BarOrder.Remove(step.From);   // it takes the old one's place on the bar, if it is pressed at all
     }
 
     // ---- fusion ---------------------------------------------------------------------------------

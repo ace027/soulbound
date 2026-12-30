@@ -85,6 +85,10 @@ public sealed partial class Heavens : Node3D
 
     /// <summary>How much of the usual haze lies in the air. Films from high up take less of it, or the land would be lost in blue.</summary>
     public float Haze { get; set; } = 1;
+    /// <summary>Somebody who sees in the dark looks: nights, caves and dungeons are as bright as a grey morning. Their colors stay cold, so everybody can still tell the hour.</summary>
+    public bool DarkSight { get; set; }
+    private static readonly Color Morning = new(0.46f, 0.52f, 0.62f);
+    private static Color Lift(Color c, Color least, float share) => new(Mathf.Lerp(c.R, Math.Max(c.R, least.R), share), Mathf.Lerp(c.G, Math.Max(c.G, least.G), share), Mathf.Lerp(c.B, Math.Max(c.B, least.B), share));
 
     public void Show(SkyNow now, float dt) { ShowSky(now, dt); if (Below is { } power) ShowBelow(power); else if (Cavern) { ShowBelow(0.4f); _air.FogDensity = 0.0055f; } else Sun.ShadowEnabled = true; if (Out) { ShowBelow(0.1f); _air.FogDensity = 0.07f; } }
 
@@ -92,10 +96,10 @@ public sealed partial class Heavens : Node3D
     private void ShowBelow(float power)
     {
         Color Mix(string dead, string alive) => new Color(dead).SrgbToLinear().Lerp(new Color(alive).SrgbToLinear(), power);
-        var light = Mix("7f8cc8", "c9b8d8"); var strength = Mathf.Lerp(0.42f, 0.62f, power); var level = light * strength; var dark = Mix("0a0d1c", "2a2140");
+        var light = Mix("7f8cc8", "c9b8d8"); var strength = Mathf.Lerp(0.42f, 0.62f, power); var level = light * strength; if (DarkSight) level = Lift(level, Morning, 1); var dark = Mix("0a0d1c", "2a2140");
         Sun.ShadowEnabled = false; Sun.LightColor = light.LinearToSrgb(); Sun.LightEnergy = strength; var way = new Vector3(0.35f, 0.80f, -0.49f).Normalized(); Sun.Basis = Basis.LookingAt(-way, Vector3.Up);
         Set("daylight", V(level)); Set("shade_tint", V(Mix("5a64a8", "7a70b0"))); Set("sunlit", 0.85f); Set("night", 1f); Set("gust", 0f); Set("wet", 0f); Set("sun_way", way);
-        _air.FogLightColor = dark.LinearToSrgb(); _air.FogDensity = 0.012f; _drops.Visible = _splashes.Visible = false;
+        _air.FogLightColor = dark.LinearToSrgb(); _air.FogDensity = DarkSight ? 0.005f : 0.012f; _drops.Visible = _splashes.Visible = false;
     }
 
     private void ShowSky(SkyNow now, float dt)
@@ -129,7 +133,7 @@ public sealed partial class Heavens : Node3D
         if (Rain > 0.8f && Hash(strike) < 0.75) { var at = (float)(_seconds - strike * 9 - Hash(strike + 0.5) * 6); if (at is > 0 and < 0.7f) flash = Mathf.Max(Pulse(at, 0.08f), Pulse(at, 0.36f) * 0.6f); }
         Sun.LightColor = light.LinearToSrgb(); Sun.LightEnergy = strength + flash * 0.55f;
 
-        var level = light * (strength + flash * 0.4f); Daylight = new Color(Math.Min(level.R, 1), Math.Min(level.G, 1), Math.Min(level.B, 1)); Set("daylight", V(Daylight));
+        var level = light * (strength + flash * 0.4f); if (DarkSight) { level = Lift(level, Morning, Night); shade = Lift(shade, Morning, Night); } Daylight = new Color(Math.Min(level.R, 1), Math.Min(level.G, 1), Math.Min(level.B, 1)); Set("daylight", V(Daylight));
         Set("shade_tint", V(shade)); Set("sunlit", sunlit); Set("night", Night); Set("gust", _gust); Set("wet", Rain); Set("sun_way", way); Set("sky_low", V(horizon.Lerp(middle, 0.45f)));
         _air.FogLightColor = horizon.Lerp(middle, 0.55f).LinearToSrgb(); _air.FogDensity = (0.0010f + 0.0006f * cloud + 0.0008f * Rain) * Haze;
         void Paint(string name, Color c) => _sky.SetShaderParameter(Names.Of(name), V(c));
