@@ -62,7 +62,7 @@ public partial class Main
             var way = (road[step] - here).Normalized(); return new Intent { Move = new Vector3(way.X, 0, way.Y), Sprint = true };
         }
         Intent Go() { t += Step(); if (!called) { called = true; return new Intent { Ride = true }; } return _fight.Riding ? Along() : new Intent(); }
-        _camera.Distance = 4.6f; _camera.Pitch = -0.1f; _camera.Yaw = _player.Yaw + 2.2f; if (!show || golem) await Prepare(show ? 2 : 5, Go);
+        _camera.Distance = 4.6f; _camera.Pitch = -0.1f; _camera.Yaw = _player.Yaw + 2.2f; if (!show || golem) await Prepare(show ? 4 : 5, Go);
         if (show) await Film(seconds, _ => Follow(_player.Yaw, _fight.Riding ? 1.35f : 2.2f, 1.6f), Go, show: true, heal: false);
         else await Film(seconds, k => { var side = new Vector3(_player.Facing.Z, 0, -_player.Facing.X); var p = _player.Position; var eye = p + side * Mathf.Lerp(-5.5f, -4.2f, k) + _player.Facing * Mathf.Lerp(3.5f, 0.5f, k); eye.Y = _world.Height(eye.X, eye.Z) + 1.0f; _camera.Look(eye, p + Vector3.Up * 1.25f, Lens(46)); }, Go, heal: false);
     }

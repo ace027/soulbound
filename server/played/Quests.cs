@@ -221,7 +221,7 @@ public sealed class QuestGround
         switch (a.What)
         {
             case QuestAct.Take or QuestAct.Promise: return Place("board", SpotReach + Townsfolk.Lets) || Person(def.Giver) || def.Small && Quests.Outside(_region.Content, def) && _region.Content.People.People.Exists(p => p.Role == "gate_trader" && Person(p.Id));
-            case QuestAct.GiveUp: return true;
+            case QuestAct.GiveUp or QuestAct.TakeBack: return true;
             case QuestAct.Use: return Place(a.At, SpotReach);
             case QuestAct.Hand or QuestAct.Ask: return Person(a.At);
             case QuestAct.SetOut: return held is not null && Brings(f.Life, held)?.With is { } who && Person(who);

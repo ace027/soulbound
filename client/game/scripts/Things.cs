@@ -29,7 +29,7 @@ internal static class Things
     /// <summary>What a piece does in words, and then in numbers.</summary>
     public static (string What, string Facts) Tell(LifeState life, Gear g)
     {
-        var c = life.Content; var def = c.Gear[g.Kind]; var by = c.Config.Spec.Items.Quality[g.Quality]; List<string> facts = [], more = [];
+        var c = life.Content; var def = c.Gear[g.Kind]; var by = c.Config.Spec.Items.Quality[g.Quality] * Outfit.Better(life, g); List<string> facts = [], more = [];
         if (def.Slot == "weapon") { facts.Add(Say(c, "strikes", Round(def.Power * (g.Broken ? c.Config.Spec.Items.BrokenWeaponDamage : by)), Round(def.Seconds))); facts.Add(Say(c, "damage", Round(g.Broken ? c.Config.Spec.Items.BrokenWeaponDamage : by))); } else facts.Add(Say(c, "armor", Round(g.Broken ? 0 : def.Armor * by)));
         facts.Add(g.Broken ? Say(c, def.Slot == "weapon" ? "is_broken" : "is_broken_armor") : Whole(c, g)); facts.Add(Say(c, "weight", Round(Outfit.Weight(c, g))));
         if (def.Focus && by > 1) more.Add(Say(c, "focus_strong", Round(by)));

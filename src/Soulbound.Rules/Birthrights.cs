@@ -29,6 +29,8 @@ public sealed class BirthrightDef
     public string[] NothingFor { get; set; } = [];
     /// <summary>Whether it does anything for the body that somebody of this race is born with.</summary>
     public bool Suits(RaceDef race) => !NothingFor.Contains(race.Category) && !NothingFor.Contains(race.Id);
+    /// <summary>It does something for other players, or needs them. It is only dealt where others play too.</summary>
+    public bool NeedsOthers { get; set; }
     /// <summary>Needs a past life or a bond, so a first life is never dealt it.</summary>
     public bool NeedsPast { get; set; }
     public List<Draw> DrawnBy { get; set; } = [];
@@ -69,7 +71,7 @@ public static class DeathCause { public const string Fall = "fall", Drowning = "
 /// <param name="Life">The life that ended, or null before the first.</param>
 /// <param name="Answers">The groups a new soul's answers favor, one entry for each time.</param>
 /// <param name="EndedBy">What ended it when no creature did: a <see cref="DeathCause"/> or a hazard's id.</param>
-public sealed record PastLife(LifeState? Life, string? KilledBy, IReadOnlyList<string> Answers, string? EndedBy = null);
+public sealed record PastLife(LifeState? Life, string? KilledBy, IReadOnlyList<string> Answers, string? EndedBy = null, bool Others = false);
 
 /// <summary>How a birthright is chosen (Birthrights tab): weigh, roll a rarity for each option, deal three from different groups, pick one.</summary>
 public static class Birthrights
@@ -108,7 +110,7 @@ public static class Birthrights
     {
         var asm = c.Config.Assumed.Birthrights; var spec = c.Config.Spec.Birthrights;
         // No playable birthright breaks a race's hard limits: the spell ones, which can, are not playable yet.
-        foreach (var b in c.Birthrights.Values.Where(b => b.Playable && b.Suits(race) && b.Id != soul.LastBirthright).OrderBy(b => b.Number))
+        foreach (var b in c.Birthrights.Values.Where(b => b.Playable && (!b.NeedsOthers || past.Others) && b.Suits(race) && b.Id != soul.LastBirthright).OrderBy(b => b.Number))
         {
             if (past.Life is null && (b.NeedsPast || b.Rarity == "fabled")) continue;
             var w = past.Answers.Where(g => g == b.Group).Aggregate(1.0, (x, _) => x * spec.AnswerMultiplier); var drawn = false;
@@ -181,6 +183,8 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
 {
     private readonly Dictionary<string, SoulAnswer> _answers = [];
 
+    /// <summary>It will live where others play too.</summary>
+    public bool Others { get; init; }
     public IReadOnlyList<SoulQuestion> Questions => content.SoulQuestions;
     /// <summary>The Humanoids that have rules data.</summary>
     public IReadOnlyList<RaceDef> Races { get; } = content.Config.Assumed.Slice.Races.Where(content.Races.ContainsKey).Select(id => content.Races[id]).Where(r => r.Category == "humanoid").ToList();
@@ -189,7 +193,7 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
     public RaceDef? Race { get; private set; }
     public BirthrightDeal? Deal { get; private set; }
 
-    public bool CanBeDealt(string group) => content.Birthrights.Values.Any(b => b.Group == group && b.Playable && !b.NeedsPast && b.Rarity != "fabled");
+    public bool CanBeDealt(string group) => content.Birthrights.Values.Any(b => b.Group == group && b.Playable && (!b.NeedsOthers || Others) && !b.NeedsPast && b.Rarity != "fabled");
 
     public void Answer(string question, string answer)
     {
@@ -204,7 +208,7 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
         if (_answers.Count < Questions.Count) throw new InvalidOperationException("the Chronicle still has questions");
         Race = Races.Single(r => r.Id == race);
         foreach (var (q, a) in _answers) soul.FirstWords[q] = a.Id;
-        return Deal = Birthrights.Deal(content, soul, Race, new PastLife(null, null, _answers.Values.SelectMany(a => a.Groups).ToList()), rng);
+        return Deal = Birthrights.Deal(content, soul, Race, new PastLife(null, null, _answers.Values.SelectMany(a => a.Groups).ToList(), Others: Others), rng);
     }
 
     /// <summary>For a game that only shows what a server has dealt.</summary>
