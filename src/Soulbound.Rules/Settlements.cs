@@ -19,6 +19,8 @@ public sealed class SettlementSet
     public SettlementDecline Decline { get; set; } = new();
     public CharterChange CharterChange { get; set; } = new();
     public UpkeepGoods Upkeep { get; set; } = new();
+    public RaisingSpec Raising { get; set; } = new();
+    public HouseSpec House { get; set; } = new();
     public List<BuildingDef> Buildings { get; set; } = [];
 
     private Dictionary<string, BuildingDef>? _buildings;
@@ -71,8 +73,6 @@ public sealed class ClaimSpec
     public double FromCoreMeters { get; set; }
     public double FromNodeMeters { get; set; }
     public string[] ForbiddenZones { get; set; } = [];
-    /// <summary>The craft rank it takes to make a claim stone.</summary>
-    public int StoneRank { get; set; }
 }
 
 public sealed class SettlementPeople
@@ -110,6 +110,17 @@ public sealed class BuildingDef
     /// <summary>The tier from which it can be raised, if a settlement needs it to rise.</summary>
     public string? RaisedFrom { get; set; }
     public bool OnLeyline { get; set; }
+    /// <summary>It belongs to a resident and not to the settlement. All that a homestead can have does.</summary>
+    public bool Owned { get => _owned || OnPlot; set => _owned = value; }
+    private bool _owned;
+    /// <summary>It is part of a home, and stands on its plot.</summary>
+    [JsonIgnore] public bool OnPlot => Tier == "homestead";
+    /// <summary>What it is built of.</summary>
+    public Dictionary<string, int> Takes { get; set; } = new();
+    [JsonIgnore] public int Units => Takes.Values.Sum();
+    /// <summary>How many there can be: for each owner, or in the whole settlement if it belongs to that.</summary>
+    public int? AtMost { get; set; }
+    public BuildingGift? Gives { get; set; }
 }
 
 /// <summary>What is at a spot where somebody wants to plant a claim stone.</summary>
@@ -175,7 +186,25 @@ public sealed class SettlementLaws
     public bool OutsidersGather { get; set; } = true;
 }
 
-public sealed class Building { public required string Id { get; init; } public required Vector2 At { get; init; } public string? Owner { get; init; } }
+/// <summary>One building that stands.</summary>
+public sealed class Building
+{
+    public required string Id { get; init; }
+    public required Vector2 At { get; init; }
+    /// <summary>The soul it belongs to. Null for what belongs to the settlement, and for a home that stands empty.</summary>
+    public string? Owner { get; set; }
+    /// <summary>The craft of a workshop.</summary>
+    public string? Craft { get; init; }
+    /// <summary>Souls that were asked into the house.</summary>
+    public HashSet<string> Guests { get; } = [];
+    public HomeChest Chest { get; } = new();
+    public List<Bed> Beds { get; } = [];
+    /// <summary>The in-game day up to which its honey has been taken. Null before anybody has looked.</summary>
+    public double? MadeUntil { get; set; }
+    /// <summary>What a market stall offers, and the coin that waits there for its owner.</summary>
+    public List<StallOffer> Offers { get; } = [];
+    public int Till { get; set; }
+}
 
 /// <summary>What became of a settlement while time went by.</summary>
 public enum SettlementNews { Paused, Resumed, FellBelow, Fell, Lapsed, CharterChanged, NewSteward }
@@ -198,7 +227,12 @@ public sealed class Settlement
     public string Steward { get; set; } = "";
     public List<string> Council { get; } = [];
     public List<Resident> Residents { get; } = [];
+    /// <summary>Plots whose homes nobody inherited. They stay part of the claim until somebody moves in.</summary>
+    public List<Vector2> EmptyPlots { get; } = [];
     public List<Building> Buildings { get; } = [];
+    public List<BuildingSite> Sites { get; } = [];
+    /// <summary>What taxes have brought in.</summary>
+    public int Coin { get; set; }
     public SettlementLaws Laws { get; } = new();
     /// <summary>The faction it is sworn to. Null is independent.</summary>
     public string? SwornTo { get; set; }
@@ -221,7 +255,7 @@ public sealed class Settlement
 
 /// <summary>All settlements of one world.</summary>
 /// <param name="alone">A world that one player has for themselves.</param>
-public sealed class SettlementBook(ContentSet content, bool alone = false)
+public sealed partial class SettlementBook(ContentSet content, bool alone = false)
 {
     private readonly SettlementSet _set = content.Settlements;
     private int _last;
@@ -242,7 +276,7 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
     }
 
     /// <summary>Whether a circle around a place touches the claim: that of the stone, and those of its homesteads.</summary>
-    private bool Reaches(Settlement s, Vector2 at, double meters) => Vector2.Distance(s.Stone, at) < TierOf(s).ClaimMeters + meters || s.Homesteads.Any(r => Vector2.Distance(r.Plot!.Value, at) < _set.Tiers[0].ClaimMeters + meters);
+    private bool Reaches(Settlement s, Vector2 at, double meters) => Vector2.Distance(s.Stone, at) < TierOf(s).ClaimMeters + meters || s.Homesteads.Select(r => r.Plot!.Value).Concat(s.EmptyPlots).Any(plot => Vector2.Distance(plot, at) < _set.Tiers[0].ClaimMeters + meters);
     /// <summary>Whether a place lies inside the claim.</summary>
     public bool Inside(Settlement s, Vector2 at) => Reaches(s, at, 0);
 
@@ -253,9 +287,10 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
     public Settlement? Claim(string soul, ClaimSpot spot, double now)
     {
         if (CanClaim(soul, spot) != ClaimRefusal.None) return null;
-        // What is left of others is taken over with the ground.
-        var old = All.Where(s => s.Ruin && s.Region == spot.Region && Vector2.Distance(s.Stone, spot.At) < _set.Tiers[0].ClaimMeters).ToList(); foreach (var ruin in old) All.Remove(ruin);
-        var made = new Settlement { Number = ++_last, Region = spot.Region, Founded = now, Stone = spot.At, Founder = soul, Steward = soul, Leyline = spot.Leyline, PaidUntil = now + 1 }; made.Residents.Add(new Resident { Soul = soul, Since = now, Seen = now, Plot = spot.At }); foreach (var ruin in old) made.Buildings.AddRange(ruin.Buildings); All.Add(made); return made;
+        var made = new Settlement { Number = ++_last, Region = spot.Region, Founded = now, Stone = spot.At, Founder = soul, Steward = soul, Leyline = spot.Leyline, PaidUntil = now + 1 }; made.Residents.Add(new Resident { Soul = soul, Since = now, Seen = now, Plot = spot.At }); 
+        // What is left of others here is taken over with the ground.
+        foreach (var ruin in All.Where(s => s.Ruin && s.Region == spot.Region).ToList()) { var here = ruin.Buildings.Where(b => Vector2.Distance(b.At, spot.At) <= _set.Tiers[0].ClaimMeters).ToList(); Empty(here); made.Buildings.AddRange(here); ruin.Buildings.RemoveAll(here.Contains); if (ruin.Buildings.Count == 0) All.Remove(ruin); }
+        All.Add(made); TakeOver(made, made.Residents[0]); return made;
     }
 
     // ---- a hamlet ------------------------------------------------------------------------------------
@@ -274,7 +309,7 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
         if (!CanJoin(homesteads, agreed) || homesteads.Any(h => Vector2.Distance(h.Stone, well) > _set.Tier("hamlet").WithinMeters) || string.IsNullOrWhiteSpace(name) || name.Length > _set.People.NamesAtMost || !_set.Charters.Exists(c => c.Id == charter)) return null;
         var first = homesteads[0];
         var made = new Settlement { Number = ++_last, Region = first.Region, Founded = now, Stone = well, Founder = first.Founder, Steward = first.Steward, Leyline = homesteads.Any(h => h.Leyline), Name = name.Trim(), Charter = charter, Tier = "hamlet", Highest = "hamlet", PaidUntil = homesteads.Min(h => h.PaidUntil) };
-        foreach (var h in homesteads) { made.Residents.AddRange(h.Residents); made.Buildings.AddRange(h.Buildings); All.Remove(h); } made.Buildings.Add(new Building { Id = "well", At = well }); All.Add(made); return made;
+        foreach (var h in homesteads) { made.Residents.AddRange(h.Residents); made.Buildings.AddRange(h.Buildings); made.Sites.AddRange(h.Sites); made.EmptyPlots.AddRange(h.EmptyPlots); All.Remove(h); } made.Buildings.Add(new Building { Id = "well", At = well }); All.Add(made); return made;
     }
 
     // ---- residents -----------------------------------------------------------------------------------
@@ -292,13 +327,15 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
         if (s.Ruin || HomeOf(soul) is not null || (s.Laws.AskFirst && !welcomed) || @is.Any(s.Laws.Unwelcome.Contains)) return false; if ((plot is null) == (household is null)) return false;
         // A homestead has one owner and their household. Others need a hamlet at least.
         if (household is not null ? s.Of(household)?.Plot is null : s.Tier == "homestead" || !Inside(s, plot!.Value) || s.Homesteads.Any(r => Vector2.Distance(r.Plot!.Value, plot.Value) < 2 * _set.Tiers[0].ClaimMeters)) return false;
-        s.Residents.Add(new Resident { Soul = soul, Since = now, Seen = now, Plot = plot, Household = household }); return true;
+        // Whoever settles where a home stands empty takes that plot.
+        if (plot is { } at && s.EmptyPlots.Where(p => Vector2.Distance(p, at) < 2 * _set.Tiers[0].ClaimMeters).OrderBy(p => Vector2.Distance(p, at)).Select(p => (Vector2?)p).FirstOrDefault() is { } old) { plot = old; s.EmptyPlots.Remove(old); }
+        var r = new Resident { Soul = soul, Since = now, Seen = now, Plot = plot, Household = household }; s.Residents.Add(r); if (plot is not null) TakeOver(s, r); return true;
     }
 
     /// <summary>Somebody leaves for good. Their household keeps the plot: whoever has lived there longest takes it.</summary>
     public void MoveOut(Settlement s, string soul, double now)
     {
-        if (s.Of(soul) is not { } gone) return; Inherit(s, gone, null, now); if (s.Steward == soul) Succeed(s, now); s.Residents.Remove(gone); s.Council.Remove(soul);
+        if (s.Of(soul) is not { } gone) return; Inherit(s, gone, null, now); if (s.Steward == soul) Succeed(s, now); s.Residents.Remove(gone); s.Council.Remove(soul); if (gone.Plot is { } left) s.EmptyPlots.Add(left); Empty(s.Buildings.Where(b => b.Owner == soul)); s.Sites.RemoveAll(x => x.Owner == soul);
     }
 
     /// <summary>The home goes to whoever has lived longest in the household, else to the heir. An heir who has a plot already or lives in another settlement can't take it. Whether somebody has it now.</summary>
@@ -306,7 +343,7 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
     {
         if (gone.Plot is null) return false; var family = Eldest(s.Residents.Where(r => r.Household == gone.Soul && r.Died is null)).ToList(); var next = family.FirstOrDefault();
         if (next is null && heir is not null && heir != gone.Soul) { next = s.Of(heir); if (next is { Plot: not null } or { Died: not null } || next is null && HomeOf(heir) is not null) return false; if (next is null) s.Residents.Add(next = new Resident { Soul = heir, Since = now, Seen = now }); }
-        if (next is null) return false; next.Plot = gone.Plot; next.Household = null; gone.Plot = null; foreach (var r in s.Residents.Where(r => r.Household == gone.Soul)) r.Household = next.Soul; return true;
+        if (next is null) return false; next.Plot = gone.Plot; next.Household = null; gone.Plot = null; foreach (var r in s.Residents.Where(r => r.Household == gone.Soul)) r.Household = next.Soul; HandOver(s, gone.Soul, next.Soul); return true;
     }
     private static IOrderedEnumerable<Resident> Eldest(IEnumerable<Resident> people) => people.OrderBy(r => r.Since).ThenBy(r => r.Soul, StringComparer.Ordinal);
 
@@ -366,14 +403,6 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
         if (CanRise(s, now) != RiseRefusal.None) return false; s.Tier = _set.Tiers[_set.PlaceOf(s.Tier) + 1].Id; if (_set.PlaceOf(s.Tier) > _set.PlaceOf(s.Highest)) s.Highest = s.Tier; return true;
     }
 
-    // ---- buildings -----------------------------------------------------------------------------------
-
-    /// <summary>Whether something can be raised here: inside the claim, not above the tier, and a shrine only on a leyline.</summary>
-    public bool CanRaise(Settlement s, string building, Vector2 at) => !s.Ruin && _set.BuildingById.TryGetValue(building, out var b) && _set.PlaceOf(s.Tier) >= _set.PlaceOf(b.RaisedFrom ?? b.Tier) && Inside(s, at) && (!b.OnLeyline || s.Leyline);
-    public bool Raise(Settlement s, string building, Vector2 at, string? owner = null) { if (!CanRaise(s, building, at)) return false; s.Buildings.Add(new Building { Id = building, At = at, Owner = owner }); return true; }
-    /// <summary>Whether a building gives what it gives. It rests while the upkeep isn't paid, and once the settlement has fallen below its tier.</summary>
-    public bool Works(Settlement s, Building b, double now) => !s.Ruin && now < s.PaidUntil && _set.PlaceOf(s.Tier) >= _set.PlaceOf(_set.BuildingById[b.Id].Tier);
-
     // ---- time ----------------------------------------------------------------------------------------
 
     /// <summary>Coin for one more day, and how much of oak or stone.</summary>
@@ -423,6 +452,6 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
         }
         foreach (var b in set.Buildings) { if (!c.Strings.ContainsKey($"building.{b.Id}.name")) Bad($"no name for the building {b.Id}"); if (!Known(b.Tier) || b.RaisedFrom is { } from && !Known(from)) Bad($"the building {b.Id} has no tier"); }
         foreach (var x in set.Charters) { if (!c.Strings.ContainsKey($"charter.{x.Id}.name")) Bad($"no name for the charter {x.Id}"); if (!Known(x.Highest) || x.TaxAtMost is < 0 or > 1 || x.Sanctuary && x.Sieges) Bad($"the charter {x.Id} contradicts itself"); }
-        if (new[] { set.People.AwayDays, set.People.AfterDeathDays, set.Decline.BelowDays, set.Decline.UnpaidDays, set.Decline.UnpaidDaysAlone, set.Decline.EmptyDays, set.Decline.PaidAheadDays, set.CharterChange.Days, set.Camp.HoursUntended }.Any(x => x <= 0)) Bad("a time is missing"); if (set.Upkeep.ForEachCoin < 0 || set.Upkeep.Materials.Length == 0) Bad("upkeep takes no material");
+        if (new[] { set.People.AwayDays, set.People.AfterDeathDays, set.Decline.BelowDays, set.Decline.UnpaidDays, set.Decline.UnpaidDaysAlone, set.Decline.EmptyDays, set.Decline.PaidAheadDays, set.CharterChange.Days, set.Camp.HoursUntended }.Any(x => x <= 0)) Bad("a time is missing"); if (set.Upkeep.ForEachCoin < 0 || set.Upkeep.Materials.Length == 0) Bad("upkeep takes no material"); CheckBuildings(c, Bad);
     }
 }

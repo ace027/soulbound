@@ -80,6 +80,8 @@ public sealed class RecipeDef
     public double Minutes { get; set; }
     /// <summary>Its quality depends on the hand that makes it.</summary>
     public bool Luck { get; set; }
+    /// <summary>The craft rank it takes, in whatever craft.</summary>
+    public int Rank { get; set; } = 1;
     /// <summary>Whoever lacks its craft can't make it at all.</summary>
     public bool OnlyWithSkill { get; set; }
     /// <summary>It can't be made yet, because nothing it does is in the game.</summary>
@@ -106,6 +108,7 @@ public sealed class Recipe
     public bool Daring { get; init; }
     /// <summary>What has to be learned before. Null for what everyone knows.</summary>
     public string? Learn { get; init; }
+    public int Rank { get; init; } = 1;
     public bool OnlyWithSkill { get; init; }
     public bool Waits { get; init; }
 }
@@ -180,7 +183,7 @@ public static class Crafting
             foreach (var (id, takes) in r.AnyOf is { } grade ? materials.Where(m => m.Grade == grade && c.Gear.Values.Any(g => g.MadeOf.Contains(m.Kind))).Select(m => ($"{r.Makes}:{m.Id}", new Dictionary<string, int> { [m.Id] = 1 })) : [(r.Makes, r.Takes)])
             {
                 var parts = takes.Select(t => (c.Materials[t.Key], t.Value)).OrderBy(t => t.Item1.Kind == "crystal").ToList(); var main = GradeOf(parts.Select(p => p.Item1));
-                all.Add(new Recipe { Id = id, Craft = r.Craft, Station = r.Station, Makes = r.Makes, Count = r.Count, Minutes = r.Minutes, Luck = r.Luck, OnlyWithSkill = r.OnlyWithSkill, Waits = r.Waits, Grade = main, Learn = r.Luck && main != "common" ? Lesson(r.Makes, main) : null, Takes = [.. parts.Select(p => (p.Item1.Id, p.Value))] });
+                all.Add(new Recipe { Id = id, Craft = r.Craft, Station = r.Station, Makes = r.Makes, Count = r.Count, Minutes = r.Minutes, Luck = r.Luck, Rank = r.Rank, OnlyWithSkill = r.OnlyWithSkill, Waits = r.Waits, Grade = main, Learn = r.Luck && main != "common" ? Lesson(r.Makes, main) : null, Takes = [.. parts.Select(p => (p.Item1.Id, p.Value))] });
             }
         var foods = c.Materials.Values.Where(IsFood).ToList();
         foreach (var first in foods) foreach (var second in foods.Where(f => f != first))
@@ -209,10 +212,11 @@ public static class Crafting
     }
     /// <summary>Work with one unit above the rank can go wrong, or better than ever.</summary>
     public static bool Risky(LifeState l, Recipe r) => r.Luck && Reach(l, r) is { Above: 1, Units: 1 };
-    public static bool TooHard(LifeState l, Recipe r) => r.Luck && Reach(l, r) is { Above: > 0 } reach && reach is not { Above: 1, Units: 1 };
+    public static bool TooHard(LifeState l, Recipe r) => r.Rank > 1 && Rank(l) < r.Rank || r.Luck && Reach(l, r) is { Above: > 0 } reach && reach is not { Above: 1, Units: 1 };
 
     /// <summary>Every way this work can turn out, best first, with its chance. A null quality is ruined work. Work without luck has one outcome.</summary>
-    public static List<(string? Quality, double Chance)> Chances(LifeState l, Recipe r)
+    /// <param name="oneLower">The chance of coming out one lower in safe work, in a workshop: <see cref="SettlementBook.OneLower"/>.</param>
+    public static List<(string? Quality, double Chance)> Chances(LifeState l, Recipe r, double? oneLower = null)
     {
         var spec = l.Content.Config.Spec.Crafting; var ranks = l.Content.Config.Spec.Items.Quality.Keys.ToList(); var skill = r.Craft is { } craft ? l.Skills.GetValueOrDefault(craft) : null;
         if (!r.Luck) return [(r.Gear is null && l.Content.Materials.GetValueOrDefault(r.Makes)?.Quality is null ? "standard" : skill is null ? Lowest : "standard", 1)];
@@ -221,7 +225,7 @@ public static class Crafting
         List<(string?, double)> ways = []; void Way(int at, double chance) { if (chance <= 0) return; var q = ranks[Math.Clamp(Math.Min(at, most), 0, ranks.Count - 1)]; var i = ways.FindIndex(w => w.Item1 == q); if (i < 0) ways.Add((q, chance)); else ways[i] = (q, ways[i].Item2 + chance); }
         if (!risky && spec.NeverMisses.Contains(r.Grade)) Way(aim, 1);
         else if (risky) { Way(aim, luck.OneHigher); Way(aim - 1, luck.OneLower); Way(aim - 2, luck.TwoLower); }
-        else { Way(aim, luck.AsAimed); Way(aim - 1, luck.OneLower); }
+        else { var low = Math.Min(luck.OneLower, oneLower ?? 1); Way(aim, luck.AsAimed + luck.OneLower - low); Way(aim - 1, low); }
         if (risky && luck.Ruined > 0) ways.Add((null, luck.Ruined));
         return ways;
     }

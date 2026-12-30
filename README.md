@@ -429,7 +429,12 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **Residents** stop counting after 7 days away or 3 days after a death, whichever ends first. At a final death the home goes to the household, else to the heir. A home that nobody inherits lapses after those 3 days. Taking it back in a new body waits, because nobody returns to the world they just lived in.
 - **Who leads.** The heir follows a Steward who dies, else whom the council names, else whoever has lived there longest. More than half of the council overrules the Steward.
 - **Upkeep** is paid for up to 7 days ahead. Unpaid, every building rests; after 3 days (7 alone) the claim lapses and the place is a ruin that anyone can claim. Playing alone, a homestead costs 5 coin and 1 oak a day, half of what it costs on a shared server.
-- **Not built yet:** what a building costs and gives, Fieldstone, sieges, how a faction recognizes a city, and all of it in the played game.
+- **Buildings** (`Buildings.cs`). A site is marked out, materials are brought in as many trips as it takes, and up to five people raise 5 units a minute each. What is done stays done. A home has one house, one workshop, two farm plots, a garden, a hive and a pen, all within 20 m of its plot.
+- **What they give** never makes anybody stronger in a fight: a chest, safe ground and faster rest in a house, better odds in safe work for one craft in a workshop, plants, herbs and honey, a stall that sells to other players while its owner is away, and small things from the settlement's own buildings, which never count twice. All of it rests while the upkeep isn't paid. Only taking things out of a chest always works.
+- **Farm plots** give 3 plants for 1 after two in-game days. That is 12 coin an hour at the very most, less than a tenth of what Stage 1 earns in run 40, and a test holds it there.
+- **An empty home** keeps its house and its beds, but not its chest. Whoever settles there next gets them.
+- **Fieldstone, honey and the claim stone** are in `items.json`, and nobody can find or make them yet. No merchant buys Fieldstone.
+- **Not built yet:** where Fieldstone lies, building piece by piece and its quality, sieges, how a faction recognizes a city, and all of it in the played game.
 
 ## The calendar and the rifts (rules only)
 

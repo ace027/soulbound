@@ -20,7 +20,12 @@ public class SettlementTests
         foreach (var h in homes) Assert.NotNull(book.Pay(h, 6, 0)); return (book, book.Join(homes, homes.Select(h => h.Steward).ToHashSet(), new Vector2(100, 0), "Three Wells", charter, 0)!);
     }
     private static void Settle(SettlementBook book, Settlement s, int people, double now = 0) { for (var i = s.Residents.Count; i < people; i++) Assert.True(book.MoveIn(s, $"soul{i}", now, [], true, household: "ada")); }
-    private static void Village(SettlementBook book, Settlement s) { Settle(book, s, 5); Assert.True(book.Raise(s, "hall", s.Stone)); Assert.True(book.Rise(s, 0)); }
+    /// <summary>Something the settlement needs, brought and built at once.</summary>
+    private static bool Stands(SettlementBook book, Settlement s, string building, Vector2 at, string? owner = null, string? craft = null)
+    {
+        if (book.Begin(s, building, at, owner, craft) is not { } site) return false; var bag = new Belongings(); foreach (var (id, n) in C.Settlements.BuildingById[building].Takes) bag.Goods[id] = n; book.Bring(site, bag); return book.Work(s, site, 10_000);
+    }
+    private static void Village(SettlementBook book, Settlement s) { Settle(book, s, 5); Assert.True(Stands(book, s, "hall", s.Stone)); Assert.True(book.Rise(s, 0)); }
     /// <summary>Days in which everybody plays and the upkeep is paid, but for those named.</summary>
     private static List<SettlementNews> Days(SettlementBook book, Settlement s, double from, double to, bool pays = true, params string[] away)
     {
@@ -141,15 +146,15 @@ public class SettlementTests
     [Fact]
     public void ATierAsksForPeopleBuildingsAndCrafts()
     {
-        var (book, s) = Hamlet(); Assert.Equal(RiseRefusal.Homesteads, book.CanRise(book.Claim("eve", At(1000), 0)!, 0)); Assert.Equal(RiseRefusal.Residents, book.CanRise(s, 0)); Settle(book, s, 5); Assert.Equal(RiseRefusal.Building, book.CanRise(s, 0)); Assert.False(book.Raise(s, "inn", s.Stone)); Assert.False(book.Raise(s, "hall", new(500, 0)));
-        Assert.True(book.Raise(s, "hall", s.Stone)); Assert.True(book.Rise(s, 0)); Assert.Equal("village", s.Tier); Settle(book, s, 12); Assert.Equal(RiseRefusal.Crafts, book.CanRise(s, 0)); s.Of("bo")!.Masters.Add("cooking"); s.Of("cy")!.Masters.Add("cooking"); Assert.Equal(RiseRefusal.Crafts, book.CanRise(s, 0)); s.Of("bo")!.Masters.Add("weaponsmithing"); Assert.True(book.Rise(s, 0));
-        Settle(book, s, 30); Assert.Equal(RiseRefusal.Building, book.CanRise(s, 0)); Assert.True(book.Raise(s, "shrine", s.Stone)); Assert.Equal(RiseRefusal.Recognized, book.CanRise(s, 0)); s.Recognized = true; Assert.Equal(RiseRefusal.Unpaid, book.CanRise(s, 30)); Assert.True(book.Rise(s, 0)); Assert.Equal(("city", RiseRefusal.Highest), (s.Tier, book.CanRise(s, 0)));
+        var (book, s) = Hamlet(); Assert.Equal(RiseRefusal.Homesteads, book.CanRise(book.Claim("eve", At(1000), 0)!, 0)); Assert.Equal(RiseRefusal.Residents, book.CanRise(s, 0)); Settle(book, s, 5); Assert.Equal(RiseRefusal.Building, book.CanRise(s, 0)); Assert.False(Stands(book, s, "inn", s.Stone)); Assert.False(Stands(book, s, "hall", new(500, 0)));
+        Assert.True(Stands(book, s, "hall", s.Stone)); Assert.True(book.Rise(s, 0)); Assert.Equal("village", s.Tier); Settle(book, s, 12); Assert.Equal(RiseRefusal.Crafts, book.CanRise(s, 0)); s.Of("bo")!.Masters.Add("cooking"); s.Of("cy")!.Masters.Add("cooking"); Assert.Equal(RiseRefusal.Crafts, book.CanRise(s, 0)); s.Of("bo")!.Masters.Add("weaponsmithing"); Assert.True(book.Rise(s, 0));
+        Settle(book, s, 30); Assert.Equal(RiseRefusal.Building, book.CanRise(s, 0)); Assert.True(Stands(book, s, "shrine", s.Stone)); Assert.Equal(RiseRefusal.Recognized, book.CanRise(s, 0)); s.Recognized = true; Assert.Equal(RiseRefusal.Unpaid, book.CanRise(s, 30)); Assert.True(book.Rise(s, 0)); Assert.Equal(("city", RiseRefusal.Highest), (s.Tier, book.CanRise(s, 0)));
     }
 
     [Fact]
     public void ARefugeNeverBecomesACityAndARegionHasOne()
     {
-        var (book, s) = Hamlet("hearth"); s.Tier = "town"; Settle(book, s, 30); book.Raise(s, "shrine", s.Stone); s.Recognized = true; Assert.Equal(RiseRefusal.Charter, book.CanRise(s, 0));
+        var (book, s) = Hamlet("hearth"); s.Tier = "town"; Settle(book, s, 30); Stands(book, s, "shrine", s.Stone); s.Recognized = true; Assert.Equal(RiseRefusal.Charter, book.CanRise(s, 0));
         Assert.False(book.ChangeCharter(s, "banner", sieged: true, 0)); Assert.True(book.ChangeCharter(s, "banner", false, 0)); Assert.Equal([SettlementNews.CharterChanged], Days(book, s, 0, 4)); Assert.False(book.ChangeCharter(s, "hearth", false, 4));   // once in a turning
         var other = new Settlement { Number = 99, Region = "sunfields", Founded = 0, Stone = new(5000, 0), Founder = "x", Tier = "city" }; book.All.Add(other); Assert.Equal(RiseRefusal.Region, book.CanRise(s, 4)); other.Ruin = true; Assert.True(book.Rise(s, 4)); s.CharterChanges = 0; Assert.False(book.ChangeCharter(s, "hearth", false, 4));
     }
@@ -168,7 +173,7 @@ public class SettlementTests
     [Fact]
     public void AnUnpaidClaimPausesThenLapses()
     {
-        var (book, s) = Hamlet(); Assert.Equal((40, 4), book.Upkeep(s)); Assert.Equal(7, s.PaidUntil); Assert.Null(book.Pay(s, 1, 0)); Assert.Equal((40, 4), book.Pay(s, 1, 1)); Assert.True(book.Raise(s, "market_stall", s.Stone)); Assert.True(book.Works(s, s.Buildings[^1], 7.9)); Assert.False(book.Works(s, s.Buildings[^1], 8));
+        var (book, s) = Hamlet(); Assert.Equal((40, 4), book.Upkeep(s)); Assert.Equal(7, s.PaidUntil); Assert.Null(book.Pay(s, 1, 0)); Assert.Equal((40, 4), book.Pay(s, 1, 1)); Assert.True(Stands(book, s, "market_stall", s.Stone, "ada")); Assert.True(book.Works(s, s.Buildings[^1], 7.9)); Assert.False(book.Works(s, s.Buildings[^1], 8));
         Assert.Equal([SettlementNews.Paused], Days(book, s, 1, 10.75, pays: false)); Assert.Equal((80, 8), book.Pay(s, 2, 10.75)); Assert.Equal(12.75, s.PaidUntil); Assert.Equal([SettlementNews.Paused, SettlementNews.Lapsed], Days(book, s, 10.75, 16, pays: false)); Assert.True(s.Ruin); Assert.Null(book.HomeOf("ada")); Assert.Null(book.Pay(s, 1, 16));
         // Whoever claims the ground takes over what stands there.
         var next = book.Claim("eve", At(100), 16)!; Assert.Contains(next.Buildings, b => b.Id == "market_stall"); Assert.DoesNotContain(s, book.All);
