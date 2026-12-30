@@ -28,9 +28,9 @@ public partial class Main
     /// <summary>On from a spot in a town, from one of its people to the next, around whatever stands there.</summary>
     private List<Vector2> AmongThem(Vector2 from)
     {
-        var line = new List<Vector2> { from }; var left = _folk.All.Where(p => p.Visible && !p.Def.Outside && !_folk.Own.Contains(p)).Select(p => new Vector2(p.Position.X, p.Position.Z) + new Vector2(Mathf.Sin(p.Yaw), Mathf.Cos(p.Yaw)) * 2.2f).Where(p => p.DistanceTo(from) < 34).ToList();
+        var line = new List<Vector2> { from }; var left = _folk.All.Where(p => !p.Def.Outside && !_folk.Own.Contains(p)).Select(p => p.At(_world.Sky.Hour)).Where(s => !s.Indoors).Select(s => s.At + new Vector2(Mathf.Sin(s.Yaw), Mathf.Cos(s.Yaw)) * 2.2f).Where(p => p.DistanceTo(from) < 34).ToList();
         for (var i = 0; i < 4 && left.Count > 0; i++) { var next = i == 0 ? left.MaxBy(p => left.Count(o => o.DistanceTo(p) < 9)) : left.MinBy(p => p.DistanceTo(line[^1])); left.RemoveAll(p => p.DistanceTo(next) < 3); if (_towns.Way(line[^1], next) is { } way) line.AddRange(way.Skip(1)); }
-        return line;
+        GD.Print($"Among them: {string.Join(" ", line.Select(p => (p - from).Round()))}, {left.Count} not visited"); return line;
     }
 
     /// <param name="cut">After so much of the shot it goes on this near to the middle, for a short one.</param>
@@ -41,7 +41,7 @@ public partial class Main
         {
             if (k >= cut && !jumped) { jumped = true; var rest = line.SkipWhile(p => p.DistanceTo(middle) > near).ToList(); walk = Along(rest, 0.75f); Stand(_world.On(rest[0].X, rest[0].Y), YawOf(new Vector3(rest[2].X - rest[0].X, 0, rest[2].Y - rest[0].Y))); _camera.Yaw = _player.Yaw + 0.3f; _camera.Snap(_player.Position, _world); }
             Follow(_player.Yaw + Mathf.Lerp(0.1f, 0.45f, k), 0); _camera.Fov = Lens(60);
-        }, () => walk(), show: true);
+        }, () => walk(), show: true); GD.Print($"Ends at {(new Vector2(_player.Position.X, _player.Position.Z) - line[^1]).Round()} from the last one, {_player.Speed:0.0} m/s");
     }
 
     /// <summary>Three people of one town from near, one after another, each with their name, their work and what they are like.</summary>
