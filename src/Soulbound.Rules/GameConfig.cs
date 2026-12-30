@@ -284,6 +284,14 @@ public sealed class LiveCombatAssumed
     /// <summary>Length of each swing in the basic attack chain.</summary>
     public double[] SwingSeconds { get; set; } = [1];
     public double ChainResetSeconds { get; set; }
+    /// <summary>How far a hand with a sword reaches, and from how far a strike can be begun. The player's body has the same.</summary>
+    public double SwingMeters { get; set; }
+    public double StrikeFromMeters { get; set; }
+    /// <summary>A projection leaves the hand after this share of the move, and takes in a body this far beside its edge.</summary>
+    public double WaveLeavesAt { get; set; }
+    public double WaveSlack { get; set; }
+    /// <summary>How much farther than a swing a foe may have moved for the later hits of a flurry to land.</summary>
+    public double LaterHitSlack { get; set; }
     /// <summary>Share of a blow that gets through a raised guard that was not timed.</summary>
     public double GuardDamageTaken { get; set; } = 1;
     public double PerfectGuardSeconds { get; set; }
@@ -569,7 +577,7 @@ public sealed class TrialsAssumed
     public double ChampionReturnMinutes { get; set; }
     /// <summary>The old fault, for the "before" side of run 36: a spirit's spells cost it nothing.</summary>
     public bool SpiritsCastFree { get; set; }
-    /// <summary>Beasts build Will faster and Dragonkin more slowly (Drive, in will.json). Off until its measurement is approved.</summary>
+    /// <summary>Beasts build Will faster and Dragonkin more slowly (Drive, in will.json). On since run 40.</summary>
     public bool DriveOfRaces { get; set; }
     /// <summary>A skill of magic, Will or the astral only grows into one whose tier its rank allows, as in the played game.</summary>
     public bool GrowthNeedsRank { get; set; }

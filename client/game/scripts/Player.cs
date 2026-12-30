@@ -46,8 +46,11 @@ public sealed record StrikeLook(string Clip, float TopOfClip, float Wind, float 
     };
     /// <summary>All of them, for a server that has to know when a blade arrives.</summary>
     internal static IEnumerable<(string Skill, StrikeLook Look)> Lengths => Own.Select(o => (o.Key, o.Value)).Prepend(("other", Heavy));
+    /// <summary>How this one goes, faster when it is meant to cut a spell.</summary>
+    public static StrikeLook Of(Technique strike) => Of(strike.Id) is var look && strike.LandsIn is { } soon ? look.In(soon) : look;
+    public StrikeLook In(double seconds) => this with { Wind = (float)seconds - Fall };
     /// <summary>A strike that isn't listed is a heavy blow from above.</summary>
-    public static StrikeLook Of(string skill) => Own.GetValueOrDefault(skill, Heavy);
+    public static StrikeLook Of(string skill) => WillTechnique.Of(skill) is { } t ? Heavy with { Slash = t.Form switch { "sweep" or "projection" => 1, "flurry" or "counter" => 0, _ => 2 }, Size = t.Form == "sweep" ? 1.9f : 1.45f } : Own.GetValueOrDefault(skill, Heavy);
 }
 
 /// <summary>The character under the player's control, of any race. Decides how things move and look; <see cref="LiveCombat"/> decides what they do.</summary>
@@ -174,7 +177,7 @@ public partial class Player : Actor
         _dodgeWay = k.It(_dodgeWay); _shoveWay = k.It(_shoveWay); _dodge = k.It(_dodge); _jumps = k.It(_jumps); _leap = k.It(_leap); _leapSpeed = k.It(_leapSpeed); _leapWay = k.It(_leapWay); _grounded = k.It(_grounded); _swingDone = k.It(_swingDone); _guardShown = k.It(_guardShown);
         _swing = _fight.Shown(k, _swing); _strike = _fight.Shown(k, _strike); _cast = _fight.Shown(k, _cast); _target = k.One(Creatures, _target); _strikeAge = k.It(_strikeAge); _wantSkill = k.It(_wantSkill); _castAge = k.It(_castAge); _slot = k.It(_slot); Down = k.It(Down); _top = k.Since(4) ? k.It(_top) : Position.Y;
         if (!k.Loading) return;
-        if (_strike is { } strike) { _look = Quick(StrikeLook.Of(strike.Id)); _glow = _fight.IsSpell(strike.Id) ? Aspects.Tint(_fight.Life.Content.Skills[strike.Id].Aspect) : Gold; }
+        if (_strike is { } strike) { _look = Quick(StrikeLook.Of(strike)); _glow = _fight.IsSpell(strike.Id) ? Aspects.Tint(_fight.Life.Content.Skills[strike.Id].Aspect) : Gold; }
         Settle(0); Thaw();
     }
 
@@ -204,7 +207,7 @@ public partial class Player : Actor
         _aim = want.Aim; Aura.Step(dt); Arrives = false;
         _busy -= dt; _dodge -= dt; if (_leap <= 0 && _leapSpeed > 0) { _leapSpeed = 0; _velocity = Vector3.Zero; } _wantSwing -= dt; _wantSkill -= dt; _drawn -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * PushFades);
         var armed = _fight.InFight || _drawn > 0 || Attacking || _fight.Guarding;
-        if (_held.Show(_fight.Life, armed)) _effects.Glint(HandPosition());
+        _held.Imbue(_fight.WeaponImbued); if (_held.Show(_fight.Life, armed)) _effects.Glint(HandPosition());
         if (_fight.InFight) _drawn = 2.5f;
 
         var crawls = Down ? (float)_fight.CrawlSpeed : 0; var move = Down && crawls <= 0 ? Vector3.Zero : want.Move.LimitLength(1); var dive = want.Dive; var firm = _grounded || _fight.Afloat;
@@ -376,8 +379,13 @@ public partial class Player : Actor
     private bool UseSkill(Vector3 move)
     {
         var bar = _fight.SkillBar; if (_slot > bar.Count) { _wantSkill = 0; return false; }
+        if (WillPlaces.All.Contains(bar[_slot - 1]) || _fight.IsStance(_fight.SkillOf(bar[_slot - 1])))   // no blow, so it breaks nothing off
+        {
+            var how = _fight.StartSkill(bar[_slot - 1], []); if (how == SkillUse.Busy) return false; _wantSkill = 0; if (how != SkillUse.Started) { Refused?.Invoke(how); return false; }
+            _drawn = 2.5f; Tell(Press.Skill, null, bar[_slot - 1]); return true;
+        }
         var place = bar[_slot - 1]; var id = _fight.SkillOf(place); var cry = id == "battle_cry"; var flare = _fight.IsFlare(id); var shout = _fight.IsShout(id); var meters = (float)_fight.ReachOf(id);
-        var target = cry || flare || shout ? null : Nearest(StrikeFrom, seen: true);
+        var target = cry || flare || shout ? null : _fight.IsWave(id) ? Aimed(StrikeFrom + (float)(_fight.StartsFarther(id) + _fight.ReachesFarther(id))) : Nearest(StrikeFrom + (float)_fight.StartsFarther(id), seen: true);
         var reached = new List<Creature>();
         if (target is not null) reached.Add(target); else if (cry || flare || shout) foreach (var c in Creatures) if (c.Solid && !c.Hidden && (c.Angry || !cry && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);
         var woven = _fight.IsWoven(id); var leaps = _fight.LeapMeters(id) is > 0; var use = _fight.StartSkill(place, reached.ConvertAll(c => c.Foe));
@@ -394,7 +402,7 @@ public partial class Player : Actor
         if (woven) { _cast = _fight.CurrentTechnique; _castAge = 0; _strike = null; _busy = 0; _target = _fight.Mends(id) ? null : Aimed(BoltMeters); if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero && !_fight.Mends(id)) Yaw = YawTo(_aim); Show("guard", 0.12f); return true; }
         _strike = _fight.CurrentTechnique; _strikeAge = 0; _target = target; _busy = 0; Yaw = YawTo(target!.Position - Position);
         var tint = _fight.IsSpell(id) ? Aspects.Tint(_fight.Life.Content.Skills[id].Aspect) : Gold; _glow = tint;
-        _look = Quick(StrikeLook.Of(id)); if (_look.False is { } trick) Show(trick.Clip, 0.05f, 0.10f / trick.Seconds); else Show(_look.Clip, 0.06f, _look.TopOfClip / _look.Wind); Flash(tint, 0.45f);
+        _look = Quick(StrikeLook.Of(_strike!)); if (_look.False is { } trick) Show(trick.Clip, 0.05f, 0.10f / trick.Seconds); else Show(_look.Clip, 0.06f, _look.TopOfClip / _look.Wind); Flash(tint, 0.45f);
         return true;
     }
 
@@ -428,11 +436,11 @@ public partial class Player : Actor
         {
             Arrives = true;
             var to = gone ? Vector3.Zero : foe.Position - Position; var level = Mathf.Abs(to.Y) < 3; to.Y = 0;
-            if (Line is null && !gone && level && to.Length() - foe.Bulk < SwingReach + (float)_fight.Reach && Mathf.RadToDeg(Facing.AngleTo(to)) < SwingHalfAngle && _fight.TechniqueLands(foe.Foe, foe.AroundFace(Position)) is > 0 and var damage) StruckHard?.Invoke(foe, damage, _strike!.Id);
+            if (Line is null && !gone && level && to.Length() - foe.Bulk < SwingReach + (float)(_fight.Reach + _fight.ReachesFarther(_strike!.Id)) && Mathf.RadToDeg(Facing.AngleTo(to)) < SwingHalfAngle && _fight.TechniqueLands(foe.Foe, foe.AroundFace(Position)) is > 0 and var damage) StruckHard?.Invoke(foe, damage, _strike!.Id);
             _effects.Dust(Position + Facing * 1.3f, 14);
         }
         if (_strikeAge >= (float)_strike!.Seconds) { _strike = null; return Vector3.Zero; }
-        if (gone || _strikeAge < look.Wind - 0.12f || _strikeAge > hit) return Vector3.Zero;
+        if (gone || _strikeAge < look.Wind - 0.12f || _strikeAge > hit || _fight.IsWave(_strike.Id)) return Vector3.Zero;
         return Facing * Mathf.Min(Mathf.Max(0, foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f * Tall) / Mathf.Max(hit - _strikeAge, 0.03f), 22);
     }
 

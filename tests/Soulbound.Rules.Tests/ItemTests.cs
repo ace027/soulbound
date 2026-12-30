@@ -35,7 +35,7 @@ public class ItemTests
     private static readonly Lazy<ContentSet> Quiet = new(() =>
     {
         var c = ContentSet.Load(DataDir); c.Gear["sword"].LastBlowBleeds = 0; c.Config.Spec.Healing.RestAfterSeconds = 0; c.Config.Assumed.LiveCreatures.Inflicts.Clear();
-        foreach (var s in c.Skills.Values) s.Inflicts = null; return c;
+        foreach (var s in c.Skills.Values) s.Inflicts = null; c.Will.Pressure.FromShare = 2; c.Will.Races.Drive.Clear(); c.Will.Races.WillPerKill.Clear(); c.Will.Gains.StrongerFoePerSecond = 0; return c;
     });
 
     /// <summary>Two minutes of a fight with everything a hand can do, told to the last digit.</summary>
@@ -59,7 +59,7 @@ public class ItemTests
         return FormattableString.Invariant($"{landed} {dodged} {dealt:F6} {taken:F6} {will:F6} {motes:F6} {life.Hp:F6} {f.MoveMultiplier:F6} {luck.State}");
     }
 
-    /// <summary>These lines were written down by the game as it was before there was any gear (dev 2663fd2). A Standard sword and Standard light armor must never change them, nor may a Slime's own blows, once bleeding, burning touches and the wait before resting are taken away.</summary>
+    /// <summary>These lines were written down by the game as it was before there was any gear (dev 2663fd2). A Standard sword and Standard light armor must never change them, nor may a Slime's own blows, once bleeding, burning touches the wait before resting, and what Battle Will adds by itself are taken away.</summary>
     [Theory]
     [InlineData("human", "338 29 2818.327818 672.272753 498175.212206 272010.000000 205.167247 1.000000 17882216588444012852")]
     [InlineData("elf", "337 29 2812.753897 678.824670 687745.043361 272010.000000 61.975330 1.000000 6481501769120814367")]

@@ -4,8 +4,8 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>Plays the game through the same controls a person has, so the slice can be tested end to end. It guards with human-like timing: usually early, sometimes sharp, sometimes late. A careless one never guards, to test falling. A good one is never early. One that reacts mixes the elements of its spells on purpose. One that sneaks creeps up behind whatever is calm and strikes from hiding.</summary>
-public sealed class Bot(ulong seed, bool careless = false, bool good = false, bool sneaks = false, bool plain = false, bool reacts = false)
+/// <summary>Plays the game through the same controls a person has, so the slice can be tested end to end. It guards with human-like timing: usually early, sometimes sharp, sometimes late. A careless one never guards, to test falling. A good one is never early. One that reacts mixes the elements of its spells on purpose. One that cuts keeps its severing technique for a spell that is being cast. One that sneaks creeps up behind whatever is calm and strikes from hiding.</summary>
+public sealed class Bot(ulong seed, bool careless = false, bool good = false, bool sneaks = false, bool plain = false, bool reacts = false, bool cuts = false)
 {
     private readonly RandomNumberGenerator _rng = new() { Seed = seed };
     private float _lead = 0.3f;
@@ -42,7 +42,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
         if (reacts && Mix(fight, foe, gap, me) is > 0 and var mixed) return mixed;
         int Runners(string id) { var n = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < fight.ReachOf(id) && fight.Frightens(id, c.Foe)) n++; return n; }
-        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.IsShout(bar[i]) ? Runners(bar[i]) is > 1 || Runners(bar[i]) > 0 && Hurt(fight, 0.6) : fight.SkillOf(bar[i]) switch
+        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.IsShout(bar[i]) ? Runners(bar[i]) is > 1 || Runners(bar[i]) > 0 && Hurt(fight, 0.6) : fight.SkillOf(bar[i]) switch
         {
             "tactical_retreat" => false,   // only from a blow, below
             "gust_step" => false,          // it has nowhere to be
@@ -51,6 +51,29 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
             _ => gap < 5,
         })) return i + 1;
         return 0;
+    }
+
+    /// <summary>How long a person takes to see that a spell has begun.</summary>
+    public const double Reacts = 0.25;
+    private Creature? _caster;
+    private double _castSince;
+    private bool Seen(Creature foe, double now) { if (!foe.Foe.Casting) { _caster = null; return false; } if (_caster != foe) { _caster = foe; _castSince = now; } return now - _castSince >= Reacts; }
+
+    /// <summary>With a Surge on the bar, Will is kept for it. A Surge needs a full meter, and during it techniques are free.</summary>
+    private static bool Saves(LiveCombat fight, string place)
+    {
+        if (place == WillPlaces.Surge || fight.Surging || Stands(fight, place) || !(place is WillPlaces.Imbue or "power_strike" or "battle_cry" || fight.FormOf(fight.SkillOf(place)) is not null)) return false;
+        foreach (var on in fight.SkillBar) if (on == WillPlaces.Surge) return true; return false;
+    }
+    private static bool Stands(LiveCombat fight, string place) => !place.StartsWith("will:") && fight.IsStance(fight.SkillOf(place));
+
+    /// <summary>When to use what Battle Will gives: a Surge and a stance in the thick of it, Will in the weapon against spirits and casters, a counter after a block, and the other forms as far as they reach.</summary>
+    private bool Wields(LiveCombat fight, string place, Creature foe, float gap, Player me)
+    {
+        var magic = foe.Foe.Def.Power == "magic"; if (place == WillPlaces.Surge) return gap < 5 && !fight.Surging; if (place == WillPlaces.Imbue) return gap < 6 && !fight.WeaponImbued && (cuts && magic || LiveCombat.IsSpirit(foe.Foe));
+        if (fight.IsStance(place)) return gap < 5 && fight.Stance is null && fight.Will > 0.01 * fight.MaxWill; if (fight.WindowLeft(place) <= 0) return false;
+        if (cuts && magic && fight.FormOf(place)!.Plan.CutsSpells) return Seen(foe, fight.Time) && gap < 5 && fight.WeaponImbued;
+        return gap < 5 + (float)fight.StartsFarther(place) && me.Sees(foe);
     }
 
     /// <summary>The bolt that reacts with the sign on a foe. On one without a sign, a bolt that another on the bar could answer, once there are motes for both.</summary>
