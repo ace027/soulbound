@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Soulbound.Rules;
 
-// Oaths, Quests, and Titles tab, "Soul quests": goals of a soul that take several lives. The played game counts what each life adds (SoulInTheDrift), but finishes no quest yet. The simulator uses none of it.
+// Oaths, Quests, and Titles tab, "Soul quests": goals of a soul that take several lives. In the played game SoulInTheDrift counts what each life adds and finishes them. The simulator uses none of it.
 
 /// <summary>Everything in soul.json: the soul quests and the skills that cross over between lives.</summary>
 public sealed class SoulSet
@@ -100,6 +100,9 @@ public sealed record EndedLife(string? KilledBy = null, string? EndedBy = null, 
 /// <summary>A quest stays hidden until something has been done for it. Then it is a silhouette with one line and its number.</summary>
 public enum SoulQuestState { Hidden, Begun, Done }
 
+/// <summary>A quest on the page of the soul.</summary>
+public sealed record SoulQuestLine(SoulQuestDef Quest, SoulQuestState State, int Have);
+
 public static class SoulQuests
 {
     public static double DayMinutes(ContentSet c) => c.Config.Assumed.LiveWorld.DayMinutes;
@@ -171,6 +174,10 @@ public static class SoulQuests
     }
 
     public static SoulQuestState State(ContentSet c, SoulStory story, SoulQuestDef q) => story.Done.Contains(q.Id) ? SoulQuestState.Done : Progress(c, story, q) > 0 ? SoulQuestState.Begun : SoulQuestState.Hidden;
+
+    /// <summary>What a player may know of: the quests that are done, and those that something was done for, the furthest first. One that is still hidden isn't in here, and nobody may tell that there is one.</summary>
+    public static IReadOnlyList<SoulQuestLine> Page(ContentSet c, SoulStory story) =>
+        [.. c.Soul.Quests.Select(q => new SoulQuestLine(q, State(c, story, q), Progress(c, story, q))).Where(l => l.State != SoulQuestState.Hidden).OrderBy(l => l.State).ThenByDescending(l => (double)l.Have / l.Quest.Times)];
 
     /// <summary>A life has taken a form. Redemption doesn't wait for the life to end: it clears the cruelty of the soul and of this life at once, and only once for a soul.</summary>
     public static List<SoulQuestDef> Evolved(SoulRecord soul, SoulStory story, LifeState life)

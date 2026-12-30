@@ -55,6 +55,7 @@ public sealed class Bot(ulong seed, bool good = false)
     private double _movesOn;
     private Ended? _over;
     private int _pages;
+    private bool _bodied;
     /// <summary>What it chose in the last Drift, and what was drawn for it.</summary>
     public (IReadOnlyList<Imprint> Carried, Drawn? Drawn) LastDrift { get; private set; } = ([], null);
 
@@ -62,7 +63,7 @@ public sealed class Bot(ulong seed, bool good = false)
     public void Drifts(ContentSet content, Link link, Ended over)
     {
         if (Waits) return;
-        if (_over != over) { _over = over; _pages = 0; _movesOn = link.Time + Lingers; }
+        if (_over != over) { _over = over; _pages = 0; _bodied = false; _movesOn = link.Time + Lingers; }
         if (link.Time < _movesOn) return;
         if (_pages == 0)
         {
@@ -71,6 +72,7 @@ public sealed class Bot(ulong seed, bool good = false)
             LastDrift = ([.. drift.Chosen], null); link.Press(Press.Reborn); _pages = 1;
         }
         if (link.Drawn is not { } drawn || _pages > 2) return;
+        if (drawn.Bodies.Length > 0) { if (!_bodied) link.Press(Press.Reborn, skill: drawn.Bodies[_luck.Next(drawn.Bodies.Length)]); _bodied = true; return; }
         if (_pages == 1) { _pages = 2; _movesOn = link.Time + Lingers; LastDrift = LastDrift with { Drawn = drawn }; if (Lingers > 0) return; }
         _pages = 3; link.Press(Press.Born, _luck.Next(Outfit.FirstWeapons(content).Count), drawn.Dealt is { } d ? d.Options[_luck.Next(d.Options.Length)].Id : "");
     }
