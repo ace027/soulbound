@@ -328,7 +328,7 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Later births.** Once the Drift has drawn the race, three more are dealt. How the last life was lived and ended leans them, and so does never having held one. A Birthright echo keeps the last one instead, but not two lives in a row.
 - **All 64 are in the data, 21 work here** (`playable` in `data/birthrights.json`), and only those are dealt. Where only part of one works, its card tells just that part (`birthright.*.now` in the strings).
 - Moving ones never pass a wall or a sealed door. Swap won't bring a creature onto safe ground. Anchor Point and Rewind go back the way the player came, so never through the dungeon's door.
-- **Titles** are earned by deeds and shown after the name; only the one on show gives its bonus. Of the 23, Monster Hunter and Giant Slayer have rules. Neither can be earned here yet: there are fewer than 30 kinds of beasts, and every creature is level 1.
+- **Titles** are earned by deeds and shown after the name; only the one on show gives its bonus. Of the 23, Monster Hunter and Giant Slayer work in the game, and twelve more are rules with tests (`README.md`, Titles). Neither of the two can be earned around Dawnwick yet: Monster Hunter asks for six kinds of beasts, and the land around Dawnwick has fewer. Giant Slayer asks for a foe three levels above you, and every creature there is level 1.
 
 ## Evolution and places to find
 
