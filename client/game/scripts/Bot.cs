@@ -78,6 +78,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     private static bool Waits(LiveCombat fight, string place, int angry)
     {
         bool Crowd(string id) => fight.FormOf(id) is { Around: true }; if (Crowd(place) && angry < 2) return true; if (place != "power_strike" || fight.Surging) return false;
+        if (angry > 1 && fight.CrySecondsLeft <= 0 && Has(fight.SkillBar, "war_cry") && fight.Price("war_cry") <= fight.MaxWill) return true;   // several at once: the cry comes first
         foreach (var on in fight.SkillBar) if (on is not ("power_strike" or "fortress") && !on.StartsWith("will:") && !on.StartsWith("tech:") && fight.FormOf(on) is not null && fight.Lacks(on) is null && fight.Price(on) <= fight.MaxWill && (angry > 1 || !Crowd(on))) return true;
         return false;
     }
