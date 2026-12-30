@@ -62,7 +62,7 @@ public sealed class Others(PlayedRegion region)
     // ---- Commander's Voice ---------------------------------------------------------------------
 
     /// <summary>Somebody calls an order. Everybody hears it who would hear a battle cry.</summary>
-    internal bool Calls(Fighter by, string order, Beast? target)
+    public bool Calls(Fighter by, string order, Beast? target)
     {
         if (order == "attack" ? target is not { Solid: true, Mind.Hidden: false } : (target = null) is not null) return false;
         var name = target?.Number.ToString(CultureInfo.InvariantCulture); if (!by.Fight.CallsOrder(order, name)) return false; var seconds = by.Fight.Value("seconds"); var more = by.Fight.Value("more");

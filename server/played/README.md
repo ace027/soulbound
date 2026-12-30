@@ -5,6 +5,7 @@ Up to eight players share one region with the rules of the played game, on a ser
 ```
 dotnet run -c Release --project server/played-bots -- trials --seeds 1-20 --times 5 --out reports/two-players
 dotnet run -c Release --project server/played-bots -- gifts --seeds 1-20 --hunts 12 --out gifts
+dotnet run -c Release --project server/played-bots -- voices --seeds 1-20 --times 15 --players 4   # Commander's Voice in a group
 dotnet run -c Release --project server/played-server -- --port 7777 --seconds 305 --out reports/two-players-server
 dotnet run -c Release --project server/played-bots -- play --server 127.0.0.1:7777 --seconds 300 --players 2
 ```
