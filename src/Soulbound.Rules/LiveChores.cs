@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What a player can do with what they carry, or at a stall.</summary>
-public enum ChoreKind : byte { Wear = 1, Second, TakeOff, Drop, Salvage, Kit, Buy, Sell, Mend, Fill, Enchant, Look }
+public enum ChoreKind : byte { Wear = 1, Second, TakeOff, Drop, Salvage, Kit, Buy, Sell, Mend, Fill, Enchant, Carve, Practice, Look }
 
 /// <summary>
 /// One such wish, in words that can travel to a server. It names what it is about, because the page it was made on may be older than the bag.
@@ -23,6 +23,8 @@ public sealed record Chore(ChoreKind What, string Id, int Count = 1, int Place =
     public static Chore With(ChoreKind what, LifeState life, Gear g) => new(what, Like(g), Place: life.Belongings?.All.ToList().IndexOf(g) ?? -1);
     /// <summary>Begin to set a spell into a piece this life has.</summary>
     public static Chore Enchant(LifeState life, Gear g, string spell, string crystal) => With(ChoreKind.Enchant, life, g) is var c ? c with { Id = string.Join('|', c.Id, spell, crystal) } : c;
+    /// <summary>Begin to carve a rune into a piece this life has.</summary>
+    public static Chore Carve(LifeState life, Gear g, string rune, string? instead) => With(ChoreKind.Carve, life, g) is var c ? c with { Id = string.Join('|', c.Id, rune, instead) } : c;
     /// <summary>The piece it names, and what comes after it.</summary>
     internal string[] Named => Id.Split('|');
 }
@@ -43,6 +45,7 @@ public sealed partial class LiveCombat
             {
                 case ChoreKind.Buy: return Buy(m);
                 case ChoreKind.Sell: return Sell(m.Id, h.Count);
+                case ChoreKind.Practice: return Came(StartPractice(m.Id));
                 case ChoreKind.Drop: laid = LayDown(m.Id, h.Count); return laid is not null ? ItemUse.Done : AtPeace ? ItemUse.NotHere : ItemUse.NotNow;
                 default: return ItemUse.NotHere;
             }
@@ -59,12 +62,15 @@ public sealed partial class LiveCombat
             case ChoreKind.Mend: return Repair(piece);
             case ChoreKind.Fill: return Came(RefillCharge(piece));
             case ChoreKind.Enchant: return h.Named is [_, var spell, var crystal] && _c.Materials.ContainsKey(crystal) && _c.Skills.ContainsKey(spell) ? Came(StartEnchanting(piece, spell, crystal)) : ItemUse.NotHere;
+            case ChoreKind.Carve: return h.Named is [_, var rune, var instead] ? Came(StartCarving(piece, rune, instead == "" ? null : instead)) : ItemUse.NotHere;
             case ChoreKind.Drop: laid = LayDown(piece); return laid is not null ? ItemUse.Done : AtPeace ? ItemUse.NotHere : ItemUse.NotNow;
             default: return ItemUse.NotHere;
         }
         static ItemUse Came(ImbueUse use) => use switch { ImbueUse.Ready => ItemUse.Done, ImbueUse.Lacking => ItemUse.TooPoor, _ => ItemUse.NotNow };
     }
 
+    /// <summary>The station a chore belongs to, or null if it can be done anywhere.</summary>
+    public string? StationFor(Chore h) => h.What is ChoreKind.Enchant or ChoreKind.Carve && PieceOf(h) is { } piece ? EnchantsAt(piece) : h.What == ChoreKind.Practice && _c.Materials.TryGetValue(h.Id, out var m) && CanPractice(h.Id) is ImbueUse.Ready ? Crafting.For(m.Kind).Station : null;
     /// <summary>The piece a chore is about, if this life has it.</summary>
     public Gear? PieceOf(Chore h) => h.Place >= 0 && Life.Belongings?.All.ElementAtOrDefault(h.Place) is { } piece && Chore.Like(piece) == h.Named[0] ? piece : null;
 }

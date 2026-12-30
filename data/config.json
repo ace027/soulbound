@@ -565,6 +565,7 @@
       "_comment": "Numbers tab, Fight and travel values: traps. First values, not yet played. A trap holds with the effect 'bind'; its power, if it has any, is with its use in items.json.",
       "laySeconds": 3,
       "takeSeconds": 2,
+      "theirsADay": 5,
       "meters": 1,
       "atOnce": 3,
       "seenMeters": 8,

@@ -8,7 +8,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>"--join" with "--play" and "--errands": buys, sells, lays down, gathers, cooks and sets a spell into a sword in a world that a server decides, with the page's real buttons. See run-errands-test.py beside the server.</summary>
+/// <summary>"--join" with "--play" and "--errands": buys, sells, lays down, gathers, cooks and sets a spell into a sword or carves a rune in a world that a server decides, with the page's real buttons. See run-errands-test.py beside the server.</summary>
 public partial class Main
 {
     private Func<Intent>? _errand;
@@ -68,6 +68,12 @@ public partial class Main
             var spell = _fight.Life.Skills.Keys.First(id => _content.WeaveOf(id) is not null); var had = Has("shard"); void Begin() { Press(_enchant!.Open.GetValueOrDefault($"spell:{spell}"), spell); Press(_enchant.Open.GetValueOrDefault("crystal:shard"), "a shard"); Press(_enchant.Begin, "begin"); }
             Begin(); await Wait(3); Check($"the work goes on: {_fight.EnchantingShare * 100:0.0}%", _fight.EnchantingShare > 0.01); Press(_enchant.Begin, "stop"); await Wait(0.5); Check("it can be stopped", _fight.Enchanting is null); Begin(); await Wait(1);
             Check($"it gets done: {_enchant?.Told}", await Until(() => _fight.Enchanting is null, _content.Imbuing.Enchanting.Minutes * 60 + 3)); await Wait(0.5); Check($"{spell} is in the weapon, and one shard is gone", Own().Main!.In!.Weave!.Skill == spell && charges() == _content.Imbuing.Enchanting.ChargesUntaught && Has("shard") == had - 1); CloseEnchanting();
+        }
+        else if (asked == "runes")
+        {
+            var bench = _stations.All.Where(s => s.Id == Crafting.Workbench).MinBy(s => s.At.DistanceTo(_player.Position))!; Check("they walk to the workbench", await Walk(bench.At, 1.8f)); await Once(new Intent { Use = true }); Press(_craft?.Carve, "the way to the page"); Check("its page opens", _carve is not null && _craft is null); if (_carve is null) return;
+            var piece = _carve.Open.Keys.FirstOrDefault(k => k.StartsWith("plain:"))?[6..] ?? "nothing"; var had = (Has(piece), Has("shard")); Press(_carve.Open.GetValueOrDefault($"plain:{piece}"), piece); Press(_carve.Begin, "begin"); await Wait(3); Check($"a practice rune goes on: {_fight.CarvingShare * 100:0.0}%", _fight.CarvingShare > 0.01 && (Has(piece), Has("shard")) == had);
+            Check($"it gets done: {_carve?.Told}", await Until(() => _fight.Practicing is null, _content.Imbuing.Runes.Minutes * 60 + 3)); await Wait(0.5); Check($"it took one {piece} and one shard, and counts", (Has(piece), Has("shard")) == (had.Item1 - 1, had.Item2 - 1) && _fight.Life.Counter(LiveCounters.RunesPracticed) == 1); CloseCarving();
         }
         else
         {

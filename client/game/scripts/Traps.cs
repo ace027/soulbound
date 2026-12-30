@@ -8,13 +8,14 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>
-/// Traps on the ground: the player's own, and the snares goblin raiders lay around their places. This file knows where they are and who stands on one; <see cref="LiveCombat"/> decides what that does.
+/// Traps on the ground: the player's own, and the snares goblin raiders lay around their places, at hand-made ones and at the camps of the wide land. This file knows where they are and who stands on one; <see cref="LiveCombat"/> decides what that does.
 /// A companion, a friend and townspeople never set one off.
 /// </summary>
 public partial class Main
 {
     /// <summary>A place where raiders keep a snare. They lay it again when one of them comes back, but one that was taken from them only after a day of the world. Otherwise their snares would be worth more than any craft.</summary>
-    private sealed class RaidersSnare(LaidTrap trap, Creature[] owners) { public readonly LaidTrap Trap = trap; public readonly Creature[] Owners = owners; public bool Set = true, Due; public double Back; public int Up = owners.Length; public int Now => Owners.Count(c => c.Foe.Alive); }
+    /// <param name="herd">The wild group whose camp it is, or -1 for the places made by hand, whose owners are always the same.</param>
+    private sealed class RaidersSnare(LaidTrap trap, Creature[] owners, int herd = -1, int nth = 0) { public readonly LaidTrap Trap = trap; public readonly Creature[] Owners = owners; public readonly int Herd = herd, Nth = nth; public bool Set = true, Due; public double Back; public int Up = owners.Length; public int Now => Owners.Count(c => c.Foe.Alive); }
 
     private const string Snare = "snare";
     private const float TrapReach = 1.9f, TrapsSeen = 60;
@@ -22,6 +23,9 @@ public partial class Main
     private static readonly Vector2[] CampSnares = [new(-143, 78), new(-150, 73.5f), new(-141.5f, 88)], DoorSnares = [new(-0.8f, 6.6f), new(1.1f, 9.4f)];
 
     private readonly List<RaidersSnare> _snares = [];
+    /// <summary>The snares of wild camps that aren't set, by camp and number: whether one of the raiders came back since, and from when on a taken one can be there again. The camps themselves come and go with the player.</summary>
+    private readonly SortedDictionary<(int Herd, int Nth), (bool Due, double Back)> _sprung = [];
+    private ILookup<int, WorldSnare>? _campSnares;
     private readonly Dictionary<LaidTrap, Node3D> _trapLooks = [];
     private Vector3 _trapAt;
     /// <summary>For the dungeon measure: the raiders lay nothing.</summary>
@@ -37,7 +41,7 @@ public partial class Main
 
     private void BeginTraps()
     {
-        foreach (var old in _trapLooks.Values) old.QueueFree(); _trapLooks.Clear(); _snares.Clear(); LooseTies(all: true);
+        foreach (var old in _trapLooks.Values) old.QueueFree(); _trapLooks.Clear(); _snares.Clear(); _sprung.Clear(); LooseTies(all: true);
         if (!_noSnares)
         {
             var camp = new Vector2(Wilds[0].X, Wilds[0].Z); var there = _creatures.Where(c => c.Kind == Kind.Raider && c.Room < 0 && new Vector2(c.Position.X, c.Position.Z).DistanceTo(camp) < 30).ToArray(); var inside = _dungeon.All.Where(c => c.Kind == Kind.Raider).ToArray();
@@ -47,12 +51,45 @@ public partial class Main
         void Keep(Vector3 at, Creature[] owners) => _snares.Add(new RaidersSnare(new LaidTrap(Snare, at.X, at.Y, at.Z), owners));
         _player.Lays = LayTrapHere;
         _fight.TrapLaid += OnLaid;
+        _fight.FallsApart = t => _snares.Exists(s => s.Trap == t) && TakenToday >= _content.Config.Spec.Traps.TheirsADay;
         _fight.TrapTaken += (t, left) =>
         {
-            if (_snares.Find(s => s.Trap == t) is { } theirs) { _fight.FindsTrap(theirs.Owners.FirstOrDefault()?.Room is >= 0 ? "den" : "camp"); theirs.Set = theirs.Due = false; theirs.Back = _world.Age + _world.Days.DayMinutes * 60; } var got = new Find(); got.Add(t.Material, 1);
-            if (left.Empty) _hud.Found(Things.Lines(_content, got)); else { _hud.Found([Ui.Word(_content, "found.left", Things.Listed(_content, left))]); _piles.Lay(left, AtFeet()); }
+            var worn = _fight.FallsApart!(t);
+            if (_snares.Find(s => s.Trap == t) is { } theirs) { _fight.FindsTrap(theirs.Herd >= 0 ? "camp " + theirs.Herd : theirs.Owners.FirstOrDefault()?.Room is >= 0 ? "den" : "camp"); theirs.Set = theirs.Due = false; theirs.Back = _world.Age + _world.Days.DayMinutes * 60; Remember(theirs); } var got = new Find(); got.Add(t.Material, 1);
+            if (worn) _hud.Found([Ui.Word(_content, "trap.worn", _content.Name("material", t.Material))]); else if (left.Empty) _hud.Found(Things.Lines(_content, got)); else { _hud.Found([Ui.Word(_content, "found.left", Things.Listed(_content, left))]); _piles.Lay(left, AtFeet()); }
         };
     }
+
+    // ---- the camps of the wide land ----------------------------------------------------------
+
+    private void BeginCamps(WideLand land, Herds herds)
+    {
+        _campSnares = _noSnares ? null : land.Life.Snares.ToLookup(s => s.Group); herds.Returned = g => { foreach (var k in _sprung.Keys.Where(k => k.Herd == g.Number).ToList()) _sprung[k] = _sprung[k] with { Due = true }; };
+    }
+
+    /// <summary>A camp wakes, and its snares lie where they always do.</summary>
+    private void LaySnares(WorldGroup g)
+    {
+        if (_campSnares is null) return;
+        foreach (var w in _campSnares[g.Number])
+        {
+            var at = _world.Wide!.Here(w.X, w.Z); var s = new RaidersSnare(new LaidTrap(Snare, at.X, _world.Height(at.X, at.Y), at.Y), [], g.Number, w.Nth); Recall(s); _snares.Add(s);
+        }
+    }
+    private void LiftSnares(WorldGroup g) => _snares.RemoveAll(s => s.Herd == g.Number);
+
+    private void Recall(RaidersSnare s) { s.Set = !_sprung.TryGetValue((s.Herd, s.Nth), out var was); (s.Due, s.Back) = was; }
+    private void Remember(RaidersSnare s) { if (s.Herd < 0) return; if (s.Set) _sprung.Remove((s.Herd, s.Nth)); else _sprung[(s.Herd, s.Nth)] = (s.Due, s.Back); }
+
+    /// <summary>A part of the save of its own, only there if one of them isn't set.</summary>
+    private void KeepCamps(Keeper k)
+    {
+        List<(int Herd, int Nth, bool Due, double Back)> all = [.. _sprung.Select(s => (s.Key.Herd, s.Key.Nth, s.Value.Due, s.Value.Back))]; k.All(all, s => (k.It(s.Herd), k.It(s.Nth), k.It(s.Due), k.It(s.Back))); if (!k.Loading) return;
+        _sprung.Clear(); foreach (var s in all) _sprung[(s.Herd, s.Nth)] = (s.Due, s.Back); foreach (var s in _snares.Where(s => s.Herd >= 0)) Recall(s);
+    }
+
+    /// <summary>How many of the raiders' snares the player took in the last day of the world. Each of them is still gone, so this needs no count of its own.</summary>
+    private int TakenToday => _snares.Count(s => s.Herd < 0 && s.Back > _world.Age) + _sprung.Values.Count(s => s.Back > _world.Age);
 
     private void OnLaid(LaidTrap t, LaidTrap? old)
     {
@@ -97,7 +134,11 @@ public partial class Main
             foreach (var c in _creatures) if (c.Solid && !c.Hidden && On(t, c.Position) && _fight.StepsOn(t, c.Foe) is { } damage) { Caught(c, t, damage); break; }
         if (!_player.Down) foreach (var s in _snares) if (s.Set && On(s.Trap, _player.Position)) StepIn(s);
         // One of them is back, and so are their snares.
-        foreach (var s in _snares) { var up = s.Now; s.Due |= up > s.Up; s.Up = up; if (!s.Set && s.Due && up > 0 && _world.Age >= s.Back && Gap(s.Trap, _player.Position) > TrapReach * 4) s.Set = true; }
+        foreach (var s in _snares)
+        {
+            if (s.Herd >= 0) { if (!s.Set && s.Due && _world.Age >= s.Back && Gap(s.Trap, _player.Position) > TrapReach * 4) { s.Set = true; Remember(s); } continue; }
+            var up = s.Now; s.Due |= up > s.Up; s.Up = up; if (!s.Set && s.Due && up > 0 && _world.Age >= s.Back && Gap(s.Trap, _player.Position) > TrapReach * 4) s.Set = true;
+        }
         LooseTies(); ShowTraps();
     }
 
@@ -114,8 +155,8 @@ public partial class Main
 
     private void StepIn(RaidersSnare s)
     {
-        s.Set = s.Due = false; if (_fight.Riding) _fight.GetOff(); if (!_fight.StepInto(s.Trap.Material)) return; Closes(s.Trap);
-        foreach (var c in s.Owners) if (c.Solid && !c.Angry && c.Hostile && c.Position.DistanceTo(_player.Position) < 25) c.Provoke();
+        s.Set = s.Due = false; Remember(s); if (_fight.Riding) _fight.GetOff(); if (!_fight.StepInto(s.Trap.Material)) return; Closes(s.Trap);
+        foreach (var c in s.Herd < 0 ? s.Owners : [.. OfHerd(s.Herd)]) if (c.Solid && !c.Angry && c.Hostile && c.Position.DistanceTo(_player.Position) < 25) c.Provoke();
     }
     /// <summary>It closes around the player.</summary>
     private void Closes(LaidTrap t) { Snaps(t); _effects.Shake = Math.Max(_effects.Shake, 0.4f); _hud.Notice("trap.mine"); _trapped++; Tie(_player, () => _fight.Rooted, Spot(t)); }
@@ -141,7 +182,8 @@ public partial class Main
 
     private void KeepTraps(Keeper k)
     {
-        var n = k.It(_snares.Count); for (var i = 0; i < n; i++) { var set = k.It(i < _snares.Count && _snares[i].Set); var due = k.It(i < _snares.Count && _snares[i].Due); var back = k.It(i < _snares.Count ? _snares[i].Back : 0); if (k.Loading && i < _snares.Count) (_snares[i].Set, _snares[i].Due, _snares[i].Back) = (set, due, back); }
-        _trapAt = k.It(_trapAt); if (k.Loading) foreach (var s in _snares) s.Up = s.Now;
+        var own = _snares.Where(s => s.Herd < 0).ToList();   // those of the wild camps are a part of the save of their own
+        var n = k.It(own.Count); for (var i = 0; i < n; i++) { var set = k.It(i < own.Count && own[i].Set); var due = k.It(i < own.Count && own[i].Due); var back = k.It(i < own.Count ? own[i].Back : 0); if (k.Loading && i < own.Count) (own[i].Set, own[i].Due, own[i].Back) = (set, due, back); }
+        _trapAt = k.It(_trapAt); if (k.Loading) foreach (var s in own) s.Up = s.Now;
     }
 }
