@@ -17,7 +17,7 @@ public class GauntletTests
     private static Dossier Fighter() => Life("human", ("melee", 400), ("combat", 300), ("defense", 200));
     private static Weave Woven(string shape, params (string Aspect, int Count, int Energy)[] core) => new() { Shape = shape, Core = [.. core.Select(x => new WeavePart { Aspect = x.Aspect, Count = x.Count, Energy = x.Energy })] };
     private static SkillProposal Spell(Weave w, string tier = "advanced", string name = "Cinder Veil") => new() { Name = name, Flavor = "Smoke that remembers the fire.", System = "magic", Tier = tier, Weave = w };
-    /// <summary>No skill of the dark is built one tier away from these, so they name a relative themselves.</summary>
+    /// <summary>A proposal that names its relatives itself.</summary>
     private static SkillProposal Linked(SkillProposal p, string? from = null, string? to = null) { if (from is not null) p.EvolvesFrom = [from]; if (to is not null) p.EvolvesTo = [to]; return p; }
     private static SkillProposal Art(string form, params string[] intents) => new() { Name = "Red Harvest", Flavor = "It cuts what stands.", System = "will", Tier = "advanced", Technique = new() { Form = form, Intents = intents } };
     private static SkillProposal Habit(string tier, params PassivePart[] parts) => new() { Name = "Hot Blood", Flavor = "Anger keeps it warm.", System = "none", Tier = tier, Passive = [.. parts] };
@@ -72,7 +72,7 @@ public class GauntletTests
     public void MotesThatDoNothingAreTakenOut()
     {
         var w = Woven("bolt", ("dark", 4, 3)); w.Modifiers = [new() { Kind = "chain", Motes = 2 }, new() { Kind = "homing", Motes = 1 }]; var v = Checks.Check(Spell(w), Burner()); Assert.Equal(How.Repaired, Said(v, 1).How); Assert.Empty(v.Skill!.Recipe.Weave!.Modifiers);
-        var lightning = Woven("bolt", ("fire", 2, 3), ("wind", 2, 3)); lightning.Modifiers = [new() { Kind = "chain", Motes = 1 }]; Assert.Single(Checks.Check(Spell(lightning), Life("human", ("lightning", 300))).Skill!.Recipe.Weave!.Modifiers);
+        var lightning = Woven("burst", ("fire", 2, 3), ("wind", 2, 3)); lightning.Modifiers = [new() { Kind = "chain", Motes = 1 }]; Assert.Single(Checks.Check(Spell(lightning), Life("human", ("lightning", 300))).Skill!.Recipe.Weave!.Modifiers);
     }
 
     // ---- 2 laws ---------------------------------------------------------------------------------------------------------
@@ -99,7 +99,7 @@ public class GauntletTests
     [Fact]
     public void TagsFollowFromTheRecipe()
     {
-        var p = Spell(Woven("bolt", ("fire", 2, 3), ("wind", 2, 3))); p.Tags = ["holy", "fire"]; var v = Checks.Check(p, Life("human", ("lightning", 300), ("fire", 200))); Assert.Equal(How.Repaired, Said(v, 3).How); Assert.Equal(["fire", "lightning", "wind"], v.Skill!.Derived.Tags.Order());
+        var p = Spell(Woven("burst", ("fire", 2, 3), ("wind", 2, 3))); p.Tags = ["holy", "fire"]; var v = Checks.Check(p, Life("human", ("lightning", 300), ("fire", 200))); Assert.Equal(How.Repaired, Said(v, 3).How); Assert.Equal(["fire", "lightning", "wind"], v.Skill!.Derived.Tags.Order());
         Assert.Contains("defense", Checks.Check(Spell(Woven("ward", ("dark", 4, 3))), Burner()).Skill!.Derived.Tags);
     }
 
@@ -161,7 +161,19 @@ public class GauntletTests
     }
 
     [Fact]
-    public void ASkillWithoutAnyRelativeWaitsForOne() => Fails(7, "one tier away", Spell(Woven("bolt", ("dark", 4, 2)), "basic"), Burner());
+    public void ASkillWithoutAnyRelativeWaitsForOne()
+    {
+        // The catalog grows, so the test takes out by itself what a bolt of the dark could grow into.
+        var c = ContentSet.Load(DataDir); c.GeneralSkills.Skills = [.. c.GeneralSkills.Skills.Where(s => !s.CatalogTags.Contains("dark"))]; var bolt = Spell(Woven("bolt", ("dark", 4, 2)), "basic");
+        var v = new Gauntlet(c).Check(bolt, Burner()); Assert.False(v.Accepted); Assert.Equal(7, v.Checks[^1].Number); Assert.Contains("one tier away", v.Reason); Assert.Contains("shadow_step", Checks.Check(bolt, Burner()).Skill!.Graph.EvolvesTo);
+    }
+
+    [Fact]
+    public void ASpellOfTheCatalogIsAKnownSkillToo()
+    {
+        Assert.Equal("flame_burst", Checks.Check(Spell(Woven("burst", ("fire", 4, 3))), Burner()).Existing);
+        var chain = Woven("bolt", ("fire", 2, 3), ("wind", 2, 3)); chain.Modifiers = [new() { Kind = "chain", Motes = 1 }]; Assert.Equal("chain_lightning", Checks.Check(Spell(chain), Life("human", ("lightning", 300))).Existing);
+    }
 
     [Fact]
     public void TheSameShapeOfAnotherAspectIsAnotherSkill() => Assert.True(Checks.Check(Linked(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), to: "flame_burst"), Burner()).Accepted);
