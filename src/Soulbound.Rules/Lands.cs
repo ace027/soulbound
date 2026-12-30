@@ -114,6 +114,8 @@ public sealed class LandRules
     public int GeneralSkills { get; set; }
     /// <summary>The share of the general skills that a world awakens.</summary>
     public double AwakeShare { get; set; }
+    /// <summary>Whether the draw decides what can be learned. It is for the worlds that begin from then on: a life keeps what its world had when it was born there.</summary>
+    public bool DrawCounts { get; set; }
     /// <summary>In-game days until a defeated Calamity boss is back in its lair.</summary>
     public double BossReturnsAfterDays { get; set; }
     public GroundRules Ground { get; set; } = new();

@@ -232,7 +232,7 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **The hard caps** hold over all of it: `caps` in the data, `GeneralCaps` in the code, one test for each. Cooldowns, prices, healing from own damage and avoided hits have their rule and wait for the skills that need it.
 - **Armor** is judged by the damage it takes off, not by its number: `GeneralSkills.LessTaken`, in the best suit of the tier. Stone Skin takes off 8%, Iron Body 12%.
 - **What nobody can earn yet:** `deed` names a deed that nothing counts. A test lists them. Whoever connects a skill adds its counter in the same step, never before.
-- **For whoever connects this:** a world that a saved life is in must keep its draw of skills, and `Awakening.Draw` takes a share of all there are. So save the drawn set, or a version of the catalog, before these skills are added. Stone Skin, Fire Resistance, Cold Resistance, Parry and the others that are in the game already do their work there: where one has grown into a skill of this file, count the better of the two, not both. The caller keeps the time that `Wakes` gives, and what `HealsFrom` has healed in the last second. A shield, a thing to throw or a bow in hand is asked with `Holds(skill, family, shield)`.
+- **For whoever connects this:** a world keeps the skills it drew (see the next part), so a skill added to the catalog later changes nothing for a life that has begun. Stone Skin, Fire Resistance, Cold Resistance, Parry and the others that are in the game already do their work there: where one has grown into a skill of this file, count the better of the two, not both. The caller keeps the time that `Wakes` gives, and what `HealsFrom` has healed in the last second. A shield, a thing to throw or a bow in hand is asked with `Holds(skill, family, shield)`.
 - **Who a taunt and a war cry reach:** `GeneralSkills.Hears`. Never a boss, a person, a calm animal or somebody who has given up. Assassinate kills like any other blow, so it breaks a Peaceful Vow, and whoever sleeps is unaware. Perfect Parry sends back only what a plain parry can stop, never the big blow that a boss announces.
 - **Spells** of the catalog are weaves: `GeneralSkills.Spell` works out price, power, stability and effects from the motes. `GeneralPowers.Motes` is the price for this life and `CastSeconds` the time. `power` in this file is the whole power of the weave, as in the Magic tab. `skills.magic.json` keeps what is left after the burn and other effects, so move them over with care: the simulator reads that file. Ember Trail hurts each foe once per cast, and shields of Mana Barrier don't add up.
 - **Control:** Spell Focus takes the instability off two motes at energy 4, Quick Cast off all of them. Motes at energy 5, open bonds, opposed pairs and armor cost what they always do. Pass `SteadyMotes` to `WillArts.StabilityOf`: with a focus and with Unison it never adds up, the best one counts.
@@ -272,6 +272,16 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **Endless Maw and Perfect Mimic:** call `Absorbed` for what was learned, and ask `Works` in place of `SkillGrowth.Works`. `Keeps` makes the copy of this fight stay if there is room: 36 power together, each counted as the most of its tier. A copy grows from level 1 and never into another skill. `RaceRecord.Absorbed` and `Copies` have to be saved.
 - **Living Forge:** `Minutes` is 0 for forged things of Epic and Legendary materials, and as always for all others. `Anywhere` works in peace.
 - **For the rules of bosses:** ice does nothing at all to a Frost Heart, so no boss may rely on ice alone.
+
+### Which skills a world knows
+
+A world awakens 60% of the 200 general skills, more likely those of the aspects it is rich in. `Awakening.Draw` picks them, and `KnownSkills` is the drawn set, which is saved with the life. **It is switched off** (`drawCounts` in `data/lands.json`) until enough skills are connected, so every world knows them all today.
+
+- **One question:** `life.CanLearn(id)`. Deeds, lessons, growth, echoes and the Skills page ask it. What a life has already, it keeps.
+- **Everything awake can be reached.** A skill that only grows out of others waits until one of its ways is drawn. A test looks at 400 worlds.
+- **Always awake:** what a race tree needs, and the Soul skills, which count inside the 60%.
+- **On the server** everybody in a region lives in the world of that region, so they all know the same skills.
+- **Saved with a life** (format 17): the drawn set, what skills used up or absorbed (`SkillRecord`), and the last day on which each skill learned from being of use (`LearnedOn`).
 
 ## Titles (rules only)
 

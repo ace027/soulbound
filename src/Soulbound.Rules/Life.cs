@@ -51,6 +51,13 @@ public sealed class LifeState
     public string? Learning { get; set; }
     /// <summary>What its skills grew into, and which ones it put to sleep. <see cref="SkillGrowth"/> has the rules.</summary>
     public GrowthRecord Growth { get; } = new();
+    /// <summary>What its race's and general skills have to remember.</summary>
+    public RaceRecord SkillRecord { get; } = new();
+    /// <summary>The day of its own play on which a skill that works by itself last learned from having done something.</summary>
+    public Dictionary<string, int> LearnedOn { get; } = [];
+    private GeneralPowers? _powers;
+    /// <summary>What its race's and general skills do for it.</summary>
+    public GeneralPowers Powers => _powers ??= new(this, Growth, new RacePowers(this, SkillRecord));
     /// <summary>It is played, so its skills grow by <see cref="SkillGrowth"/>. The simulator keeps its own simpler rule until the others are measured.</summary>
     public bool Played { get; internal set; }
     /// <summary>In the simulator: the minutes of play at which a skill first grew into another. Not saved.</summary>
@@ -443,7 +450,7 @@ public static class LifeEngine
             var total = s.UsesGroup + s.UsesSingle + s.UsesFleeing;
             if (total == 0) continue;
             double Share(string usage) => usage switch { "group" => s.UsesGroup, "single" => s.UsesSingle, "fleeing" => s.UsesFleeing, _ => 0 } / (double)total;
-            var best = def.Evolves.MaxBy(e => Share(e.Usage))!;
+            if (def.Evolves.Where(e => l.CanLearn(e.To)).MaxBy(e => Share(e.Usage)) is not { } best) continue;   // a branch this world doesn't know is closed
             if (trials.GrowthNeedsRank && l.Content.Skills[best.To] is { System: "magic" or "will" or "astral" } next && Rank(l, next.System) < l.Content.Magic.RankForTier(next.Tier)) continue;
             if (trials.GrowthKeepsRank) l.Growth.UsedUp[s.Id] = new(s.Level, best.To);
             l.Skills.Remove(s.Id);
