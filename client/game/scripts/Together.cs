@@ -63,7 +63,7 @@ public partial class Main
         Stand(_world.On(me.At.X, me.At.Y), me.Yaw);
         foreach (var b in _link.Beasts.Where(b => b.Came is null)) { var c = new Creature { Others = _creatures, Told = true }; AddChild(c); c.Setup(b.Kind, _world, _fight, _effects, _player, _world.On(b.At.X, b.At.Y), b.View.Yaw, 1, b.Room < 0 ? null : _dungeon, b.Room); _creatures.Add(c); if (b.Room >= 0) _dungeon.Lodge(c); }
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body)); _hud.TestStart(_gate is null ? "together.test" : "together.kept"); AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
-        BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginBreaking(); BeginDangers(); BeginWater(); BeginFolkTogether(); BeginTheft(); KnowTiers(_fight.Life); _player.Lays = LayTrapHere; _joinedAt = _link.Time; if (Asked("--errands") is not null) _ = RunErrands();
+        BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginBreaking(); BeginDangers(); BeginWater(); BeginFolkTogether(); BeginCountry(); BeginTheft(); KnowTiers(_fight.Life); _player.Lays = LayTrapHere; _joinedAt = _link.Time; if (Asked("--errands") is not null) _ = RunErrands();
         GD.Print($"Joined as {me.Name}, {me.Race}, number {_link.You}, at {_link.Time:0.0} s of the server's time. Life: {Tells(life)}");
     }
 
@@ -103,7 +103,7 @@ public partial class Main
         {
             if (_bot is not null && _fight.Gift is { Active: true } && link.Time > _botGiftAt) { want.Gift = true; _botGiftAt = link.Time + 5; }
             if (want.Gift && !_player.Down && _helping < 0) _gifts.Press(want.Move);
-            WatchCharges(); _fight.Dim = _world.Below is not null ? _dungeon.Dim(_player.Position) : _world.Dim(_player.Position); if (_change is null) _player.Step(dt, want); _bolts.Step(dt); _gifts.Step(dt); StepDangers(dt); StepWater(dt); if (may) { _asked++; if (want.Attack ? _player.Attacking : _player.Speed > 0) _answered++; else GD.Print($"Not at once at {link.Time:0.00} s: {(want.Attack ? "a swing" : "a step")}, {(_player.Position - was).Length():0.00} m, will {_fight.Will:0}, server says {link.Me?.Doing}"); }
+            WatchCharges(); _fight.Dim = _world.Below is not null ? _dungeon.Dim(_player.Position) : _world.Dim(_player.Position); if (_change is null) _player.Step(dt, want); _bolts.Step(dt); _gifts.Step(dt); StepWhere(dt); StepDangers(dt); StepWater(dt); if (may) { _asked++; if (want.Attack ? _player.Attacking : _player.Speed > 0) _answered++; else GD.Print($"Not at once at {link.Time:0.00} s: {(want.Attack ? "a swing" : "a step")}, {(_player.Position - was).Length():0.00} m, will {_fight.Will:0}, server says {link.Me?.Doing}"); }
             if (_player.Arrives) _swungAt.Enqueue(link.Time);
             link.Stand(new(_player.Position.X, _player.Position.Z), _player.Yaw, _player.Arrives, _player.Position.Y, _player.Grounded || _fight.Afloat);
         }
@@ -208,6 +208,7 @@ public partial class Main
         if (Asked("--hike") is not { } seed || _player.Down || _link!.Beasts.Exists(b => b.Angry && b.View.Target == _link.You)) return null;
         if (_hikesUntil == 0) _paths.Seed = ulong.Parse(seed, CultureInfo.InvariantCulture); _hiked += (_player.Position - _hikedFrom) with { Y = 0 } is var step && step.Length() < 2 ? step.Length() : 0; _climbed += Math.Abs(_player.Position.Y - _hikedFrom.Y) is var up && up < 2 ? up : 0; _hikedFrom = _player.Position; if (_fight.Deep) _swam++; if (!_player.Grounded && !_fight.Deep) _flew++;
         if (_askGroundIn-- <= 0) { _askGroundIn = 30; AsksGround(); }
+        if (Asked("--road") is not null && Picks() is { } picks) return picks;
         var way = (_hikesTo - _player.Position) with { Y = 0 };
         if (way.Length() < 1.5f || _link.Time > _hikesUntil)
         {
@@ -225,6 +226,18 @@ public partial class Main
         if (_player.Speed < 0.5f && _paths.Randf() < dt * 2) _hikeSide = _paths.RandfRange(-2, 2); _hikeSide = Mathf.MoveToward(_hikeSide, 0, dt * 0.4f);
         var jumps = _link.Time > _hikeJumps; if (jumps) { _hikeJumps = _link.Time + _paths.RandfRange(0.4f, 5); _jumped++; } return new Intent { Move = way.Normalized().Rotated(Vector3.Up, _hikeSide), Sprint = _hikeRuns, Jump = jumps, Dive = _hikeDives && _fight.Deep };
     }
+
+    /// <summary>On its way the bot takes what grows beside the road, each once.</summary>
+    private Intent? Picks()
+    {
+        if (_fight.Gathering is not null) return new Intent(); if (!_fight.AtPeace) return null;
+        if (_growing.All.Where(s => s.Find >= 0 && _growing.Here(s) && !_sought.Contains(s.Find)).MinBy(s => Growing.Gap(s, _player.Position)) is not { } spot || Growing.Gap(spot, _player.Position) > 30) return null;
+        if (Growing.Gap(spot, _player.Position) < spot.Reach * 0.8f) { _sought.Add(spot.Find); Pick(spot); GD.Print($"Picks {spot.Material} ({spot.Key}): {_fight.Gathering ?? "not"}"); _seeks = 0; return new Intent(); }
+        if ((_seeks += 1 / 60f) > 15) { _sought.Add(spot.Find); _seeks = 0; }   // it can't get there
+        return new Intent { Move = ((spot.At - _player.Position) with { Y = 0 }).Normalized() };
+    }
+    private readonly HashSet<int> _sought = [];
+    private float _seeks;
 
     private void Happen(Event e)
     {

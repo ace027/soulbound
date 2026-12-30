@@ -49,8 +49,7 @@ public partial class Main
     private void PutHerd(WorldGroup g, int many)
     {
         var middle = _world.Wide!.Here(g.X, g.Z); var kind = Kind.InTheWild(g.Creature);
-        float Turned(double by) => (float)(g.Number * by % Math.Tau);   // the numbers of some groups are so high that a small turn would be lost beside them
-        for (var i = 0; i < many; i++) { var at = middle + (g.Count > 1 ? Vector2.FromAngle(Turned(0.7) + i * Mathf.Tau / g.Count) * (1.6f + kind.Bulk * 1.6f) : Vector2.Zero); PutLair(Spawn(kind, kind.Swims ? _world.On(at.X, at.Y) : _world.Clear(_world.On(at.X, at.Y), kind.Bulk), Turned(1.3) + i * 2, of: g, nth: i)); }
+        for (var i = 0; i < many; i++) { var (off, yaw) = Herds.Stands(g, kind, i); var at = middle + off.Seen(); PutLair(Spawn(kind, kind.Swims ? _world.On(at.X, at.Y) : _world.Clear(_world.On(at.X, at.Y), kind.Bulk), yaw, of: g, nth: i)); }
     }
 
     /// <summary>Which groups are awake, how many of each are there, and who has losses. A part of the save of its own, read before the rest of the play.</summary>

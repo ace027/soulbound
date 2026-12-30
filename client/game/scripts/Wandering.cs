@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Soulbound.Rules;
@@ -20,6 +21,13 @@ public partial class Main
     private WideLand? _charted;
 
     private void BeginWhere() { _where = _world.Wide is { } land ? new Whereabouts(_content, land.Earth) : null; if (_charted != _world.Wide) { _highest.Clear(); _charted = _world.Wide; _chart = _charted is null ? null : Chart.Draw(_content, _charted); } _whereIn = 0; _inATown = false; _atGate = null; BeginLeylines(); _named.Clear(); if (_where is not null) _hud.WithMap(); }
+
+    /// <summary>In a world that a server decides. It says what was found there; the names and dangers of the lands this game knows by itself.</summary>
+    private void BeginCountry()
+    {
+        _where = _world.Wide is { } land ? new Whereabouts(_content, land.Earth) : null; _whereIn = 0; _inATown = false; _named.Clear(); if (_where is null) return;
+        foreach (var model in Kind.Wild.Select(k => k.Model).Distinct()) Actor.Scene(model); KnowTheLand();   // loading one when it comes into sight would hold the game up
+    }
 
     // ---- the map ----------------------------------------------------------------
 
@@ -54,7 +62,7 @@ public partial class Main
         foreach (var place in _where.FoundFrom(x, z))
         {
             if (_fight.Found(place)) continue; if (_named.Add(place.Id)) _hud.Notice("place.found", Areas.PlaceName(_content, place.Id), Areas.NameOf(_content, place.Land));
-            if (_fight.Discover(place) is { } gained) { OnGained(gained); GD.Print($"Found {place.Id} for {gained.Xp:0} XP."); }
+            if (_link is null && _fight.Discover(place) is { } gained) { OnGained(gained); GD.Print($"Found {place.Id} for {gained.Xp:0} XP."); }
         }
         var area = _where.AreaAt(x, z); _hud.Place(area is not null && _fight.Found(new Findable(area, _fight.Region.Id)) ? Areas.PlaceName(_content, area) : Areas.NameOf(_content, _fight.Region.Id));
     }

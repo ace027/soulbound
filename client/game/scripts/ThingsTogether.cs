@@ -15,12 +15,12 @@ public partial class Main
     private ItemUse? DoThere(Chore what) { if (_link is not null) _wish = (_link!.Press(what), what); return null; }
 
     /// <summary>Which of the server's places this is.</summary>
-    private int Place(Growing.Spot spot) => Array.FindIndex(_link!.Map.Growing, g => g.Key == spot.Key);
+    private int Place(Growing.Spot spot) => spot.Find >= 0 ? Growth.Wild + spot.Find : Array.FindIndex(_link!.Map.Growing, g => g.Key == spot.Key);
 
     /// <summary>What lies around, and what can be picked, as the server last said.</summary>
     private void ShowGround(float dt)
     {
-        _piles.Show(_link!.Piles); _piles.Step(dt); for (var i = 0; i < _link.Map.Growing.Length; i++) if (_growing.All.FirstOrDefault(s => s.Key == _link.Map.Growing[i].Key) is { } spot) spot.Back = _link.Picked.Contains(i) ? double.PositiveInfinity : 0;
+        _piles.Show(_link!.Piles); _piles.Step(dt); for (var i = 0; i < _link.Map.Growing.Length; i++) if (_growing.All.FirstOrDefault(s => s.Key == _link.Map.Growing[i].Key) is { } spot) spot.Back = _link.Picked.Contains(i) ? double.PositiveInfinity : 0; foreach (var s in _growing.All) if (s.Find >= 0) s.Back = _link.Picked.Contains(Growth.Wild + s.Find) ? double.PositiveInfinity : 0;
         _growing.Step(dt, _player.Position); _stations.Step(_world.Below is not null); _wares.Step(dt, _fight.Life, _world.Below is not null);
     }
 

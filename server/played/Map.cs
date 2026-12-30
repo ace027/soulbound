@@ -106,18 +106,27 @@ public sealed record Map
     /// <summary>The world around the hand-made ground, or null for that ground alone.</summary>
     public SeedLand? Wide { get; private init; }
     private Footing? Footing { get; init; }
+    /// <summary>Where the shrines of its other towns stand.</summary>
+    public Vector2[] Shrines { get; private init; } = [];
 
     /// <summary>The same place in the middle of a whole world. The town and its people stand where they stood, but woods, roads and hills are that world's own. It takes a second or two.</summary>
     public Map In(SeedLand wide)
     {
         var patch = new Patch(wide, painted: false); var groves = new Groves(patch, Built.Select(b => (new Vector2(b.X, b.Y), b.Z))); var (trunks, rocks) = groves.Shapes(); var known = Known.Value.Solid;
-        var land = new Terrain(patch, wide, new(known.Hulls, known.Houses, trunks, rocks), Ruin, Shrines(wide, known)); var squares = land.Beyond!;
+        var land = new Terrain(patch, wide, new(known.Hulls, known.Houses, trunks, rocks), Ruin, Raised(wide, known)); var squares = land.Beyond!;
         var solid = groves.Solid.Where(s => Vector2.Distance(s.At, Middle) < PlayRadius + 8).Select(s => new Vector3(s.At, s.Radius)).ToArray();
-        return this with { Wide = wide, Land = land, Footing = new(wide.Earth, (i, j) => squares.In((i, j)).Things), Solid = solid, _near = Squares(solid), Growing = [.. Growing.Select(g => HandPicked.Places.FirstOrDefault(p => p.Id == g.Key) is { On: not HandPicked.On.Below } p ? g with { At = HandPicked.Ground(p, patch, groves) } : g)] };
+        return this with { Wide = wide, Land = land, Shrines = [.. Rules.TownPlan.In(wide.Earth).Select(t => new Rules.TownPlan(wide.Earth, t).TheShrine).Select(s => wide.Here(s.X, s.Z))], Footing = new(wide.Earth, (i, j) => squares.In((i, j)).Things), Solid = solid, _near = Squares(solid), Growing = [.. Growing.Select(g => HandPicked.Places.FirstOrDefault(p => p.Id == g.Key) is { On: not HandPicked.On.Below } p ? g with { At = HandPicked.Ground(p, patch, groves) } : g)] };
+    }
+
+    /// <summary>Where something of that world grows. The game puts it there in the same way.</summary>
+    internal Growth Grows(Rules.WorldFind f, bool fish)
+    {
+        var (x, z) = Footing!.Level(f.X, f.Z, fish); var at = Wide!.Here(x, z); if (!fish) at = Clear(at, 0.5f); var on = Land.On(at); if (fish) on.Y = (Wide.Water(at.X, at.Y) is > -900 and var level ? level : Wide.Sea) + 0.02f;
+        return new($"w{f.Number}", f.Material, on, fish ? 3.4f : 2.1f);
     }
 
     /// <summary>A shrine for each town of that world, like the old wayshrine.</summary>
-    private static IEnumerable<(Hull, Matrix4x4)> Shrines(SeedLand wide, Solids known)
+    private static IEnumerable<(Hull, Matrix4x4)> Raised(SeedLand wide, Solids known)
     {
         var one = known.Houses.Where(h => MathF.Abs(h.Stands.M41) < 0.01f && MathF.Abs(h.Stands.M43) < 0.01f).ToList(); var foot = Known.Value.Height(0, 0);
         foreach (var town in Rules.TownPlan.In(wide.Earth))
@@ -149,7 +158,7 @@ public sealed record Map
     private static int Cell(float v) => (int)MathF.Floor(v / Square);
 
     /// <summary>Ground wild creatures don't enter: the town, and a circle around the shrine.</summary>
-    public bool Safe(Vector2 p) => Vector2.Distance(p, Town) < TownRadius + 3 || p.Length() < ShrineRadius || Footing is not null && Wide!.There(p.X, p.Y) is var (x, z) && Footing.Safe(x, z);
+    public bool Safe(Vector2 p) => Vector2.Distance(p, Town) < TownRadius + 3 || p.Length() < ShrineRadius || Array.Exists(Shrines, s => Vector2.Distance(s, p) < ShrineRadius) || Footing is not null && Wide!.There(p.X, p.Y) is var (x, z) && Footing.Safe(x, z);
 
     /// <summary>The town and the shrine as a shelter from what the land does.</summary>
     public bool Shelter(Vector2 p) => Vector2.Distance(p, Town) < TownRadius - 3 || p.Length() < ShrineRadius;

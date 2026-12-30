@@ -75,7 +75,7 @@ public class CrowdTests
         }
         Assert.True(marked > 3, $"{marked}"); Assert.All(t.Ears, e => { Assert.Equal(8, e.Names.Count()); Assert.True(e.More > 0); var parts = e.Heard.Where(x => x.Kind == EventKind.Life).ToList(); Assert.True(parts.Count >= parts[0].B && parts[0].B > 1); });
         // Each is told first of what is after them.
-        foreach (var f in t.Region.Fighters) { var after = t.Region.Beasts.Where(b => b.Target == f).Select(b => (byte)b.Number).ToHashSet(); var shown = t.Ears[f.Number].Sight!.Beasts.Select(b => b.Number).ToHashSet(); Assert.True(after.IsSubsetOf(shown) || shown.IsSubsetOf(after)); }
+        foreach (var f in t.Region.Fighters) { var after = t.Region.Beasts.Where(b => b.Target == f).Select(b => (ushort)b.Number).ToHashSet(); var shown = t.Ears[f.Number].Sight!.Beasts.Select(b => b.Number).ToHashSet(); Assert.True(after.IsSubsetOf(shown) || shown.IsSubsetOf(after)); }
     }
 
     [Fact]
