@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What asking for a skill came to.</summary>
-public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater, NoCharge, ItemBroken, NoBlock }
+public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater, NoCharge, ItemBroken, NoBlock, OutOfBreath }
 
 /// <summary>A strike in the making. It is paid for when it starts and lands once. A spell is only paid for once it leaves the hand.</summary>
 public sealed record Technique(string Id, double Seconds)
@@ -146,7 +146,7 @@ public sealed partial class LiveCombat
     private double MoraleDealt => (CrySecondsLeft > 0 ? Live.BattleCryOwnDamage : 1) + _arts.Damage(Time) - 1;
     private double MoraleTaken(Foe foe) => Shaken(foe) ? Live.BattleCryFoeDamage : 1;
 
-    /// <summary>A heavy swing that lands counts toward Power Strike, once for each foe it hits.</summary>
+    /// <summary>A heavy attack that lands counts toward Power Strike, once for each foe it hits.</summary>
     private void CountHeavy(Foe foe) { Life.Bump(LiveCounters.HeavyHits); Life.AddDistinct(LiveCounters.HeavyTargets, foe.Def.Id); }
 
     /// <summary>The skills closest to being earned, the closest first. Only those with a deed to count, and only once a tenth of the way is done.</summary>

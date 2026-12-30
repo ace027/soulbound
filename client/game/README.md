@@ -70,7 +70,7 @@ The Beastfolk, the Dwarf and the Goblin have **temporary** bodies, so that they 
 - **The bar** has eight places on keys 1 to 8, filled in the order skills are earned. The last four only show once they hold something; the reminders for attack and jump make way for them. A spell being learned always has the last place. A skill is gold while there is Will enough for it. Will starts each fight low and fills by hitting, timing guards and dodges, and being hurt. Parry works through the guard, so it takes no place.
 - **The Skills page** (B, or D-pad right) decides which eight are on the bar once a life knows more. Press a skill, then the one it should change places with. It opens only in peace, and the order is saved with the life. It also lists the passives and what each skill does.
 - **Parry:** block 50 melee hits. A guard raised just in time stops the blow and staggers.
-- **Power Strike:** land 50 heavy hits (the third swing of a chain) on 5 or more kinds of foes. Each foe a heavy swing hits counts once. The fifth kind is only met in the dungeon, or by taking on someone far too strong. The rule in the data also accepts 50 kills across 5 species, because the simulator has no heavy swings. It costs 11.6 Will, takes a second, hits one foe and staggers it, which stops the blow it was making. The more often in a row, the shorter: see "Fifteen effects" below.
+- **Power Strike:** land 50 heavy attacks (see "Heavy attacks" below) on 5 or more kinds of foes. Each foe a heavy attack hits counts once. The third swing of a chain counted until heavy attacks came; what a life had then stays. The fifth kind is only met in the dungeon, or by taking on someone far too strong. The rule in the data also accepts 50 kills across 5 species, because the simulator has no heavy attacks. It costs 11.6 Will, takes a second, hits one foe and staggers it, which stops the blow it was making. The more often in a row, the shorter: see "Fifteen effects" below.
 - **Battle Cry:** fight outnumbered 10 times. It costs 6 Will. Foes within 10 m who are already fighting and not behind a wall deal 20% less damage for 8 seconds, and the player deals 10% more. Using it again renews it.
 - **Counterblow** (passive): strike right after a block 30 times. An attack pressed within 0.6 seconds of stopping a blade or a body with the guard is a counter: it lands after 0.15 seconds and is worth a full attack. It costs nothing and earns no Will. The guard can stay up.
 - **Second Wind** (passive): recover from under 10% health 5 times. It counts when a foe's blow took you that low and you get back to half without falling. Once in a fight, a blow that leaves you under a quarter gives back a tenth of your health. A life with the Second Breath birthright only gets the birthright's.
@@ -89,6 +89,19 @@ The Beastfolk, the Dwarf and the Goblin have **temporary** bodies, so that they 
   - A creature whose own blow lands within 0.3 seconds isn't stopped, so its timing can still be read. A caster or thrower far away isn't stopped by its own hit.
   - The lengths are in `Freezes.cs`, and `Actor.Freeze` does the rest.
 - **To judge fights with the skills at hand**, start with `--trained`: a normal first birth, but the life already knows all three and is level 6. The screen says "Test start". Nothing is saved, so nothing carries over.
+
+## Heavy attacks
+
+Every weapon, and an empty hand, has one simple heavy attack beside its chain of three. The rules are in `LiveHeavy.cs`, the numbers under `assumed.liveCombat.heavy`: first values nobody has played.
+
+- **How to:** hold left click (X on a gamepad). The light swing comes at once, and if the button is still down when it ends, the weapon is drawn back. Letting go strikes. Middle click draws it back straight away, and a quick press of it strikes without a charge.
+- **Worth:** the strike takes 0.8 seconds, a full charge up to 1 second more, both at the weapon's pace. It deals 1 to 2.25 full attacks: a quarter more than light swings in the same time, charged or not. Will comes by the time it took, as with every swing, and the extra quarter earns none.
+- **Cost:** 25 stamina, taken when it is let go. None comes back while the weapon is drawn, and a body out of breath can't begin. Light swings stay free.
+- **A full charge staggers**, for 1.2 seconds, then half and a quarter of that, then not at all for a while, on the timer that skills share. Bruisers stand firm as they do against the last blow of a chain. An arrow never staggers.
+- **While it is drawn** the body only shuffles and has no guard. A blow that gets through breaks it, and so do a guard, a dodge, a skill, deep water, a step off a ledge, the mount and freeing the mouse with Esc. None of them costs stamina.
+- **How one can tell:** light runs into the hand, a full charge bursts, sounds and beats, and the word under the bar changes. The sound is worked out in `Charging.cs`; the game has no sound files yet.
+- **What isn't there yet:** moves of its own (it borrows the third swing) and a special finisher for each weapon.
+- **Tests:** `--trained --heavy`, with pictures `--heavy-shots=FOLDER`. The test player only uses light swings, unless started with `--heavies=quick`, `--heavies=full` or `--heavies=held` (holds a full charge long enough for others to see it).
 
 ## Moving, falling and sneaking
 
