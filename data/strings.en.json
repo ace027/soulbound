@@ -4515,6 +4515,7 @@
     "ui.birth.intro": "You barely remember it, but you lived once. Tell me about the end.",
     "ui.birth.key": "F",
     "ui.birth.leans": "Leans toward {0}",
+    "ui.birth.let_go": "{0} would do nothing for this body, so your {1:0} Essence is back with you, and you choose anew.",
     "ui.birth.new": "Never held",
     "ui.birth.not_yet": "{0} has nothing to give in this world yet.",
     "ui.birth.not_yet_both": "{0} have nothing to give in this world yet.",

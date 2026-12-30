@@ -340,7 +340,7 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 - **Commander's Voice:** an order counts as a battle cry. Pass what the cry does, and the stronger of the two comes back.
 - **Living Workshop:** tell it of each piece this life makes (`Made`), and call `Ages` whenever something leaves the bag. A name goes through the filter of the chat first.
 - **Appraiser's Eye**, awakened, sees who made an item, but `Gear` doesn't remember its maker yet.
-- **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal skips it for them. A birthright kept by an echo stays, whatever the next body is.
+- **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal skips it for them. The same goes for a birthright kept by an echo: if it does nothing for the body drawn, `BeReborn` lets it go (`LetGo`), gives the Essence for the echo back and deals three.
 - **Hundred Hands, Hollow Core and Loaded Dice** have to be measured in the game before they can be dealt. If Hollow Core is too strong, turn the distance first (25 m in place of 10), then the share. Hollow Core is worth 1.80 times its budget to somebody who reaches a fresh place every 4 seconds, and stays within 1.32 only at 8 seconds and more. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
 
 ## The calendar and the rifts (rules only)
