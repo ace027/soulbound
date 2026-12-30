@@ -199,7 +199,7 @@ public partial class Main
     private float _hikeSide;
     private bool _hikeRuns, _hikeDives;
     private Vector2[] _road = [];
-    private int _roadAt;
+    private int _roadAt, _askGroundIn;
     private int _swam, _jumped, _flew;
 
     /// <summary>"--hike=SEED" with "--play": the bot wanders over the whole land unless something is after it, runs, jumps, swims, dives and goes over edges. In a whole world "--road=1" sends it along the road to the next town instead. Nobody honest should be put back by the server's idea of the ground.</summary>
@@ -207,6 +207,7 @@ public partial class Main
     {
         if (Asked("--hike") is not { } seed || _player.Down || _link!.Beasts.Exists(b => b.Angry && b.View.Target == _link.You)) return null;
         if (_hikesUntil == 0) _paths.Seed = ulong.Parse(seed, CultureInfo.InvariantCulture); _hiked += (_player.Position - _hikedFrom) with { Y = 0 } is var step && step.Length() < 2 ? step.Length() : 0; _climbed += Math.Abs(_player.Position.Y - _hikedFrom.Y) is var up && up < 2 ? up : 0; _hikedFrom = _player.Position; if (_fight.Deep) _swam++; if (!_player.Grounded && !_fight.Deep) _flew++;
+        if (_askGroundIn-- <= 0) { _askGroundIn = 30; AsksGround(); }
         var way = (_hikesTo - _player.Position) with { Y = 0 };
         if (way.Length() < 1.5f || _link.Time > _hikesUntil)
         {
@@ -351,7 +352,8 @@ public partial class Main
         GD.Print($"  Damage shown after the blade arrived: {waits.Count} hits, median {At(0.5):0} ms, 99% within {At(0.99):0} ms, slowest {At(1):0} ms; {waits.Count(w => w <= 0.2)} within 200 ms");
         if (Asked("--throws") is not null) GD.Print($"  Things thrown: {_threw}, traps laid: {_lays}, asked to take up: {_lifts}, creatures seen caught: {_caughtOnes}, stepped into a snare: {_trapped}, still in the ground: {_link.Traps.Count}, on the screen: {_trapLooks.Count}");
         if (Asked("--hike") is not null) GD.Print($"  Hiked {_hiked:0} m and {_climbed:0} m up and down, {_swam / 60.0:0} s in deep water, {_jumped} jumps, {_flew / 60.0:0} s in the air");
-        Solids mine = SolidThings(), theirs = Map.Load().Land.Solid; if ((mine.Houses.Count, mine.Trunks.Count, mine.Rocks.Count) != (theirs.Houses.Count, theirs.Trunks.Count, theirs.Rocks.Count)) GD.Print($"FAIL solid here: {mine.Houses.Count}, {mine.Trunks.Count}, {mine.Rocks.Count}; on the server: {theirs.Houses.Count}, {theirs.Trunks.Count}, {theirs.Rocks.Count}");
+        if (_theirs is not null) GD.Print($"{(_offGround <= _askedGround / 1000 && _offWays <= _askedWays / 500 ? "ok  " : "FAIL")} the server's world is the game's: {_offGround} of {_askedGround} feet stand elsewhere, {_offWays} of {_askedWays} ways end elsewhere");
+        if (_world.Wide is null) { Solids mine = SolidThings(), theirs = Map.Load().Land.Solid; if ((mine.Houses.Count, mine.Trunks.Count, mine.Rocks.Count) != (theirs.Houses.Count, theirs.Trunks.Count, theirs.Rocks.Count)) GD.Print($"FAIL solid here: {mine.Houses.Count}, {mine.Trunks.Count}, {mine.Rocks.Count}; on the server: {theirs.Houses.Count}, {theirs.Trunks.Count}, {theirs.Rocks.Count}"); }
         GD.Print($"  Frames: median {slow[slow.Count / 2] * 1000:0.0} ms, 99% within {slow[(int)(slow.Count * 0.99)] * 1000:0.0} ms");
         Closing.Quit(GetTree(), _asked == _answered && _errandsFailed == 0 ? 0 : 1);
     }
