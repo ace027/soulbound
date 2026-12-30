@@ -13,11 +13,11 @@ public partial class Main
     /// <summary>Skills at a band of raiders, each at its second. Between them the player keeps its distance or guards.</summary>
     /// <param name="line">They stand one behind the other instead of around the first.</param>
     /// <param name="health">The share of its health the player begins with. Below 1 nothing heals it but its own skills.</param>
-    private async Task Grown(float seconds, int band, float near, (float At, string Skill)[] uses, bool line = false, float health = 1, double hour = 10, float side = 0.4f, string? asleep = null)
+    private async Task Grown(float seconds, int band, float near, (float At, string Skill)[] uses, bool line = false, float health = 1, double hour = 10, float side = 0.25f, string? asleep = null)
     {
         if (_filmLuck is { } luck) _chance = new SavedLuck(luck); Live("human", false); var life = _fight.Life; life.Skills.Clear(); Teach(life, [.. uses.Select(u => u.Skill).Distinct()]); if (asleep is not null) { Teach(life, asleep); _fight.Sleep(asleep, true); } _clashes = _fight.Growth.Clashes().Count > 0; Light(hour); var foes = BandOf(band); var foe = foes[0]; if (line) for (var i = 1; i < foes.Count; i++) foes[i].Settle(foe.Position + new Vector3(0, 0, 1.9f * i));
         Stand(_world.On(foe.Position.X, foe.Position.Z - near), 0); await Prepare(0.3f); life.Hp = LifeEngine.Derive(life).MaxHp * health; _camera.Distance = 4; _camera.Pitch = -0.17f; _camera.Yaw = side; var t = 0f; var n = 0; var asked = false; var struck = -9f; var melee = uses.Any(u => u.Skill is "ember_touch" or "light_flare" or "radiant_burst"); var had = foes.Select(f => f.Foe.Hp).ToArray(); var hp = life.Hp;
-        await Film(seconds, _ => Follow(YawOf(Toward(foe.Position)), melee ? 0.75f : Mathf.Lerp(1.05f, side, Mathf.SmoothStep(2, 8, foe.Position.DistanceTo(_player.Position))), 3), () =>
+        await Film(seconds, _ => Follow(YawOf(Toward(foe.Position)), melee ? 0.75f : Mathf.Lerp(0.85f, side, Mathf.SmoothStep(2, 8, foe.Position.DistanceTo(_player.Position))), 3), () =>
         {
             t += Step(); if (foe.BlowIn is not null) struck = t; for (var i = 0; i < foes.Count; i++) if (foes[i].Foe.Hp < had[i] - 0.5) { GD.Print($"{t:0.0}: raider {i + 1} loses {had[i] - foes[i].Foe.Hp:0.0}, {foes[i].Mind.Mood}, reactions {_reactions}, ails {string.Join(",", _fight.Ails(foes[i].Foe))}"); had[i] = foes[i].Foe.Hp; } if (life.Hp > hp + 0.5) GD.Print($"{t:0.0}: healed {life.Hp - hp:0.0}"); hp = life.Hp; if (life.Hp < LifeEngine.Derive(life).MaxHp * 0.15) life.Hp = hp = LifeEngine.Derive(life).MaxHp * 0.15;
             if (asked && life.Motes < _fight.MaxMotes - 0.5) { asked = false; n++; GD.Print($"{t:0.0}: {uses[n - 1].Skill}"); } if (!asked || !_fight.Casting) FillMotes();

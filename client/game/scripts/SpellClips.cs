@@ -27,7 +27,7 @@ public partial class Main
         {
             if (!sign) { var gap = foe.Position.DistanceTo(_player.Position); Follow(YawOf(Toward(foe.Position)), Mathf.Lerp(1.05f, 0.3f, Mathf.SmoothStep(2, 8, gap)), 3); return; }   // from the side as soon as it is near, so that the player doesn't hide it
             // Close to the one that is marked, with the sign over it.
-            var way = Toward(foe.Position); var want = foe.Position - way * 1.6f + new Vector3(way.Z, 0, -way.X) * 4.6f + Vector3.Up * 1.5f; eye = eye == Vector3.Zero ? want : eye.Lerp(want, 1 - Mathf.Exp(-3 * Step())); _camera.Look(eye, foe.Position + Vector3.Up * 1.85f, Lens(46));
+            var way = Toward(foe.Position); var want = foe.Position - way * 1.6f + new Vector3(way.Z, 0, -way.X) * 4.6f + Vector3.Up * 1.5f; eye = eye == Vector3.Zero ? want : eye.Lerp(want, 1 - Mathf.Exp(-3 * Step())); _camera.Look(eye, foe.Position + Vector3.Up * 1.5f, Lens(34));
         }, () =>
         {
             t += Step(); FillMotes(); if (_reactions > had) { had = _reactions; GD.Print($"Reaction at {t:0.0}"); } if (last < 0 && n == spells.Length && _cast - from >= n && _bolts.Flying == 0) last = t;

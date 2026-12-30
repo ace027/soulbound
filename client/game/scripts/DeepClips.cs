@@ -69,10 +69,12 @@ public partial class Main
     {
         In(FirstWorld); Quiet(); var door = DoorsTo(PlaceKind.Dungeon).First(d => _doors.Plan(d.Place).Groups.Any(g => g.Creature == "core_warden")); await Before(door, 2); await Inside(door); var den = _den!; var foe = den.All.First(c => c.Kind.Id == "core_warden"); foreach (var c in den.All.Where(c => c != foe).ToList()) c.MoveTo(c.Position + new Vector3(0, 0, 400)); GD.Print($"{door.Place.Id}: {den.Plan.Core} of {den.Plan.Aspect}");
         foe.Toughen(6); Stand(foe.Position + new Vector3(-5, 0, 0), Mathf.Pi / 2); await Prepare(0.4f); foe.Provoke(); _camera.Distance = 5.6f; _camera.Pitch = -0.16f; _camera.Yaw = _player.Yaw + 0.35f; _camera.Snap(_player.Position, _world); var t = 0f; var move = "";
+        // Back from the blow, but not up against the wall, where the camera has no room.
+        var middle = den.Middle(foe.Room); Vector3 Away() { var back = -Toward(foe.Position); if (Mathf.Abs(_player.Position.X - middle.X) < 5.5f) return back; var aside = new Vector3(back.Z, 0, -back.X); return aside.Dot(middle - _player.Position) > 0 ? aside : -aside; }
         await Film(seconds, _ => { Follow(YawOf(Toward(foe.Position)), 0.35f); _camera.Fov = Lens(60); }, () =>
         {
             t += Step(); if (foe.Mind.Mood is Soulbound.World.Mood.WindUp && move != "x") { move = "x"; GD.Print($"Winds up at {t:0.0}, reach {foe.Reach:0.0}"); } else if (foe.Mind.Mood is not Soulbound.World.Mood.WindUp) move = "";
-            var gap = foe.Position.DistanceTo(_player.Position); if (foe.BlowIn is < 0.22f && gap < foe.Reach + 1) return new Intent { Dodge = true, Move = -Toward(foe.Position) }; if (foe.BlowIn is not null) return new Intent { Move = gap < foe.Reach + 0.5f ? -Toward(foe.Position) * 0.7f : Vector3.Zero, Aim = Toward(foe.Position) };
+            var gap = foe.Position.DistanceTo(_player.Position); if (foe.BlowIn is < 0.22f && gap < foe.Reach + 1) return new Intent { Dodge = true, Move = Away() }; if (foe.BlowIn is not null) return new Intent { Move = gap < foe.Reach + 0.5f ? Away() * 0.7f : Vector3.Zero, Aim = Toward(foe.Position) };
             return gap > 2.2f + foe.Bulk ? new Intent { Move = Toward(foe.Position) * 0.8f } : new Intent { Attack = true, Aim = Toward(foe.Position) };
         }, show: true);
     }
