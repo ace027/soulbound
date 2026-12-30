@@ -4,7 +4,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
@@ -58,6 +58,8 @@ public sealed class PlayedRegion
     /// <summary>Tracks, and what each player's senses find.</summary>
     public Ways Ways { get; }
     public Townsfolk Folk { get; }
+    /// <summary>The beasts that follow somebody.</summary>
+    public Companions Companions { get; }
     private readonly WorldClock _clock;
     /// <summary>The same hour the players' games show.</summary>
     public bool Night => _clock.At(Age + Now).Night;
@@ -94,7 +96,7 @@ public sealed class PlayedRegion
         Content = content; Map = map; _seed = seed; _place = content.Regions["sunfields"]; _loot = new SavedLuck(seed * 41 + 5);
         Ground = new Ground(this); _clock = new WorldClock(content.Config.Assumed.LiveWorld, WorldSeed);
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
-        Mind[] minds = [.. Beasts.Select(b => b.Mind)]; foreach (var m in minds) { m.Others = minds; m.Reset(); }
+        Companions = new(this); Mind[] minds = [.. Beasts.Select(b => b.Mind)]; Companions.Begin(minds); foreach (var m in minds) { m.Others = minds; m.Reset(); }
         Snares = new(this); Grounds = new(this); Folk = new(this); Ways = new(this);
     }
 
@@ -158,7 +160,7 @@ public sealed class PlayedRegion
         // Whoever left the world for good has left their number too.
         var free = Fighters.FindIndex(o => o.Gone); var number = free < 0 ? Fighters.Count : free;
         var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + 1.5f * new Vector2(number % 4, -(number / 4)) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0) { Came = (byte)_came }; fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); fight.TellsApart = foe => (Beasts.Find(b => b.Foe == foe)?.Number ?? 0, f.Known); stay?.Hold(Content, f.Holds, Now, now);
-        if (free < 0) Fighters.Add(f); else Fighters[free] = f; Grounds.Joined(f); Joined?.Invoke(f); return f;
+        if (free < 0) Fighters.Add(f); else Fighters[free] = f; Grounds.Joined(f); Companions.Joined(f); Joined?.Invoke(f); return f;
     }
 
     /// <summary>Somebody whose body has left the world won't be back with this one: everything of theirs is written down.</summary>
@@ -180,7 +182,7 @@ public sealed class PlayedRegion
         _steps++;
         foreach (var b in Beasts) b.Step(Now, (float)Seconds);
         foreach (var f in Fighters) f.Catch(Now);
-        Snares.Step(); Grounds.Step(); Ways.Step();
+        Companions.Step(); Snares.Step(); Grounds.Step(); Ways.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
         foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves()) f.Leave();
@@ -190,7 +192,7 @@ public sealed class PlayedRegion
 
     internal void Launch(Falling blow)
     {
-        _falling.Add(blow); foreach (var f in Fighters) f.Await(blow);
+        Companions.Struck(blow.By); _falling.Add(blow); foreach (var f in Fighters) f.Await(blow);
         if (!blow.Move.Melee && LiveCombat.Casts(blow.By.Foe)) SpellSeen(blow.By.Foe, blow.By.Feet + new Vector3(0, blow.By.Kind.Middle, 0));
     }
 
@@ -318,6 +320,13 @@ public sealed class PlayedRegion
         if (f.Fight.Fallen) return;
         foreach (var b in _givenUp.Keys.ToList()) if (b.Foe is { Alive: true, GaveUp: true } && Hurt(b) is [var only] && only.Who == f) Release(b, f, answered: false);
     }
+
+    /// <summary>A wild beast goes along with somebody. It is gone for everybody, and nobody has beaten it.</summary>
+    internal void Tamed(Beast b, Fighter by) { b.Mind.Follow(); b.Taken = true; Settled(b); Healed(b); Journal.Add(new(Now, What.Tamed, b.Number, b.Turn, by.Number)); }
+
+    /// <summary>How many beasts of this world have had a name so far. No two ever share one, because players remember their friends by it.</summary>
+    internal long Names { get; set; }
+    internal string NameFor(string kind) => $"{kind} {_place.Id} {++Names}";
 
     /// <summary>A player lets a creature go that kneels before them.</summary>
     internal bool Spares(Fighter f, Beast b)
