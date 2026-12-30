@@ -3,13 +3,14 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
 /// <param name="Text">For a <see cref="EventKind.Hit"/>, the skill or "arrow" it came from, or nothing for a swing. For <see cref="EventKind.Loosed"/>, that and how far it flies, how high it begins and how it rises. For <see cref="EventKind.Moved"/>, why no body can have gone where theirs did. For <see cref="EventKind.Land"/>, the danger of the land that <see cref="Omen"/> Who speaks of, where it was seen coming (A, B), and when it comes or what it took (C).</param>
-/// <param name="Bytes">For <see cref="EventKind.Life"/>, a part of the saved life; A is which part and B how many there are.</param>
-public readonly record struct Event(EventKind Kind, int Who, float A = 0, float B = 0, float C = 0, string Text = "", ReadOnlyMemory<byte> Bytes = default)
+/// <param name="Bytes">For <see cref="EventKind.Life"/>, a part of the saved life; A is which part and B how many there are. For <see cref="EventKind.Pile"/> and <see cref="EventKind.Found"/>, things.</param>
+/// <param name="Part">Which part of many this is, when things need more than one event.</param>
+public readonly record struct Event(EventKind Kind, int Who, float A = 0, float B = 0, float C = 0, string Text = "", ReadOnlyMemory<byte> Bytes = default, byte Part = 0, byte Parts = 0)
 {
     /// <summary>A number this small keeps its thousandths of a second.</summary>
     private const double Round = 1024;
@@ -45,6 +46,8 @@ public sealed class PlayedRegion
     internal Ground Ground { get; }
     /// <summary>The traps in the ground, everybody's.</summary>
     public Snares Snares { get; }
+    /// <summary>Things and work: what lies and grows here, the stalls and the stations.</summary>
+    public Grounds Grounds { get; }
     private readonly WorldClock _clock;
     /// <summary>The same hour the players' games show.</summary>
     public bool Night => _clock.At(Now).Night;
@@ -71,13 +74,15 @@ public sealed class PlayedRegion
         Ground = new Ground(this); _clock = new WorldClock(content.Config.Assumed.LiveWorld, WorldSeed);
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
         Mind[] minds = [.. Beasts.Select(b => b.Mind)]; foreach (var m in minds) { m.Others = minds; m.Reset(); }
-        Snares = new(this);
+        Snares = new(this); Grounds = new(this);
     }
 
     /// <summary>A new life like the one the game's "--trained" start gives: Parry, Power Strike, Battle Cry and the level that takes, and one Revival potion, so that two can help each other up.</summary>
     public const string Revival = "revival_potion";
     /// <summary>What a new life of this test also has: skills, one birthright, things to use, or a first weapon, by their ids.</summary>
     public IReadOnlyList<string> Also { get; init; } = [];
+    /// <summary>Coin that every such life begins with, to try the stalls.</summary>
+    public int Coin { get; init; }
     /// <summary>A life that begins or goes on here belongs to this place.</summary>
     internal void Settle(LifeState life) { life.CurrentRegion = _place.Id; life.VisitedRegions.Add(_place.Id); }
 
@@ -86,13 +91,13 @@ public sealed class PlayedRegion
         var life = LifeEngine.Create(Content, Content.Races[race], 0);
         foreach (var id in new[] { "parry", "power_strike", "battle_cry" }) if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes };
         LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(Content.Config.Spec.Levels, Map.Player.TrainedLevel) - life.FormXp); life.Hp = LifeEngine.Derive(life).MaxHp;
-        Settle(life); Outfit.Begin(life, null); life.Belongings!.Goods[Revival] = 1;
+        Settle(life); Outfit.Begin(life, null); life.Belongings!.Goods[Revival] = 1; life.Belongings.Coin += Coin;
         foreach (var id in Also)
             if (Content.Skills.ContainsKey(id)) { if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; }
             else if (Content.Birthrights.TryGetValue(id, out var born) && born.Playable) life.Birthright = new BirthrightState { Id = id };
-            else if (Content.Materials.TryGetValue(id, out var thing) && thing.Use is not null) life.Belongings.Goods[id] = 5;
+            else if (Content.Materials.TryGetValue(id, out _)) life.Belongings.Goods[id] = 5;
             else if (Outfit.FirstWeapons(Content).Find(g => g.Kind == id) is { } weapon) life.Belongings.Main = weapon;
-            else throw new ArgumentException($"{id} is no skill, birthright, thing to use or first weapon");
+            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use or first weapon");
         return life;
     }
 
@@ -114,8 +119,8 @@ public sealed class PlayedRegion
         if (stay is not null) { Keeper.Load(Content, stay.Fight, SavedGame.PlayFormat, fight.Keep); fight.Alone(); fight.GatherTraps(); fight.PassedWhileAway((now - stay.At).TotalSeconds); }
         // Whoever left the world for good has left their number too.
         var free = Fighters.FindIndex(o => o.Gone); var number = free < 0 ? Fighters.Count : free;
-        var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + new Vector2(1.5f * number, 0) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0); fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f);
-        if (free < 0) Fighters.Add(f); else Fighters[free] = f; Joined?.Invoke(f); return f;
+        var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + new Vector2(1.5f * number, 0) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0); fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); stay?.Hold(Content, f.Holds, Now, now);
+        if (free < 0) Fighters.Add(f); else Fighters[free] = f; Grounds.Joined(f); Joined?.Invoke(f); return f;
     }
 
     /// <summary>Somebody whose body has left the world won't be back with this one: everything of theirs is written down.</summary>
@@ -129,7 +134,7 @@ public sealed class PlayedRegion
         _steps++;
         foreach (var b in Beasts) b.Step(Now, (float)Seconds);
         foreach (var f in Fighters) f.Catch(Now);
-        Snares.Step();
+        Snares.Step(); Grounds.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
         foreach (var f in Fighters) if (f.Leaves(AdriftSeconds)) f.Leave();
@@ -268,7 +273,7 @@ public sealed class PlayedRegion
     internal void Over(Fighter f, EncounterSummary end)
     {
         Journal.Add(new(Now, What.Over, -1, 0, f.Number, end.Xp, end.Kills, end.Loot.Coin));
-        Tell(f, new Event(EventKind.Paid, end.Kills, (float)end.Xp, end.Loot.Coin, end.LevelsGained, string.Join(',', end.NewSkills))); Tell(f, new Event(EventKind.Life, 0));
+        Tell(f, new Event(EventKind.Paid, end.Kills, (float)end.Xp, end.Loot.Coin, end.LevelsGained, string.Join(',', end.NewSkills))); var things = new Find(); things.Add(end.Loot); things.Coin = 0; Grounds.Found(f, Finding.Loot, "", things, end.TooHeavy);
     }
 
     internal void Raised(Fighter f, Fighter by)

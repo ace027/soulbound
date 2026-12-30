@@ -9,7 +9,7 @@ namespace Soulbound.Game;
 public sealed partial class Piles : Node3D
 {
     private const float Reach = 1.9f, Close = 1.2f;
-    private sealed class Pile(Vector3 at, double until, Find what, Node3D look) { public readonly Vector3 At = at; public double Until = until; public Find What = what; public readonly Node3D Look = look; }
+    private sealed class Pile(Vector3 at, double until, Find what, Node3D look, int number = -1) { public readonly int Number = number; public readonly Vector3 At = at; public double Until = until; public Find What = what; public readonly Node3D Look = look; }
 
     private readonly List<Pile> _lying = [];
     private LiveCombat _fight = null!;
@@ -31,14 +31,23 @@ public sealed partial class Piles : Node3D
         Put(what, at, _world.Age + Day);
     }
 
-    private void Put(Find what, Vector3 at, double until)
+    /// <summary>In a shared world the server says what lies where. A pile that has changed is another one.</summary>
+    public void Show(IReadOnlyDictionary<int, (System.Numerics.Vector3 At, Find What)> all)
+    {
+        for (var i = _lying.Count - 1; i >= 0; i--) if (!all.TryGetValue(_lying[i].Number, out var there) || there.What != _lying[i].What) { _lying[i].Look.QueueFree(); _lying.RemoveAt(i); }
+        foreach (var (number, (at, what)) in all) if (!_lying.Exists(p => p.Number == number)) Put(what, new Vector3(at.X, at.Y, at.Z), double.PositiveInfinity, number);
+    }
+    public int Number(Find what) => _lying.Find(p => p.What == what)?.Number ?? -1;
+    public void Take(LiveCombat fight) => _fight = fight;
+
+    private void Put(Find what, Vector3 at, double until, int number = -1)
     {
         var look = new Node3D(); AddChild(look); look.GlobalPosition = at;
         var sack = new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.22f, Height = 0.36f, RadialSegments = 12, Rings = 6, Material = Look.Plain(new Color("8a6a45")) }, Position = new Vector3(0, 0.15f, 0) };
         var knot = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.09f, BottomRadius = 0.04f, Height = 0.12f, RadialSegments = 10, Material = Look.Plain(new Color("6e5233")) }, Position = new Vector3(0, 0.36f, 0) };
         var light = new MeshInstance3D { Name = "light", Mesh = Meshes.Diamond(0.09f, Look.Of("toon", ("base_color", new Color("ffe08a")), ("glow", 1.8f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         foreach (var part in new[] { sack, knot, light }) look.AddChild(part);
-        _lying.Add(new Pile(at, until, what, look));
+        _lying.Add(new Pile(at, until, what, look, number));
     }
 
     public void Keep(Keeper k)

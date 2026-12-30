@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Soulbound.Played;
 using Soulbound.Rules;
 
 namespace Soulbound.Game;
@@ -38,7 +39,8 @@ public partial class Main
     private int _made;
 
     /// <summary>What a piece of work came to, in words.</summary>
-    private string Told(Finished done) => done.Quality is null ? done.Got.Empty ? Ui.Word(_content, "craft.ruined") : Ui.Word(_content, "craft.ruined_left", Things.Listed(_content, done.Got)) : Ui.Word(_content, "craft.made", Things.Listed(_content, done.Got));
+    private string Told(Finished done) => Told(done.Quality is null, done.Got);
+    private string Told(bool ruined, Find got) => ruined ? got.Empty ? Ui.Word(_content, "craft.ruined") : Ui.Word(_content, "craft.ruined_left", Things.Listed(_content, got)) : Ui.Word(_content, "craft.made", Things.Listed(_content, got));
 
     private (string Word, Action Use)? OfferGround()
     {
@@ -48,7 +50,7 @@ public partial class Main
 
     private void Pick(Growing.Spot spot)
     {
-        var came = _fight.Gather(spot.Material); if (came == ItemUse.TooHeavy) _hud.Notice("gather.too_heavy"); if (came != ItemUse.Done) return;
+        var came = _fight.Gather(spot.Material); if (came == ItemUse.TooHeavy) _hud.Notice("gather.too_heavy"); if (came != ItemUse.Done) return; _link?.Press(Press.Gather, Place(spot));
         _growth = spot; _workAt = _player.Position; var to = spot.At - _player.Position; if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z)); _workAt = _player.Position;
     }
 
@@ -72,7 +74,7 @@ public partial class Main
     private void OpenCraft(Stations.Station station)
     {
         if (_craft is not null || _bag is not null) return; if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        _station = station; AddChild(_craft = new CraftScreen()); _craft.Setup(_content, _fight, station.Id, anywhere: !_stations.All.Contains(station)); _craft.Closed += CloseCraft; _hud.Visible = false;
+        _station = station; AddChild(_craft = new CraftScreen()); _craft.Setup(_content, _fight, station.Id, anywhere: !_stations.All.Contains(station)); _craft.Closed += CloseCraft; _craft.Began += (what, count) => _link?.Press(Press.Work, skill: what, to: new(count, 0)); _craft.Left += () => _link?.Press(Press.Rest, 2); _hud.Visible = false;
         if (_bot is null) Hold(false);
     }
 
@@ -81,9 +83,10 @@ public partial class Main
     /// <summary>The player walked off, or a fight began: what was being done stops. Called before each step of the fight.</summary>
     private void WatchWork(Intent want)
     {
-        if (_fight.Gathering is not null && (want.Move.LengthSquared() > 0.01f || _player.Position.DistanceTo(_workAt) > 0.6f || _player.Attacking || _player.Down)) { _fight.StopGathering(); _growth = null; }
-        if (_fight.Work is not null && (_station is null || !AtWork(_station))) { _fight.StopWork(); _hud.Found([Ui.Word(_content, "craft.left")]); }
-        if (_craft is not null && (!_fight.AtPeace || _player.Down || _creatures.Exists(c => c.Angry))) CloseCraft();
+        if (_fight.Gathering is not null && (want.Move.LengthSquared() > 0.01f || _player.Position.DistanceTo(_workAt) > 0.6f || _player.Attacking || _player.Down)) { _fight.StopGathering(); _growth = null; _link?.Press(Press.Rest, 1); }
+        if (_fight.Work is not null && (_station is null || !AtWork(_station))) { _fight.StopWork(); _link?.Press(Press.Rest, 2); _hud.Found([Ui.Word(_content, "craft.left")]); }
+        if (_craft is not null && (!_fight.AtPeace || _player.Down || Hunted)) CloseCraft();
+        if (_link is not null && _bag is not null && (!_fight.AtPeace || _player.Down || Hunted)) CloseBag();   // nothing waits for a page there
     }
 
     /// <summary>The page takes its own keys, so nothing pressed there reaches the game.</summary>

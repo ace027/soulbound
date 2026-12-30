@@ -53,6 +53,48 @@
   "camps": [
     { "at": [-150, 80], "snares": [[-143, 11.107, 78], [-150, 12.737, 73.5], [-141.5, 9.537, 88]] }
   ],
+  "growing": [
+    { "key": "sunwort", "material": "sunwort", "at": [34, 14.008, 44], "reach": 2.1 },
+    { "key": "bluecap", "material": "bluecap", "at": [-95.813, 3.297, 152.973], "reach": 2.1 },
+    { "key": "frostmint", "material": "frostmint", "at": [117.816, -0.437, 190.169], "reach": 2.1 },
+    { "key": "bitterroot", "material": "bitterroot", "at": [90.467, 13.713, -48.771], "reach": 2.1 },
+    { "key": "puffball", "material": "puffball", "at": [-123.788, 3.92, 187.404], "reach": 2.1 },
+    { "key": "emberleaf", "material": "emberleaf", "at": [-156, 16.486, 300], "reach": 2.1 },
+    { "key": "swiftgrass", "material": "swiftgrass", "at": [-77.736, 8.748, 98.83], "reach": 2.1 },
+    { "key": "stonecress", "material": "stonecress", "at": [192.267, -1.32, 224.509], "reach": 2.1 },
+    { "key": "dreambell", "material": "dreambell", "at": [-72.361, 8.945, 400.151], "reach": 2.1 },
+    { "key": "wheelflower", "material": "wheelflower", "at": [-100, 5.094, 430], "reach": 2.1 },
+    { "key": "iron.1", "material": "iron", "at": [-47.634, 16.428, -50.259], "reach": 2.1 },
+    { "key": "iron.2", "material": "iron", "at": [192.649, 12.19, 48.622], "reach": 2.1 },
+    { "key": "oak.1", "material": "oak", "at": [-115.265, 11.941, 15.501], "reach": 2.1 },
+    { "key": "oak.2", "material": "oak", "at": [121.488, 10.346, -23.569], "reach": 2.1 },
+    { "key": "linen.1", "material": "linen", "at": [-26, 2.352, 186], "reach": 2.1 },
+    { "key": "linen.2", "material": "linen", "at": [92, 14.169, 28], "reach": 2.1 },
+    { "key": "river_trout", "material": "river_trout", "at": [65.483, -0.332, 154.097], "reach": 3.4 },
+    { "key": "silver_perch", "material": "silver_perch", "at": [-170.233, 3.502, 164.827], "reach": 3.4 },
+    { "key": "crayfish", "material": "crayfish", "at": [237.468, -2.854, 211.576], "reach": 3.4 },
+    { "key": "wheat", "material": "wheat", "at": [103.307, 1.621, 112.286], "reach": 2.1 },
+    { "key": "carrot", "material": "carrot", "at": [163.307, -0.926, 226.286], "reach": 2.1 },
+    { "key": "wild_onion", "material": "wild_onion", "at": [-84, 5.608, 126], "reach": 2.1 },
+    { "key": "apple", "material": "apple", "at": [212.05, 4.685, 331], "reach": 2.1 }
+  ],
+  "stations": [
+    { "id": "forge", "at": [25.4, 234.8] },
+    { "id": "brewing_table", "at": [25, 219.4] },
+    { "id": "workbench", "at": [15, 226] },
+    { "id": "forge", "at": [37, 186.5] },
+    { "id": "workbench", "at": [42.5, 185.5] },
+    { "id": "brewing_table", "at": [48, 186] },
+    { "id": "cooking_fire", "at": [33.2, 241.4] },
+    { "id": "cooking_fire", "at": [-5.4, -3.6] }
+  ],
+  "stalls": [
+    { "at": [31, 252.5], "outside": false },
+    { "at": [33.6, 257.4], "outside": false },
+    { "at": [33.4, 269.5], "outside": false },
+    { "at": [10.5, 274.5], "outside": false },
+    { "at": [24.4, 190.5], "outside": true }
+  ],
   "solid": [
     [0, 0, 2.4],
     [10.4, 231, 4.226],

@@ -107,7 +107,7 @@ public readonly record struct Own(int LastInput, float Will, byte Potions, uint 
 public static class Packets
 {
     /// <summary>A server and a game of different versions don't play together.</summary>
-    public const byte Format = 6;
+    public const byte Format = 7;
     /// <summary>The most bytes in one packet, so that no network on the way has to split it.</summary>
     public const int MostBytes = 1200;
     /// <summary>What IPv4 and UDP add to every packet.</summary>
@@ -146,8 +146,8 @@ public static class Packets
         w.Write(key); w.Write(number); w.Write(lastEvent); w.Write(moved); w.Write(now.At); Put(w, now.Place); w.Write(now.Yaw); w.Write(now.Height); var n = Math.Min(MostPresses, presses.Count); w.Write((byte)n);
         for (var i = 0; i < n; i++) { var p = presses[i]; w.Write(p.Number); w.Write((byte)p.What); w.Write(p.At); w.Write(p.Other); if (Named(p.What)) w.Write(p.Skill); if (Placed(p.What)) Put(w, p.To); }
     });
-    private static bool Named(Press what) => what is Press.Skill or Press.Take or Press.Lay;
-    private static bool Placed(Press what) => what is Press.Loose or Press.Gift or Press.Lay;
+    private static bool Named(Press what) => what is Press.Skill or Press.Take or Press.Lay or Press.Chore or Press.Work;
+    private static bool Placed(Press what) => what is Press.Loose or Press.Gift or Press.Lay or Press.Chore or Press.Work;
     public static (uint Number, int LastEvent, int Moved, Spot Now, Input[] Presses) ReadPlay(BinaryReader r)
     {
         var number = r.ReadUInt32(); var last = r.ReadInt32(); var moved = r.ReadInt32(); var now = new Spot(r.ReadDouble(), Pair(r), r.ReadSingle(), r.ReadSingle()); int n = r.ReadByte(); if (n > MostPresses) throw new FormatException();
@@ -196,12 +196,12 @@ public static class Packets
     public static byte[] Bytes(int number, Event e)
     {
         var room = new MemoryStream(32); using var w = new BinaryWriter(room);
-        w.Write(number); w.Write((byte)e.Kind); w.Write(e.Who); w.Write(e.A); w.Write(e.B); w.Write(e.C); w.Write(e.Text); w.Write((ushort)e.Bytes.Length); w.Write(e.Bytes.Span);
+        w.Write(number); w.Write((byte)e.Kind); w.Write(e.Who); w.Write(e.A); w.Write(e.B); w.Write(e.C); w.Write(e.Text); w.Write(e.Part); w.Write(e.Parts); w.Write((ushort)e.Bytes.Length); w.Write(e.Bytes.Span);
         return room.ToArray();
     }
     private static (int, Event) ReadEvent(BinaryReader r)
     {
-        var number = r.ReadInt32(); var e = new Event((EventKind)r.ReadByte(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadString()); int n = r.ReadUInt16(); var bytes = r.ReadBytes(n); if (bytes.Length < n) throw new EndOfStreamException();
+        var number = r.ReadInt32(); var e = new Event((EventKind)r.ReadByte(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadString()) { Part = r.ReadByte(), Parts = r.ReadByte() }; int n = r.ReadUInt16(); var bytes = r.ReadBytes(n); if (bytes.Length < n) throw new EndOfStreamException();
         return (number, e with { Bytes = bytes });
     }
 
