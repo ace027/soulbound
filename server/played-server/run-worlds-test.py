@@ -4,8 +4,8 @@
     dotnet build -c Release server/gate-server; dotnet build -c Release server/played-server; dotnet build client/game
     python3 server/played-server/run-worlds-test.py --godot godot
 
-The worlds grow old so fast that the third one ends about two minutes after the start. Ada is born there and plays until it ends, Cyd is born there and leaves before that, and Bo is born in the first one.
-Ada has to live on in another world, Cyd has to find the Drift when they come back, and Bo the life they left. It takes about four minutes. Everything listens on this machine only, and is gone at the end.
+The worlds grow old so fast that the third one ends about two minutes after the start. Ada is born there and plays until it ends, Cyd is born there and leaves before that, and Bram is born in the first one.
+Ada has to live on in another world, Cyd has to find the Drift when they come back, and Bram the life they left. It takes about four minutes. Everything listens on this machine only, and is gone at the end.
 """
 import argparse, os, re, signal, subprocess, sys, tempfile, threading, time
 from pathlib import Path
@@ -72,18 +72,19 @@ def until(what, seconds=90):
 
 
 try:
-    server("gate-server", "gate", "serve", "--port", str(args.port), "--state", f"{logs}/state"); begun = time.time(); places = [region(p) for p in (1, 2, 3)]
-    must(until(lambda: all("Nobody outside" in text(f"place-{p}") for p in (1, 2, 3))), "three worlds are there"); print(f"     after {time.time() - begun:.0f} s: " + "; ".join(said(f"place-{p}", r"(This is world .*)") or "?" for p in (1, 2, 3)), flush=True)
+    server("gate-server", "gate", "serve", "--port", str(args.port), "--state", f"{logs}/state"); begun = time.time(); places = []
+    for p in (1, 2, 3): places.append(region(p)); until(lambda: "This is world" in text(f"place-{p}"))   # one after another, so that each world has the number of its place
+    must(all(f"This is world {p}," in text(f"place-{p}") for p in (1, 2, 3)), "three worlds are there"); print(f"     after {time.time() - begun:.0f} s: " + "; ".join(said(f"place-{p}", r"(This is world .*)") or "?" for p in (1, 2, 3)), flush=True)
     early, first = together([("Ada", "human", 125, "ada-1", "--into=3"), ("Cyd", "elf", 25, "cyd-1", "--into=3")]); first[1].join(); print(f"     after {time.time() - begun:.0f} s Cyd has left", flush=True)
-    then, second = together([("Bo", "human", 45, "bo-1", "--into=1")]); second[0].join(); must(until(lambda: "World 3 has ended" in text("place-3")), "the third world has ended"); print(f"     after {time.time() - begun:.0f} s Bo has left", flush=True)
-    must(until(lambda: "This is world 4" in text("place-3")), "and the fourth begins in its place"); late, third = together([("Cyd", "elf", 45, "cyd-2", "--known=1"), ("Bo", "human", 10, "bo-2", "--known=1")])
+    then, second = together([("Bram", "human", 45, "bram-1", "--into=1")]); second[0].join(); must(until(lambda: "World 3 has ended" in text("place-3")), "the third world has ended"); print(f"     after {time.time() - begun:.0f} s Bram has left", flush=True)
+    must(until(lambda: "This is world 4" in text("place-3")), "and the fourth begins in its place"); late, third = together([("Cyd", "elf", 45, "cyd-2", "--known=1"), ("Bram", "human", 10, "bram-2", "--known=1")])
     for t in first + third: t.join()
-    for name in ("ada-1", "cyd-1", "bo-1", "cyd-2", "bo-2"):
+    for name in ("ada-1", "cyd-1", "bram-1", "cyd-2", "bram-2"):
         must({**early, **then, **late}[name] == 0 and not re.search(r"^FAIL|ERROR|Exception", text(name), re.M), f"the game {name} ends well and doesn't complain")
         for line in re.findall(r"^(?:Worlds:|Joined as|This world ends|In the Drift|On to|Life \d+:|Left with).*", text(name), re.M): print(f"     {name}: {line[:230]}")
-    must(re.search(r"Worlds: 1 Dawn.*; 2 Age.*; 3 Age", text("ada-1")), "the first page shows three worlds"); must("This world ends in" in text("ada-1"), "Ada hears that their world ends"); must(len(re.findall("In the Drift after", text("ada-1"))) >= 1 and "Life 2:" in text("ada-1"), "Ada lives on in another world")
+    must(re.search(r"Worlds: 1 (?:Dawn|Age).*; 2 Age.*; 3 Age", text("ada-1")), "the first page shows three worlds"); must("This world ends in" in text("ada-1"), "Ada hears that their world ends"); must(len(re.findall("In the Drift after", text("ada-1"))) >= 1 and "Life 2:" in text("ada-1"), "Ada lives on in another world")
     must("In the Drift after" in text("cyd-2") and "Life 2:" in text("cyd-2") and kept(said("cyd-1", r"Left with life: (.*?)\. The"), said("cyd-2", r"In the Drift after (.*)")), "Cyd finds the Drift, with the life they had")
-    must(kept(said("bo-1", r"Left with life: (.*?)\. The"), said("bo-2", r"Life: (.*)")) or "Life 2:" in text("bo-1"), "Bo comes back as they left")
+    must(kept(said("bram-1", r"Left with life: (.*?)\. The"), said("bram-2", r"Life: (.*)")) or "Life 2:" in text("bram-1"), "Bram comes back as they left")
     for p in places: p.send_signal(signal.SIGINT)
     for p in places: p.wait(30)
     for p in (1, 2, 3): must("**the last changes are not safe**" not in text(f"place-{p}") and "Exception" not in text(f"place-{p}"), f"place {p} stops well"); print("\n".join("     " + l for l in re.findall(r"^\| (?:99%|The slowest|Sent).*", text(f"place-{p}"), re.M)))
