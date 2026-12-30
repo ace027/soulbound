@@ -38,7 +38,7 @@ public partial class Main
         _fight.QuestMoved += q => { if (_talk is null) TellQuest(q); };
         _fight.QuestOver += OnQuestOver;
         _fight.QuestFoesLeave += (q, group, away) => { foreach (var c in FoesOf(q.Id, group)) if (away) c.SendOff(); else c.Provoke(); };
-        foreach (var q in _fight.Life.Quests.Held) PutFoes(q); if (_fight.Life.Quests.Raid is not null) PutRaiders(); BeginPatrols(); LookAtBoard();
+        foreach (var q in _fight.Life.Quests.Held) PutFoes(q); if (_fight.Life.Quests.Raid is not null) PutRaiders(); BeginPatrols(); if (_fight.Life.Quests.BoardDay < 0) LookAtBoard();   // a life that comes back has its board, and the day is not known yet
     }
 
     private IEnumerable<Creature> FoesOf(string quest, string? group = null) => _creatures.Where(c => c.Foe.ForQuest is { } mark && mark.StartsWith(group is null ? $"{quest}:" : $"{quest}:{group}:"));
