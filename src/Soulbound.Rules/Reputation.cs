@@ -125,7 +125,7 @@ public static class Reputation
         {
             if (f.NeverSoftens || !l.Standings.TryGetValue(f.Id, out var s)) continue;
             if (Start(l.Content, l.Race, null, f.Id) is < 0 and var held) s.Now = Math.Min(set.Rules.StartLimit, s.Now - held);
-            if (f.Id == TownRuler) s.Now = Math.Max(s.Now, set.Rules.AcceptedStartsAt + Math.Min(0, s.Changed));
+            if (Rules(l, f.Id)) s.Now = Math.Max(s.Now, set.Rules.AcceptedStartsAt + Math.Min(0, s.Changed));
         }
     }
 
@@ -138,6 +138,8 @@ public static class Reputation
     public static bool TownOpen(LifeState l) => TierOf(l, TownRuler) > Tier.Hostile && l.ClockMinutes >= l.OutsideUntil;
     /// <summary>The same for any town. A farm or a camp has no gate, and is open to everybody.</summary>
     public static bool TownOpen(LifeState l, string town) => town == People.TownHome ? TownOpen(l) : l.Content.People.Towns.Towns.Find(t => t.Id == town) is not { } t || TierOf(l, t.Faction) > Tier.Hostile && l.ClockMinutes >= l.Towns.ShutUntil.GetValueOrDefault(town);
+    /// <summary>Whether a faction runs a town in the world of this life.</summary>
+    internal static bool Rules(LifeState l, string faction) => faction == TownRuler || l.World is { } w && l.Content.Lands.Facts(w.Seed) is var world && l.Content.People.Towns.Towns.Exists(t => t.Faction == faction && l.Content.Lands.Lands.Exists(land => land.Areas[0] == t.Id && world.Has(land.Id)));
     /// <summary>The faction that runs a town.</summary>
     public static string RulerOf(ContentSet c, string town) => c.People.Towns.Towns.Find(t => t.Id == town)?.Faction ?? TownRuler;
     /// <summary>The faction that runs the town this life is at.</summary>

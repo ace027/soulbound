@@ -72,7 +72,7 @@ public sealed partial class Folk : Node3D
     // ---- the towns of the seed ---------------------------------------------------------------------
 
     /// <summary>From how far off the people of a town are there, and how far behind the player they are gone.</summary>
-    private const float Comes = 260, Goes = 380;
+    private const float Comes = 160, Goes = 230;
     /// <summary>The longest one frame spent on them, in milliseconds.</summary>
     public double Longest { get; set; }
 
@@ -86,8 +86,8 @@ public sealed partial class Folk : Node3D
     public void StepTowns(Vector3 at, LifeState life)
     {
         if (_world.Towns is not { } towns || _world.Wide is null) return; var begun = Time.GetTicksUsec();
-        if (towns.Close(at, Comes) is { } town && towns.Day(town) is { } day && day.All.FirstOrDefault(d => _all.TrueForAll(p => p.Def.Id != Townsfolk.Id(town, d.Post.Id))) is { } next) Put(town, day, next, life);
-        else if (_all.Count > _own.Count && _all[^1] is { Away: false } last && towns.Close(at, Goes) != last.Def.Home) Remove(last);
+        if (_all.Count > _own.Count && towns.Close(at, Goes) is var near && _all.FindLast(p => p.Def.Home != near && !p.Away && !_own.Contains(p)) is { } gone) Remove(gone);
+        else if (towns.Close(at, Comes) is { } town && towns.Day(town) is { } day && day.All.FirstOrDefault(d => _all.TrueForAll(p => p.Def.Id != Townsfolk.Id(town, d.Post.Id))) is { } next) Put(town, day, next, life);
         else return; Longest = Math.Max(Longest, (Time.GetTicksUsec() - begun) / 1e3);
     }
 

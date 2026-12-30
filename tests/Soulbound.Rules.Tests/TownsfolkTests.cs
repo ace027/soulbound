@@ -78,6 +78,13 @@ public class TownsfolkTests
     }
 
     [Fact]
+    public void AFormThatTownsAcceptIsLetIntoAllOfThem()
+    {
+        var f = Play(With("rimehold"), "goblin"); var l = f.Life; foreach (var id in new[] { "elven_courts", "dwarf_holds", "merchant_league" }) l.Standings[id].Now = -50; l.Standings["bone_court"].Now = -50; var form = Content.Factions.Rules.AcceptedForms[0]; Reputation.Took(l, form);
+        foreach (var town in new[] { "rimehold", "thornwick", "gullhaven", "dawnwick" }) if (Folk(l.World!.Seed).ContainsKey(town + ".smith") || town == "dawnwick") Assert.True(Reputation.TownOpen(l, town), town); Assert.True(Reputation.Of(l, "bone_court") < -19);
+    }
+
+    [Fact]
     public void AShutGateIsOnlyTheGateOfThatTown()
     {
         var f = Play(With("gullhaven")); var l = f.Life; l.Towns.Here = "gullhaven"; f.RaiseAlarm(); f.CalmDown();
