@@ -348,8 +348,8 @@ public partial class DriftScreen : CanvasLayer
         if (_letGo is { } gone) Line(Ui.Word(_content, "birth.let_go", _content.Name("birthright", gone), _content.Config.Assumed.Birthrights.EchoCost), Hud.Gold);
         if (_deal is { } deal) _bornText.AddChild(_birthrights = new BirthrightCards(_content, deal, firstLife: false));
         else if (next.Birthright is { } kept) Line(Ui.Word(_content, "birth.echo", _content.Name("birthright", kept.Id)), Hud.Gold);
-        _sworn = Line("", Hud.Gold, 14); ToOaths = Ui.Button(Ui.Word(_content, "oath.open_birth"), false, () => OpenOaths(next)); ToOaths.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _bornText.AddChild(ToOaths); TellOaths(next);
-        _wake = Ui.Button(Say("wake"), true, Wake); _wake.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _bornText.AddChild(_wake);
+        _sworn = Line("", Hud.Gold, 14); ToOaths = Ui.Button(Ui.Word(_content, "oath.open_birth"), false, () => OpenOaths(next)); TellOaths(next);
+        _wake = Ui.Button(Say("wake"), true, Wake); var buttons = Hud.Stack<HBoxContainer>(16, ToOaths, _wake); buttons.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _bornText.AddChild(buttons);   // side by side, or the page is higher than the window
         if (_birthrights is null) return;
         _wake.Disabled = true; _wake.Modulate = new Color(1, 1, 1, 0.4f); _birthrights.Picked += () => { _wake.Disabled = false; _wake.Modulate = Colors.White; _wake.GrabFocus(); };
     }

@@ -132,6 +132,7 @@ def work(t):
     a = t.game("--saving=work")
     b = t.game("--saving=work-again")
     t.same(a, b, "At the bench", "closed in the middle of work, it goes on where it was")
+    t.same(a, b, "Sworn", "and so are the oaths, with how near they are to being broken")
     a = t.game("--saving=pick")
     b = t.game("--saving=pick-again")
     t.same(a, b, "By the herb", "so does picking an herb")
