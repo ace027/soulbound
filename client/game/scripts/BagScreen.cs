@@ -143,7 +143,7 @@ public partial class BagScreen : CanvasLayer
 
     private IEnumerable<Thing> Worn() => [new(Lies.Main, Own.Main, null), new(Lies.Off, Own.Off, null), new(Lies.Suit, Own.Suit, null)];
     private static bool Same(Thing a, Thing? b) => b is not null && (a.Gear is not null && b.Gear is not null && a.Where != Lies.Stock && b.Where != Lies.Stock ? ReferenceEquals(a.Gear, b.Gear) : a.Where == b.Where && a.Material == b.Material && (a.Gear?.Kind, a.Gear?.Aspect) == (b.Gear?.Kind, b.Gear?.Aspect));
-    private string Named(Thing t) => t.Gear is { } g ? Things.Name(_content, g) : t.Material is { } m ? _content.Name("material", m) : Say(t.Where switch { Lies.Suit => "none", Lies.Main => Outfit.CanHold(Life) ? "bare" : "own", _ => "none" });
+    private string Named(Thing t) => t.Gear is { } g ? _fight.Gifts.Known(g).Name ?? Things.Name(_content, g) : t.Material is { } m ? _content.Name("material", m) : Say(t.Where switch { Lies.Suit => "none", Lies.Main => Outfit.CanHold(Life) ? "bare" : "own", _ => "none" });
     private string Slot(Lies where) => Say(where switch { Lies.Main => "main", Lies.Off => "off", _ => "suit" });
     /// <summary>What a thing on the stall costs somebody who doesn't haggle.</summary>
     private int Full(Thing t) => t.Gear is { } g ? Merchant.Asks(Life, g, haggled: false) : Merchant.Asks(Life, _content.Materials[t.Material!], haggled: false);
@@ -165,6 +165,7 @@ public partial class BagScreen : CanvasLayer
     {
         _name.Text = t.Material is { } m ? Things.Name(_content, m, t.Count) : t.Gear is { } g ? Things.Full(_content, g) : Named(t);
         (_what.Text, _facts.Text) = t.Gear is { } piece ? Things.Tell(Life, piece) : t.Material is { } id ? Things.Tell(_content, id) : ("", ""); if (_fight.Gifts.Appraises && Things.Worth(_content, t.Gear, t.Material) is { } worth) _facts.Text = _facts.Text == "" ? worth : $"{_facts.Text}   ·   {worth}"; _answer.Text = "";
+        if (t.Gear is { } its && _fight.Gifts.Known(its) is { Level: > 0 } known) { if (known.Name is { } called) _name.Text = called; _what.Text = Say("grown", Things.Full(_content, its), known.Level) + " " + _what.Text; }
         if (_fight.Gifts.SeesMaker && t.Gear is { } made) _what.Text += " " + Ui.Word(_content, $"thing.by.{made.By.ToString().ToLowerInvariant()}");
     }
 
@@ -200,9 +201,20 @@ public partial class BagScreen : CanvasLayer
             Add("drop", Say("drop"), () => With(ChoreKind.Drop));
         }
         else if (gear is not null) { Add("off", Say("off_now"), () => With(ChoreKind.TakeOff)); Kit(gear); Fill(gear); }
+        if (!_shop && gear is not null && _fight.Gifts.Known(gear).Level > 0) { var b = Ui.Button(Say("name_it"), Actions.Count == 0, () => { if (!_waits) AsksName(gear); }); Actions["name"] = b; _actions.AddChild(b); }
         void Kit(Gear g) { if (g.Condition < 1 && Crafting.Kit(_content, g) is { } kit && Own.Goods.ContainsKey(kit.Id)) Add("kit", Say("kit", _content.Name("material", kit.Id)), () => { var came = With(ChoreKind.Kit); if (came == ItemUse.Done) Closed?.Invoke(); return came; }); }
         void Fill(Gear g) { if (g.In?.Weave is { } w && w.Charges < w.Most) Add("fill", Say("fill", _content.WeaveOf(w.Skill)!.Cost), () => With(ChoreKind.Fill)); }
         if (Actions.Count > 0) Actions.Values.First().GrabFocus(); else if (_shop && t.Gear is not null) _answer.Text = Shop("whole");
+    }
+
+    /// <summary>Where the player writes the name of a piece that has grown.</summary>
+    internal LineEdit? Naming { get; private set; }
+    private void AsksName(Gear g)
+    {
+        foreach (var old in _actions.GetChildren()) { _actions.RemoveChild(old); old.QueueFree(); } Actions.Clear();
+        Naming = new LineEdit { MaxLength = (int)_content.Birthrights["living_workshop"].Values["letters"], Text = _fight.Gifts.Known(g).Name ?? "", PlaceholderText = Things.Name(_content, g), CustomMinimumSize = new Vector2(300, 40) }; Naming.AddThemeFontOverride("font", Hud.Body);
+        Naming.TextSubmitted += text => { if (_waits) return; if (GiftPowers.Clean(text) == "") { Offer(); return; } Done(Does(Chore.Call(Life, g, text))); }; _actions.AddChild(Naming); Naming.GrabFocus();
+        Actions["ok"] = Ui.Button(Say("name_ok"), true, () => Naming.EmitSignal(LineEdit.SignalName.TextSubmitted, Naming.Text)); _actions.AddChild(Actions["ok"]);
     }
 
     /// <summary>The server hasn't answered yet, so nothing else is asked of it.</summary>

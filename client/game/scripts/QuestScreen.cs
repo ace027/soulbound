@@ -35,7 +35,7 @@ public partial class QuestScreen : CanvasLayer
     /// <summary>In a shared world the server decides. Null in the game played alone.</summary>
     public Action<QuestAsk>? Elsewhere { get; init; }
     private bool _waits;
-    private void Does(QuestAsk what) { if (Elsewhere is null) { if (_fight.Do(what).Done) Changed?.Invoke(); Lay(); return; } if (_waits) return; _waits = true; foreach (var b in Choices.Values) b.Disabled = true; Elsewhere(what); }
+    private void Does(QuestAsk what) { if (Elsewhere is null) { if (_fight.Do(what).Done) { if (what.What == QuestAct.TakeBack) TookBack?.Invoke(Quests.Holds(Life, what.Quest)!); Changed?.Invoke(); } Lay(); return; } if (_waits) return; _waits = true; foreach (var b in Choices.Values) b.Disabled = true; Elsewhere(what); }
     internal void Answered() { _waits = false; Lay(); }
     /// <summary>The server told of the life again.</summary>
     internal void Take(LiveCombat fight) { _fight = fight; if (!_waits) Lay(); }
@@ -114,7 +114,7 @@ public partial class QuestScreen : CanvasLayer
         var choice = Life.GiftRecord.Choice!; var may = MayUndo; var name = Hud.Text(Hud.Title, 24, Hud.Ink); name.Text = Of(def.Id, "name"); _card.AddChild(name); _card.AddChild(Ui.Para(Say("undo.what"), Hud.Ink, 16));
         var paid = choice.Goods.Select(g => $"{_content.Name("material", g.Key)} {g.Value}").Prepend(Say("coin", choice.Coin)); _card.AddChild(Ui.Para(Say("undo.costs", string.Join(", ", paid)), new Color("dde3f0"), 15));
         if (may != QuestUse.Done) { _card.AddChild(Ui.Para(Say($"undo.why.{TalkScreen.Word(may)}"), Hud.Dim, 15)); return; }
-        var b = Ui.Button(Say(_sure ? "undo.sure" : "undo"), true, () => { if (!_sure) { _sure = true; Lay(); Choices["undo"].GrabFocus(); return; } _sure = false; if (_fight.TakeBack() == QuestUse.Done) { TookBack?.Invoke(choice.Quest); Changed?.Invoke(); } Lay(); }); _card.AddChild(b); Choices["undo"] = b;
+        var b = Ui.Button(Say(_sure ? "undo.sure" : "undo"), true, () => { if (!_sure) { _sure = true; Lay(); Choices["undo"].GrabFocus(); return; } _sure = false; Does(new(QuestAct.TakeBack, def.Id)); }); _card.AddChild(b); Choices["undo"] = b;
     }
 
     /// <summary>What there is to do now for a quest, one line for each way that is open.</summary>

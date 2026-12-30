@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What pressing the birthright button would do right now.</summary>
-public enum GiftUse { None, NotReady, NoTarget, Mark, Duel, SetAnchor, ReturnToAnchor, Blink, Swap, Rewind, Hands, Dice, GiveBack }
+public enum GiftUse { None, NotReady, NoTarget, Mark, Duel, SetAnchor, ReturnToAnchor, Blink, Swap, Rewind, Hands, Dice, GiveBack, Order, Doors }
 
 /// <summary>What Loaded Dice wait for.</summary>
 public enum LuckFor { Nothing, Hit, Drop, Tame }
@@ -64,7 +64,7 @@ public sealed partial class LiveCombat
             "grudgebearer" => _lastStriker is { Alive: true } ? GiftUse.Mark : GiftUse.NoTarget,
             "duelists_call" => alive ? GiftUse.Duel : GiftUse.NoTarget,
             "swap" => alive ? GiftUse.Swap : GiftUse.NoTarget,
-            "anchor_point" => GiftUse.SetAnchor, "blink" => GiftUse.Blink, "rewind" => GiftUse.Rewind, "hundred_hands" => GiftUse.Hands, "spell_thief" => StolenSpell is { } bolt ? CanPay(bolt.Id) && !Stuck && Time >= _busyUntil && !Dodging ? GiftUse.GiveBack : GiftUse.NotReady : GiftUse.NoTarget, "loaded_dice" => Gifts.UsesLeft > 0 ? GiftUse.Dice : GiftUse.NotReady,
+            "anchor_point" => GiftUse.SetAnchor, "blink" => GiftUse.Blink, "rewind" => GiftUse.Rewind, "commanders_voice" => GiftUse.Order, "threshold" => Gifts.MayOpenDoors ? GiftUse.Doors : GiftUse.NoTarget, "hundred_hands" => GiftUse.Hands, "spell_thief" => StolenSpell is { } bolt ? CanPay(bolt.Id) && !Stuck && Time >= _busyUntil && !Dodging ? GiftUse.GiveBack : GiftUse.NotReady : GiftUse.NoTarget, "loaded_dice" => Gifts.UsesLeft > 0 ? GiftUse.Dice : GiftUse.NotReady,
             _ => GiftUse.None,
         };
     }
