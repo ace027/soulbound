@@ -42,6 +42,13 @@ def game(name, race, seconds, log, *options):
     return p.returncode
 
 
+def kept(left, back):
+    """A fight that ends because everybody has left still pays, and nobody is there to see it. So a life may have gained, but never lost anything."""
+    if not left or not back: return False
+    gains = r"(?<=level )\d+|\d+(?= skills)|[\d.]+(?= experience)|\d+(?= coin)"
+    return re.sub(gains, "", left) == re.sub(gains, "", back) and all(float(b) >= float(a) for a, b in zip(re.findall(gains, left), re.findall(gains, back)))
+
+
 def together(tasks):
     codes = {}; threads = [threading.Thread(target=lambda t=t: codes.__setitem__(t[3], game(*t))) for t in tasks]
     for t in threads: t.start()
@@ -64,7 +71,7 @@ try:
     third.send_signal(signal.SIGINT); third.wait(20)
     for name, race in (("ada", "human"), ("brom", "elf")):
         left, back = said(f"{name}-1", r"Left with life: (.*?)\. The"), said(f"{name}-2", r"Life: (.*)"); print(f"     {name}: born as {said(f'{name}-1', 'Life: (.*)')}\n     {name}: left as {left}")
-        must(codes[f"{name}-1"] == 0 and again[f"{name}-2"] == 0, f"{name}'s games end well"); must(left is not None and left == back, f"{name} comes back as they left" + ("" if left == back else f", but as {back}")); must((left or "").startswith(race), f"{name} is the {race} they chose to be")
+        must(codes[f"{name}-1"] == 0 and again[f"{name}-2"] == 0, f"{name}'s games end well"); must(kept(left, back), f"{name} comes back as they left" + ("" if left == back else f", and was paid for the fight they left: {back}" if kept(left, back) else f", but as {back}")); must((left or "").startswith(race), f"{name} is the {race} they chose to be")
         must(not re.search(r"^FAIL|ERROR|Exception", (logs / f"{name}-1.log").read_text() + (logs / f"{name}-2.log").read_text(), re.M), f"{name}'s games don't complain")
 finally:
     for p in started:
