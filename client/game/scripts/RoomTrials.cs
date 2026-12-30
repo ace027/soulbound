@@ -37,7 +37,7 @@ public partial class Main
             await In(here.Key); var name = here.Key.Place.Id; if (_den is null) { stuck.Add(name + " (no way in)"); continue; }
             foreach (var (_, q) in here)
             {
-                var far = q.Along[^1] + q.Along[0]; var way = new Vector3((float)q.VX, 0, (float)q.VZ); var from = In3(q.Room, q.X, q.Z); double Along() => (_player.Position - from).Dot(way); if (_roomShots is not null && hasty.Count < 4) { Stand(from + way * 0.3f, Mathf.Atan2(-way.X, -way.Z)); await Run(6, null, () => _den!.Lines.Any(l => l.Room == q.Room.Number && l.Bursts)); await Shoot($"gauntlet-{name}"); }
+                var far = q.Along[^1] + q.Along[0]; var way = new Vector3((float)q.VX, 0, (float)q.VZ); var from = In3(q.Room, q.X, q.Z); double Along() => (_player.Position - from).Dot(way); if (_roomShots is not null && hasty.Count < 4) { Stand(from + way * 0.3f, Mathf.Atan2(way.X, way.Z)); await Run(6, null, () => _den!.Lines.Any(l => l.Room == q.Room.Number && l.Bursts)); await Shoot($"gauntlet-{name}"); }
                 async Task<double> Cross(bool waits, float later)
                 {
                     Stand(from + way * 0.3f, Mathf.Atan2(-way.X, -way.Z)); await Run(later); life.Hp = Most(); var since = 0f; var pace = 4.0; var was = life.Hp;
@@ -52,9 +52,10 @@ public partial class Main
                     }, () => Along() > far - 0.3);
                     if (!there) stuck.Add($"{name}, room {q.Room.Number}, {(waits ? "waiting" : "straight on")}, {Along():0.0} of {far:0.0} m"); if (waits) took.Add(since); return 1 - life.Hp / Most();
                 }
-                for (var i = 0; i < 3; i++) { hasty.Add(await Cross(false, 0.9f + i * 1.2f)); patient.Add(await Cross(true, 0.9f + i * 1.2f)); }
+                for (var i = 0; i < 3 && _roomShots is null; i++) { hasty.Add(await Cross(false, 0.9f + i * 1.2f)); patient.Add(await Cross(true, 0.9f + i * 1.2f)); }
             }
         }
+        if (_roomShots is not null) hasty = patient = took = [0.1, 0.1, 0.1];   // only pictures
         Check($"nobody gets stuck: {string.Join("; ", stuck.Take(5))}", stuck.Count == 0); hasty.Sort(); GD.Print($"     straight on: {hasty.Average():P1} of the health on average, {hasty[^1]:P0} at most, nothing in {hasty.Count(h => h <= 0)} of {hasty.Count} tries; waiting takes {took.Average():0.0} s, {took.Max():0.0} at most");
         Check($"whoever waits loses nothing: {patient.Count(p => p > 1e-6)} of {patient.Count} tries were hit {string.Join("; ", hit.Where(h => !h.EndsWith("on")).Take(4))}", patient.All(p => p <= 1e-6)); Check($"whoever runs straight on is hit in {hasty.Count(h => h > 0)} of {hasty.Count}", hasty.Count(h => h > 0) > 2);
 
@@ -70,7 +71,7 @@ public partial class Main
         {
             var found = doors.Select(d => (Door: d, Plan: _doors.Plan(d.Place))).SelectMany(d => d.Plan.Themes.Where(t => t.Sight == sight).Select(t => (d.Door, d.Plan, Of: t))).ToList(); if (found.Count == 0) { GD.Print($"     no room with {sight} in this world"); continue; }
             var (door, plan, theme) = found.MaxBy(f => f.Of.Spots.Count); await In(door); var den = _den!; var room = plan.Rooms[theme.Room]; Vector3 Spot(DenSpot s, double x = 0) => In3(room, s.X + x, s.Z); var center = den.Middle(room.Number); var most = Most(); var what = $"{sight} in {door.Place.Id}, room {room.Number}, {found.Count} such rooms: ";
-            if (_roomShots is not null) { Stand(center + new Vector3(0, 0, (float)room.Deep / 2 - 1.5f), 0); await Run(5, null, () => sight != DenSight.Gusts || den.GustAt(_player.Position) is { Left: < 0.2 }); await Shoot($"{sight}"); }
+            if (_roomShots is not null) { Stand(center - new Vector3(0, 0, (float)room.Deep / 2 - 1.5f), 0); await Run(5, null, () => sight != DenSight.Gusts || den.GustAt(_player.Position) is { Left: < 0.2 }); await Shoot($"{sight}"); }
             async Task<double> Loses(Vector3 at, float seconds) { Stand(at, 0); await Run(0.2f); var lost = 0.0; var last = life.Hp = most; await Run(seconds, () => { lost += Math.Max(0, last - life.Hp); last = life.Hp; return new Intent(); }); return lost / most; }
             switch (sight)
             {
