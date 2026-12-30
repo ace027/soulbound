@@ -70,11 +70,11 @@ internal sealed class Drifting
         return true;
     }
 
-    /// <summary>The next life begins, or null if nothing is drawn yet, this birthright wasn't dealt or that is no first weapon.</summary>
+    /// <summary>The next life begins, with a birthright and the oaths it swears, "omen|open_hand|one_flame:fire", or null if nothing is drawn yet, this birthright wasn't dealt or that is no first weapon.</summary>
     public (SoulRecord Soul, LifeState Life)? BeBorn(Input p)
     {
-        if (_next is not { } life || _drift.Deal is { } deal && !deal.Options.Any(o => o.Birthright.Id == p.Skill)) return null;
+        var said = p.Skill.Split('|'); if (_next is not { } life || _drift.Deal is { } deal && !deal.Options.Any(o => o.Birthright.Id == said[0])) return null;
         var weapon = Outfit.FirstWeapons(_content).ElementAtOrDefault(p.Other); if (weapon is null && Outfit.CanHold(life)) return null;
-        if (_drift.Deal is not null) _drift.Hold(p.Skill); Outfit.Begin(life, weapon); return (_drift.Soul, life);
+        if (_drift.Deal is not null) _drift.Hold(said[0]); life.Vows.SwearAtBirth(said[1..], others: true); Outfit.Begin(life, weapon); return (_drift.Soul, life);
     }
 }

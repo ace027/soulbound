@@ -7,7 +7,7 @@ namespace Soulbound.Played;
 /// <summary>What has come to its end, see <see cref="EventKind.Stopped"/>. A rune is a carved one, and talk one that somebody didn't listen to.</summary>
 public enum Halt : byte { Gathering, Work, Repair, Spell, Rune, Talk, Theft }
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole, Order, Doors, Depths, Way, Lair, Thrown, Cores, Worlds, Ending }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole, Order, Doors, Oath, Depths, Way, Lair, Thrown, Cores, Worlds, Ending }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused. For <see cref="EventKind.Stopped"/>, what has come to its end, see <see cref="Halt"/>.</param>
@@ -64,6 +64,7 @@ public sealed class PlayedRegion
     /// <summary>Tracks, and what each player's senses find.</summary>
     public Ways Ways { get; }
     /// <summary>What birthrights do for the players around their bearer.</summary>
+    public Sworn Sworn { get; }
     public Others Others { get; }
     public Townsfolk Folk { get; }
     /// <summary>The beasts that follow somebody.</summary>
@@ -133,7 +134,7 @@ public sealed class PlayedRegion
         if (map.Door is not null) foreach (var d in Ruin.Dwellers) Beasts.Add(new Beast(this, Beasts.Count, d, seed * 1009 + (ulong)Beasts.Count));
         Lairs = new(this); Companions = new(this); _minds.AddRange(Beasts.Select(b => b.Mind)); foreach (var b in Beasts) _whose[b.Mind] = b; Companions.Begin(_minds); foreach (var m in _minds) { m.Others = _minds; m.Reset(); }
         if (map.Wide is { } wide) { Country = new(this, wide); Wilds = new(this, wide); }
-        Snares = new(this); Grounds = new(this); Folk = new(this); Quests = new(this); Ways = new(this); Raids = new(this); Patrols = new(this); Justice = new(this); Assaults = new(this); Thefts = new(this); Others = new(this); Depths = new(this); if (map.Dens is { } dens) Hollows = new(this, dens); Passages = new(this);
+        Snares = new(this); Grounds = new(this); Folk = new(this); Quests = new(this); Ways = new(this); Raids = new(this); Patrols = new(this); Justice = new(this); Assaults = new(this); Thefts = new(this); Others = new(this); Sworn = new(this); Depths = new(this); if (map.Dens is { } dens) Hollows = new(this, dens); Passages = new(this);
     }
 
     private readonly List<Mind> _minds = [];
@@ -243,7 +244,7 @@ public sealed class PlayedRegion
         _steps++;
         for (var i = 0; i < Beasts.Count; i++) Beasts[i].Step(Now, (float)Seconds);   // a boss may call somebody in the middle of this
         foreach (var f in Fighters) f.Catch(Now);
-        Lairs.Step(); Depths.Step(); Hollows?.Step(); Passages.Step(); Country?.Step(); Wilds?.Step(); Companions.Step(); Snares.Step(); Grounds.Step(); Quests.Step(); Ways.Step(); Raids.Step(); Patrols.Step(); Assaults.Step(); Folk.Step(); Thefts.Step(); Justice.Step(); Others.Step();
+        Lairs.Step(); Depths.Step(); Hollows?.Step(); Passages.Step(); Country?.Step(); Wilds?.Step(); Companions.Step(); Snares.Step(); Grounds.Step(); Quests.Step(); Ways.Step(); Raids.Step(); Patrols.Step(); Assaults.Step(); Folk.Step(); Thefts.Step(); Justice.Step(); Others.Step(); Sworn.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
         foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves()) f.Leave();
@@ -468,7 +469,7 @@ public sealed class PlayedRegion
         var on = foe is null ? null : Beasts.Find(b => b.Foe == foe); var e = new Event(EventKind.Said, on?.Number ?? -1, (float)amount, (float)what, 0, id); Tell(f, e);
         // A reaction is seen by everybody near: another player's mark may be a part of it. So is a spell on a technique.
         if (what is Soulbound.Rules.Said.Reaction or Soulbound.Rules.Said.Carried && on is not null) foreach (var o in Fighters) if (o != f && o.Here && !o.Adrift && Vector3.Distance(o.Feet, on.Feet) < SeenMeters) Tell(o, e);
-        if (what is Soulbound.Rules.Said.Learned or Soulbound.Rules.Said.Earned or Soulbound.Rules.Said.Titled or Soulbound.Rules.Said.Awoke) Tell(f, new Event(EventKind.Life, 0));
+        if (what is Soulbound.Rules.Said.Learned or Soulbound.Rules.Said.Earned or Soulbound.Rules.Said.Titled or Soulbound.Rules.Said.Awoke or Soulbound.Rules.Said.OathWarned or Soulbound.Rules.Said.OathBroken) Tell(f, new Event(EventKind.Life, 0));
     }
 
     /// <summary>What the land does to a player. It comes for one of them, and only that one's game shows it.</summary>

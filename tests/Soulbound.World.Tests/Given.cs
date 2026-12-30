@@ -32,9 +32,10 @@ internal sealed class Meadow : Around
         var one = new Somebody(new LiveCombat(Content, life, Content.Regions["sunfields"], new SavedLuck(3 + (ulong)People.Count), new SavedLuck(5))) { At = new(x, 0, z) }; People.Add(one); return one;
     }
 
-    public (Mind Mind, Paper Body) Put(string kind, float x, float z, ulong seed = 1)
+    public (Mind Mind, Paper Body) Put(string kind, float x, float z, ulong seed = 1) => Put(Kind.Of(kind)!, x, z, seed);
+    public (Mind Mind, Paper Body) Put(Kind kind, float x, float z, ulong seed = 1)
     {
-        var body = new Paper(); var mind = new Mind(Kind.Of(kind)!, this, body, new(x, 0, z), 0, seed); mind.Reset(); Creatures.Add((mind, body)); foreach (var (m, _) in Creatures) m.Others = [.. Creatures.Select(c => c.Mind)]; return (mind, body);
+        var body = new Paper(); var mind = new Mind(kind, this, body, new(x, 0, z), 0, seed); mind.Reset(); Creatures.Add((mind, body)); foreach (var (m, _) in Creatures) m.Others = [.. Creatures.Select(c => c.Mind)]; return (mind, body);
     }
 
     public void Pass(double seconds, Func<bool>? until = null)

@@ -97,6 +97,9 @@ internal sealed class UnlockTracker
         return granted;
     }
 
+    /// <summary>What a deed asks of this life has changed, so every skill is looked at once more at the next check.</summary>
+    internal void Again() => _index = null;
+
     /// <summary>First check of this life, or the catalog has changed: every skill has to be looked at once.</summary>
     private void StartOver(UnlockIndex index)
     {

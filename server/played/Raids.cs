@@ -55,6 +55,10 @@ public sealed class RaidGround
     private readonly Dictionary<string, Dictionary<int, double>> _done = [];
     private const int ForGuards = -1;
     private readonly HashSet<string> _killed = [];
+    /// <summary>Who has been at the gate since they came, and who has never gone farther from it than somebody who holds it.</summary>
+    private readonly HashSet<string> _atGate = [], _stayed = [];
+    /// <summary>What the last raid was: who held the gate alone against its Champion, and which guards were there.</summary>
+    private string _heldBy = ""; private double[] _stood = [];
     private double _raidStrikesAt, _guardsStrikeAt, _awayFor, _aloneFor, _unmetFor, _rangAt = double.NegativeInfinity;
     private int _further;
     private bool _led;
@@ -108,6 +112,15 @@ public sealed class RaidGround
         foreach (var f in _region.Fighters) if (f.Fight.Shared is { ForTheTown: > 0 } fight) { if (Now is not null && one > 0) Adds(f.Name, ForGuards, fight.ForTheTown / one); fight.ForTheTown = 0; }
     }
 
+    /// <summary>The gate is held alone by whoever never left it, with no other player there, and who did nearly all the harm to the Champion.</summary>
+    private void Watch()
+    {
+        var near = _region.Fighters.Where(f => f.Here && Vector2.Distance(f.At, _posts[1].Down()) <= Forms.GateMeters).Select(f => f.Name).ToHashSet(); _atGate.UnionWith(near); _stayed.IntersectWith(near);
+    }
+    private string Held(Raid raid) => raid.ByAChampion && _atGate.Count == 1 && _stayed.FirstOrDefault() is { } name && _foes.FindIndex(b => b.Kind.Id == Rules.Champion) is >= 0 and var i && (!_foes[i].Foe.Alive || _foes[i].Foe.GaveUp)
+        && 1 - Math.Max(0, _foes[i].Foe.Hp) / _foes[i].Foe.MaxHp - (_done.GetValueOrDefault(name)?.GetValueOrDefault(i) ?? 0) <= 1 - Forms.GateShare + 1e-6 ? name : "";
+    private FormDeedValues Forms => Content.Config.Assumed.FormDeeds;
+
     // ---- one update -----------------------------------------------------------------------------------
 
     internal void Step()
@@ -117,7 +130,7 @@ public sealed class RaidGround
         if (Now is not { } raid) { Wait(); return; }
         const double dt = PlayedRegion.Seconds; var late = Day != raid.Day || _region.Hour >= LastHour; var fought = _foes.Exists(b => b.Fought);
         if (!_region.Fighters.Exists(f => f.Here && !f.Fight.Fallen && Vector3.Distance(f.Feet, _posts[1]) < Near)) { if ((_awayFor += dt) >= AwaySeconds && !fought) { foreach (var b in _foes) if (!b.Foe.GaveUp) b.Mind.SendOff(); Ends(raid); } return; }
-        _awayFor = 0; if (late && !fought) { foreach (var b in _foes) if (!b.Foe.GaveUp) b.Mind.SendOff(); Ends(raid); return; }
+        Watch(); _awayFor = 0; if (late && !fought) { foreach (var b in _foes) if (!b.Foe.GaveUp) b.Mind.SendOff(); Ends(raid); return; }
         March(raid);
         // A leader whose host is beaten turns back, unless somebody has a fight with them. The guards alone would need half an hour for a champion.
         var solid = _foes.Where(b => b.Solid).ToList(); if (solid is not [{ Angry: false, Foe.GaveUp: false } last] || last.Kind.Id != Rules.Leader && last.Kind.Id != Rules.Champion) _aloneFor = 0;
@@ -141,19 +154,19 @@ public sealed class RaidGround
 
     private void Begin(Raid raid)
     {
-        Now = raid; _awayFor = _aloneFor = _unmetFor = 0; _done.Clear(); _killed.Clear(); _foes.Clear();
+        Now = raid; _awayFor = _aloneFor = _unmetFor = 0; _done.Clear(); _killed.Clear(); _foes.Clear(); _atGate.Clear(); _stayed.Clear(); _stayed.UnionWith(_region.Fighters.Where(f => f.Here).Select(f => f.Name)); _heldBy = "";
         for (var i = 0; i < raid.Foes.Count; i++) if (_region.Comes(Kind.Of(raid.Foes[i]), _region.Map.RaidFrom + new Vector2((i % 3 - 1) * 1.8f, -(i / 3) * 2.4f), 0, new(Errand.Raid)) is { } b) _foes.Add(b);
-        TellAll(RaidNews.Begins, raid.ByAChampion ? 1 : 0);
+        Watch(); TellAll(RaidNews.Begins, raid.ByAChampion ? 1 : 0);
     }
 
-    private void Ends(Raid raid) { Gather(); Now = null; Over = raid.Day; _mighty = raid.ByAChampion; foreach (var f in _region.Fighters) Settle(f, seen: f.Here); }
+    private void Ends(Raid raid) { Gather(); _heldBy = Held(raid); _stood = raid.Guards; Now = null; Over = raid.Day; _mighty = raid.ByAChampion; foreach (var f in _region.Fighters) Settle(f, seen: f.Here); }
 
     /// <summary>What the last raid means for one player: whether they defended the town, and that nobody can get ready for it any more. Their life says for which day that is done, so it never comes twice.</summary>
     /// <param name="seen">They were in the world when it ended.</param>
     private void Settle(Fighter f, bool seen = false)
     {
         if (seen) _toHear.Add(f.Name); if (Now is not null || Over < 0 || f.Life.Quests.LastRaid >= Over || f.Gone || f.Over || f.Fight.LifeOver || !f.Fight.AtPeace && !f.Fight.Fallen) return;
-        var share = ShareOf(f.Name); var end = f.Fight.RaidOver(new Raid { Day = Over, ByAChampion = _mighty }, share >= 1, share, _killed.Contains(f.Name)); if (end.Earned is { } sum) _region.Grounds.Taught(f, sum);
+        var share = ShareOf(f.Name); var end = f.Fight.RaidOver(new Raid { Day = Over, ByAChampion = _mighty, Guards = _stood }, share >= 1, share, _killed.Contains(f.Name), f.Name == _heldBy); if (end.Earned is { } sum) _region.Grounds.Taught(f, sum);
         foreach (var q in f.Life.Quests.Held.Where(q => Quests.Def(f.Life, q).Raid && !Quests.Choosing(f.Life, q)).ToList()) f.Fight.NoLongerPossible(q);
         if (Over == Day) f.Life.Quests.Board.RemoveAll(id => Content.Quests.ById[id].Raid);
         _region.Tell(f, new Event(EventKind.Life, 0)); if (_toHear.Remove(f.Name) || end.Defended) Tell(f, RaidNews.Over, end.Defended ? 1 : 0);
@@ -177,7 +190,7 @@ public sealed class RaidGround
         if (_guardsStrikeAt > _region.Now) return; _guardsStrikeAt = _region.Now + GuardSwing;
         foreach (var i in standing) if (_foes.Where(b => b.Solid && b.Foe.Fights && Vector3.Distance(b.Feet, _posts[i]) < Reach).MinBy(b => b.Foe.Hp) is { } b)
         {
-            var harm = Raids.GuardStrikes(Content, raid, i, b.Foe, Variance); TellNear(b.Feet, RaidNews.GuardStrikes, harm, b, i); _region.WoundedByTown(b, harm, _posts[i]);
+            var harm = Raids.GuardStrikes(Content, raid, i, b.Foe, Variance); TellNear(b.Feet, RaidNews.GuardStrikes, harm, b, i); if (harm > 0) foreach (var f in _region.Fighters) f.Fight.GuardHelps(b.Foe, i); _region.WoundedByTown(b, harm, _posts[i]);
         }
     }
     private double Variance() => 1 + (_dice.NextDouble() * 2 - 1) * Content.Config.Assumed.Combat.DamageVariance;
@@ -195,10 +208,12 @@ public sealed class RaidGround
 
     // ---- kept with the world -----------------------------------------------------------------------------------
 
+    private HashSet<string>[] Named => [_killed, _atGate, _stayed];
+
     internal void Write(BinaryWriter w)
     {
         w.Write(Rang); w.Write(_further); w.Write(_led); w.Write(Over); w.Write(_mighty); w.Write(_done.Count); foreach (var (name, done) in _done) { w.Write(name); w.Write(done.Count); foreach (var (to, share) in done) { w.Write(to); w.Write(share); } }
-        w.Write(_killed.Count); foreach (var name in _killed) w.Write(name); w.Write(Now is not null); if (Now is not { } raid) return;
+        foreach (var some in Named) { w.Write(some.Count); foreach (var name in some) w.Write(name); } w.Write(_heldBy); w.Write(_stood.Length); foreach (var g in _stood) w.Write(g); w.Write(Now is not null); if (Now is not { } raid) return;
         w.Write(raid.Day); w.Write(raid.ByAChampion); w.Write(raid.Guards.Length); foreach (var g in raid.Guards) w.Write(g);
         w.Write(_foes.Count); foreach (var b in _foes) { w.Write(b.Kind.Id); w.Write(b.At.X); w.Write(b.At.Y); w.Write(b.Yaw); w.Write(b.Foe.Hp); w.Write(b.Solid && !b.Foe.GaveUp); }
     }
@@ -206,7 +221,7 @@ public sealed class RaidGround
     internal void Read(BinaryReader r)
     {
         Rang = r.ReadInt32(); _further = r.ReadInt32(); _led = r.ReadBoolean(); Over = r.ReadInt32(); _mighty = r.ReadBoolean(); for (var n = r.ReadInt32(); n > 0; n--) { var name = r.ReadString(); for (var k = r.ReadInt32(); k > 0; k--) Adds(name, r.ReadInt32(), r.ReadDouble()); }
-        for (var n = r.ReadInt32(); n > 0; n--) _killed.Add(r.ReadString()); if (!r.ReadBoolean()) return;
+        foreach (var some in Named) for (var n = r.ReadInt32(); n > 0; n--) some.Add(r.ReadString()); _heldBy = r.ReadString(); _stood = new double[r.ReadInt32()]; for (var i = 0; i < _stood.Length; i++) _stood[i] = r.ReadDouble(); if (!r.ReadBoolean()) return;
         Now = new Raid { Day = r.ReadInt32(), ByAChampion = r.ReadBoolean(), Guards = [.. Enumerable.Range(0, r.ReadInt32()).Select(_ => r.ReadDouble())] };
         for (var n = r.ReadInt32(); n > 0; n--)
         {

@@ -49,7 +49,7 @@ public static class ReportBuilder
         L();
         L($"Bot mix (the spec's 25/15/15/10/15 shares renormalised): {string.Join(", ", run.Mix.Select(kv => $"{kv.Value} {kv.Key}"))}. Schedules: {string.Join(", ", run.Schedules.Select(kv => $"{kv.Value} {kv.Key}"))}.");
         L($"Content: {c.Races.Count} races, {c.SimulatedSkills.Count()} skills, {c.SimulatedCreatures.Count()} creatures in {c.SimulatedCreatures.Select(x => x.Family).Distinct().Count()} families, {c.Regions.Count} regions.");
-        var locked = c.Races.Values.SelectMany(r => r.Forms).Count(f => f.Rule is null);
+        var locked = c.Races.Values.SelectMany(r => r.Forms).Count(f => !FormDeeds.Simulated(f));
         var allForms = c.Races.Values.SelectMany(r => r.Forms).Count();
         L($"{locked} of {allForms} evolution forms need systems Phase 1 does not simulate (armies, factions, oaths, Mythic foes), so those branches are marked **not testable yet** and stay locked.");
         L();

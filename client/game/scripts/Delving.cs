@@ -57,9 +57,9 @@ public partial class Main
 
     private void StepDen(float dt)
     {
-        if (_den is not { } den) return; den.Step(dt, _world.Age, _player.Position, _fight.Powers.BlowsShowSooner()); _world.Below = den.Power; if (_fallen is not null) return; StepRooms(den, dt);
+        if (_den is not { } den) return; den.Step(dt, _world.Age, _player.Position, _fight.Powers.BlowsShowSooner()); _world.Below = den.Power; if (_fallen is not null) return; StepRooms(den, dt); if (den.Holds(_player.Position)) _fight.Reaches(den.Plan, den.Room(_player.Position));
         var place = _denDoor!.Place; var (x, z) = (place.X, place.Z); _hud.Place(DenName); if (_where is not null) _fight.Enter(den.Inner(Lifted(_where.At(x, z))));
-        if (den.Cave && !den.Plan.Tunnel && _fight.AtPeace && den.Holds(_player.Position) && _fight.Explore(new Findable(place.Id, place.Land), den.Room(_player.Position)) is { } gained) { OnGained(gained); _hud.Notice("cave.found"); GD.Print($"Chamber {den.Room(_player.Position)} of {place.Id} for {gained.Xp:0} XP."); }
+        if (den.Cave && !den.Plan.Tunnel && _fight.AtPeace && den.Holds(_player.Position) && _fight.Explore(new Findable(place.Id, place.Land), den.Room(_player.Position), den.Plan.Rooms.Count) is { } gained) { OnGained(gained); _hud.Notice("cave.found"); GD.Print($"Chamber {den.Room(_player.Position)} of {place.Id} for {gained.Xp:0} XP."); }
     }
 
     private float _searedIn;
@@ -67,7 +67,7 @@ public partial class Main
     private long _gust = -1;
 
     /// <summary>Shallow water slows the steps, and where it is still, mana.</summary>
-    private void Slowed(Den den) { var r = _content.Areas.Rules.Dungeon.Theme; var sight = den.SightAt(_player.Position); _fight.Wading = sight == DenSight.Shallows && den.InSpot(_player.Position) ? r.Wading : 1; _fight.Stillness = sight == DenSight.Still ? r.StillFlow : 1; }
+    private void Slowed(Den den) { var r = _content.Areas.Rules.Dungeon.Theme; var sight = den.SightAt(_player.Position); _fight.Wading = sight == DenSight.Shallows && den.InSpot(_player.Position) ? r.Wading : 1; _fight.Stillness = sight == DenSight.Still ? r.StillFlow : 1; _fight.InGusts = sight == DenSight.Gusts; }
 
     /// <summary>What the room does to the player: a gauntlet's line once for each burst, lava and spores for as long as one stands in them, water, stillness and gusts.</summary>
     private void StepRooms(Den den, float dt)
