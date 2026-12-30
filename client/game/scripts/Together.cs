@@ -114,7 +114,7 @@ public partial class Main
     /// <summary>What the server says was learned, what grew and what could.</summary>
     private void SayLearned(string all)
     {
-        foreach (var skill in all.Split(',', StringSplitOptions.RemoveEmptyEntries)) if (skill.Split('>') is [var old, var into]) _hud.Grew(old, into); else if (skill.Split('?') is [var from, var to]) _hud.MayGrow(from, to); else _hud.Earned(skill);
+        foreach (var skill in all.Split(',', StringSplitOptions.RemoveEmptyEntries)) if (skill.Split('>') is [var old, var into]) _hud.Grew(old, into); else if (skill.Split('?') is [var from, var to]) _hud.MayGrow(from, to); else Earned(skill);
         if (all != "") SayClash();
     }
 

@@ -274,9 +274,17 @@ public partial class Main
             {
                 var window = GetWindow(); var was = (window.ContentScaleSize, window.Size); window.Size = new(across, down); window.ContentScaleSize = new(across, down); OpenSkills(); if (upright) _skills!.MakeUpright(); await Run(0.2f);
                 var page = _skills!; var screen = GetViewport().GetVisibleRect(); var fixedOnes = new[] { page.Card, page.Back, page.Rest, page.Hides }.Where(c => c.Visible).ToArray(); var lost = new List<string>();
-                foreach (var (id, b) in page.Open) { b.GrabFocus(); await Run(0.05f); if (!page.Scroll.GetGlobalRect().Grow(1).Encloses(b.GetGlobalRect())) lost.Add(id); if (!screen.Grow(1).Encloses(page.Card.GetGlobalRect())) lost.Add($"the words about {id}"); }
+                var found = new HashSet<string>(); var news = page.Fixed.Values.Count(b => b.GetChildren().OfType<Label>().Any(l => l.Text == "●"));
+                for (var tab = 0; tab < 6; tab++)
+                {
+                    foreach (var (id, b) in page.Open.ToList()) { found.Add(id); b.GrabFocus(); await Run(0.05f); if (!page.Scroll.GetGlobalRect().Grow(1).Encloses(b.GetGlobalRect()) && !_fight.SkillBar.Contains(id)) lost.Add(id); if (!screen.Grow(1).Encloses(page.Card.GetGlobalRect())) lost.Add($"the words about {id}"); }
+                    if (Ui.Spilling(page).Count > 0) lost.Add($"words that spill on tab {SkillsScreen.Tab}"); page.Turn(1); await Run(0.05f);
+                }
+                Check($"the tabs carried {news} dots, and none once all was looked at", (news > 0 || upright) && !page.FindChildren("*", "Label", true, false).Cast<Label>().Any(l => l.Text == "●"));
+                Check($"all {found.Count} skills stand on a tab", _fight.Life.Skills.Keys.All(found.Contains));
+                fixedOnes = [.. fixedOnes, .. page.Fixed.Values, .. _fight.SkillBar.Select(id => page.Open[id])];
                 var over = fixedOnes.SelectMany((x, i) => fixedOnes.Skip(i + 1).Append(page.Scroll).Where(y => x.GetGlobalRect().Intersects(y.GetGlobalRect()))).Count();
-                Check($"with {page.Open.Count} skills{(upright ? ", upright" : "")}, everything can be reached and nothing lies on anything else: {over} {string.Join(", ", lost)}", over == 0 && lost.Count == 0 && page.Open.Keys.Any(k => k.StartsWith("grow:")) && fixedOnes.All(c => screen.Grow(1).Encloses(c.GetGlobalRect())) && Ui.Spilling(page).Count == 0);
+                Check($"with {found.Count} skills{(upright ? ", upright" : "")}, everything can be reached and nothing lies on anything else: {over} {string.Join(", ", lost)}", over == 0 && lost.Count == 0 && found.Any(k => k.StartsWith("grow:")) && fixedOnes.All(c => screen.Grow(1).Encloses(c.GetGlobalRect())) && Ui.Spilling(page).Count == 0);
                 if (pages is not null)
                 {
                     page.Scroll.ScrollVertical = 0; Directory.CreateDirectory(pages); RenderingServer.RenderLoopEnabled = true; for (var i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
