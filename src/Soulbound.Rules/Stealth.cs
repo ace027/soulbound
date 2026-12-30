@@ -84,5 +84,8 @@ public sealed class UnseenTime
         _today[creature] = before + counted; return counted;
     }
 
+    /// <summary>Those creatures aren't here any more. Others stand in their place, and each counts anew, as another creature would.</summary>
+    public void Forget() => _today.Clear();
+
     public void Keep(Keeper k) { k.All(_today, k.Who, k.It); _day = k.It(_day); }
 }

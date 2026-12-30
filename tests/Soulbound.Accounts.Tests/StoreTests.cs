@@ -1,3 +1,4 @@
+using Soulbound.Accounts;
 using Soulbound.Gates;
 using Soulbound.Testing;
 
@@ -33,11 +34,14 @@ public abstract class StoreTests
 
     public virtual async Task AnEntryEnds() { var a = await New(TimeSpan.FromMilliseconds(200)); var e = await a.Enter(await Named(a, "ada", "Ada")); Assert.NotNull(await a.Look(e!.Id)); await Task.Delay(400); Assert.Null(await a.Look(e.Id)); }
 
-    public virtual async Task ASoulIsKeptAndAnOlderEntryCantWriteOverIt()
+    public virtual async Task OnlyWhoeverTookASoulLastCanWriteIt()
     {
-        var a = await New(); var id = await Named(a, "ada", "Ada"); Assert.Null(await a.Kept(id)); var one = (await a.Enter(id))!; Assert.True(await a.Keep(one, new([1], [2]))); Assert.True(await a.Keep(one, new([3], [4])));
-        var two = (await a.Enter(id))!; Assert.True(await a.Keep(two, new([5], [6]))); Assert.False(await a.Keep(one, new([7], [8]))); var kept = await a.Kept(id); Assert.Equal([5], kept!.Soul); Assert.Equal([6], kept.Life);
-        Assert.False(await a.Keep(two with { Account = Guid.NewGuid() }, new([1], [1])));
+        var a = await New(); var id = await Named(a, "ada", "Ada"); var e = (await a.Enter(id))!; var one = (await a.Take(e))!; Assert.Equal((id, new KeptSoul()), (one.Account, one.Kept)); Assert.True(await a.Keep(one, new([1], [2]))); Assert.True(await a.Keep(one, new([3], [4], [5], [6])));
+        // The same entry in a second region: the first one's hands are empty from now on.
+        var two = (await a.Take(e))!; Assert.True(two.Hold > one.Hold); Assert.False(await a.Keep(one, new([9], [9]))); var k = two.Kept; Assert.Equal<byte>([3, 4, 5, 6], [.. k.Soul!, .. k.Life!, .. k.Stay!, .. k.Draw!]);
+        // All of it or nothing, so what isn't there any more is gone.
+        Assert.True(await a.Keep(two, new([7], [8]))); var next = (await a.Enter(id))!; Assert.Null(await a.Take(e)); Assert.True(await a.Keep(two, new([7], [9]))); var three = (await a.Take(next))!; Assert.Equal<byte>([7, 9], [.. three.Kept.Soul!, .. three.Kept.Life!]); Assert.Null(three.Kept.Stay); Assert.Null(three.Kept.Draw);
+        Assert.False(await a.Keep(two, new([1]))); Assert.False(await a.Keep(three with { Account = Guid.NewGuid() }, new([1]))); Assert.Null(await a.Take(next with { Account = Guid.NewGuid() }));
     }
 
     public virtual async Task AModeratorCanTakeANameAway()
@@ -48,8 +52,8 @@ public abstract class StoreTests
 
     public virtual async Task AnOwnerCanHaveEverythingDeleted()
     {
-        var a = await New(); var id = await Named(a, "ada", "Ada"); var e = await a.Enter(id); await a.Keep(e!, new([1], [2])); Assert.True(await a.Delete("ada")); Assert.False(await a.Delete("ada"));
-        Assert.Null(await a.Find("ada")); Assert.Null(await a.Look(e!.Id)); Assert.Null(await a.Kept(id)); Assert.False(await a.Keep(e, new([1], [2]))); await Named(a, "ada", "Ada");
+        var a = await New(); var id = await Named(a, "ada", "Ada"); var e = await a.Enter(id); var held = (await a.Take(e!))!; await a.Keep(held, new([1], [2])); Assert.True(await a.Delete("ada")); Assert.False(await a.Delete("ada"));
+        Assert.Null(await a.Find("ada")); Assert.Null(await a.Look(e!.Id)); Assert.Null(await a.Take(e)); Assert.False(await a.Keep(held, new([1], [2]))); await Named(a, "ada", "Ada");
     }
 
     public virtual async Task WishesAndBlocksAreKept()
@@ -85,7 +89,7 @@ public class PassingStoreTests : StoreTests
     [Fact] public override Task ANameIsGivenOnceAndNobodyElseCanHaveOneLikeIt() => base.ANameIsGivenOnceAndNobodyElseCanHaveOneLikeIt();
     [Fact] public override Task OnlyTheNewestEntryIsGood() => base.OnlyTheNewestEntryIsGood();
     [Fact] public override Task AnEntryEnds() => base.AnEntryEnds();
-    [Fact] public override Task ASoulIsKeptAndAnOlderEntryCantWriteOverIt() => base.ASoulIsKeptAndAnOlderEntryCantWriteOverIt();
+    [Fact] public override Task OnlyWhoeverTookASoulLastCanWriteIt() => base.OnlyWhoeverTookASoulLastCanWriteIt();
     [Fact] public override Task AModeratorCanTakeANameAway() => base.AModeratorCanTakeANameAway();
     [Fact] public override Task AnOwnerCanHaveEverythingDeleted() => base.AnOwnerCanHaveEverythingDeleted();
     [Fact] public override Task WishesAndBlocksAreKept() => base.WishesAndBlocksAreKept();
@@ -100,7 +104,7 @@ public class PostgresStoreTests(TestPostgres postgres) : StoreTests, IClassFixtu
     [PostgresFact] public override Task ANameIsGivenOnceAndNobodyElseCanHaveOneLikeIt() => base.ANameIsGivenOnceAndNobodyElseCanHaveOneLikeIt();
     [PostgresFact] public override Task OnlyTheNewestEntryIsGood() => base.OnlyTheNewestEntryIsGood();
     [PostgresFact] public override Task AnEntryEnds() => base.AnEntryEnds();
-    [PostgresFact] public override Task ASoulIsKeptAndAnOlderEntryCantWriteOverIt() => base.ASoulIsKeptAndAnOlderEntryCantWriteOverIt();
+    [PostgresFact] public override Task OnlyWhoeverTookASoulLastCanWriteIt() => base.OnlyWhoeverTookASoulLastCanWriteIt();
     [PostgresFact] public override Task AModeratorCanTakeANameAway() => base.AModeratorCanTakeANameAway();
     [PostgresFact] public override Task AnOwnerCanHaveEverythingDeleted() => base.AnOwnerCanHaveEverythingDeleted();
     [PostgresFact] public override Task WishesAndBlocksAreKept() => base.WishesAndBlocksAreKept();
@@ -110,8 +114,8 @@ public class PostgresStoreTests(TestPostgres postgres) : StoreTests, IClassFixtu
     [PostgresFact]
     public async Task AccountsOutliveAHardStopOfTheDatabase()
     {
-        var where = postgres.New(); var a = await PostgresAccounts.Open(where); var who = (await a.Make("ada", [1]))!; await a.Call(who.Id, "Ada", "ada"); var e = (await a.Enter(who.Id))!; await a.Keep(e, new([1], [2])); await a.DisposeAsync();
-        postgres.Stop(); postgres.Start(); await using var b = await PostgresAccounts.Open(where); Assert.Equal("Ada", (await b.Find("ada"))!.Name); Assert.Equal([2], (await b.Kept(who.Id))!.Life); Assert.True((await b.Enter(who.Id))!.Made > e.Made);
+        var where = postgres.New(); var a = await PostgresAccounts.Open(where); var who = (await a.Make("ada", [1]))!; await a.Call(who.Id, "Ada", "ada"); var e = (await a.Enter(who.Id))!; await a.Keep((await a.Take(e))!, new([1], [2])); await a.DisposeAsync();
+        postgres.Stop(); postgres.Start(); await using var b = await PostgresAccounts.Open(where); Assert.Equal("Ada", (await b.Find("ada"))!.Name); var again = (await b.Enter(who.Id))!; Assert.True(again.Made > e.Made); Assert.Equal([2], (await b.Take(again))!.Kept.Life);
     }
 
     [PostgresFact]

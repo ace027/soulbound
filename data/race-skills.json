@@ -94,7 +94,7 @@
     {"id": "unending_wrath", "number": 744, "race": "revenant", "form": "wrath_incarnate", "kind": "passive", "driveStays": true, "body": {"sun": 0.5}},
     {"id": "wardens_light", "number": 745, "race": "revenant", "form": "vigil_keeper", "kind": "passive", "post": {"meters": 20, "sun": 0, "willPerSecond": 1}},
     {"id": "second_dawn", "number": 746, "race": "revenant", "form": "absolved", "kind": "passive", "body": {"damageTaken": {"light": 0}, "healedBy": {"light": 0.5}, "consecratedPerSecond": 0}},
-    {"id": "endless_grudge", "number": 326, "race": "revenant", "form": "avenger", "kind": "passive", "waits": "a skill the soul keeps between lives"},
+    {"id": "endless_grudge", "number": 326, "race": "revenant", "form": "avenger", "kind": "passive", "soulKeeps": "grudge"},
     {"id": "undying_post", "number": 327, "race": "revenant", "form": "eternal_warden", "kind": "passive", "waits": "a world echo (step 10)"},
     {"id": "second_life", "number": 328, "race": "revenant", "form": "restored", "kind": "transformation", "body": {"category": "humanoid", "damageTaken": {"light": 1}, "sun": 0}},
     {"id": "wail", "number": 224, "race": "banshee", "kind": "active", "pays": "will", "power": 8, "tags": ["sound"], "meters": 5, "everyone": true, "effects": [{"does": "status", "status": "fear", "seconds": 2}]},

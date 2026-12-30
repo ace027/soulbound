@@ -28,6 +28,11 @@ public sealed class BirthrightDef
     public List<Draw> DrawnBy { get; set; } = [];
     /// <summary>The spec's own numbers for the effect.</summary>
     public Dictionary<string, double> Values { get; set; } = [];
+    /// <summary>What awakens it at the highest mastery, and the numbers of its stronger form: see <see cref="GiftAwakening"/>.</summary>
+    public GiftDeed Deed { get; set; } = new();
+    public Dictionary<string, double> AwakenedValues { get; set; } = [];
+    /// <summary>It can't show itself every day, so every day of the life counts for its mastery.</summary>
+    public bool EveryDay { get; set; }
 }
 
 public sealed class SoulAnswer { public string Id { get; set; } = ""; public string[] Groups { get; set; } = []; }
@@ -194,6 +199,9 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
         foreach (var (q, a) in _answers) soul.FirstWords[q] = a.Id;
         return Deal = Birthrights.Deal(content, soul, Race, new PastLife(null, null, _answers.Values.SelectMany(a => a.Groups).ToList()), rng);
     }
+
+    /// <summary>For a game that only shows what a server has dealt.</summary>
+    public void Shown(string race, BirthrightDeal deal) { Race = Races.Single(r => r.Id == race); Deal = deal; }
 
     public LifeState BeBorn(string birthright, double clockMinutes)
     {
