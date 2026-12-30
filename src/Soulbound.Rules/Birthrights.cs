@@ -23,6 +23,10 @@ public sealed class BirthrightDef
     public bool Active { get; set; }
     /// <summary>The game can do what it says. The others wait for their systems and are never dealt.</summary>
     public bool Playable { get; set; }
+    /// <summary>What it needs that doesn't exist. Until then it has no rules and is never dealt, whatever else is connected.</summary>
+    public string? Waits { get; set; }
+    /// <summary>The kinds of bodies that it does nothing for, by category: a spirit has no Core and no blood. Whoever connects it never deals it to them.</summary>
+    public string[] NothingFor { get; set; } = [];
     /// <summary>Needs a past life or a bond, so a first life is never dealt it.</summary>
     public bool NeedsPast { get; set; }
     public List<Draw> DrawnBy { get; set; } = [];
