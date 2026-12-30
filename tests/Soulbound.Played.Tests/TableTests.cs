@@ -14,6 +14,13 @@ public class TableTests
     }
 
     [Fact]
+    public void EverybodyInTheRegionLivesInAWorldThatKnowsTheSameSkills()
+    {
+        var c = ContentSet.Load(Given.Data); c.Lands.Rules.DrawCounts = true; var region = new PlayedRegion(c, Given.Map, 1);
+        var known = new[] { "human", "elf" }.Select(race => region.Join(race, region.NewLife(race)).Fight.Life.World!.Skills).ToList(); Assert.NotNull(known[0]); Assert.Equal(known[0], known[1]);
+    }
+
+    [Fact]
     public void TheSameSeedGivesTheSameFight()
     {
         var (a, b, c) = (Fight(7, Network.Usual), Fight(7, Network.Usual), Fight(8, Network.Usual));

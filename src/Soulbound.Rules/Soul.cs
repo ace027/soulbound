@@ -88,7 +88,7 @@ public static class SoulEngine
     {
         var affinity = life.LifetimeAffinityTotal;
         var earned = Formulas.Essence(c.Config.Spec.Soul, life.LifeLevel, affinity, life.DeedBonus);
-        soul.Lives++; soul.LastWorld = life.World ?? soul.LastWorld;
+        soul.Lives++; soul.LastWorld = life.World is { } world ? world with { Skills = null } : soul.LastWorld;
         soul.LifetimeEssence += earned;
         soul.EssenceBank = (c.Config.Assumed.Essence.UnspentEssenceCarriesOver ? soul.EssenceBank : 0) + earned;
         foreach (var id in life.Skills.Keys) soul.Codex.Add(id);

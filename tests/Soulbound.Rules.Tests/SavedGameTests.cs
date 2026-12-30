@@ -21,7 +21,7 @@ public class SavedGameTests
         if (t == typeof(Swing)) { var s = new Swing(1, _next + 0.1, _next + 0.2) { Counter = true, Answers = true, Shot = true, Staggers = true, Bleeds = _next + 0.5, Power = _next + 0.4 }; s.Landed.Add((Foe)Some(typeof(Foe))); return s; }
         if (t == typeof(Ailing)) { var a = new Ailing { Controls = _next, ControlEnds = _next + 0.1 }; foreach (var id in new[] { "burn", "slow" }) a.Running[id] = new Ailment { Until = ++_next + 0.2, Next = _next + 0.3, Left = _next, Power = _next + 0.4, Stacks = _next + 1, By = (Foe)Some(typeof(Foe)) }; return a; }
         if (t.IsEnum) return Enum.GetValues(t).GetValue(1)!; if (t == typeof(Watch)) { var w = new Watch(); Fill(w); return w; } if (t == typeof(UnseenTime)) { var u = new UnseenTime(); Fill(u); return u; } if (t == typeof(Exertion)) { var e = new Exertion(NewLife()); Fill(e, "_life"); return e; }
-        if (t == typeof(LifeWorld)) return new LifeWorld((ulong)_next, _next + 1);
+        if (t == typeof(LifeWorld)) return new LifeWorld((ulong)_next, _next + 1) { Skills = new((ulong)_next, 2, 3, 4) };
         if (t == typeof(ComingHazard)) return new ComingHazard("text " + _next, true, _next, _next + 0.1);
         if (t == typeof(TheftPlace)) return Theft.Place(Content, "mill");
             if (t == typeof(LaidTrap)) return new LaidTrap(_next % 2 == 0 ? "snare" : "spike_trap", _next + 0.1, _next + 0.2, _next + 0.3);

@@ -52,7 +52,7 @@ public partial class TalkScreen
         if (_who.Role == "gate_trader" && Life.Quests.Board.Any(id => _content.Quests.ById[id] is { Small: true } t && Quests.Outside(_content, t))) yield return ("tasks", Say("quest.tasks"), null, true, () => Tasks?.Invoke());
         foreach (var skill in _who.Teaches)
         {
-            var use = _fight.MayLearn(_who, skill); if (use is LessonUse.KnownAlready) continue;
+            var use = _fight.MayLearn(_who, skill); if (use is LessonUse.KnownAlready or LessonUse.NotTaught) continue;
             yield return ($"learn.{skill}", Say("lesson", _content.Name("skill", skill)), Life.Lesson?.Skill == skill ? Say("lesson.now") : use == LessonUse.Done ? Say("lesson.price", _content.Factions.Rules.LessonCoin) : Say($"lesson.{use.ToString().ToLowerInvariant()}", _content.Factions.Rules.LessonCoin), use == LessonUse.Done, () => Learn(skill));
         }
     }

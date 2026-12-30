@@ -95,6 +95,7 @@ public sealed class PlayedRegion
 
     public Fighter Join(string name, LifeState life, Vector2? at = null)
     {
+        if (Content.Lands.Rules.DrawCounts) life.World = LifeWorld.New(Content, WorldSeed);   // everybody here lives in one world, so they can learn the same skills
         var seed = _seed * 7919 + (ulong)Fighters.Count * 104729; var fight = new LiveCombat(Content, life, _place, new SavedLuck(seed + 1), new SavedLuck(seed + 2), new SavedLuck(seed + 3)) { Shared = new SharedFight() };
         var f = new Fighter(this, Fighters.Count, name, fight, at ?? Map.Start + new Vector2(1.5f * Fighters.Count, 0)); fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); Fighters.Add(f); return f;
     }

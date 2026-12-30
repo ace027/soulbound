@@ -90,7 +90,7 @@ public class WorldFactsTests
     [Fact]
     public void AboutSixtyPercentOfTheGeneralSkillsAreAwakeAndAlwaysThoseThatRacesNeed()
     {
-        var general = Content.Skills.Values.Where(s => Awakening.IsDrawn(Content, s)).ToList(); var needed = Awakening.NeededByRaces(Content); Assert.Contains("devourer", needed); Assert.True(needed.Count < general.Count * .2);
+        var general = Content.Growth.Catalog; var needed = Awakening.NeededByRaces(Content); Assert.Contains("devourer", needed); Assert.True(needed.Count < general.Count * .2);
         var seen = new HashSet<string>();
         for (var seed = 0UL; seed < 200; seed++) { var awake = Awakening.Draw(Content, Set.Facts(seed)); Assert.Equal((int)(general.Count * .6 + .5), awake.Count); Assert.Superset(needed.ToHashSet(), awake.ToHashSet()); Assert.Equal(awake.Order(), Awakening.Draw(Content, Set.Facts(seed)).Order()); seen.UnionWith(awake); }
         Assert.Equal(general.Count, seen.Count);
@@ -103,7 +103,7 @@ public class WorldFactsTests
         int with = 0, withAll = 0, without = 0, withoutAll = 0;
         for (var seed = 0UL; seed < 600; seed++)
         {
-            var world = Set.Facts(seed); var rich = Awakening.Richness(Content, world)["fire"]; var awake = Awakening.Draw(Content, world); var fire = Content.Skills.Values.Where(s => Awakening.IsDrawn(Content, s) && s.Aspect == "fire").ToList();
+            var world = Set.Facts(seed); var rich = Awakening.Richness(Content, world)["fire"]; var awake = Awakening.Draw(Content, world); var fire = Content.Growth.Catalog.Where(s => s.Tags.Contains("fire")).ToList();
             if (rich > 1.05) { with += fire.Count(s => awake.Contains(s.Id)); withAll += fire.Count; } else if (rich < .95) { without += fire.Count(s => awake.Contains(s.Id)); withoutAll += fire.Count; }
         }
         Assert.True(withAll > 100 && withoutAll > 100); Assert.True((double)with / withAll > (double)without / withoutAll + .05, $"{(double)with / withAll:0.00} against {(double)without / withoutAll:0.00}");
@@ -112,7 +112,7 @@ public class WorldFactsTests
     [Fact]
     public void ANewSkillThatAFormNamesIsFoundWithEverythingThatGrowsIntoIt()
     {
-        var c = ContentSet.Load(DataDir); c.Strings["skill.undying_will.name"] = "Undying Will"; c.Skills["undying_will"] = new() { Id = "undying_will", Number = 100, Tier = "advanced" }; c.Skills["second_wind"].Evolves.Add(new() { To = "undying_will" });
+        var c = ContentSet.Load(DataDir); c.Races["human"].Forms[^1].Rule = [new() { Owns = "undying_will" }];
         Assert.Superset(new HashSet<string> { "undying_will", "second_wind", "devourer" }, Awakening.NeededByRaces(c).ToHashSet());
     }
 
