@@ -12,7 +12,7 @@ public class SkillTraitTests
     [Fact]
     public void EverySkillIsKnownAndOnlyUsesKnownFamiliesAndBuckets()
     {
-        Assert.Equal(Content.Skills.Keys.Union(Content.GeneralSkills.ById.Keys).Count() + Content.RaceSkills.Skills.Count + Content.Birthrights.Values.Count(b => b.Playable), All.Count);
+        Assert.Equal(Content.Skills.Keys.Union(Content.GeneralSkills.ById.Keys).Count() + Content.RaceSkills.Skills.Count + Content.Birthrights.Values.Count(b => b.Playable || b.Values.Count + b.AwakenedValues.Count > 0), All.Count);
         Assert.Empty(All.Where(t => !t.Known).Select(t => t.Id));
         Assert.All(All, t => { Assert.Subset(Families.All.ToHashSet(), t.Families.ToHashSet()); Assert.Contains(t.Bucket, Buckets.All); });
     }
