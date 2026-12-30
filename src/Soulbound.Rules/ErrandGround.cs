@@ -14,13 +14,13 @@ public sealed class ErrandGround
     public ErrandGround(ContentSet content, WorldGround ground, WorldLife? life) { _c = content; _g = ground; _life = life; _r = content.Quests.Towns.Reach; _seed = ground.World.Facts.Seed; }
 
     /// <summary>Where a spot of an errand is.</summary>
-    public (double X, double Z)? At(Errand e, string spot)
+    public (double X, double Z)? At(TownErrand e, string spot)
     {
         var def = e.Def.Spots[spot]; return Of(e.Town).TryGetValue($"{e.Def.Id}.{def.At}", out var m) ? (m.X + def.X, m.Z + def.Z) : null;
     }
 
     /// <summary>Whether this town has ground for it. On a small island there can be too little.</summary>
-    public bool Has(Errand e) => e.Def.Spots.Values.All(s => Of(e.Town).ContainsKey($"{e.Def.Id}.{s.At}"));
+    public bool Has(TownErrand e) => e.Def.Spots.Values.All(s => Of(e.Town).ContainsKey($"{e.Def.Id}.{s.At}"));
 
     /// <summary>The middle of every place around a town, by the errand and which of its places it is. The first time takes a moment, so a game asks for it beside the play, and then only looks whether it is <see cref="Known"/>.</summary>
     public IReadOnlyDictionary<string, (double X, double Z)> Of(string town) => _towns.GetOrAdd(town, t => new(() => Find(t))).Value;
