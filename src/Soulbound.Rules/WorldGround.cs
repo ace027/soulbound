@@ -345,7 +345,7 @@ public sealed partial class WorldGround
         var goal = Ways.SelectMany(w => w.Line).MinBy(l => Off(l.X - p.X, l.Z - p.Z)); var start = Pace(p.X, p.Z); var seen = new HashSet<(int X, int Z)> { start }; var open = new PriorityQueue<(int X, int Z), (double, int)>(); open.Enqueue(start, (0, 0));
         while (open.TryDequeue(out var at, out _)) foreach (var (dx, dz) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
             {
-                var to = (X: at.X + dx, Z: at.Z + dz); if (!seen.Add(to)) continue; double x = to.X * Paces, z = to.Z * Paces; if (!Standable(x, z) || !Standable(x - dx * Paces / 3, z - dz * Paces / 3) || !Standable(x - dx * Paces / 1.5, z - dz * Paces / 1.5)) continue;   // near enough together that no stream slips between
+                var to = (X: at.X + dx, Z: at.Z + dz); if (!seen.Add(to)) continue; double x = to.X * Paces, z = to.Z * Paces; if (!Standable(x, z) || !Standable(x - dx * Paces / 4, z - dz * Paces / 4) || !Standable(x - dx * Paces / 2, z - dz * Paces / 2) || !Standable(x - dx * Paces * .75, z - dz * Paces * .75)) continue;   // near enough together that no stream slips between
                 if (WayGap(x, z) < 6) return null; open.Enqueue(to, (Off(goal.X - x, goal.Z - z), seen.Count));
             }
         return seen;

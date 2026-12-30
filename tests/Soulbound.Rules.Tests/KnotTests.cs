@@ -41,21 +41,28 @@ public class KnotTests(Xunit.Abstractions.ITestOutputHelper output)
     [Fact]
     public void EachCanBeWalkedToFromARoadOrATrail()
     {
-        const double Step = 8; var longest = new System.Collections.Concurrent.ConcurrentBag<int>(); var closed = new System.Collections.Concurrent.ConcurrentBag<string>();
+        var longest = new System.Collections.Concurrent.ConcurrentBag<double>(); var closed = new System.Collections.Concurrent.ConcurrentBag<string>();
         Parallel.ForEach(All.Value, g =>
         {
             foreach (var p in g.Places.Where(p => p.Kind == PlaceKind.Knot || p.Kind == PlaceKind.Dungeon && Grown(p)))
             {
-                var seen = new HashSet<(int, int)> { (0, 0) }; var open = new Queue<(int X, int Z, int Far)>(); open.Enqueue((0, 0, 0)); var there = -1;
-                while (there < 0 && seen.Count < 60000 && open.TryDequeue(out var at))
-                    foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
-                    {
-                        var to = (X: at.X + dx, Z: at.Z + dz); if (!seen.Add(to)) continue; double x = p.X + to.X * Step, z = p.Z + to.Z * Step; if (!g.Standable(x, z) || !g.Standable(x - dx * Step / 2, z - dz * Step / 2)) continue;
-                        if (g.WayGap(x, z) < 6) { there = at.Far; break; } open.Enqueue((to.X, to.Z, at.Far + 1));
-                    }
-                if (there < 0) closed.Add($"seed {g.World.Facts.Seed}, {p.Land}: {p.Id}, {seen.Count} steps around it"); else longest.Add(there);
+                // Long strides first. Where they miss a narrow pass, short ones look again.
+                var goal = g.Ways.SelectMany(w => w.Line).Where(l => g.IsDeep(l.Z) == g.IsDeep(p.Z)).MinBy(l => Off(l.X - p.X, l.Z - p.Z)); var (there, around) = Walk(8); if (there < 0) (there, around) = Walk(4);
+                if (there < 0) closed.Add($"seed {g.World.Facts.Seed}, {p.Land}: {p.Id}, {around} steps around it"); else longest.Add(there);
+
+                (double Far, int Around) Walk(double step)
+                {
+                    var seen = new HashSet<(int, int)> { (0, 0) }; var open = new PriorityQueue<(int X, int Z, int Far), double>(); open.Enqueue((0, 0, 0), 0);
+                    while (open.TryDequeue(out var at, out _))
+                        foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                        {
+                            var to = (X: at.X + dx, Z: at.Z + dz); if (!seen.Add(to)) continue; double x = p.X + to.X * step, z = p.Z + to.Z * step; if (!g.Standable(x, z) || !g.Standable(x - dx * step / 2, z - dz * step / 2)) continue;
+                            if (g.WayGap(x, z) < 6) return (at.Far * step, seen.Count); open.Enqueue((to.X, to.Z, at.Far + 1), Off(goal.X - x, goal.Z - z) + .5 * step * at.Far);
+                        }
+                    return (-1, seen.Count);
+                }
             }
         });
-        output.WriteLine($"{closed.Count} of {closed.Count + longest.Count} closed in; {longest.Max() * Step:0} m from a way at most, {longest.Order().ElementAt(longest.Count / 2) * Step:0} m in the middle"); foreach (var c in closed.Order().Take(20)) output.WriteLine(c); Assert.Empty(closed);
+        output.WriteLine($"{closed.Count} of {closed.Count + longest.Count} closed in; {longest.Max():0} m from a way at most, {longest.Order().ElementAt(longest.Count / 2):0} m in the middle"); foreach (var c in closed.Order().Take(20)) output.WriteLine(c); Assert.Empty(closed);
     }
 }
