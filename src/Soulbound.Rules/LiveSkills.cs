@@ -94,7 +94,7 @@ public sealed partial class LiveCombat
         _busyUntil = Time + seconds;
         if (id == BattleCry) 
         {
-            _cryUntil = Time + Live.BattleCryLastsSeconds; foreach (var f in foes) { _shaken[f] = _cryUntil; f.ShakenUntil = Math.Max(f.ShakenUntil, FoesTime + Live.BattleCryLastsSeconds); }   // again renews it, and never adds up
+            _cryUntil = Time + Lasts(Live.BattleCryLastsSeconds); foreach (var f in foes) { _shaken[f] = Time + Live.BattleCryLastsSeconds; f.ShakenUntil = Math.Max(f.ShakenUntil, FoesTime + Live.BattleCryLastsSeconds); }   // again renews it, and never adds up
             CountUse(id);
         }
         else if (IsFlare(id)) Flare(id, foes, times, charge is not null);
@@ -114,7 +114,7 @@ public sealed partial class LiveCombat
         var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace, critical: strike.Critical); strike.Critical = CriticalBlow;
         Used(strike.Id, fromItem, !foe.Alive); if (spell) SpellTouches(foe, SkillPlans.Of(_c, skill)!, power / skill.Power!.Value, damage); else Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
         if (spell) MagicDone(fromItem); if (Staggers(strike.Id)) StrikeThrew = Throw(foe);
-        return damage;
+        return spell ? damage : damage + GiftRepeats(foe, power * AtOnce(skill) * critical, IgnoresArmor(strike.Id));
     }
 
     /// <summary>Light bursts from the player over everyone near.</summary>

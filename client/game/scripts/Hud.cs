@@ -217,10 +217,10 @@ public partial class Hud : CanvasLayer
         if (fight.Gift is { } gift)
         {
             var wait = Math.Ceiling(fight.GiftReadyIn); var back = Math.Ceiling(fight.AnchorSecondsLeft);
-            _giftKey.Text = !gift.Active ? Ui("birth.passive") : back > 0 ? Ui("gift.anchor_left", back) : fight.GiftCharges > 1 && fight.GiftChargesReady > 0 ? Ui("gift.charges", fight.GiftChargesReady) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
+            _giftKey.Text = !gift.Active ? Ui("birth.passive") : gift.Id == "loaded_dice" ? Ui(fight.Gifts.UsesLeft > 0 ? $"gift.dice_{fight.DiceFor}" : "gift.dice_done") : back > 0 ? Ui("gift.anchor_left", back) : fight.GiftCharges > 1 && fight.GiftChargesReady > 0 ? Ui("gift.charges", fight.GiftChargesReady) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
             _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
         }
-        var lasting = fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
+        var lasting = fight.HandsSecondsLeft > 0 ? Ui("gift.hands_left", $"{Math.Ceiling(fight.HandsSecondsLeft):0}") : fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
         var shield = fight.ShieldSecondsLeft > 0 ? Ui("skill.shield_left", $"{Math.Ceiling(fight.ShieldSecondsLeft):0}") : ""; var meld = fight.Melded ? Ui("skill.meld_left", $"{Math.Ceiling(fight.MeldSecondsLeft):0}") : ""; var low = fight.Sneaking ? Ui(fight.Dim ? "sneaking_dim" : "sneaking") : ""; var mending = fight.Mending ? Ui("belt.mending", $"{Math.Ceiling(fight.MendingFor):0}") : ""; var potion = fight.Boost is { } boost ? Ui($"potion.{boost}", $"{Math.Ceiling(fight.BoostFor):0}") : ""; var hungry = Food.Hungry(fight.Life) ? Ui("food.hungry") : ""; var torch = fight.LitFor > 0 ? Ui("belt.torch", $"{Math.Ceiling(fight.LitFor):0}") : ""; _state.Text = string.Join("     ", new[] { low, torch, lasting, shield, meld, mending, potion, hungry }.Where(s => s != ""));
     }
 

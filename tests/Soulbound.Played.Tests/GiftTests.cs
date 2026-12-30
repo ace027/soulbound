@@ -119,4 +119,49 @@ public class GiftTests
         var region = new PlayedRegion(Given.Content, Given.Map with { Creatures = [] }, 1); var life = Awake(region, "momentum"); life.GiftRecord.Awakened = false; life.GiftRecord.Done = 10; var told = new List<Event>(); region.Told += (_, e) => told.Add(e); var who = region.Join("New", life, Given.Map.Start); Pass(region, who, 0.5);
         Assert.True(who.Fight.GiftAwake); Assert.Contains(told, e => e.Kind == EventKind.Life); Assert.Single(told, e => e.Kind == EventKind.Said && (Rules.Said)(int)e.B == Rules.Said.Awoke);
     }
+
+    // ---- fights and body ----------------------------------------------------------------
+
+    [Theory, InlineData("iron_gut", true), InlineData("momentum", false)]
+    public void RawMeatIsAMealOnlyForAnIronGut(string gift, bool eats)
+    {
+        var region = new PlayedRegion(Given.Content, Given.Boar.On(Given.Map), 1); var life = Awake(region, gift, false); life.Belongings!.Goods["boar_meat"] = 1; var who = region.Join("Hungry", life, region.Beasts[0].At + new Vector2(0, -40)); Pass(region, who, 0.5, new Input(1, Press.Take, region.Now + 0.03) { Skill = "boar_meat" });
+        Assert.Equal((eats ? 0 : 1, eats), (life.Belongings.Goods.GetValueOrDefault("boar_meat"), life.Meal is not null)); Assert.Equal(eats ? 1 : 0, who.Fight.Awakening.Done);
+    }
+
+    [Theory, InlineData(true, 1.3), InlineData(false, 1)]
+    public void ACryOfASlowHourglassLastsLongerOnTheOthersOnceItIsAwake(bool awake, double longer)
+    {
+        double Heard(string gift, bool on)
+        {
+            var (region, boar, who) = WithBoar(gift, on); who.Life.Skills["battle_cry"] = new SkillState { Id = "battle_cry" }; var other = region.Join("Friend", region.NewLife("human"), who.At + new Vector2(1, 0)); who.Do(() => { who.Fight.Engage(boar.Foe); who.Fight.FillWill(); });
+            boar.Mind.Provoke(who); for (var i = 0; i < 6; i++) { region.Step(); who.Stands(region.Now, i == 2 ? [new Input(1, Press.Skill, region.Now) { Skill = "battle_cry" }] : []); other.Stands(region.Now, []); } return other.Fight.CrySecondsLeft + 6 * PlayedRegion.Seconds;
+        }
+        var plain = Heard("momentum", false); Assert.True(plain > 1); var cry = Given.Content.Config.Assumed.LiveCombat.BattleCryLastsSeconds; Assert.InRange(Heard("slow_hourglass", awake) - plain, (longer - 1) * cry - 0.01, (longer - 1) * cry + 0.01);
+    }
+
+    /// <summary>Power Strike on the shared server, with Hundred Hands pressed before it or not.</summary>
+    [Fact]
+    public void HundredHandsRepeatATechniqueOnTheServer()
+    {
+        double Lost(bool press)
+        {
+            var (region, boar, who) = WithBoar("hundred_hands", true, -1.5f); who.Life.Skills["power_strike"] = new SkillState { Id = "power_strike" }; who.Do(() => { who.Fight.Engage(boar.Foe); who.Fight.FillWill(); }); region.Step(); who.Stands(region.Now, press ? [new Input(1, Press.Gift, region.Now)] : []);
+            Pass(region, who, 0.2); Assert.Equal(press, who.Fight.HandsSecondsLeft > 0); var whole = boar.Foe.Hp; region.Step(); who.Stands(region.Now, [new Input(press ? 2 : 1, Press.Skill, region.Now, (byte)boar.Number, "power_strike")]); Pass(region, who, 1.2); Assert.Empty(region.RefusedPresses); return whole - boar.Foe.Hp;
+        }
+        var once = Lost(false); Assert.True(once > 0); Assert.InRange(Lost(true) / once, 1.6, 2.4);
+    }
+
+    /// <summary>Two players beat a boar, and one of them has set the dice for a drop.</summary>
+    [Fact]
+    public void WhatTheDiceChooseGoesToWhoeverLoadedThem()
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            var (region, boar, who) = WithBoar("loaded_dice", false, -1.5f); var other = region.Join("Friend", region.NewLife("human"), boar.At + new Vector2(0, 1.5f)); for (var n = 0; n < 2; n++) who.Do(() => who.Fight.UseGift(null)); Assert.Equal(LuckFor.Drop, who.Fight.DiceFor);
+            foreach (var f in new[] { who, other }) f.Do(() => f.Fight.Engage(boar.Foe)); boar.Foe.Hp = 30; var told = new List<Event>(); region.Told += (to, e) => { if (to == who) told.Add(e); };
+            for (var n = 1; n < 40 && boar.Foe.Alive; n++) foreach (var f in new[] { who, other }) { region.Step(); foreach (var g in new[] { who, other }) g.Hear(region.Now, new Spot(region.Now, g.At, Flat.YawTo(boar.At - g.At)), g.Moved, g == f ? [new Input(n, Press.Swing, region.Now)] : []); Pass(region, who, 0.6); other.Stands(region.Now); }
+            Assert.False(boar.Foe.Alive); Assert.Equal(1, who.Life.Belongings!.Goods.GetValueOrDefault("beast_hide")); Assert.Equal(0, other.Life.Belongings!.Goods.GetValueOrDefault("beast_hide")); Assert.Equal(LuckFor.Nothing, who.Fight.DiceFor); Assert.Contains(told, e => e.Kind == EventKind.Said && (Rules.Said)(int)e.B == Rules.Said.Gift);
+        }
+    }
 }
