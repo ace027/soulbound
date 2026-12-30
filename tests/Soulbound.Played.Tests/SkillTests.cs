@@ -293,7 +293,7 @@ public class SkillTests
         byte[] Put(Own own) => Packets.State(5, sight, own, [], out _); Own Read(byte[] bytes) { var came = none; Assert.True(Packets.Read(bytes, (_, r) => { r.ReadUInt32(); came = Packets.ReadState(r).Own; })); return came; }
         Own[] parts = [none with { Cry = 1 }, none with { Shield = 2 }, none with { Ward = 3 }, none with { Borrowed = 4 }, none with { Answers = [5] }, none with { Courts = (2, 0.5f) }, none with { Mount = 6 }, none with { Surge = 7 }, none with { Imbued = 8 }, none with { Stance = "iron_stance" }, none with { After = [9, 201] }];
         var all = Read(Put(none with { Cry = 1, Shield = 2, Ward = 3, Borrowed = 4, Answers = [5], Courts = (2, 0.5f), Mount = 6, Surge = 7, Imbued = 8, Stance = "iron_stance", After = [9, 201] }));
-        Assert.Equal((1f, 2f, 3f, 4f, 6f, 7f, 8f, "iron_stance"), (all.Cry, all.Shield, all.Ward, all.Borrowed, all.Mount, all.Surge, all.Imbued, all.Stance)); Assert.Equal([5], all.Answers); Assert.Equal([9, 201], all.After); Assert.Equal(((sbyte)2, 0.5f), all.Courts!.Value); Assert.Equal([6, 200], all.Fighting);
+        Assert.Equal((1f, 2f, 3f, 4f, 6f, 7f, 8f, "iron_stance"), (all.Cry, all.Shield, all.Ward, all.Borrowed, all.Mount, all.Surge, all.Imbued, all.Stance)); Assert.Equal([5], all.Answers); Assert.Equal([9, 201], all.After); Assert.Equal(((short)2, 0.5f), all.Courts!.Value); Assert.Equal([6, 200], all.Fighting);
         foreach (var own in parts) { Assert.Equal(Put(own), Put(Read(Put(own)))); Assert.NotEqual(Put(none), Put(own)); }
     }
 
