@@ -80,6 +80,8 @@ public interface IPet
     /// <summary>It stands and fights, so foes go for it as they do for the player.</summary>
     bool InTheWay { get; }
     TamedBeast Beast { get; }
+    /// <summary>Whose it is. A creature goes for a player or for their own companions.</summary>
+    IRival Tamer { get; }
 }
 
 /// <summary>A dungeon, for whoever lives in one.</summary>

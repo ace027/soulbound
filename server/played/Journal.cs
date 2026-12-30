@@ -4,9 +4,9 @@ namespace Soulbound.Played;
 
 /// <summary>
 /// Hurt: Player did A damage to the creature. Healed: it is whole again, and nothing before counts. Left: it died and left A coin and N things. Share: Player got A coin and N things of that. Over: a fight ended for Player with A experience, N kills and B coin.
-/// Blow: a creature's blow on Player came to N (a <see cref="BlowOutcome"/>) and did A damage. Raised: player A helped Player up. GaveUp: the creature was nearly beaten by Player. LetGo: it left alive by the word of Player, or of nobody, and handed over A coin.
+/// Blow: a creature's blow on Player came to N (a <see cref="BlowOutcome"/>) and did A damage. Raised: player A helped Player up. GaveUp: the creature was nearly beaten by Player. Tamed: it goes along with Player. LetGo: it left alive by the word of Player, or of nobody, and handed over A coin.
 /// </summary>
-public enum What : byte { Hurt, Healed, Left, Share, Over, Blow, Raised, GaveUp, LetGo }
+public enum What : byte { Hurt, Healed, Left, Share, Over, Blow, Raised, GaveUp, LetGo, Tamed }
 
 /// <summary>One line. Turn is how often a creature has stood up in its place, so two boars from the same spot aren't mixed up.</summary>
 public readonly record struct Line(double At, What What, int Beast, int Turn, int Player = -1, double A = 0, int N = 0, double B = 0);
