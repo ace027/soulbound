@@ -14,6 +14,7 @@ public partial class Main
     private void BeginMercy()
     {
         _kneeling = null; _fight.AtNight = () => _world.Sky.Night;
+        _fight.FightsOn += foe => { if (_creatures.Find(c => c.Foe == foe) is { } who) _effects.Number(who.Middle + Vector3.Up * (who.Bulk + 0.9f), _hud.Word("spare.fights_on"), Pale, 0.5f); };
         _fight.GaveUp += foe =>
         {
             if (_creatures.Find(c => c.Foe == foe) is not { } who) return;

@@ -108,7 +108,7 @@ public sealed partial class LiveCombat
         return damage;
     }
 
-    private void StopCasting() { if (Casting) { if (CurrentTechnique!.Charge is not null) ChargeBreaksOff(); CurrentTechnique = null; _busyUntil = Time; } }
+    private void StopCasting() { LowerHeavy(); if (Casting) { if (CurrentTechnique!.Charge is not null) ChargeBreaksOff(); CurrentTechnique = null; _busyUntil = Time; } }
     /// <summary>What becomes of a cast, by hand or from an item.</summary>
     private double Ends(string id, string? charge) => charge is null ? CastEnds(id) : ChargeEnds(charge);
 

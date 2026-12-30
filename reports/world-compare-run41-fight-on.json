@@ -1,0 +1,2408 @@
+{
+ "old": "beasts flee, thinking foes surrender",
+ "new": "beasts fight to the end, 3 in 10 thinking foes fight on",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20
+ ],
+ "metrics": {
+  "all: lives ended by a hazard": {
+   "median": -0.0004877074937058943,
+   "p5": -0.0030164016705486758,
+   "p95": 0.0020679142297445655,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "Peaceful: lives ended by a hazard": {
+   "median": 0.001482999380090055,
+   "p5": -0.004181638467183314,
+   "p95": 0.004074278770417889,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "deaths: by a Griefer": {
+   "median": -0.08447323650664885,
+   "p5": -0.11211763605579661,
+   "p95": -0.06098062935732749,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "deaths: by any player": {
+   "median": -0.13213378383918048,
+   "p5": -0.1552921783366404,
+   "p95": -0.1115432163612015,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "deaths: in a fight with a creature": {
+   "median": 0.22107289387399542,
+   "p5": 0.1870131157806161,
+   "p95": 0.2513089402315623,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "killed by a Griefer, per 100 h of play": {
+   "median": 0.007543144520654646,
+   "p5": -0.015219768566879434,
+   "p95": 0.01786647239076118,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "killed by another player, per 100 h of play": {
+   "median": -0.004468628476123455,
+   "p5": -0.019378175072790167,
+   "p95": 0.01078604694391752,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "killed by a creature, per 100 h of play": {
+   "median": 0.19688386223977164,
+   "p5": 0.17552649563733974,
+   "p95": 0.21566558677793307,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "killed by a hazard, per 100 h of play": {
+   "median": 0.000766874909470236,
+   "p5": -0.013270288501861977,
+   "p95": 0.015097285144998899,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "lives ended by a Griefer": {
+   "median": 0.0006229966447646815,
+   "p5": -0.003254489743869526,
+   "p95": 0.002486264918527665,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "lives that end in a death": {
+   "median": 0.030662157129978586,
+   "p5": 0.02669764666067709,
+   "p95": 0.03575290464792169,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "deaths by a Griefer, among those who are not Griefers": {
+   "median": -0.08969965127229489,
+   "p5": -0.11327586279052124,
+   "p95": -0.04515860864310264,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "Griefer lives with a bounty (3 kills or more)": {
+   "median": 0.002342214411593369,
+   "p5": -0.00564188103007702,
+   "p95": 0.0053738131894498185,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "Griefer kills per Griefer play hour": {
+   "median": 0.0008806617392088188,
+   "p5": -0.0018230633996666468,
+   "p95": 0.0020543371390825864,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "Griefer kills per play hour that would just meet the 25% target": {
+   "median": 0.007540386266893241,
+   "p5": 0.006402565026660367,
+   "p95": 0.008494990118983452,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "Griefer attacks that kill": {
+   "median": 0.0016374833759265454,
+   "p5": -0.004189873747871507,
+   "p95": 0.0032148421044747863,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "Griefer kills: looked for a victim, not met by chance": {
+   "median": -0.006496226560062879,
+   "p5": -0.027632146014480788,
+   "p95": 0.052945205036192364,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "Griefer kills: the victim was hunting creatures": {
+   "median": -0.0029721097190947565,
+   "p5": -0.0521243640034363,
+   "p95": 0.048202769842630167,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "victim's health when killed by a Griefer": {
+   "median": 0.0026339353878839233,
+   "p5": -0.0325269150627404,
+   "p95": 0.01347989035440643,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "victim's health when attacked by a Griefer": {
+   "median": 0.007086007801830274,
+   "p5": 0.0006670640513486925,
+   "p95": 0.01365084754924324,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "Griefer attacks the victim gets away from": {
+   "median": -0.0005449170382728075,
+   "p5": -0.006206668748659045,
+   "p95": 0.004399614140619437,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "attacks avoided by seeing them coming": {
+   "median": -8.070332429779836e-05,
+   "p5": -0.007358429103582472,
+   "p95": 0.006537026308992558,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "Griefer kills: median level gap": {
+   "median": 0.0,
+   "p5": -1.0,
+   "p95": 1.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "Griefer kills that count as much weaker: 2+ stages below": {
+   "median": 0.006228940851703002,
+   "p5": -0.044376867886044224,
+   "p95": 0.04463605829444452,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "Griefer kills that count as much weaker: 1+ stage below": {
+   "median": 0.0006482062775237385,
+   "p5": -0.05130770013756973,
+   "p95": 0.056065123617275066,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "Griefer kills that count as much weaker: 10+ levels below (the rule)": {
+   "median": 0.005038146700630408,
+   "p5": -0.06607752435553428,
+   "p95": 0.04038255784554183,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "Griefer kills: victim below level 10 (reborn souls)": {
+   "median": 0.00534382079033476,
+   "p5": -0.011749144785665903,
+   "p95": 0.027798693627482895,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "even player fight to the death: median seconds": {
+   "median": 0.0,
+   "p5": -1.0,
+   "p95": 1.0250000000000004,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "player bounties paid": {
+   "median": 0.0,
+   "p5": -1.0499999999999998,
+   "p95": 1.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fighter: median life h": {
+   "median": -0.37575746834949797,
+   "p5": -0.5770277385011428,
+   "p95": -0.2952240623422744,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "fighter: killed by a player, per 100 h": {
+   "median": -0.004223638265351354,
+   "p5": -0.023335281628785523,
+   "p95": 0.022197413568160247,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fighter: killed by a Griefer, per 100 h": {
+   "median": 0.0027814846451921227,
+   "p5": -0.0287746281784673,
+   "p95": 0.0345946688729194,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fighter: reached Stage 2": {
+   "median": -0.03384802860621855,
+   "p5": -0.04016258380649588,
+   "p95": -0.01980652238676649,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "fighter: median h to Stage 2": {
+   "median": 0.09024088898918248,
+   "p5": 0.05384051857845891,
+   "p95": 0.16156793950065856,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "explorer: median life h": {
+   "median": -0.043192875217446414,
+   "p5": -0.15028538228714367,
+   "p95": 0.11540008316813101,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "explorer: killed by a player, per 100 h": {
+   "median": 0.003984891965151401,
+   "p5": -0.019626207820541083,
+   "p95": 0.049508648458891684,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "explorer: killed by a Griefer, per 100 h": {
+   "median": 0.00592500077721831,
+   "p5": -0.015790131740451876,
+   "p95": 0.029072288630129804,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "explorer: reached Stage 2": {
+   "median": -0.004718101164019439,
+   "p5": -0.014469223647639546,
+   "p95": 0.00456648818134543,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "explorer: median h to Stage 2": {
+   "median": 0.060406496644172414,
+   "p5": -0.014469501928018411,
+   "p95": 0.13899865124278793,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "crafter: median life h": {
+   "median": 0.10739564366167009,
+   "p5": -0.25692814414467585,
+   "p95": 0.3229036664971723,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "crafter: killed by a player, per 100 h": {
+   "median": 0.012149873625817889,
+   "p5": -0.025050838074133646,
+   "p95": 0.03095707846039434,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "crafter: killed by a Griefer, per 100 h": {
+   "median": 0.010672711356519024,
+   "p5": -0.024582225233071384,
+   "p95": 0.028051828660896075,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "crafter: reached Stage 2": {
+   "median": 0.0033288513059744895,
+   "p5": -0.009472101018331259,
+   "p95": 0.016311789222486092,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "crafter: median h to Stage 2": {
+   "median": 0.008408656014091687,
+   "p5": -0.04967806170442164,
+   "p95": 0.1010362737390062,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "peaceful: median life h": {
+   "median": -0.11155945341319473,
+   "p5": -0.35376804843626475,
+   "p95": 0.4365873533980526,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "peaceful: killed by a player, per 100 h": {
+   "median": -0.0026427302027572,
+   "p5": -0.016330986371207425,
+   "p95": 0.02191290266554857,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "peaceful: killed by a Griefer, per 100 h": {
+   "median": -0.0026427302027572,
+   "p5": -0.016330986371207425,
+   "p95": 0.02191290266554857,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "peaceful: reached Stage 2": {
+   "median": 0.001047415914628702,
+   "p5": -0.013782230217650307,
+   "p95": 0.019985028291278958,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "peaceful: median h to Stage 2": {
+   "median": -0.03486689814814814,
+   "p5": -0.14708333333333368,
+   "p95": 0.12963985571917297,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "casual: median life h": {
+   "median": -0.023494520089625937,
+   "p5": -0.33245877043843086,
+   "p95": 0.19234144302988782,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "casual: killed by a player, per 100 h": {
+   "median": -0.009241276640055123,
+   "p5": -0.024653139204299256,
+   "p95": 0.025296523878216078,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "casual: killed by a Griefer, per 100 h": {
+   "median": -0.006147063733150972,
+   "p5": -0.018821764131369424,
+   "p95": 0.019128119485330653,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "casual: reached Stage 2": {
+   "median": -0.006214257630927644,
+   "p5": -0.017935597860275005,
+   "p95": 0.02488777876448202,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "casual: median h to Stage 2": {
+   "median": 0.08108608378847504,
+   "p5": -0.011284690306095711,
+   "p95": 0.26363398147516015,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "griefer: median life h": {
+   "median": -0.20526314994092232,
+   "p5": -0.44005020593325134,
+   "p95": 0.14396255420471143,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "griefer: killed by a player, per 100 h": {
+   "median": 0.0005659731943843949,
+   "p5": -0.11330696902096574,
+   "p95": 0.10413891334893487,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "griefer: killed by a Griefer, per 100 h": {
+   "median": 0.009939392705171857,
+   "p5": -0.09897645841482938,
+   "p95": 0.10549038692576237,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "griefer: reached Stage 2": {
+   "median": -0.01685463210610877,
+   "p5": -0.05227380343658958,
+   "p95": 0.005362942146214006,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "griefer: median h to Stage 2": {
+   "median": 0.05682598600628985,
+   "p5": -0.020671197131693162,
+   "p95": 0.13474653017510332,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "life: median h, all lives": {
+   "median": -0.188242640932355,
+   "p5": -0.32373539458896483,
+   "p95": -0.054949794093012524,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "life: share between 6 and 25 h": {
+   "median": -0.016741451591223644,
+   "p5": -0.021043797694585364,
+   "p95": -0.01178410193362929,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "where lives end: share in Stages 3 to 5": {
+   "median": -0.011041526528648232,
+   "p5": -0.017401884257998212,
+   "p95": -0.0029534602163401925,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "skills: lives in which one grew into an Advanced skill": {
+   "median": 0.0001584564958244752,
+   "p5": -0.001068513550325371,
+   "p95": 0.0005850494232440586,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "skills: median h until the first one grew": {
+   "median": 0.24626231722806846,
+   "p5": -1.6268764024227216,
+   "p95": 1.3768185275022164,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "skills: learned in a life, on average": {
+   "median": -0.0026576442796115707,
+   "p5": -0.03582362916323993,
+   "p95": 0.021181642101781112,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "skills: lives with one at mastery 7": {
+   "median": -0.005453717610906128,
+   "p5": -0.009960030347944987,
+   "p95": -0.00019964753162145688,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "skills: median h until the first one at mastery 7": {
+   "median": -0.1397768864096811,
+   "p5": -0.3399092270540122,
+   "p95": 0.02895910156453044,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "skills: lives with one at mastery 10": {
+   "median": 0.0017331379843520678,
+   "p5": -0.0017329451735187463,
+   "p95": 0.005425770536711856,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "skills: median h until the first one at mastery 10": {
+   "median": -0.06388113475578638,
+   "p5": -0.47043629055738034,
+   "p95": 0.48123378055477045,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "crafters and casuals with the vow: killed by a player, per 100 h": {
+   "median": -0.00021696658181760654,
+   "p5": -0.025484718977199783,
+   "p95": 0.024963055146847782,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "crafters and casuals without the vow: killed by a player, per 100 h": {
+   "median": 0.0057201829563581705,
+   "p5": -0.027177075293832505,
+   "p95": 0.03220927621466072,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the vow, with minus without": {
+   "median": -0.005466305075430625,
+   "p5": -0.04413866324632969,
+   "p95": 0.027592529998078087,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mercy pull at the end of a life, Griefers (0 to 1)": {
+   "median": -0.036283158460172604,
+   "p5": -0.05081393081393075,
+   "p95": -0.020709841295737417,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "cruelty pull at the end of a life, Griefers (0 to 1)": {
+   "median": -0.01795584924040644,
+   "p5": -0.021000505772994275,
+   "p95": -0.01603973547069508,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "reborn as a Monster, Griefers": {
+   "median": -0.0003986447533637083,
+   "p5": -0.030226786997447526,
+   "p95": 0.02130993908128697,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mercy pull at the end of a life, everyone else (0 to 1)": {
+   "median": -0.02314814814814814,
+   "p5": -0.025912106135986712,
+   "p95": -0.02070526151408499,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "cruelty pull at the end of a life, everyone else (0 to 1)": {
+   "median": -0.01934984520123839,
+   "p5": -0.022093479968578134,
+   "p95": -0.016918837917532792,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "reborn as a Monster, everyone else": {
+   "median": -0.000696975628308602,
+   "p5": -0.010554185872713034,
+   "p95": 0.011371880877514909,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mercy pull after ten lives, the lowest tenth of souls": {
+   "median": -0.02869322839809807,
+   "p5": -0.042550839964633,
+   "p95": -0.020485086856768198,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "mercy pull after ten lives, the middle soul": {
+   "median": -0.0341488931250461,
+   "p5": -0.03619245951221034,
+   "p95": -0.02972081138012558,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "mercy pull after ten lives, the highest tenth of souls": {
+   "median": -0.024756085786096838,
+   "p5": -0.02853322551356265,
+   "p95": -0.021290787174765107,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "mercy pull after ten lives, fighter": {
+   "median": -0.042938996374798144,
+   "p5": -0.05025797672092734,
+   "p95": -0.037214268860542514,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "mercy pull after ten lives, explorer": {
+   "median": -0.021278305862079905,
+   "p5": -0.023510900649758536,
+   "p95": -0.013848497438027962,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "mercy pull after ten lives, crafter": {
+   "median": -0.021447452107122233,
+   "p5": -0.031546249669403136,
+   "p95": -0.01565415410055581,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "mercy pull after ten lives, peaceful": {
+   "median": 0.0013861191393406136,
+   "p5": -0.006118897174975196,
+   "p95": 0.009116854569551205,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mercy pull after ten lives, griefer": {
+   "median": -0.04798085061966317,
+   "p5": -0.05832442511483057,
+   "p95": -0.02393154023588797,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "cruelty pull after ten lives, the lowest tenth of souls": {
+   "median": -0.05771791039836843,
+   "p5": -0.07881611740224545,
+   "p95": -0.045013320013319966,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "cruelty pull after ten lives, the middle soul": {
+   "median": -0.021625712972724642,
+   "p5": -0.02631536436451635,
+   "p95": -0.019423782872620355,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "cruelty pull after ten lives, the highest tenth of souls": {
+   "median": -0.013005295507960757,
+   "p5": -0.014291452491708045,
+   "p95": -0.011653079418272433,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "cruelty pull after ten lives, fighter": {
+   "median": -0.014964317201661359,
+   "p5": -0.016099587975468788,
+   "p95": -0.013098417691879078,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "cruelty pull after ten lives, explorer": {
+   "median": -0.026731592048544695,
+   "p5": -0.031192366467149117,
+   "p95": -0.020552374100487807,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "cruelty pull after ten lives, crafter": {
+   "median": -0.04609988309755353,
+   "p5": -0.057618361702642236,
+   "p95": -0.03791100495591721,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "cruelty pull after ten lives, peaceful": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "cruelty pull after ten lives, griefer": {
+   "median": -0.021852443230050367,
+   "p5": -0.0296255129958961,
+   "p95": -0.017706391636030987,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "reborn as a Humanoid": {
+   "median": 0.00047889557993420484,
+   "p5": -0.009388987926771952,
+   "p95": 0.009261437441880616,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "reborn as a Spirit": {
+   "median": 0.0010382536887268562,
+   "p5": -0.009082348694852294,
+   "p95": 0.010818248805025948,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "reborn as a Monster": {
+   "median": -0.00022149762728444766,
+   "p5": -0.01017975236760827,
+   "p95": 0.010379020613632568,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "reborn as an Undead": {
+   "median": -0.0013294017972000222,
+   "p5": -0.006365305497019027,
+   "p95": 0.006647655812466044,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "prices at the end, start = 1": {
+   "median": 0.01312791384410178,
+   "p5": 0.0009856631090680856,
+   "p95": 0.025177959518017764,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "fastest price rise, per in-game week": {
+   "median": -7.36501061759931e-05,
+   "p5": -0.00047158256797540375,
+   "p95": 0.00028831800729920424,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "weapon: end price": {
+   "median": 0.39366673845554345,
+   "p5": -2.4806097025183007,
+   "p95": 1.9430457629864897,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "potion: end price": {
+   "median": 0.49160866004081694,
+   "p5": -0.14582622244074778,
+   "p95": 1.5790649899573064,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "shard: end price": {
+   "median": 0.11124495544507518,
+   "p5": -0.3942339372634137,
+   "p95": 0.8406432803256526,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "material: end price": {
+   "median": -0.04107764656824786,
+   "p5": -0.3562891969879097,
+   "p95": 0.47760104546561405,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin made: creature drops": {
+   "median": 0.00026278609411992115,
+   "p5": -0.0005506237640132943,
+   "p95": 0.0022574548954546942,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin made: quests": {
+   "median": -0.003629307280614724,
+   "p5": -0.006474441484794568,
+   "p95": -0.001954088529578543,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "coin made: sold to NPCs": {
+   "median": 0.003159204692091938,
+   "p5": 0.0014597470268831708,
+   "p95": 0.004592123232037423,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin made: player bounties": {
+   "median": 0.0,
+   "p5": -1.2261120160756502e-06,
+   "p95": 1.1478889583929562e-06,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin removed, as a share of coin made: repairs": {
+   "median": 8.077389816028282e-05,
+   "p5": -0.00013714775058873587,
+   "p95": 0.0002448114495779191,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin removed, as a share of coin made: market tax": {
+   "median": 3.890187537397777e-05,
+   "p5": -0.00011825576120326584,
+   "p95": 0.00018844473135063276,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin removed, as a share of coin made: bought from NPCs": {
+   "median": 0.022041286970084437,
+   "p5": 0.020319809467865026,
+   "p95": 0.02336237817842284,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin removed, as a share of coin made: lost at death": {
+   "median": -0.020132520110224095,
+   "p5": -0.021719956549609832,
+   "p95": -0.016403060599790752,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "coin removed, as a share of coin made: lessons": {
+   "median": -0.0019385359640685107,
+   "p5": -0.0032994857685720315,
+   "p95": -0.0006680511855289722,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "coin held per player, day 30": {
+   "median": -4.374965324880691,
+   "p5": -84.46910483650441,
+   "p95": 46.25269057682839,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin held per player, day 60": {
+   "median": -26.37458841308262,
+   "p5": -92.55363548521632,
+   "p95": 31.688316415545142,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin held per player, day 90": {
+   "median": -5.357312457377532,
+   "p5": -89.89072077447585,
+   "p95": 49.881248890465756,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, Stage 1": {
+   "median": 4.719076016315441,
+   "p5": 1.092528730141207,
+   "p95": 6.864688863056087,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour, Stage 2": {
+   "median": 4.385035071009554,
+   "p5": 2.119359254575919,
+   "p95": 5.861148921778462,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour, Stage 3": {
+   "median": -1.3221753302191246,
+   "p5": -3.6335853941681022,
+   "p95": 2.9199716139530985,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, Stage 4": {
+   "median": -3.240543964648353,
+   "p5": -15.620067608356367,
+   "p95": 6.961439335687443,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, Stage 5": {
+   "median": -24.025769630104662,
+   "p5": -37.851562721668884,
+   "p95": 35.77468193109741,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, Stage 6": {
+   "median": 24.604387875774933,
+   "p5": -90.78764197442412,
+   "p95": 121.55078026774208,
+   "pairs": 17,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, Stage 1, playstyles as in the design's mix": {
+   "median": 3.573309055510805,
+   "p5": 2.079338081163874,
+   "p95": 5.166045507465703,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "share of the hours that fighters play, Stage 1": {
+   "median": 0.01805806241354324,
+   "p5": 0.003966125490583583,
+   "p95": 0.02347543193348604,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "share of the hours spent hunting, Stage 1": {
+   "median": -0.0007319545823981921,
+   "p5": -0.004807031087999947,
+   "p95": 0.00645164601190876,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, fighters in Stage 1": {
+   "median": 1.1751399036083399,
+   "p5": -4.2158277291770645,
+   "p95": 4.932132284208548,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from elite creatures, Stage 1": {
+   "median": -0.05082973690985382,
+   "p5": -0.24848287179708717,
+   "p95": 0.25986916917829095,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from common creatures, Stage 1": {
+   "median": 2.1875616787892636,
+   "p5": 1.3072833083159894,
+   "p95": 3.2263088005170473,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from lesser creatures, Stage 1": {
+   "median": -0.4578999778625654,
+   "p5": -0.9590894333924211,
+   "p95": 0.06946382221955157,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from materials and crystals, Stage 1": {
+   "median": 2.198677830622934,
+   "p5": 1.5574140627656408,
+   "p95": 2.6154158705624333,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from gear found, Stage 1": {
+   "median": -0.022380159262430366,
+   "p5": -0.12420525119782852,
+   "p95": 0.15385567012625928,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from quests, Stage 1": {
+   "median": -0.10938191876907766,
+   "p5": -0.6537683632167084,
+   "p95": 0.5831712067639016,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, Stage 2, playstyles as in the design's mix": {
+   "median": 4.960232800756714,
+   "p5": 3.289098818148028,
+   "p95": 6.221695324672062,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "share of the hours that fighters play, Stage 2": {
+   "median": -0.00043019862339543913,
+   "p5": -0.005603766682245268,
+   "p95": 0.008476668994384382,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "share of the hours spent hunting, Stage 2": {
+   "median": -0.0030353743655337218,
+   "p5": -0.0055858642421009646,
+   "p95": -0.0004921005761149531,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "coin per hour, fighters in Stage 2": {
+   "median": 4.473739321604398,
+   "p5": 1.069298320714705,
+   "p95": 6.368522669854573,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from elite creatures, Stage 2": {
+   "median": 0.5923710829562445,
+   "p5": 0.2963253801305645,
+   "p95": 0.7463519136450819,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from common creatures, Stage 2": {
+   "median": 1.1814244753702834,
+   "p5": 0.7801736216875932,
+   "p95": 1.6935805742741172,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from lesser creatures, Stage 2": {
+   "median": 0.034171526228636395,
+   "p5": -0.4211750441661849,
+   "p95": 0.562186612187335,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from materials and crystals, Stage 2": {
+   "median": 1.332470609763325,
+   "p5": 0.8884750681173058,
+   "p95": 1.9717977575116892,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from gear found, Stage 2": {
+   "median": 0.19516642268382722,
+   "p5": -0.06872089373818849,
+   "p95": 0.33872369215520637,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from quests, Stage 2": {
+   "median": 0.2473901099199729,
+   "p5": -0.7058003204802161,
+   "p95": 1.3952664457615174,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, Stage 3, playstyles as in the design's mix": {
+   "median": 4.041715681999165,
+   "p5": 1.0422847169056482,
+   "p95": 6.387745237961948,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "share of the hours that fighters play, Stage 3": {
+   "median": -0.019080084130490504,
+   "p5": -0.04090058033069759,
+   "p95": 0.0030908885078956127,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "share of the hours spent hunting, Stage 3": {
+   "median": -0.012589988523561607,
+   "p5": -0.020791767218154483,
+   "p95": -0.006067744600860616,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "coin per hour, fighters in Stage 3": {
+   "median": -1.8611846152726628,
+   "p5": -6.5644013290913845,
+   "p95": 3.034975931016197,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from elite creatures, Stage 3": {
+   "median": 0.5839153135999613,
+   "p5": 0.1364701536857104,
+   "p95": 1.0387559166006437,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from common creatures, Stage 3": {
+   "median": -0.35970263390830226,
+   "p5": -1.8135489691328428,
+   "p95": 1.0904662949869803,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from lesser creatures, Stage 3": {
+   "median": -0.9175498601278118,
+   "p5": -1.8010532169055913,
+   "p95": -0.2782381589992427,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "coin per hour from materials and crystals, Stage 3": {
+   "median": -0.6535421821476355,
+   "p5": -1.880289752811915,
+   "p95": 0.5385695262146232,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from gear found, Stage 3": {
+   "median": 0.08062787031385366,
+   "p5": -0.22471828517066086,
+   "p95": 0.7714002669279598,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from quests, Stage 3": {
+   "median": 0.6961712783064193,
+   "p5": -0.9225517847693805,
+   "p95": 1.9196029142103597,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, Stage 4, playstyles as in the design's mix": {
+   "median": 1.8826083761488945,
+   "p5": -7.318889227782988,
+   "p95": 12.783876945558836,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "share of the hours that fighters play, Stage 4": {
+   "median": -0.03351988081460468,
+   "p5": -0.06509613616585842,
+   "p95": -0.000727156181910068,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "share of the hours spent hunting, Stage 4": {
+   "median": -0.01845375341501449,
+   "p5": -0.0329267214352483,
+   "p95": 0.0020892546141414296,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, fighters in Stage 4": {
+   "median": -0.11906766699317473,
+   "p5": -37.9898650152611,
+   "p95": 26.84565078951103,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from elite creatures, Stage 4": {
+   "median": -0.07862400790641288,
+   "p5": -0.9155548668511092,
+   "p95": 0.6324611298726579,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from common creatures, Stage 4": {
+   "median": -2.6550813209293374,
+   "p5": -4.810376409270533,
+   "p95": 0.5662795474560535,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from lesser creatures, Stage 4": {
+   "median": -0.8984966241644772,
+   "p5": -1.9583665630847007,
+   "p95": 0.0761431266559839,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from materials and crystals, Stage 4": {
+   "median": -1.7287875042362666,
+   "p5": -3.660116826284688,
+   "p95": 1.7131795187936487,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from gear found, Stage 4": {
+   "median": -0.1478703166347055,
+   "p5": -0.9952042164477999,
+   "p95": 1.0537939481537422,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from quests, Stage 4": {
+   "median": 1.2046678033662843,
+   "p5": -2.6399546900839943,
+   "p95": 5.929672778232558,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, Stage 5, playstyles as in the design's mix": {
+   "median": 3.5589696340914543,
+   "p5": -31.02789426004746,
+   "p95": 42.53652857506069,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "share of the hours that fighters play, Stage 5": {
+   "median": -0.07178678308453262,
+   "p5": -0.18609742302626112,
+   "p95": -0.018787551548852904,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "share of the hours spent hunting, Stage 5": {
+   "median": -0.03194430094764589,
+   "p5": -0.06535794599159336,
+   "p95": -0.008499934957357812,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "coin per hour, fighters in Stage 5": {
+   "median": 1.0185301124797377,
+   "p5": -44.037831121474646,
+   "p95": 45.315669483612076,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from elite creatures, Stage 5": {
+   "median": 1.305223806727449,
+   "p5": -2.5548828383591244,
+   "p95": 3.9078865319779927,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from common creatures, Stage 5": {
+   "median": -3.8062895842166355,
+   "p5": -10.35327085177515,
+   "p95": 1.2662115438184463,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from lesser creatures, Stage 5": {
+   "median": -2.5134387250463863,
+   "p5": -4.167266651352171,
+   "p95": -0.4342244180824517,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "coin per hour from materials and crystals, Stage 5": {
+   "median": -7.535195699147572,
+   "p5": -16.53847635793517,
+   "p95": 14.300946001355953,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from gear found, Stage 5": {
+   "median": 1.4875348824222243,
+   "p5": -3.3427927016031767,
+   "p95": 6.07544753790086,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from quests, Stage 5": {
+   "median": 2.7372342204949724,
+   "p5": -8.711659463074028,
+   "p95": 8.097228471106142,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, fighter": {
+   "median": 0.24117260584029054,
+   "p5": -2.8617915175965662,
+   "p95": 1.7233960124015315,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, explorer": {
+   "median": 3.6717444318781673,
+   "p5": 0.5198841134614889,
+   "p95": 5.2574753534426435,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour, crafter": {
+   "median": 4.818277650232687,
+   "p5": 1.7689605170800378,
+   "p95": 6.662700049017872,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour, peaceful": {
+   "median": 0.8249419813411194,
+   "p5": -0.38482398200428136,
+   "p95": 2.211503635861255,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, casual": {
+   "median": 11.068342385677937,
+   "p5": 8.181022896803187,
+   "p95": 15.061345903548172,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour, griefer": {
+   "median": 1.8062817744040416,
+   "p5": -1.841770264598931,
+   "p95": 7.473233888935337,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour, fighters over peaceful players": {
+   "median": -0.012770198402938249,
+   "p5": -0.06550802300084083,
+   "p95": 0.01717614386025577,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "clay_golem: reached Stage 2": {
+   "median": -0.001652480268035439,
+   "p5": -0.04275157593577327,
+   "p95": 0.02630220619430872,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "living_armor: reached Stage 2": {
+   "median": 0.019390745697572317,
+   "p5": 0.00036993981153159855,
+   "p95": 0.03732948524525388,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "goblin: reached Stage 2": {
+   "median": -0.033131924947372604,
+   "p5": -0.04562656286232351,
+   "p95": -0.02599256929387521,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "wisp, as a race: median life h": {
+   "median": 0.05462774092612577,
+   "p5": -0.2515330652341612,
+   "p95": 0.8417561400892428,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "wisp, as a race: reached Stage 2": {
+   "median": -0.04277195255484095,
+   "p5": -0.06606493569522508,
+   "p95": -0.021021293966839164,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "wisp, as a race: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "wisp, as a race: killed by a creature, per 100 h": {
+   "median": 0.0404657032993381,
+   "p5": 0.00365274956951458,
+   "p95": 0.10959296350798682,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "wisp, as a race: killed by a player, per 100 h": {
+   "median": 0.0,
+   "p5": -0.016922886894691905,
+   "p95": 0.009332466955523158,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "wisp, as a race: lives ended by a creature": {
+   "median": 0.0073214603723501005,
+   "p5": 0.0003824033839367456,
+   "p95": 0.018267284193766404,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "wisp, as a race: lives ended by a hazard": {
+   "median": -1.1495838506460918e-06,
+   "p5": -0.0018097584104095619,
+   "p95": 0.003026218262681959,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "wisp, as a race: lives ended by a player": {
+   "median": 0.0,
+   "p5": -0.002851285460992908,
+   "p95": 0.0015831951315375668,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "wisp, as a race: lives ended by anything": {
+   "median": 0.00624416606982014,
+   "p5": 0.0010281771700460709,
+   "p95": 0.01982568480091201,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "wisp, as a race: lost all Resonance, per 100 h": {
+   "median": 0.32740370957912535,
+   "p5": -0.02342538226139683,
+   "p95": 0.7538337242486354,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "wisp, as a race: came back at the Anchor, of those times": {
+   "median": -0.007520421028064994,
+   "p5": -0.026374064120942238,
+   "p95": 0.00875658670103027,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "wisp, as a race: levels gained per hour": {
+   "median": -0.044887680632168525,
+   "p5": -0.06914881180044549,
+   "p95": -0.02121035349497672,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "dryad, as a race: median life h": {
+   "median": 0.07632771176304765,
+   "p5": -0.5496955387317513,
+   "p95": 0.49411453315372134,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "dryad, as a race: reached Stage 2": {
+   "median": -0.003324438710130717,
+   "p5": -0.019828562862156878,
+   "p95": 0.011650025831955162,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "dryad, as a race: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "dryad, as a race: killed by a creature, per 100 h": {
+   "median": 0.04356908643806357,
+   "p5": -0.1012818590370253,
+   "p95": 0.11921063510453778,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "dryad, as a race: killed by a player, per 100 h": {
+   "median": 0.0,
+   "p5": -0.015388041041087675,
+   "p95": 0.014858173190110706,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "dryad, as a race: lives ended by a creature": {
+   "median": 0.007303768857917803,
+   "p5": -0.016739979635121978,
+   "p95": 0.01937450841747162,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "dryad, as a race: lives ended by a hazard": {
+   "median": 0.0,
+   "p5": -0.002356991435181672,
+   "p95": 0.004680365296803654,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "dryad, as a race: lives ended by a player": {
+   "median": 0.0,
+   "p5": -0.0026106483198992726,
+   "p95": 0.002477129721438915,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "dryad, as a race: lives ended by anything": {
+   "median": 0.00625447286048671,
+   "p5": -0.01895211250105342,
+   "p95": 0.02132924092775968,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "dryad, as a race: lost all Resonance, per 100 h": {
+   "median": 0.1758413897774579,
+   "p5": -0.10600020841464662,
+   "p95": 0.591504748973547,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "dryad, as a race: came back at the Anchor, of those times": {
+   "median": -0.009130505587895854,
+   "p5": -0.048203950632131155,
+   "p95": 0.06076897535059971,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "dryad, as a race: levels gained per hour": {
+   "median": -0.006651746516622592,
+   "p5": -0.045710052094622575,
+   "p95": 0.018783139791328722,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "elemental, as a race: median life h": {
+   "median": -0.060874862301600885,
+   "p5": -0.6059040815073015,
+   "p95": 0.43982548546265526,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "elemental, as a race: reached Stage 2": {
+   "median": -0.00693664716432818,
+   "p5": -0.04575707157505492,
+   "p95": 0.017423105015871063,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "elemental, as a race: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "elemental, as a race: killed by a creature, per 100 h": {
+   "median": 0.05441006828215747,
+   "p5": -0.05690318951506784,
+   "p95": 0.11736499802368792,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "elemental, as a race: killed by a player, per 100 h": {
+   "median": -0.012769910585667895,
+   "p5": -0.026928203516476137,
+   "p95": 0.024198508962167603,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "elemental, as a race: lives ended by a creature": {
+   "median": 0.009325997035259277,
+   "p5": -0.009390466817583503,
+   "p95": 0.018679751122640392,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "elemental, as a race: lives ended by a hazard": {
+   "median": 0.000690165303325177,
+   "p5": -0.007199141792538577,
+   "p95": 0.012725526029130145,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "elemental, as a race: lives ended by a player": {
+   "median": -0.0022598898910145757,
+   "p5": -0.004882611949345225,
+   "p95": 0.004124433280908561,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "elemental, as a race: lives ended by anything": {
+   "median": 0.01031380294053105,
+   "p5": -0.01782024221630078,
+   "p95": 0.02338769222739662,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "elemental, as a race: lost all Resonance, per 100 h": {
+   "median": 0.4050967900442808,
+   "p5": 0.1536855785279606,
+   "p95": 0.8555199665492891,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "elemental, as a race: came back at the Anchor, of those times": {
+   "median": -0.0028446846308158857,
+   "p5": -0.02416856184354952,
+   "p95": 0.04762923269963911,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "elemental, as a race: levels gained per hour": {
+   "median": -0.022780824063634575,
+   "p5": -0.07407432819250956,
+   "p95": 0.007674291216783466,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fae, as a race: median life h": {
+   "median": -0.09383233452485484,
+   "p5": -0.7258847365143619,
+   "p95": 0.6805599741917577,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fae, as a race: reached Stage 2": {
+   "median": -0.003567589405145233,
+   "p5": -0.012370428006071393,
+   "p95": 0.00740166076025944,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fae, as a race: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fae, as a race: killed by a creature, per 100 h": {
+   "median": 0.0475147662417465,
+   "p5": -0.036528535246599006,
+   "p95": 0.14159059032013704,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fae, as a race: killed by a player, per 100 h": {
+   "median": 0.0,
+   "p5": -0.014714991445055517,
+   "p95": 0.0152101976776585,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fae, as a race: lives ended by a creature": {
+   "median": 0.008277002112493647,
+   "p5": -0.006445480507846188,
+   "p95": 0.022154580569330354,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fae, as a race: lives ended by a hazard": {
+   "median": 0.0,
+   "p5": -0.0026538859592922966,
+   "p95": 0.005032382338207583,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fae, as a race: lives ended by a player": {
+   "median": 0.0,
+   "p5": -0.0024283742623262897,
+   "p95": 0.0024707470747074717,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fae, as a race: lives ended by anything": {
+   "median": 0.0082856850592628,
+   "p5": -0.004271270746072274,
+   "p95": 0.0265815186636314,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fae, as a race: lost all Resonance, per 100 h": {
+   "median": 0.36218653853991367,
+   "p5": -0.18867753333323561,
+   "p95": 0.661044642061614,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fae, as a race: came back at the Anchor, of those times": {
+   "median": -0.008564878654164387,
+   "p5": -0.04961418341414282,
+   "p95": 0.015462495482063748,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fae, as a race: levels gained per hour": {
+   "median": -0.008262951793586715,
+   "p5": -0.04251924381287812,
+   "p95": 0.03108408618024996,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mycelium, as a race: median life h": {
+   "median": -0.10246384622973892,
+   "p5": -0.8428366141112529,
+   "p95": 0.39940344958297125,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mycelium, as a race: reached Stage 2": {
+   "median": -0.004420882234100587,
+   "p5": -0.040482274737809014,
+   "p95": 0.02777824992706927,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mycelium, as a race: reached Stage 3": {
+   "median": -0.00015041308387997443,
+   "p5": -0.047273357556591525,
+   "p95": 0.02777033491594529,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mycelium, as a race: killed by a creature, per 100 h": {
+   "median": 0.013198198117246152,
+   "p5": -0.10854595165657785,
+   "p95": 0.24566881103489857,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mycelium, as a race: killed by a player, per 100 h": {
+   "median": -0.0017400078008911295,
+   "p5": -0.04108702479614097,
+   "p95": 0.04076775738004804,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mycelium, as a race: lives ended by a creature": {
+   "median": 0.0026420115453218984,
+   "p5": -0.01581125887960845,
+   "p95": 0.03653206481851806,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mycelium, as a race: lives ended by a hazard": {
+   "median": 0.0010879868840890138,
+   "p5": -0.005266484332928891,
+   "p95": 0.004700027000952642,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mycelium, as a race: lives ended by a player": {
+   "median": -0.0003389498776063399,
+   "p5": -0.007242147922998986,
+   "p95": 0.007241295151317931,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mycelium, as a race: lives ended by anything": {
+   "median": 0.003925656917204083,
+   "p5": -0.013858518699403579,
+   "p95": 0.03626902343757703,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mycelium, as a race: lost all Resonance, per 100 h": {
+   "median": 0.16750895914176667,
+   "p5": -0.26170536766461905,
+   "p95": 0.6682360496662078,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mycelium, as a race: came back at the Anchor, of those times": {
+   "median": 0.0058197272317142,
+   "p5": -0.04431693584374612,
+   "p95": 0.02735574833978128,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "mycelium, as a race: levels gained per hour": {
+   "median": -0.011409506619748822,
+   "p5": -0.06359921093441095,
+   "p95": 0.02953023469909384,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "all five spirit races, as a race: median life h": {
+   "median": 0.009866921481293645,
+   "p5": -0.23194459509019047,
+   "p95": 0.21782070962137415,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "all five spirit races, as a race: reached Stage 2": {
+   "median": -0.014951991720058788,
+   "p5": -0.025124793845593813,
+   "p95": -0.008540553340294276,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "all five spirit races, as a race: reached Stage 3": {
+   "median": -0.0014346085213219895,
+   "p5": -0.015639647953779298,
+   "p95": 0.006496117415779549,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "all five spirit races, as a race: killed by a creature, per 100 h": {
+   "median": 0.03687891890179466,
+   "p5": -0.014906691361925678,
+   "p95": 0.08544409451348181,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "all five spirit races, as a race: killed by a player, per 100 h": {
+   "median": 0.00012612297226295916,
+   "p5": -0.007981992869923822,
+   "p95": 0.007783103328439148,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "all five spirit races, as a race: lives ended by a creature": {
+   "median": 0.006273067028612602,
+   "p5": -0.002134580665727655,
+   "p95": 0.014349734494743369,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "all five spirit races, as a race: lives ended by a hazard": {
+   "median": 0.0006741579839453318,
+   "p5": -0.0014074688944074945,
+   "p95": 0.002783781678032898,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "all five spirit races, as a race: lives ended by a player": {
+   "median": 2.2583531997664736e-05,
+   "p5": -0.0013604974492062764,
+   "p95": 0.0013343705947988596,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "all five spirit races, as a race: lives ended by anything": {
+   "median": 0.007656922189072619,
+   "p5": -0.0024985511734884236,
+   "p95": 0.014678236203876375,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "all five spirit races, as a race: lost all Resonance, per 100 h": {
+   "median": 0.33971369394251094,
+   "p5": 0.13902761894472887,
+   "p95": 0.4908159890683493,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "all five spirit races, as a race: came back at the Anchor, of those times": {
+   "median": -0.0015592252813116936,
+   "p5": -0.01979786031556217,
+   "p95": 0.011380756124105659,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "all five spirit races, as a race: levels gained per hour": {
+   "median": -0.023047527743557228,
+   "p5": -0.04077330777082083,
+   "p95": -0.008519516103141755,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "the four Humanoid races, as a race: median life h": {
+   "median": -0.17215294935658143,
+   "p5": -0.3498914272685452,
+   "p95": -0.06308254169874024,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "the four Humanoid races, as a race: reached Stage 2": {
+   "median": -0.01281255055495012,
+   "p5": -0.02108188742597793,
+   "p95": -0.004535563879963615,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "the four Humanoid races, as a race: reached Stage 3": {
+   "median": -0.015289656897868292,
+   "p5": -0.025470299694405903,
+   "p95": -0.0015844275854784988,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "the four Humanoid races, as a race: killed by a creature, per 100 h": {
+   "median": 0.13362820654866553,
+   "p5": 0.11131358085979691,
+   "p95": 0.15065644756310995,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "the four Humanoid races, as a race: killed by a player, per 100 h": {
+   "median": 0.0006978868363118756,
+   "p5": -0.025022784713628374,
+   "p95": 0.04892794972534041,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Humanoid races, as a race: lives ended by a creature": {
+   "median": 0.024796076786073422,
+   "p5": 0.020582741877268503,
+   "p95": 0.02787492129405491,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "the four Humanoid races, as a race: lives ended by a hazard": {
+   "median": -0.0014094812048840652,
+   "p5": -0.006595088625716497,
+   "p95": 0.007271994201839864,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Humanoid races, as a race: lives ended by a player": {
+   "median": -0.0007822505579088979,
+   "p5": -0.005258095229733732,
+   "p95": 0.007941029842445997,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Humanoid races, as a race: lives ended by anything": {
+   "median": 0.024171310546458408,
+   "p5": 0.013249237744111513,
+   "p95": 0.031344399022432703,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "the four Humanoid races, as a race: lost all Resonance, per 100 h": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Humanoid races, as a race: levels gained per hour": {
+   "median": -0.02630773264539288,
+   "p5": -0.0444538881120294,
+   "p95": -0.0059636002375673455,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "the four Beast races, as a race: median life h": {
+   "median": -0.10420932781719117,
+   "p5": -0.4513332431723239,
+   "p95": 0.1554031045397329,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Beast races, as a race: reached Stage 2": {
+   "median": -0.017447992504888987,
+   "p5": -0.03892327242770616,
+   "p95": -0.001011096210545876,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "the four Beast races, as a race: reached Stage 3": {
+   "median": -0.02136114542970126,
+   "p5": -0.03948994178928717,
+   "p95": 0.009241836371077276,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Beast races, as a race: killed by a creature, per 100 h": {
+   "median": 0.08100928627873011,
+   "p5": 0.05053485339125012,
+   "p95": 0.11820045763794787,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "the four Beast races, as a race: killed by a player, per 100 h": {
+   "median": 0.002140374319562932,
+   "p5": -0.04120507986836185,
+   "p95": 0.064316239583489,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Beast races, as a race: lives ended by a creature": {
+   "median": 0.014291669408426322,
+   "p5": 0.00872527016259733,
+   "p95": 0.02024180922351966,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "the four Beast races, as a race: lives ended by a hazard": {
+   "median": -0.0004354517589990146,
+   "p5": -0.009385764086950457,
+   "p95": 0.010132170777209966,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Beast races, as a race: lives ended by a player": {
+   "median": -0.00028642663397256476,
+   "p5": -0.008038061770207225,
+   "p95": 0.01040467479678402,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Beast races, as a race: lives ended by anything": {
+   "median": 0.014197308131330036,
+   "p5": -0.0013103926349371199,
+   "p95": 0.02789858106653612,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Beast races, as a race: lost all Resonance, per 100 h": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Beast races, as a race: levels gained per hour": {
+   "median": -0.02285324191856397,
+   "p5": -0.051787123752771544,
+   "p95": 0.002393327561698675,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Dragonkin races, as a race: median life h": {
+   "median": -0.05177808145801244,
+   "p5": -0.28131341282900824,
+   "p95": 0.4186413259759525,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Dragonkin races, as a race: reached Stage 2": {
+   "median": 0.0021092836959057393,
+   "p5": -0.004840390179324066,
+   "p95": 0.009478888420586036,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Dragonkin races, as a race: reached Stage 3": {
+   "median": -0.0008505219344739356,
+   "p5": -0.030471089869722388,
+   "p95": 0.0374028848401038,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Dragonkin races, as a race: killed by a creature, per 100 h": {
+   "median": 0.006179772666917686,
+   "p5": -0.014214946961067303,
+   "p95": 0.03823028251525944,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Dragonkin races, as a race: killed by a player, per 100 h": {
+   "median": 0.0037175670443562736,
+   "p5": -0.029661201106177263,
+   "p95": 0.027723424405492723,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Dragonkin races, as a race: lives ended by a creature": {
+   "median": 0.0010611032726377018,
+   "p5": -0.0025340620788571067,
+   "p95": 0.0067532343809036674,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Dragonkin races, as a race: lives ended by a hazard": {
+   "median": -0.0015078121463693653,
+   "p5": -0.011157460673772636,
+   "p95": 0.017220780398626994,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Dragonkin races, as a race: lives ended by a player": {
+   "median": 0.0007684267194829151,
+   "p5": -0.005274143543262372,
+   "p95": 0.004891351669615466,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Dragonkin races, as a race: lives ended by anything": {
+   "median": 0.0037280902722450597,
+   "p5": -0.011006221006484247,
+   "p95": 0.019032555618244757,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Dragonkin races, as a race: lost all Resonance, per 100 h": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "the four Dragonkin races, as a race: levels gained per hour": {
+   "median": -0.01245466728575273,
+   "p5": -0.033869008722804836,
+   "p95": 0.024818081930855163,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "hazards that a skill made milder": {
+   "median": -0.0012535944621099582,
+   "p5": -0.013631608609111057,
+   "p95": 0.01076192431526987,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "all: lives with a companion": {
+   "median": -0.018279323517263968,
+   "p5": -0.02429907347870569,
+   "p95": -0.01428449836880811,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "all: share of the hours beside a companion": {
+   "median": -0.01769610192392243,
+   "p5": -0.0211969104430557,
+   "p95": -0.014252544884944781,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "fighter: lives with a companion": {
+   "median": -0.0457380214460571,
+   "p5": -0.05852680048235276,
+   "p95": -0.03509578673002893,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "fighter: share of the hours beside a companion": {
+   "median": -0.030625296561351573,
+   "p5": -0.03372996254190372,
+   "p95": -0.026617664923931302,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "explorer: lives with a companion": {
+   "median": -0.006849715500861886,
+   "p5": -0.03739076005792516,
+   "p95": 0.009379578127809447,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "explorer: share of the hours beside a companion": {
+   "median": -0.013738497888472853,
+   "p5": -0.0304952270713584,
+   "p95": -0.0017537342961495316,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "crafter: lives with a companion": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "crafter: share of the hours beside a companion": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "peaceful: lives with a companion": {
+   "median": 0.001744562803241645,
+   "p5": -0.012234961488196921,
+   "p95": 0.025353037440842958,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "peaceful: share of the hours beside a companion": {
+   "median": -0.0036030143266223003,
+   "p5": -0.011332412945826991,
+   "p95": 0.017300155057611132,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "casual: lives with a companion": {
+   "median": -0.0009281312080041959,
+   "p5": -0.03929180618487102,
+   "p95": 0.018196183624792597,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "casual: share of the hours beside a companion": {
+   "median": -0.0122322224044187,
+   "p5": -0.0299557554377606,
+   "p95": -0.002994291810013349,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "griefer: lives with a companion": {
+   "median": -0.012798853540225419,
+   "p5": -0.02717663343866233,
+   "p95": 0.006450023719284324,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "griefer: share of the hours beside a companion": {
+   "median": -0.008366564726530707,
+   "p5": -0.016476886619869038,
+   "p95": 0.0017513899164815362,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "companions that fell, for each one tamed": {
+   "median": 0.027027037790306685,
+   "p5": 0.019777232613361805,
+   "p95": 0.03164259926839872,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from gear found, fighter": {
+   "median": 0.0005702117169992249,
+   "p5": -0.19039282727754894,
+   "p95": 0.2534499288276468,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from repairs of found gear, fighter": {
+   "median": 0.00017577666921869683,
+   "p5": -0.03534190873252258,
+   "p95": 0.03002630298278548,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from gear made, fighter": {
+   "median": -0.037591660422717776,
+   "p5": -0.09696406469441761,
+   "p95": 0.01857982865830189,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from materials and crystals, fighter": {
+   "median": 1.106864361487503,
+   "p5": 0.3528497825670943,
+   "p95": 2.1327112406415543,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from meat, fighter": {
+   "median": 0.48659578261177394,
+   "p5": 0.057329604491765634,
+   "p95": 0.7324090670693897,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from gear found, explorer": {
+   "median": 0.1219933200054949,
+   "p5": -0.1761100570683924,
+   "p95": 0.3370288516372679,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from repairs of found gear, explorer": {
+   "median": -0.02008164156616435,
+   "p5": -0.04894575101304822,
+   "p95": 0.027597029207744997,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from gear made, explorer": {
+   "median": -0.004582626309268978,
+   "p5": -0.08924799630341218,
+   "p95": 0.08862154752042317,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from materials and crystals, explorer": {
+   "median": 0.9571775938415419,
+   "p5": 0.6043292134837599,
+   "p95": 1.2933211557882136,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from meat, explorer": {
+   "median": 0.4242119614391653,
+   "p5": 0.19671839382206524,
+   "p95": 0.6055596751275458,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from gear found, crafter": {
+   "median": 0.13099498225989786,
+   "p5": 0.023047433446997792,
+   "p95": 0.21527625442763482,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from repairs of found gear, crafter": {
+   "median": -0.017207444341490324,
+   "p5": -0.03295493812884571,
+   "p95": -0.003076168136974809,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "coin per hour from gear made, crafter": {
+   "median": 0.11848529165266619,
+   "p5": -0.5426578287469699,
+   "p95": 0.43765547258151155,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from materials and crystals, crafter": {
+   "median": 0.41767792929549086,
+   "p5": 0.2577424293722281,
+   "p95": 0.5517190990214881,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from meat, crafter": {
+   "median": 0.1690448017074977,
+   "p5": 0.09590794311817984,
+   "p95": 0.22519620538109103,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from gear found, peaceful": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from repairs of found gear, peaceful": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from gear made, peaceful": {
+   "median": -0.017541005005734855,
+   "p5": -0.11463062983091074,
+   "p95": 0.0653327351090338,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from materials and crystals, peaceful": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from meat, peaceful": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from gear found, casual": {
+   "median": 0.13787538114231757,
+   "p5": -0.08272941349175338,
+   "p95": 0.5141303190446104,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from repairs of found gear, casual": {
+   "median": -0.017108827629364,
+   "p5": -0.07653790783039652,
+   "p95": 0.014466555423711325,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from gear made, casual": {
+   "median": 0.27766038221926337,
+   "p5": -0.2371230383317376,
+   "p95": 0.7912900429074283,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from materials and crystals, casual": {
+   "median": 2.0949687309909293,
+   "p5": 1.7659769898636106,
+   "p95": 2.4441315883769343,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from meat, casual": {
+   "median": 1.6842804387810413,
+   "p5": 1.2966786505975822,
+   "p95": 2.0968460817158907,
+   "pairs": 20,
+   "verdict": "real increase"
+  },
+  "coin per hour from gear found, griefer": {
+   "median": 0.18031528111196682,
+   "p5": -0.47176239331397596,
+   "p95": 0.9360749520125689,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from repairs of found gear, griefer": {
+   "median": -0.02169756497171782,
+   "p5": -0.13131267611469966,
+   "p95": 0.07249437088952632,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from gear made, griefer": {
+   "median": -0.010998376588920777,
+   "p5": -0.14281937275987694,
+   "p95": 0.18865571480470142,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from materials and crystals, griefer": {
+   "median": 0.8104817675527638,
+   "p5": -0.14454569332416367,
+   "p95": 1.8719500983656352,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "coin per hour from meat, griefer": {
+   "median": 0.40063566786944094,
+   "p5": -0.16036645838772504,
+   "p95": 0.739838180931455,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "lives that ever wore a Fine piece": {
+   "median": -0.003371602461319151,
+   "p5": -0.008428531928818327,
+   "p95": 0.004486881673350719,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "median h until the first Fine piece": {
+   "median": -0.0823022996998164,
+   "p5": -0.26976297595817655,
+   "p95": 0.19451800065274136,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "lives that ever wore a Masterwork piece": {
+   "median": 0.00012821526584769465,
+   "p5": -0.0010760830219689362,
+   "p95": 0.0016842439221873172,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "median h until the first Masterwork piece": {
+   "median": 0.7060097737627142,
+   "p5": -1.5538918276783789,
+   "p95": 2.6699327215527364,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "lives that ever wore a Legendary piece": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fights with something worn broken, all": {
+   "median": -9.599237524175568e-05,
+   "p5": -0.0011711634871289381,
+   "p95": 0.0023256262126617228,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "fights with something worn broken, goblin": {
+   "median": 0.001989511127245415,
+   "p5": -0.006202375649379186,
+   "p95": 0.00831460869287116,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  }
+ }
+}

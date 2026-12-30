@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What asking for a skill came to.</summary>
-public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater, NoCharge, ItemBroken, NoBlock, Oath }
+public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater, NoCharge, ItemBroken, NoBlock, OutOfBreath, Oath }
 
 /// <summary>A strike in the making. It is paid for when it starts and lands once. A spell is only paid for once it leaves the hand.</summary>
 public sealed record Technique(string Id, double Seconds)
@@ -93,7 +93,7 @@ public sealed partial class LiveCombat
         var foes = reached.Where(f => f.Alive && (id != BattleCry || _foes.Contains(f))).ToList();
         if (foes.Count == 0) return SkillUse.NoTarget;
         if (charge is null && !CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
-        if (IsSpell(id) ? OathStopsWeave(id) : OathStopsTechnique(strikes: id != BattleCry)) return SkillUse.Oath;
+        if (IsSpell(id) ? OathStopsWeave(id) : id == BattleCry ? OathStopsTechnique(strikes: false) : OathStopsStrike(id)) return SkillUse.Oath;
 
         DoesHarm(); LowerGuard(); if (charge is null) Pay(id); CurrentSwing = null; BeginBlow(); var times = Ends(id, charge); if (times <= 0 || Fallen) return SkillUse.CameApart; if (IsSpell(id)) OathWeaves(id, charge is null);
         var strikes = id != BattleCry && !IsFlare(id); var sooner = charge is null && strikes && !IsSpell(id) && _way.FreeSwift() ? 1 - (_c.Will.Intents["swift"].Sooner) : 1; if (sooner < 1) GiftStirred?.Invoke("momentum");
@@ -118,11 +118,11 @@ public sealed partial class LiveCombat
         if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || IsWoven(strike.Id) || Time > _busyUntil) return 0;
         if (IsWave(strike.Id)) return 0;   // it flies, and meets whom it meets
         strike.Landed = true; StrikeThrew = 0; if (FormOf(strike.Id) is { } form) return FormLands(foe, strike, form, offFace); Join(foe); if (GoesWide(_own)) return 0;
-        var fromItem = strike.Charge is not null; var skill = _c.Skills[strike.Id]; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? PowerOfSpell(skill, fromItem) * strike.Times : 1); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
+        var fromItem = strike.Charge is not null; var skill = _c.Skills[strike.Id]; var with = IsSpell(strike.Id) ? Bound.Alone : Binds(strike.Id, skill.Power!.Value); if (Fallen) return 0; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? PowerOfSpell(skill, fromItem) * strike.Times : with.Scale); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
         var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, pierces: IgnoresArmor(strike.Id) ? 1 : 0, offFace: offFace, critical: strike.Critical, skilled: spell ? 0 : Skilled); strike.Critical = CriticalBlow;
         Used(strike.Id, fromItem, !foe.Alive); if (spell) SpellTouches(foe, SkillPlans.Of(_c, skill)!, power / skill.Power!.Value, damage); else Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
-        if (spell) MagicDone(fromItem); if (Staggers(strike.Id)) StrikeThrew = Throw(foe); if (!spell && WillNumbers.Skills.TryGetValue(strike.Id, out var made) && _arts.WillFromArmor(PlanOf(made)) is > 0 and var more) AddWill(more);
-        return spell ? damage : damage + GiftRepeats(foe, power * AtOnce(skill) * critical, IgnoresArmor(strike.Id) ? 1 : 0);
+        if (spell) MagicDone(fromItem); if (Staggers(strike.Id)) StrikeThrew = Throw(foe); if (!spell && WillNumbers.Skills.TryGetValue(strike.Id, out var made) && _arts.WillFromArmor(PlanOf(made)) is > 0 and var more) AddWill(more); if (!spell) CountImbued(foe);
+        return damage + (spell ? 0 : GiftRepeats(foe, power * AtOnce(skill) * critical, IgnoresArmor(strike.Id) ? 1 : 0)) + SpellLands(foe, with, 1, true);
     }
 
     /// <summary>Light bursts from the player over everyone near.</summary>
@@ -150,7 +150,7 @@ public sealed partial class LiveCombat
     private double MoraleDealt => (CrySecondsLeft > 0 ? Live.BattleCryOwnDamage : 1) + _arts.Damage(Time) - 1;
     private double MoraleTaken(Foe foe) => Shaken(foe) ? Live.BattleCryFoeDamage : 1;
 
-    /// <summary>A heavy swing that lands counts toward Power Strike, once for each foe it hits.</summary>
+    /// <summary>A heavy attack that lands counts toward Power Strike, once for each foe it hits.</summary>
     private void CountHeavy(Foe foe) { Life.Bump(LiveCounters.HeavyHits); Life.AddDistinct(LiveCounters.HeavyTargets, foe.Def.Id); }
 
     /// <summary>The skills closest to being earned, the closest first. Only those with a deed to count, and only once a tenth of the way is done, or with Long Memory anything at all.</summary>

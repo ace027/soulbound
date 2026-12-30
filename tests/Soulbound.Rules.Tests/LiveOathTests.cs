@@ -30,6 +30,22 @@ public class LiveOathTests
     }
 
     [Fact]
+    public void AHeavyAttackIsHeldBackWhenItIsDrawnAndOnlyTheBlowBreaksTheOath()
+    {
+        var (f, told) = Play(["open_hand"], main: Sword); Assert.Equal(SkillUse.Oath, f.StartHeavy()); Assert.False(f.HeavyHeld); Assert.Equal(["open_hand"], told.Warned);
+        Wait(f, 2); Assert.Equal(SkillUse.Started, f.StartHeavy()); Wait(f, 0.5); f.LowerHeavy(); Assert.Empty(told.Broken); Wait(f, 2); Assert.Equal(SkillUse.Started, f.StartHeavy()); Assert.NotNull(f.LetHeavyGo()); Assert.Equal(["open_hand"], told.Broken);
+        var (bare, quiet) = Play(["open_hand"]); Assert.Equal(SkillUse.Started, bare.StartHeavy()); Assert.NotNull(bare.LetHeavyGo()); Assert.Empty(quiet.Warned); Assert.Empty(quiet.Broken);
+    }
+
+    [Fact]
+    public void ASpellOnATechniqueIsAWeaveAsWell()
+    {
+        var (f, told) = Play(["null_oath"], ["ember_bolt", "power_strike"], main: Sword); WillArts.Train(f.Life, 3); WillArts.Train(f.Life, 3, "magic"); f.Life.Skills["spellblade"] = new SkillState { Id = "spellblade" }; Assert.True(f.Carry("power_strike", "ember_bolt"));
+        var foe = Foe(); f.Engage(foe); f.FillWill(); var motes = f.Life.Motes; Assert.Equal(SkillUse.Oath, f.StartSkill("power_strike", [foe])); Assert.Equal(["null_oath"], told.Warned); Assert.Equal(motes, f.Life.Motes);
+        Wait(f, 2); f.FillWill(); Assert.Equal(SkillUse.Started, f.StartSkill("power_strike", [foe])); Assert.Empty(told.Broken); f.Advance(0.3); f.TechniqueLands(foe); Assert.Equal(["null_oath"], told.Broken);
+    }
+
+    [Fact]
     public void ACastIsWarnedOfWhenItBeginsAndBreaksTheOathWhenItIsFinished()
     {
         var (f, told) = Play(["null_oath"], ["ember_bolt"]); var motes = f.Life.Motes; Assert.Equal(SkillUse.Oath, f.StartSkill("ember_bolt", [])); Assert.Equal(["null_oath"], told.Warned); Assert.Equal(motes, f.Life.Motes); Assert.False(f.Casting);
@@ -71,7 +87,8 @@ public class LiveOathTests
     [Fact]
     public void NothingGoesOnHurtingWhoeverHasKnelt()
     {
-        var (f, told) = Play(["gentle_path"]); var foe = Foe("bandit", 1000); f.Engage(foe); f.Inflict(foe, "bleed", 4); f.Inflict(foe, "burn", 4); foe.Hp = 1000 * Content.Config.Spec.Sparing.BelowHp + 1; for (var i = 0; i < 100 && !foe.GaveUp && foe.Alive; i++) { Wait(f, 0.5); f.StartSwing(); f.SwingLands(foe); }
+        var (f, told) = Play(["gentle_path"]); var foe = Foe("bandit", 1000); foe.ForQuest = "any";   // one that always kneels
+        f.Engage(foe); f.Inflict(foe, "bleed", 4); f.Inflict(foe, "burn", 4); foe.Hp = 1000 * Content.Config.Spec.Sparing.BelowHp + 1; for (var i = 0; i < 100 && !foe.GaveUp && foe.Alive; i++) { Wait(f, 0.5); f.StartSwing(); f.SwingLands(foe); }
         Assert.True(foe.GaveUp); Assert.True(foe.Alive); var left = foe.Hp; Wait(f, 20); Assert.True(foe.Spared); Assert.Equal(left, foe.Hp); Assert.Empty(told.Broken);
     }
 

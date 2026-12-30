@@ -76,6 +76,7 @@ public sealed partial class LiveCombat
 
         // techniques on their way, a stance, a Surge
         if (k.Since(23)) KeepWill(k);
+        if (k.Since(27)) _heavySince = k.It(_heavySince);
 
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));
@@ -118,9 +119,9 @@ public sealed partial class LiveCombat
         if (k.Since(21)) KeepGifts(k);
         if (k.Since(24)) KeepWays(k);
         if (k.Since(25)) KeepMoreGifts(k);
-        if (k.Since(26)) KeepMagicGifts(k);
-        if (k.Since(27)) KeepSenseGifts(k);
-        if (k.Since(28)) KeepOaths(k);
+        if (k.Since(28)) KeepMagicGifts(k);
+        if (k.Since(30)) KeepSenseGifts(k);
+        if (k.Since(31)) KeepOaths(k);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
@@ -146,13 +147,14 @@ public sealed partial class LiveCombat
     {
         var step = k.It(s?.Step ?? 0); var seconds = k.It(s?.Seconds ?? 0); var share = k.It(s?.Share ?? 0); var counter = k.It(s?.Counter ?? false);
         var power = s?.Power ?? share * k.Content.Config.Assumed.Combat.BasicAttackPower; var shot = s?.Shot ?? false; var staggers = s?.Staggers ?? false; if (k.Since(2)) { power = k.It(power); shot = k.It(shot); staggers = k.It(staggers); } var bleeds = s?.Bleeds ?? 0; if (k.Since(3)) bleeds = k.It(bleeds); var pierces = s?.Pierces ?? 0; if (k.Since(25)) pierces = k.It(pierces);
-        s ??= new Swing(step, seconds, share) { Counter = counter, Power = power, Shot = shot, Staggers = staggers, Bleeds = bleeds, Pierces = pierces }; s.Answers = k.It(s.Answers); k.All(s.Landed, k.Who);
+        var heavy = false; var held = false; double charge = 0, drawn = 0, lands = -1; if (k.Since(27)) { heavy = k.It(s?.Heavy ?? false); held = k.It(s?.Held ?? false); charge = k.It(s?.Charge ?? 0); drawn = k.It(s?.Drawn ?? 0); lands = k.It(s?.LandsAt ?? -1); }
+        s ??= new Swing(step, seconds, share) { Counter = counter, Power = power, Shot = shot, Staggers = staggers, Bleeds = bleeds, Heavy = heavy, Held = held, Charge = charge, Drawn = drawn, LandsAt = lands < 0 ? null : lands, Pierces = pierces }; s.Answers = k.It(s.Answers); k.All(s.Landed, k.Who);
         return s;
     }
 
     private static Technique Keep(Keeper k, Technique? t)
     {
-        var id = k.Text(t?.Id!); var seconds = k.It(t?.Seconds ?? 0); var ready = k.It(t?.ReadyAt ?? 0); var charge = k.Since(19) ? k.It(t?.Charge) : null; var sooner = k.Since(21) ? k.It(t?.Sooner ?? 1) : 1; var stolen = k.Since(26) && k.It(t?.Stolen ?? false);
+        var id = k.Text(t?.Id!); var seconds = k.It(t?.Seconds ?? 0); var ready = k.It(t?.ReadyAt ?? 0); var charge = k.Since(19) ? k.It(t?.Charge) : null; var sooner = k.Since(21) ? k.It(t?.Sooner ?? 1) : 1; var stolen = k.Since(28) && k.It(t?.Stolen ?? false);
         t ??= new Technique(id, seconds) { ReadyAt = ready, Charge = charge, Sooner = sooner, Stolen = stolen }; t.Landed = k.It(t.Landed); t.Critical = k.It(t.Critical); if (k.Since(16)) t.Times = k.It(t.Times); if (k.Since(23)) t.LandsIn = k.It(t.LandsIn ?? -1) is >= 0 and var soon ? soon : null;
         return t;
     }
@@ -185,7 +187,7 @@ public sealed partial class LiveCombat
         find ??= new Find(); find.Coin = k.It(find.Coin); k.All(find.Goods, id => k.Text(id) is var m ? Known(m, c.Materials.ContainsKey(m)) : m, k.It);
         k.All(find.Gear, g =>
         {
-            var kind = k.Text(g?.Kind!); var material = k.Text(g?.Material!); var quality = k.Text(g?.Quality!); var aspect = k.It(g?.Aspect); var condition = k.It(g?.Condition ?? 0); var starting = k.It(g?.Starting ?? false); var held = g?.In; if (k.Since(19)) held = k.Maybe(held, i => Imbued.Keep(k, i)); var by = g?.By ?? Maker.Unknown; if (k.Since(27)) by = k.Pick(by);
+            var kind = k.Text(g?.Kind!); var material = k.Text(g?.Material!); var quality = k.Text(g?.Quality!); var aspect = k.It(g?.Aspect); var condition = k.It(g?.Condition ?? 0); var starting = k.It(g?.Starting ?? false); var held = g?.In; if (k.Since(19)) held = k.Maybe(held, i => Imbued.Keep(k, i)); var by = g?.By ?? Maker.Unknown; if (k.Since(30)) by = k.Pick(by);
             return g ?? new Gear { Kind = Known(kind, c.Gear.ContainsKey(kind)), Material = Known(material, c.Materials.ContainsKey(material)), Quality = Known(quality, c.Config.Spec.Items.Quality.ContainsKey(quality)), Aspect = aspect, Condition = condition, Starting = starting, In = held, By = by };
         });
         return find;

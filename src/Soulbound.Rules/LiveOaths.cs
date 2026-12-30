@@ -54,6 +54,11 @@ public sealed partial class LiveCombat
     private bool OathStopsBlow() => Armed && HeldBack(OathAct.ArmedBlow, false);
     /// <summary>Anything that is paid for with Will. A blow of it is one with what is in the hand as well.</summary>
     private bool OathStopsTechnique(bool strikes) => HeldBack(OathAct.Technique, false) || strikes && OathStopsBlow();
+    /// <summary>A technique with a blow. The spell that is set onto it is a weave as well, and it is woven once the blow lands.</summary>
+    private bool OathStopsStrike(string id) => OathStopsTechnique(strikes: true) || CarriedBy(id) is { } spell && OathStopsWeave(spell);
+    /// <summary>A heavy attack is held back when it is drawn, and only the blow itself breaks an oath: it can still be lowered.</summary>
+    private bool OathStopsHeavy() => Armed && HeldBack(OathAct.ArmedBlow, begins: true);
+    private void OathStruck() { if (Armed) Finishes(OathAct.ArmedBlow); }
     /// <summary>A weave that is done at once, or one that takes shape first.</summary>
     private bool OathStopsWeave(string id, bool begins = true) => Vows.Any && HeldBack(OathAct.Weave, begins, [.. _c.AspectsOf(id)]);
     /// <summary>A weave is finished, whether or not it hits anything.</summary>

@@ -69,7 +69,7 @@ public partial class Main
     /// <summary>A step, a leap or a blow of their own takes the player out of it. A blow of somebody else's does that in the rules.</summary>
     private void WatchLeylines(Intent want)
     {
-        if (_fight.LeyTo is not null && (want.Move.LengthSquared() > 0.01f || want.Attack || want.Guard || want.Dodge || want.Jump || want.Skill > 0 || want.Take || want.Ride || _player.Position.DistanceTo(_leyStood) > 0.6f || _player.Down)) _fight.StopTravel();
+        if (_fight.LeyTo is not null && (want.Move.LengthSquared() > 0.01f || want.Attack || want.Heavy || want.Guard || want.Dodge || want.Jump || want.Skill > 0 || want.Take || want.Ride || _player.Position.DistanceTo(_leyStood) > 0.6f || _player.Down)) _fight.StopTravel();
     }
 
     private void Arrive(string to)
