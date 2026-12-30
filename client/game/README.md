@@ -130,7 +130,7 @@ The rules are in `Taming.cs` and `LiveTaming.cs`, the numbers in `spec.taming`. 
 - **With everything else:** companions let a sleeping foe sleep. Smoke hides them too, but Unseen and an Iron-skin Tonic work only for whoever drinks them. Beasts of a quest or a raid can't be befriended. What a companion does in a quest's fight or a raid counts as the player's part.
 - **Riding:** let a companion carry you, and H calls it. It comes in 3 seconds and runs at twice the usual pace, on dry ground under the open sky. A blow of your own gets you off, any harm throws you off, and nobody can call it in a fight.
 - **Saved:** companions, the mount and friends belong to the life, so they survive a damaged place. Where they stand and what they were doing is saved with the place.
-- **What isn't there yet:** a riding pose, sounds, more tameable beasts, skills for companions, Calming Incense, and what Gentle Hands, Second Chance and Loaded Dice do for taming.
+- **What isn't there yet:** a riding pose, sounds, more tameable beasts, skills for companions, Calming Incense, and the extra skill that creatures tamed by awakened Gentle Hands will have.
 
 ## Traps
 
@@ -378,7 +378,7 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Later births.** Once the Drift has drawn the race, three more are dealt. How the last life was lived and ended leans them, and so does never having held one. A Birthright echo keeps the last one instead, but not two lives in a row.
 - **A birthright grows and awakens.** Each in-game day of play on which it does something gives 25 points of mastery, each use 0.4. At mastery 10, and with its deed done, it takes its stronger form for the rest of the life, by itself. Its card and the Skills page (B) say what the deed is and how far it is. A foe that is let go counts as beaten.
 - **Two stronger forms are moves of their own:** holding the jump key glides with Featherstep, and runs along a wall with Fleetfoot, once in a flight for 1.5 s. Stubborn Heart lets a fallen body crawl and use what doesn't heal.
-- **All 64 are in the data, 47 work here** (`playable` in `data/birthrights.json`), and only those are dealt. Four of them do something for other players (`needsOthers`), so they are only dealt on a shared server. Where only part of one works, its card tells just that part (`birthright.*.now` in the strings).
+- **All 64 are in the data, 48 work here** (`playable` in `data/birthrights.json`), and only those are dealt. Four of them do something for other players (`needsOthers`), so they are only dealt on a shared server. Where only part of one works, its card tells just that part (`birthright.*.now` in the strings).
 - **Hundred Hands** (F): for 6 seconds every technique lands once more, at once and on the same foe. The gold number with a plus is the repeat. Ready again after 90 seconds.
 - **Loaded Dice** (F goes from a hit to a drop to a tame): the next roll of that kind comes out as chosen, once in an in-game day, twice awakened. Only one drop a day, and gear is Fine at most, so a Champion's stays luck. In a group the chosen thing goes to whoever loaded the dice.
 - **Spell Thief** (F): for 10 seconds after a creature's spell has hit, the key gives it back once, as a plain bolt of an aspect the player knows, for the usual motes. Awakened, one that wasn't given back is kept until the in-game day ends.

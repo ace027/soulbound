@@ -59,7 +59,7 @@ public sealed partial class LiveCombat
         if (_duel is { } rival && !rival.Fights) { if (Time - seconds < _duelUntil) DuelIsWon(rival); _duel = null; }
         if (Borrowing && _lender is { Hp: <= 0 } && _way.LivesOn()) { _borrowedFrom = null; _lender = null; _endedBy = null; GiftStirred?.Invoke("borrowed_time"); }
         if (!Fallen && !Sheltered && _way.WeatherHeals(seconds, HarshHere, InFight) is > 0 and var share) Life.Hp = Math.Min(LifeEngine.Derive(Life).MaxHp, Life.Hp + share * LifeEngine.Derive(Life).MaxHp);
-        if (Shared is null && Holds("beast_friend")) Befriended();   // a shared world has no companions yet
+        if (Holds("beast_friend")) Befriended();
     }
 
     /// <summary>The land the player is in has heat, cold or storm.</summary>

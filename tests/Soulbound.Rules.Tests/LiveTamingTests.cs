@@ -194,6 +194,15 @@ public class LiveTamingTests
         var gentle = Start(0.5, "beast_friend", "animal_taming"); var mine = Tame(gentle); gentle.StartSwing(); gentle.SwingLands(Beast(who: "w")); Assert.Equal(30, mine.Loyalty);
     }
 
+    [Fact]
+    public void GentleHandsCountEveryKindTamedWithoutAWound()
+    {
+        var f = Start(0.3, "gentle_hands", "animal_taming", "beast_master"); var (record, gift) = (f.Life.GiftRecord, f.Life.Birthright!); var came = Court(f, Beast(who: "b1"), 30.05); Assert.Equal(Courted.Tamed, came.End);
+        Assert.Single(record.Different); Assert.True(gift.Points > 0); f.Release(f.Pack.All.Single()); Court(f, Beast(who: "b2"), 30.05); Assert.Single(record.Different);   // the same kind again
+        var hurt = Start(0.3, "gentle_hands", "animal_taming", "beast_master"); var boar = Beast(who: "b3"); boar.Hp /= 2; Assert.Equal(Courted.Tamed, Court(hurt, boar, 30.05).End); Assert.Empty(hurt.Life.GiftRecord.Different);
+        var friend = Start(0.3, "gentle_hands"); Assert.Equal(Courted.Befriended, Court(friend, Beast(), 30.05).End); Assert.Empty(friend.Life.GiftRecord.Different); Assert.True(friend.Life.Birthright!.Points > 0);
+    }
+
     /// <summary>However often the same beast is asked, let go and asked again, it teaches once as a friend and once when it is first asked to follow.</summary>
     [Fact]
     public void TheSameBeastCantBeFarmed()

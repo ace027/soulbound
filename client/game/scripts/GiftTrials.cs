@@ -127,6 +127,14 @@ public partial class Main
                     var boar = await Beside(Kind.Boar, 2.5f, angry: false); await Run(8); var calm = _creatures.Where(c => c.Kind == Kind.Boar).All(c => !c.Angry); Stand(boar.Position - boar.Facing * 1.6f, boar.Yaw); await Run(4, () => { _player.Yaw = Mathf.Atan2(boar.Position.X - _player.Position.X, boar.Position.Z - _player.Position.Z); return new Intent { Attack = true }; }, () => boar.Angry);
                     Check($"boars stay calm {calm}, until one is struck {boar.Angry}", calm && boar.Angry); await Open(60, 40, 0); await Beside(Kind.Raider, 5, angry: false); Check("raiders still come", await Run(4, until: () => _creatures.Any(c => c.Kind == Kind.Raider && c.Angry))); break;
                 }
+                case "gentle_hands":
+                {
+                    _fight.Life.Belongings!.Goods["boar_meat"] = 5; _fight.Life.Skills["animal_taming"] = new SkillState { Id = "animal_taming", LastUsedMinute = _fight.Life.ClockMinutes }; await Open(60, 40, 0);
+                    var boar = _creatures.First(c => c.Kind == Kind.Boar && c.Room < 0); bool There() => Gap(boar) < 2.4f && boar.Calmly;
+                    for (var tries = 0; tries < 6 && !There(); tries++) { boar.Forget(); _fight.Sneak(false); Stand(boar.Position - boar.Facing * 9, 0); await Run(1); await Run(Beat, () => new Intent { Sneak = true }); await Run(12, () => new Intent { Move = ((boar.Position - _player.Position) with { Y = 0 }).Normalized() * 0.5f }, () => There() || boar.Wary || boar.Angry); }
+                    await Run(Beat, () => new Intent { Use = true });
+                    var eats = _fight.Courting == boar.Foe; var took = 0f; await Run(61, () => { took += Beat; return new Intent(); }, () => _fight.Courting is null); Check($"a boar is a friend after {took:0} s: {eats}, and it grows by it ({_fight.Life.Birthright!.Points:0.#})", eats && took is > 28 and < 32 && _fight.IsFriend(boar.Foe) && _fight.Life.Birthright.Points > 0); break;
+                }
                 case "steady_hands":
                 {
                     var foe = await Beside(Kind.Boar, 6); Arrow(); var landed = 0; var critical = 0; for (var i = 0; i < 40; i++) { _fight.Life.Hp = Full(); foe.Foe.Hp = foe.Foe.MaxHp; var shot = _fight.StartSwing(); if (shot is null) { _fight.Advance(1); continue; } _fight.Walked(1, 0.2); _fight.Advance(shot.Seconds + 0.01); if (_fight.ArrowLands(shot, foe.Foe) > 0) landed++; if (_fight.CriticalBlow) critical++; }

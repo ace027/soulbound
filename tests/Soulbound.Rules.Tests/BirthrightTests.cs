@@ -21,7 +21,7 @@ public class BirthrightTests
         var groups = Content.Birthrights.Values.GroupBy(b => b.Group).ToList(); Assert.Equal(8, groups.Count);
         Assert.All(groups, g => Assert.Equal((5, 2, 1), (g.Count(b => b.Rarity == "common"), g.Count(b => b.Rarity == "rare"), g.Count(b => b.Rarity == "fabled"))));
         Assert.Equal(["aspect_born", "bound_thread", "echo_reader", "familiar_face", "old_soul"], Content.Birthrights.Values.Where(b => b.NeedsPast).Select(b => b.Id).Order());
-        Assert.Equal(47, Content.Birthrights.Values.Count(b => b.Playable));
+        Assert.Equal(48, Content.Birthrights.Values.Count(b => b.Playable));
         foreach (var q in Content.SoulQuestions) { Assert.Equal(4, q.Answers.Count); Assert.True(Content.Strings.ContainsKey($"question.{q.Id}")); Assert.All(q.Answers, a => Assert.True(Content.Strings.ContainsKey($"question.{q.Id}.{a.Id}"))); }
         Assert.All(groups, g => Assert.True(Content.Strings.ContainsKey($"birthright_group.{g.Key}.name")));
     }

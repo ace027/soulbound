@@ -73,6 +73,7 @@ public sealed partial class LiveCombat
         _courting = null; _courted = null; if (now == Patience.Broken) { CourtEnded?.Invoke(foe, Courted.Broken, null); return; }
         // A friend it is in any case. Whether it follows is up to it.
         var tries = MayTame(foe) == TamingBar.None; var first = Pack.Befriend(foe.Who!, foe.Def); var tamed = tries ? Pack.Tame(foe.Who!, foe.Def, foe.Level, _rng, ChosenTame(foe.Def, TamingBar.None), () => GiftTries(Taming.Chance(Life, foe.Def, foe.Level))) : null; if (first) { Life.Bump(LiveCounters.BeastsBefriended); GiftDid("beast_friend", foe.Def.Id); }
+        GiftTamed(foe, tamed is not null);
         // A beast teaches once as a friend and once when it is first asked to follow. Asking again, or letting it go and starting over, teaches nothing.
         var asked = tries && Pack.Teaches(foe.Who!); if (!first && !asked) { CourtEnded?.Invoke(foe, tamed is not null ? Courted.Tamed : tries ? Courted.WouldNot : Courted.Befriended, new EncounterSummary()); return; }
         var outcome = tries && tamed is null ? Spec.Affinity.Outcome.Failure : Spec.Affinity.Outcome.Success;
@@ -82,6 +83,11 @@ public sealed partial class LiveCombat
         CourtEnded?.Invoke(foe, tamed is not null ? Courted.Tamed : tries ? Courted.WouldNot : Courted.Befriended, earned);
     }
 
+    /// <summary>Gentle Hands grows with every wait that comes to its end. Only a beast without a wound counts for its deed: food is refused for a while after a blow, so a wound shows for longer than the memory of it.</summary>
+    private void GiftTamed(Foe foe, bool follows)
+    {
+        if (!Holds("gentle_hands")) return; PracticeGift(); if (follows && foe.Hp >= foe.MaxHp && !_hurtAt.ContainsKey(foe)) GiftDid("gentle_hands", foe.Def.Id);
+    }
     private double SinceHurt(Foe foe) => _hurtAt.TryGetValue(foe, out var at) ? Time - at : double.PositiveInfinity;
     private void Remembers(Foe foe) { if (foe.Who is not null && Tames.Beasts.ContainsKey(foe.Def.Id)) { _hurtAt.Remove(foe); _hurtAt.Add(foe, Time); } }
     /// <summary>The player raised a hand against a beast that would have left them alone. Their own beasts don't forget it.</summary>
