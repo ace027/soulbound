@@ -379,15 +379,17 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **A new quest is data** as long as something in `SoulTally` counts it. What another system sees comes in through `SoulQuests.Note`, with an id that tells apart what must not count twice.
 - **What waits:** five quests name in `waits` what they need, and a test lists them. Their counting works. The way back to the world of the last life (Wanderer's Soul) isn't built, because nobody has decided it.
 
-## Oaths (rules only)
+## Oaths
 
-`Oaths.cs` holds the 16 oaths: who can swear which, what breaks them, what they give and when they count as completed. Nothing in the played game or the simulator uses them yet. The numbers are first values that nobody has played, in `data/oaths.json`.
+`Oaths.cs` holds the 16 oaths: who can swear which, what breaks them, what they give and when they count as completed. The played game uses them through `LiveOaths.cs`, alone and on the shared server; the simulator doesn't. The numbers are first values that nobody has played, in `data/oaths.json`.
 
 - **For whoever connects this:** `OathRecord` is saved with the life (format 19). `Does` before an act that a player chooses: it holds an act that would break an oath back once, with a warning. `Killed` and `Happened` for what can't be held back. `Pass` with the time, `DayEnds` each evening, `Fails` when an oath ends through no fault of the life.
 - **What it gives:** multiply affinity by `Affinity` for each tag, never the experience, and the mastery of a technique by `Mastery`. `Needs` halves the deed of a skill, `Counts` and `Opened` lead to the skill that only an oath opens. Two oaths for one thing don't add up.
 - **An oathbreaker**, also of the Peaceful Vow, can't swear again in this life, and `HoldDown` keeps the Dwarf Holds and the Temple of the Dawn at Hostile. Call it after every change of a standing.
 - **At the end of a life:** `Complete` comes just before `SoulEngine.EndLife`, and what it returns goes into `EndedLife`. Unbroken Oath carries those boosts into the next life.
-- **What waits:** six oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. The six oath skills themselves (#482 to #487) are in `OathSkills.cs`; `Opened` names the one that an oath opens.
+- **In play** (`LiveOaths.cs`): nine of the 16 can be sworn, Shield Oath only where others play. `HeldBack` stands before every act that a player chooses. The first time it warns, once for each oath in a life, and a second press only counts 1.5 s later. A weave warns when its cast begins and breaks the oath when it is finished. What can't be held back, such as a kill, a fight that is left, daylight or an ally in danger, runs through `Happened`, and `OathsInDanger` has the clocks.
+- **Swearing:** `LiveCombat.Swear` in peace at a wayshrine, or `SwearAtBirth` before a life begins. At a shrine One Flame can only name the aspect of a spell the life knows.
+- **What waits:** seven oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. Of the six oath skills (#482 to #487, `OathSkills.cs`) Empty Hand, Pure Weaver, Purity and Guardian's Vow work in play. Purity adds a quarter to a spell's power at most (`pureMost`), because one bolt alone got 1.4 times as strong in short fights without that.
 
 ## Awakening of birthrights
 
