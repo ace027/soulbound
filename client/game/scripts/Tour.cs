@@ -107,7 +107,7 @@ public static class Tour
         Go("through the wheat", new Vector2(66, 139), new Vector2(66, 104));
         Stop("a house", new(20, 231), Land.Town + new Vector2(-9.6f, -31), 3);  Outside("a windmill", Land.Mill + new Vector2(0, 14), Land.Mill, 3.5f); Stop("the fountain", new(9.2f, 250), new(9.2f, 261), 3); Stop("the shrine's arch", new(26, 262), new(22.13f, 262), 0.2f); Firm("the shrine's arch, pushed for longer", new(26, 262), new(22.13f, 262));
         Stop("along the town wall", new(66, 190), new(66, 217), -99); Say(Here().DistanceTo(Land.Town) > Land.TownRadius - 1.5f, $"the wall kept the player outside, at {Here()}");
-        Stop("the edge of the region", Land.Middle + new Vector2(0, -385), Land.Middle + new Vector2(0, -410), 9.5f);
+        if (world.Wide is null) Stop("the edge of the region", Land.Middle + new Vector2(0, -385), Land.Middle + new Vector2(0, -410), 9.5f);
         var boar = world.Clear(new Vector3(20, 0, 240), 0.7f); Say(!world.Safe(boar), "creatures are kept out of the town");
         var b = creatures[0]; var home = b.Position; player.Place(home + new Vector3(4, 0, 0), 0); for (var i = 0; i < 90; i++) b.Step(dt);
         var chased = b.Angry; b.Foe.Hp = b.Foe.MaxHp * 0.4; player.Place(new Vector3(1, 0, 6), 0); for (var i = 0; i < 1500; i++) b.Step(dt);
