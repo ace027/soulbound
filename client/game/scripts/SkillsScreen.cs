@@ -110,7 +110,7 @@ public partial class SkillsScreen : CanvasLayer
     private string? Grows(string id)
     {
         var ways = _content.Growth.Evolutions.Where(e => e.From == id).ToList(); if (ways.Count == 0 || !_fight.Life.Skills.TryGetValue(id, out var s)) return null;
-        if (_fight.GrowsInto(id) is not { Waits: not (Waits.Known or Waits.UsedUp or Waits.Deed) } next) return Say("no_further");
+        if (_fight.GrowsInto(id) is not { Waits: not (Waits.Known or Waits.UsedUp or Waits.Deed or Waits.Unknown) } next) return Say("no_further");   // what this world doesn't know is never named
         var link = ways.Find(e => e.To == next.To)!; var into = _content.Name("skill", next.To); var why = link.Usage is { } use && next.Waits != Waits.Usage ? " " + Say($"because.{use}") : "";
         return next.Waits switch
         {

@@ -279,6 +279,10 @@ public class LiveGeneralTests
 
     // ---- what all of them share ------------------------------------------------------------------------------------
 
+    /// <summary>The cards ask for every skill of the game, also for those whose words other code fills in.</summary>
+    [Fact]
+    public void NoCardAsksForANumberThatIsMissing() { foreach (var id in Content.Skills.Keys) if (TechniqueCards.Text(Content, id) is { } said) Assert.DoesNotContain("{", said); }
+
     public static IEnumerable<object[]> Skills => Connected.Select(id => new object[] { id });
 
     [Theory]
