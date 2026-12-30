@@ -78,7 +78,7 @@ public partial class Main
             _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!); RenderingServer.RenderLoopEnabled = false;
             await (parts[0] switch
             {
-                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 18, Falls()), "two-coin" => Both(seconds ?? 12, Wins()), "two-heroes" => Both(seconds ?? 12, SideBySide(), aside: true),
+                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 15, Falls()), "two-coin" => Both(seconds ?? 12, Wins()), "two-heroes" => Both(seconds ?? 12, SideBySide(), aside: true),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
             _pair.Dispose(); Closing.Quit(GetTree());
@@ -117,7 +117,10 @@ public partial class Main
             case Pair.Cue.Walk: return new Intent { Move = new Vector3(0, 0, 1) * 0.42f };
             // Where it stands, with the shield up or not. A blow of the creature makes it look around for somebody else.
             case Pair.Cue.Guard: case Pair.Cue.Stand: return foe is null ? new Intent() : foe.Position.DistanceTo(_player.Position) > 3.2f + foe.Bulk ? new Intent { Move = Toward(foe.Position) * 0.7f } : new Intent { Guard = _pair.Cues[_pair.Seat] == Pair.Cue.Guard, Aim = Toward(foe.Position) };
-            default: return plays;
+            default:
+                // One to each side of it, so that neither hides the other.
+                if (foe is null || foe.Position.DistanceTo(_player.Position) > 7 || plays.Attack || plays.Guard || plays.Dodge || plays.Skill > 0) return plays; var mine = _player.Position - foe.Position; var theirs = new Vector3(other.At.X, 0, other.At.Y) - foe.Position; var apart = Mathf.Wrap(Mathf.Atan2(mine.X, mine.Z) - Mathf.Atan2(theirs.X, theirs.Z), -Mathf.Pi, Mathf.Pi);
+                if (Mathf.Abs(apart) > 1.6f) return plays; var turn = Mathf.Abs(apart) < 0.05f ? _pair.Seat == 1 ? 1 : -1 : Mathf.Sign(apart); var side = new Vector3(mine.Z, 0, -mine.X).Normalized() * turn; plays.Move = (plays.Move * 0.5f + side).LimitLength(); return plays;
         }
     }
 
@@ -140,10 +143,10 @@ public partial class Main
     /// <summary>One of them falls, the other one ends the fight and helps them up.</summary>
     private Staging Falls()
     {
-        Beast? it = null; return (r, t) =>
+        Beast? it = null; var up = 0.0; return (r, t) =>
         {
             it ??= Shared(r); if (it is null) return false; var (one, two) = (r.Fighters[0], r.Fighters[1]); two.Life.Hp = Math.Max(two.Life.Hp, LifeEngine.Derive(two.Life).MaxHp * 0.6);
-            if (t < 2) { Well(r); it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.6); } else if (one.Life.Hp > 0 && !_fell) { one.Life.Hp = Math.Min(one.Life.Hp, 1); _pair!.Cues[1] = Pair.Cue.Stand; _pair.Cues[2] = Pair.Cue.Wait; it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.5); } else if (!_fell) { _fell = true; _pair!.Cues[1] = _pair.Cues[2] = Pair.Cue.Play; it.Foe.Hp = Math.Min(it.Foe.Hp, it.Foe.MaxHp * 0.25); } return true;
+            if (t < 2) { Well(r); it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.6); } else if (one.Life.Hp > 0 && !_fell) { one.Life.Hp = Math.Min(one.Life.Hp, 1); _pair!.Cues[1] = Pair.Cue.Stand; _pair.Cues[2] = Pair.Cue.Wait; it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.5); } else if (!_fell) { _fell = true; _pair!.Cues[1] = _pair.Cues[2] = Pair.Cue.Play; it.Foe.Hp = Math.Min(it.Foe.Hp, it.Foe.MaxHp * 0.25); } else if (one.Life.Hp <= 0) up = r.Now; else if (r.Now > up + 1.5) _pair!.Cues[1] = _pair.Cues[2] = Pair.Cue.Walk; return true;
         };
     }
     private bool _fell;

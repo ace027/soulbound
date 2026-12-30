@@ -77,14 +77,14 @@ public partial class Main
     /// <summary>Outside the gate, which stays shut for a day.</summary>
     private async Task ShutOut(float seconds)
     {
-        Live("human", true); Light(18.6); Quiet(); NobodyAbout(); await Prepare(0.2f); Banish(); _player.Yaw = 0; _camera.Yaw = 0.3f; _camera.Distance = 4.2f; _camera.Pitch = -0.1f; await Film(seconds, _ => Follow(0, 0.3f), () => new Intent(), show: true, heal: false);
+        Live("human", true); Light(18.6); Quiet(); NobodyAbout(); await Prepare(0.2f); Banish(); _player.Yaw = 0; _camera.Yaw = 0.3f; _camera.Distance = 4.2f; _camera.Pitch = -0.1f; _camera.Snap(_player.Position, _world); await Film(seconds, _ => Follow(0, 0.3f), () => new Intent(), show: true, heal: false);
     }
 
     /// <summary>The hero alone before the gate at dusk.</summary>
     private async Task Outcast(float seconds)
     {
         Live("human", true); Light(19.7); Quiet(); NobodyAbout(); Stand(_world.On(Land.Town.X + 0.4f, Land.Town.Y - 88), 0); await Prepare(0.4f); var p = _player.Position;
-        await Film(seconds, k => { var s = Mathf.SmoothStep(0, 1, k); var eye = p + new Vector3(Mathf.Lerp(1.4f, 3.2f, s), Mathf.Lerp(1.7f, 3.0f, s), Mathf.Lerp(-3.6f, -10.5f, s)); _camera.Look(eye, p + new Vector3(0, Mathf.Lerp(1.3f, 2.2f, s), Mathf.Lerp(0, 6, s)), Lens(42)); }, heal: false);
+        await Film(seconds, k => { var s = Mathf.SmoothStep(0, 1, k); var eye = p + new Vector3(Mathf.Lerp(1.4f, 0.4f, s), Mathf.Lerp(1.7f, 3.0f, s), Mathf.Lerp(-3.6f, -10.5f, s)); _camera.Look(eye, p + new Vector3(0, Mathf.Lerp(1.3f, 2.2f, s), Mathf.Lerp(0, 6, s)), Lens(42)); }, heal: false);
     }
 
     /// <summary>The day after, the one who was robbed says what would make it right.</summary>
