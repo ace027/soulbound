@@ -239,6 +239,11 @@ public sealed class PlayedRegion
             var own = loads is null ? null : parts[paid.FindIndex(p => p.Who == loads)];
             foreach (var (id, count) in left.Goods) for (var i = 0; i < count; i++) (i == 0 && id == chosen ? own! : parts[_loot.Next(parts.Count)]).Add(id, 1);
             foreach (var g in left.Gear) (chosen == GiftPowers.WornGear ? own! : parts[_loot.Next(parts.Count)]).Gear.Add(g);
+            if (loads is not null && chosen is not null)
+            {
+                var what = new Find(); if (chosen == GiftPowers.WornGear) what.Gear.AddRange(left.Gear); else what.Add(chosen, 1);
+                foreach (var (who, _) in paid) if (who != loads) Grounds.ChosenBy(who, loads.Name, what);
+            }
         }
         foreach (var f in Fighters)
         {

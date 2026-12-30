@@ -5219,6 +5219,7 @@
     "ui.foe": "{0} · {1} · Lv {2}",
     "ui.food.hungry": "◐ Hungry: you rest half as fast",
     "ui.found": "Found: {0}",
+    "ui.found.chosen": "{0} chose with Loaded Dice: {1}",
     "ui.found.coin": "+{0} coin",
     "ui.found.item": "+ {0}",
     "ui.found.items": "+ {0} × {1}",
