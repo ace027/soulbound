@@ -17,9 +17,9 @@ public sealed class Falling
 }
 
 /// <summary>What brings somebody here for a while.</summary>
-public enum Errand : byte { Raid = 1, Patrol, Person, Wild }
+public enum Errand : byte { Raid = 1, Patrol, Person, Wild, Dwells }
 
-/// <param name="Mark">Who it is, for those who are somebody, or the faction that sent them.</param>
+/// <param name="Mark">Who it is, for those who are somebody, or the faction that sent them. For those who live in a dungeon the aspect of its core.</param>
 /// <param name="From">The faction somebody of the town belongs to. Their game knows that by itself.</param>
 public sealed record Visit(Errand What, int Level = 1, string Mark = "", string From = "")
 {
@@ -90,15 +90,15 @@ public sealed class Beast : IBody
 
     /// <summary>One that comes for a while, into a place that nobody has now.</summary>
     /// <param name="turn">How many have had this place before.</param>
-    internal Beast(PlayedRegion region, int number, int turn, Kind kind, Vector2 at, float yaw, ulong seed, Visit came, int group = -1)
+    internal Beast(PlayedRegion region, int number, int turn, Kind kind, Vector2 at, float yaw, ulong seed, Visit came, int group = -1, (DenGround Ground, DenGround.Dweller Home)? den = null)
     {
-        Came = came; Turn = turn; LastThere = region.Now; var home = region.Map.Land.On(kind.Anywhere || kind.Swims ? at : region.Map.Clear(at, group < 0 ? 1 : kind.Bulk)); if (kind.Anywhere) home.Y = region.Map.Land.Under(home);
-        _region = region; Number = number; Mind = new Mind(kind, region.Ground, this, home, yaw, seed) { Level = came.Level, Herd = group };
+        Came = came; Turn = turn; LastThere = region.Now; var home = region.Map.Land.On(kind.Anywhere || kind.Swims ? at : region.Map.Clear(at, group < 0 ? 1 : kind.Bulk)); if (kind.Anywhere) home.Y = region.Map.Land.Under(home); if (den is { } own) home = own.Home.At;
+        _region = region; Number = number; Mind = new Mind(kind, region.Ground, this, home, yaw, seed, den?.Ground, den?.Home.Room ?? -1) { Level = came.Level, Herd = group };
     }
 
     // ---- those who live in the town go through its gate and around its houses ----
 
-    bool IBody.Feels => Kind.Anywhere || Dwells;
+    bool IBody.Feels => Kind.Anywhere || Dwells || Came?.What == Errand.Dwells;
     /// <summary>Around what is solid, and along a wall that is in the way.</summary>
     Vector3 IBody.Walk(Vector3 by)
     {

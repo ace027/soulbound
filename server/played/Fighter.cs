@@ -384,7 +384,7 @@ public sealed class Fighter : IRival
             case Press.Tend: Says(p, _region.Companions.Tend(this, (TendKind)p.Other, p.Skill)); break;
             case Press.Quest: _region.Quests.Do(this, p); break;
             case Press.Steal: var takes = _region.Thefts.Begin(this, p.Skill, p.Other); if (takes == TheftUse.Done) { _swing = null; _strike = null; } Says(p, (int)takes); break;
-            case Press.Delve: worked = _region.Depths.Do(this, (Delving)p.Other); break;
+            case Press.Delve: worked = _region.Hollows?.Concerns(this) == true ? _region.Hollows.Do(this, (Delving)p.Other) : _region.Depths.Do(this, (Delving)p.Other); break;
             case Press.Rest: if (p.Other == 3) { _region.Thefts.Stops(this); break; } if (p.Other != 2) Fight.StopGathering(); if (p.Other != 1) Fight.StopWork(); break;
             case Press.Evolve: worked = MayChange; if (worked) { Do(() => worked = Fight.Evolve(p.Skill) is not null); if (worked) { _becomesUntil = _region.Now + BecomesSeconds; _becomesAt = At; _region.Evolved(this); } } break;
             case Press.Grow: worked = Quiet; if (worked) { string? into = null; Do(() => into = Fight.Grow(p.Skill)); worked = into is not null; if (worked) _region.Grew(this, p.Skill, into!); } break;

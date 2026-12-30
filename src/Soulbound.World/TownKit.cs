@@ -11,7 +11,9 @@ public sealed class TownKit
 {
     public const float Apart = 60;
     /// <summary>What is in the file, in its order. A shrine isn't, because the hand-made ground has one.</summary>
-    public static IReadOnlyList<string> Kinds { get; } = [TownPlan.Wall, TownPlan.Tower, TownPlan.Arch, TownPlan.Lamp, TownPlan.Fountain, "house_a", "house_b", "house_c", "shop", "inn", Crafting.Forge, Crafting.Workbench, Crafting.BrewingTable, Crafting.CookingFire];
+    public static IReadOnlyList<string> Kinds { get; } = [TownPlan.Wall, TownPlan.Tower, TownPlan.Arch, TownPlan.Lamp, TownPlan.Fountain, "house_a", "house_b", "house_c", "shop", "inn", Crafting.Forge, Crafting.Workbench, Crafting.BrewingTable, Crafting.CookingFire, Ruin, Chest];
+    /// <summary>The stones around the door of a dungeon, and the chest inside. They aren't of any town.</summary>
+    public const string Ruin = "ruin", Chest = "chest";
     public static bool IsStation(string what) => what is Crafting.Forge or Crafting.Workbench or Crafting.BrewingTable or Crafting.CookingFire;
 
     private sealed record Model(List<(Hull Hull, Matrix4x4 Stands)> Parts, List<Solids.Trunk> Posts, float Reach);

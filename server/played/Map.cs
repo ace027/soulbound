@@ -92,7 +92,12 @@ public sealed record Map
     /// </summary>
     public static Ruin Ruin { get; } = new(new(-20000, -70, 0));
     /// <summary>Whether a place is down there.</summary>
-    public static bool Under(Vector2 p) => Ruin.Spans(p.X, p.Y);
+    public static bool Under(Vector2 p) => Ruin.Spans(p.X, p.Y) || Soulbound.World.Dens.Beside(p.X);
+    /// <summary>What lies behind the doors of that world: its dungeons, its caves and the ways down.</summary>
+    public Dens? Dens => Land.Dens;
+    /// <summary>The rooms that a place below belongs to, those under the old ruin or one of the world's own. Null above.</summary>
+    public IDen? Below(Vector2 p) => Ruin.Spans(p.X, p.Y) ? Ruin : Dens?.At(p.X, p.Y) is >= 0 and var den ? Dens[den] : null;
+    private Vector2 Fits(Vector2 p, float radius) => Dens?.At(p.X, p.Y) is >= 0 and var den ? Dens[den].Fits(p, radius) : Ruin.Fits(p, radius);
     /// <summary>x, z and radius of everything solid.</summary>
     public Vector3[] Solid { get; init; } = [];
 
@@ -113,7 +118,9 @@ public sealed record Map
     public Map In(SeedLand wide)
     {
         var patch = new Patch(wide, painted: false); var groves = new Groves(patch, Built.Select(b => (new Vector2(b.X, b.Y), b.Z))); var (trunks, rocks) = groves.Shapes(); var known = Known.Value.Solid; var towns = Township.Of(wide); var kit = Kit.Value;
-        var raised = towns.Select(t => kit.Raise(t.Plan, wide)).ToList(); var land = new Terrain(patch, wide, new(known.Hulls, known.Houses, trunks, rocks), Ruin, [.. Raised(towns, wide, known), .. raised.SelectMany(r => r.Parts), .. Moorings.Raise(wide, kit)], raised.SelectMany(r => r.Posts)); var squares = land.Beyond!;
+        var raised = towns.Select(t => kit.Raise(t.Plan, wide)).ToList();
+        float Ground(float x, float z) => Patch.Holds(x, z) ? patch.Height(x, z) : wide.Height(x, z); var dens = new Dens(wide.Content, wide, Ground, den => Stands(den, known, kit)); var doors = Doors(dens, kit, Ground);
+        var land = new Terrain(patch, wide, new(known.Hulls, known.Houses, trunks, rocks), Ruin, [.. Raised(towns, wide, known), .. raised.SelectMany(r => r.Parts), .. Moorings.Raise(wide, kit), .. doors.Parts], raised.SelectMany(r => r.Posts), doors.Rocks, dens); var squares = land.Beyond!;
         var solid = groves.Solid.Where(s => Vector2.Distance(s.At, Middle) < PlayRadius + 8).Select(s => new Vector3(s.At, s.Radius)).ToArray();
         return this with
         {
@@ -133,11 +140,31 @@ public sealed record Map
     /// <summary>A shrine for each town of that world, like the old wayshrine.</summary>
     private static IEnumerable<(Hull, Matrix4x4)> Raised(Township[] towns, SeedLand wide, Solids known)
     {
-        var one = known.Houses.Where(h => MathF.Abs(h.Stands.M41) < 0.01f && MathF.Abs(h.Stands.M43) < 0.01f).ToList(); var foot = Known.Value.Height(0, 0);
-        foreach (var town in towns)
+        foreach (var town in towns) foreach (var part in Shrine(known, new(town.Shrine.X, wide.Height(town.Shrine.X, town.Shrine.Y), town.Shrine.Y), 1)) yield return part;
+    }
+    /// <summary>The old wayshrine, put somewhere else and maybe smaller.</summary>
+    private static IEnumerable<(Hull, Matrix4x4)> Shrine(Solids known, Vector3 at, float size)
+    {
+        var foot = Known.Value.Height(0, 0); var there = Matrix4x4.CreateTranslation(0, -foot, 0) * Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(at);
+        return known.Houses.Where(h => MathF.Abs(h.Stands.M41) < 0.01f && MathF.Abs(h.Stands.M43) < 0.01f).Select(h => (known.Hulls[h.Hull], h.Stands * there));
+    }
+
+    /// <summary>What stands in the rooms of a den.</summary>
+    private static IEnumerable<(Hull, Matrix4x4)> Stands(DenGround den, Solids known, TownKit kit)
+    {
+        if (den.Shrine is { } shrine) foreach (var part in Shrine(known, shrine, DenGround.ShrineSize)) yield return part; if (den.Chest is { } chest) foreach (var part in kit.Parts(TownKit.Chest, chest, MathF.PI)) yield return part;
+    }
+
+    /// <summary>The stones around the doors of its dungeons, and the boulders at its caves.</summary>
+    private static (List<(Hull, Matrix4x4)> Parts, List<Solids.Rock> Rocks) Doors(Dens dens, TownKit kit, Func<float, float, float> height)
+    {
+        var parts = new List<(Hull, Matrix4x4)>(); var rocks = new List<Solids.Rock>();
+        foreach (var d in dens.Doors)
         {
-            var at = town.Shrine; foreach (var h in one) { var stands = h.Stands; stands.M41 = at.X; stands.M42 += wide.Height(at.X, at.Y) - foot; stands.M43 = at.Y; yield return (known.Hulls[h.Hull], stands); }
+            if (d.Dungeon) { parts.AddRange(kit.Parts(TownKit.Ruin, d.At + new Vector3(0, DenDoor.RuinSits, 0), d.Yaw)); continue; }
+            var foot = d.At with { Y = TownKit.Lowest(height, d.At.Down(), DenDoor.MouthReach) }; var turn = Matrix4x4.CreateRotationY(d.Yaw); foreach (var (at, r) in DenDoor.Boulders) rocks.Add(new(foot + Vector3.Transform(at, turn), r * DenDoor.Firm));
         }
+        return (parts, rocks);
     }
     private static readonly Lazy<TownKit> Kit = new(() => { using var file = typeof(Map).Assembly.GetManifestResourceStream("towns.solid")!; return new(Solids.Read(file)); });
     private static readonly Lazy<Terrain> Known = new(() => { using var walls = typeof(Map).Assembly.GetManifestResourceStream("sunfields.solid")!; return new Terrain(new Patch(painted: false), null, Solids.Read(walls), Ruin); });
@@ -174,14 +201,14 @@ public sealed record Map
     /// <param name="radius">At most 1 m.</param>
     public Vector2 Around(Vector2 at, float radius)
     {
-        if (Under(at)) return Ruin.Fits(at, radius); if (_near.TryGetValue((Cell(at.X), Cell(at.Y)), out var here)) foreach (var s in here) at = Out(at, new(s.X, s.Y), s.Z + radius);
+        if (Under(at)) return Fits(at, radius); if (_near.TryGetValue((Cell(at.X), Cell(at.Y)), out var here)) foreach (var s in here) at = Out(at, new(s.X, s.Y), s.Z + radius);
         if (Far(at)) foreach (var t in Things(at)) at = Out(at, Wide!.Here(t.X, t.Z), (float)t.Solid + radius);
         return Within(at);
     }
 
     /// <summary>Whether somebody has this much room there on all sides.</summary>
     /// <param name="gap">At most 1 m.</param>
-    public bool Free(Vector2 at, float gap) { if (Under(at)) return Ruin.Fits(at, gap) == at; if (_near.TryGetValue((Cell(at.X), Cell(at.Y)), out var here)) foreach (var s in here) if (Vector2.DistanceSquared(at, new(s.X, s.Y)) < (s.Z + gap) * (s.Z + gap)) return false; if (Far(at)) foreach (var t in Things(at)) if (Vector2.Distance(at, Wide!.Here(t.X, t.Z)) < t.Solid + gap) return false; return true; }
+    public bool Free(Vector2 at, float gap) { if (Under(at)) return Fits(at, gap) == at; if (_near.TryGetValue((Cell(at.X), Cell(at.Y)), out var here)) foreach (var s in here) if (Vector2.DistanceSquared(at, new(s.X, s.Y)) < (s.Z + gap) * (s.Z + gap)) return false; if (Far(at)) foreach (var t in Things(at)) if (Vector2.Distance(at, Wide!.Here(t.X, t.Z)) < t.Solid + gap) return false; return true; }
 
     /// <summary>Whether a place lies beyond the hand-made ground, where the seed has put the trees.</summary>
     private bool Far(Vector2 at) => Wide is not null && Vector2.Distance(at, Middle) > PlayRadius;

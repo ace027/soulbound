@@ -26,13 +26,15 @@ public partial class Main
     /// <summary>Build what lies behind a door, and put everybody in.</summary>
     private void Dig(Doors.Door door)
     {
-        LeaveDen(); var plan = _doors.Plan(door.Place); _denDoor = door; AddChild(_den = new Den()); _den.Setup(_content, _world, _effects, plan, StateOf(plan.Id), door.At); _denSolid = Engine.GetPhysicsFrames() + 2;
+        LeaveDen(); var plan = _doors.Plan(door.Place); _denDoor = door; AddChild(_den = new Den());
+        // It lies right under its own door, so everything that asks what land this is gets the same answer.
+        _den.Setup(_content, _world, _effects, new(plan, new(door.At.X, Den.Depth, door.At.Y)), StateOf(plan.Id)); _denSolid = Engine.GetPhysicsFrames() + 2;
         _den.Fill(_world.Age, (kind, at, yaw, room, level, n) => Spawn(kind, at, yaw, room, den: _den, level: level, seed: (ulong)(700000 + n))); _growing.Open(_den.Finds); InOrder();
     }
 
     private void LeaveDen()
     {
-        if (_den is not { } den) return; _den = null; _denDoor = null; _growing.Shut(); foreach (var c in den.All.ToList()) { _creatures.Remove(c); c.QueueFree(); } den.QueueFree();
+        if (_den is not { } den) return; _den = null; _denDoor = null; _growing.Shut(); if (den.Others is null) foreach (var c in den.All.ToList()) { _creatures.Remove(c); c.QueueFree(); } den.QueueFree();
     }
 
     private void EnterDen(Doors.Door door)

@@ -34,7 +34,7 @@ public partial class Main
         foreach (var f in _link!.Others) if (f.Doing == Doing.Sail && _partners.GetValueOrDefault(f.Number) is { } on) { var turn = new Basis(Vector3.Up, on.Yaw); _boats.Carries(f.Number, on.Position - turn * (Voyage.Stands.Seen() + Vector3.Up * Boats.Deck), on.Yaw); }
         _boats.Carry([.. _link.Others.Where(f => f.Doing == Doing.Sail).Select(f => f.Number)]);
         if (_leyFor > 0) _hud.Fade(Mathf.Clamp(((float)(_link.Time - _leyBegan) / _leyFor - FadeFrom) / (1 - FadeFrom), 0, 1));
-        if (_aboard is not { } r) return Arriving(dt);
+        if (_aboard is not { } r) return Arriving(dt) || DenSettles;
         r.Age = (float)Math.Clamp(_link.Time - _sailsSince, 0, r.Voyage.Seconds); r.Far = r.Age >= r.Voyage.Half; Deck(r, r.Voyage.Meters(r.Age), dt);
         var dark = r.Far && r.Voyage.Skips && (!_world.Far!.Solid(_player.Position) || !_boats.Stands(_player.Position)) ? 1 : Darkness(r); _seaDark = dark > _seaDark ? dark : Mathf.MoveToward(_seaDark, dark, dt / Darkens); _hud.Fade(_seaDark); return true;
     }

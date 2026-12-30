@@ -159,7 +159,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>Somebody comes who doesn't live here.</summary>
     private void Comes(Event e)
     {
-        var (turn, id, why) = Eyes.Guest(e); if (e.Who < Living || e.Who >= PlayedRegion.MostBeasts || !content.Creatures.TryGetValue(id, out var def)) return; var kind = why.What == Errand.Wild ? Kind.InTheWild(id) : Kind.Of(id);
+        var (turn, id, why) = Eyes.Guest(e); if (e.Who < Living || e.Who >= PlayedRegion.MostBeasts || !content.Creatures.TryGetValue(id, out var def)) return; var kind = why.What == Errand.Wild ? Kind.InTheWild(id) : why.What == Errand.Dwells ? DenGround.KindOf(content, id, why.Mark) : Kind.Of(id);
         if (Beasts.Count < Living) Fill(); while (Beasts.Count < e.Who) Beasts.Add(Guest(Beasts.Count));
         if (e.Who == Beasts.Count) Beasts.Add(Guest(e.Who)); else Beasts[e.Who] = Guest(e.Who);
         Seen Guest(int number) { var foe = Combat.MakeFoe(content, def, why.Level); why.Put(foe); if (foe.Person is { } post) foe.Side = content.People.ById[post].Faction; return new Seen(kind, foe) { Came = why, Turn = turn, View = new((ushort)number, turn, Mood.Gone, default, default, 0, (float)foe.Hp, -1) }; }
