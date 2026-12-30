@@ -78,7 +78,7 @@ public partial class Main
     }
 }
 
-public enum SenseKind { Weak, Moves, Hidden, Magic, Spell, Thing }
+public enum SenseKind { Weak, Moves, Hidden, Magic, Spell, Thing, Glint }
 /// <summary>One sign that a sense shows.</summary>
 /// <param name="Far">Meters from the player. The nearest go first.</param>
 public readonly record struct SenseSign(SenseKind Kind, Vector3 At, double Far, string Words) { public bool Faint { get; init; } }
@@ -127,6 +127,7 @@ public sealed partial class SenseSigns : Control
                 case SenseKind.Weak: Vector2[] cut = [at + new Vector2(0, -9), at + new Vector2(7, 0), at + new Vector2(0, 9), at + new Vector2(-7, 0)]; if (!faint) DrawColoredPolygon(cut, Hud.Gold); DrawPolyline([.. cut, cut[0]], faint ? Hud.Gold with { A = 0.6f } : Back, 2, true); break;
                 case SenseKind.Moves: for (var i = 0; i < 3; i++) DrawArc(at + new Vector2(-6, 0), 4 + i * 4.5f, -0.8f, 0.8f, 10, Pale, 2, true); break;
                 case SenseKind.Hidden: for (var i = 0; i < 6; i++) DrawArc(at, 10, i * Mathf.Tau / 6, i * Mathf.Tau / 6 + 0.6f, 5, Eerie, 2, true); DrawCircle(at, 3.5f, Eerie); break;
+                case SenseKind.Glint: Vector2[] spark = [at + new Vector2(0, -10), at + new Vector2(2.6f, -2.6f), at + new Vector2(10, 0), at + new Vector2(2.6f, 2.6f), at + new Vector2(0, 10), at + new Vector2(-2.6f, 2.6f), at + new Vector2(-10, 0), at + new Vector2(-2.6f, -2.6f)]; DrawColoredPolygon(spark, Hud.Gold); break;
                 case SenseKind.Thing: Vector2[] tri = [at + new Vector2(0, -9), at + new Vector2(8.5f, 7), at + new Vector2(-8.5f, 7)]; DrawPolyline([.. tri, tri[0]], Hud.Gold, 2, true); DrawCircle(at + new Vector2(0, 2), 2.2f, Hud.Gold); break;
                 default: var star = new Vector2[13]; for (var i = 0; i < 13; i++) star[i] = at + Vector2.Up.Rotated(i * Mathf.Tau / 12) * (i % 2 == 0 ? 10 : 4.5f); DrawPolyline(star, Arcane, 2, true); break;
             }

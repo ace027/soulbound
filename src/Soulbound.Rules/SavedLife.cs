@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 20;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what skills have grown into, 17 the general skills that world knows and what skills have to remember, 18 what was put into its things, 19 its oaths and what its birthright remembers, 20 the time it was away
+    public const byte Format = 21;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what skills have grown into, 17 the general skills that world knows and what skills have to remember, 18 what was put into its things, 19 its oaths and what its birthright remembers, 20 the time it was away, 21 who made its things
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -203,8 +203,8 @@ public static class SavedLife
         for (var form = l.Race.Forms.Find(f => f.Id == l.FormId); form is not null; form = l.Race.Forms.Find(f => form.From.Contains(f.Id))) l.FormsTaken.Insert(0, form.Id);
     }
 
-    private static void Write(BinaryWriter w, Gear g) { w.Write(g.Kind); w.Write(g.Material); w.Write(g.Quality); w.Write(g.Aspect ?? ""); w.Write(g.Condition); w.Write(g.Starting); w.Write(g.In is not null); g.In?.Write(w); }
-    private static Gear ReadGear(BinaryReader r, byte format) => new() { Kind = r.ReadString(), Material = r.ReadString(), Quality = r.ReadString(), Aspect = r.ReadString() is { Length: > 0 } aspect ? aspect : null, Condition = r.ReadDouble(), Starting = r.ReadBoolean(), In = format >= 18 && r.ReadBoolean() ? Imbued.Read(r) : null };
+    private static void Write(BinaryWriter w, Gear g) { w.Write(g.Kind); w.Write(g.Material); w.Write(g.Quality); w.Write(g.Aspect ?? ""); w.Write(g.Condition); w.Write(g.Starting); w.Write(g.In is not null); g.In?.Write(w); w.Write((byte)g.By); }
+    private static Gear ReadGear(BinaryReader r, byte format) => new() { Kind = r.ReadString(), Material = r.ReadString(), Quality = r.ReadString(), Aspect = r.ReadString() is { Length: > 0 } aspect ? aspect : null, Condition = r.ReadDouble(), Starting = r.ReadBoolean(), In = format >= 18 && r.ReadBoolean() ? Imbued.Read(r) : null, By = format >= 21 ? (Maker)r.ReadByte() : Maker.Unknown };
 
     private static void Write(BinaryWriter w, Tally t) { w.Write(t.Count); foreach (var (name, v) in t) { w.Write(name); w.Write(v); } }
     private static void Write(BinaryWriter w, Dictionary<string, int> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }

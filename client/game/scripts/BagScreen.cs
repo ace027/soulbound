@@ -150,7 +150,8 @@ public partial class BagScreen : CanvasLayer
     private void Tell(Thing t)
     {
         _name.Text = t.Material is { } m ? Things.Name(_content, m, t.Count) : t.Gear is { } g ? Things.Full(_content, g) : Named(t);
-        (_what.Text, _facts.Text) = t.Gear is { } piece ? Things.Tell(Life, piece) : t.Material is { } id ? Things.Tell(_content, id) : ("", ""); if (_fight.Powers.Appraises && Things.Worth(_content, t.Gear, t.Material) is { } worth) _facts.Text = _facts.Text == "" ? worth : $"{_facts.Text}   ·   {worth}"; _answer.Text = "";
+        (_what.Text, _facts.Text) = t.Gear is { } piece ? Things.Tell(Life, piece) : t.Material is { } id ? Things.Tell(_content, id) : ("", ""); if (_fight.Gifts.Appraises && Things.Worth(_content, t.Gear, t.Material) is { } worth) _facts.Text = _facts.Text == "" ? worth : $"{_facts.Text}   ·   {worth}"; _answer.Text = "";
+        if (_fight.Gifts.SeesMaker && t.Gear is { } made) _what.Text += " " + Ui.Word(_content, $"thing.by.{made.By.ToString().ToLowerInvariant()}");
     }
 
     // ---- what can be done with it ----------------------------------------------------------

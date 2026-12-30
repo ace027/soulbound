@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>
-/// The birthrights of the senses in a played life (Birthrights tab): Echo Hearing, Long Memory and Warning Chill. What each does stands in GiftSenses.cs; this asks it at the right moment and counts the deeds.
+/// The birthrights of the senses in a played life (Birthrights tab): Echo Hearing, Long Memory, Warning Chill and Appraiser's Eye, and those of luck and ways: Treasure Nose, Second Chance and Crossroads. What each does stands in GiftSenses.cs; this asks it at the right moment and counts the deeds.
 /// </summary>
 public sealed partial class LiveCombat
 {
@@ -60,6 +60,45 @@ public sealed partial class LiveCombat
     }
     /// <summary>The player asks the Chronicle what one of <see cref="MayAsk"/> requires.</summary>
     public bool Asks(string skill) { if (!_c.Skills.TryGetValue(skill, out var s) || !MayAsk(int.MaxValue).Contains(s) || !Gifts.AsksChronicle(skill, new HashSet<string> { skill })) return false; if (!Mirrors) PracticeGift(); return true; }
+
+    // ---- Appraiser's Eye ---------------------------------------------------------------------------------------
+
+    /// <summary>The player looked closely at a thing of this kind.</summary>
+    private void GiftReads(string kind) { if (!Holds("appraisers_eye")) return; GiftStirs(); GiftDid("appraisers_eye", kind); }
+
+    // ---- Treasure Nose -----------------------------------------------------------------------------------------
+
+    /// <summary>Whether a material that grows or lies this far off glints for the player.</summary>
+    public bool Glints(MaterialDef what, double meters) { if (!Gifts.Glints(what, meters)) return false; GiftStirs(); return true; }
+    /// <summary>Something was gathered. What had glinted counts.</summary>
+    private void GiftFinds(MaterialDef what) { if (!Gifts.Glints(what, 0)) return; PracticeGift(); GiftDid("treasure_nose"); }
+    /// <summary>A dungeon's chest was opened. It counts too, and awakened it holds one thing more, the first time in each dungeon.</summary>
+    private void GiftOpens(Find found, string? dungeon, string grade)
+    {
+        if (Mirrors || !Holds("treasure_nose")) return; if (dungeon is not null && Gifts.ChestAlso(dungeon, grade, _rng) is { } more) { found.Add(more, 1); GiftStirred?.Invoke("treasure_nose"); } PracticeGift(); GiftDid("treasure_nose");
+    }
+
+    // ---- Second Chance -----------------------------------------------------------------------------------------
+
+    /// <summary>A beast wouldn't follow, or somebody said no. The same roll once more, if there is one left today.</summary>
+    /// <param name="chance">What the first one had, from 0 to 1.</param>
+    private bool GiftTries(double chance) { if (Mirrors || Gifts.TriesAgain(chance, _rng) is not { } works) return false; TriedTwice(works); return works; }
+    /// <summary>Work was ruined. What came of the second try, or null.</summary>
+    private string? GiftWorksAgain(Recipe work) { if (Mirrors || Gifts.WorksAgain(work, _rng) is not { Tried: true } again) return null; TriedTwice(again.Quality is not null); return again.Quality; }
+    private void TriedTwice(bool works) { PracticeGift(); if (!works) return; GiftStirred?.Invoke("second_chance"); GiftDid("second_chance"); }
+
+    // ---- Crossroads --------------------------------------------------------------------------------------------
+
+    private QuestResult? GiftDecides(HeldQuest q, EndingDef ending)
+    {
+        var shown = Gifts.Branches(q).Count > 1; var end = Gifts.Decides(q, () => Over(q, ending)); if (shown && end is not null) { PracticeGift(); GiftDid("crossroads"); } return end;
+    }
+    /// <summary>Awakened, the last choice in a quest was never made, as far as this life goes. The quest stands at its branch again.</summary>
+    public QuestUse TakeBack()
+    {
+        if (!AtPeace) return QuestUse.NotNow; var q = Life.GiftRecord.Choice?.Quest; if (Gifts.TakesBack() is not QuestUse.Done and var why) return why;
+        PracticeGift(); WithinLimits(); GiftStirred?.Invoke("crossroads"); if (q is not null) QuestMoved?.Invoke(q); return QuestUse.Done;
+    }
 
     private void ForgetSounds() { _ears.Clear(); _byEar.Clear(); }
 
