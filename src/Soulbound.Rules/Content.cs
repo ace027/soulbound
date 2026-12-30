@@ -462,7 +462,7 @@ public static class ContentValidator
             if (s.Aspect is { } aspect)
             {
                 if (!AspectTags.TryGetValue(aspect, out var allowed)) errs.Add($"skill {s.Id}: unknown aspect '{aspect}'");
-                else if (!s.Tags.Intersect(allowed).Any()) errs.Add($"skill {s.Id}: tags [{string.Join(", ", s.Tags)}] do not derive from aspect '{aspect}'");
+                else if (!s.Tags.Intersect(allowed).Any() && !(s.Weave is { } woven && Weave.Anchors.ContainsKey(woven.Shape) && s.Tags.All(c.Magic.Feeds(woven).ContainsKey))) errs.Add($"skill {s.Id}: tags [{string.Join(", ", s.Tags)}] do not derive from aspect '{aspect}'");
             }
 
             // 4 Pricing

@@ -115,7 +115,7 @@ def metrics(rep):
     for race in ('clay_golem', 'living_armor', 'goblin'):
         ls = [l for l in L if l['RaceId'] == race]; put(f'{race}: reached Stage 2', ratio(sum(l['MaxStage'] >= 2 for l in ls), len(ls)), 'share', len(ls))
     spirits = KINDS['a Spirit']
-    for name, races in [(f'{r}', (r,)) for r in spirits] + [('all five spirit races', spirits), ('the four Humanoid races', KINDS['a Humanoid'])]:
+    for name, races in [(f'{r}', (r,)) for r in spirits] + [('all five spirit races', spirits), ('the four Humanoid races', KINDS['a Humanoid']), ('the four Beast races', ('wolf', 'hawk', 'serpent', 'bear')), ('the four Dragonkin races', ('wyrmling', 'drake', 'wyvern', 'dragonblood'))]:
         ls = [l for l in L if l['RaceId'] in races]; h = sum(l['PlayHours'] for l in ls); n = len(ls); foes = sum(has_died(l) and l['End'] != 'died to hazard' and not l['End'].startswith('died to player:') for l in ls)
         put(f'{name}, as a race: median life h', st.median([l['PlayHours'] for l in ls]) if ls else None, 'num', n); put(f'{name}, as a race: reached Stage 2', ratio(sum(l['MaxStage'] >= 2 for l in ls), n), 'share', n); put(f'{name}, as a race: reached Stage 3', ratio(sum(l['MaxStage'] >= 3 for l in ls), n), 'share', n)
         put(f'{name}, as a race: killed by a creature, per 100 h', ratio(100 * foes, h), 'rate', n); put(f'{name}, as a race: killed by a player, per 100 h', ratio(100 * sum(l['End'].startswith('died to player:') for l in ls), h), 'rate', n)

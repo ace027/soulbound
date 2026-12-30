@@ -15,7 +15,14 @@ public static class Marks
         ["slow"] = (new Color("8fc7ff"), "▼"), ["chill"] = (new Color("bfeaff"), "◆"), ["weaken"] = (new Color("c9a6ff"), "◇"), ["heavy_slow"] = (new Color("6fa8ff"), "▼"), ["bind"] = (new Color("cf9a45"), "■"),
         ["blind"] = (new Color("ffe08a"), "○"), ["sleep"] = (new Color("b9a4ff"), "☾"), ["fear"] = (new Color("ffb36b"), "!"), ["stun"] = (new Color("ffd56b"), "★"),
     };
-    public static Color Tint(string effect) => All.GetValueOrDefault(effect, (Colors.White, "")).Item1;
+    /// <summary>The line that says a body is marked goes by "mark." and the aspect.</summary>
+    public static Color Tint(string effect) => effect.StartsWith("mark.") ? Aspects.Tint(effect[5..]) : All.GetValueOrDefault(effect, (Colors.White, "")).Item1;
+    /// <summary>A reaction's color. Its name is always said with it.</summary>
+    public static Color Reaction(string id) => id switch
+    {
+        "steam" => new("e4ecf2"), "wildfire" => new("ff8a3a"), "magma" => new("ff5a2a"), "mire" => new("b08a5a"), "chill" => new("bfeaff"), "sandstorm" => new("e6cf8f"),
+        "overgrowth" => Aspects.Tint("life"), "rot" => new("b48a5a"), "fracture_burst" => new("d9a6ff"), "chain" => new("fff27a"), _ => Aspects.Tint("null"),
+    };
     public static string Sign(string effect) => All.GetValueOrDefault(effect, (Colors.White, "")).Item2;
 }
 
