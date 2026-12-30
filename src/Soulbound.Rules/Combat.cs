@@ -33,6 +33,8 @@ public sealed class Foe
     public double Manifestation { get; set; } = 100;
     /// <summary>It was nearly beaten and strikes no more. What happens to it is up to the player.</summary>
     public bool GaveUp { get; set; }
+    /// <summary>A guard's blow brought it that low, so the player's next one makes it choose. Not saved: after loading it fights on.</summary>
+    internal bool StillToChoose { get; set; }
     /// <summary>It gives up every time: whoever a quest is about, because letting them go is one of its ways, and named people.</summary>
     internal bool AlwaysGivesUp => Def.GivesUp is not null && (ForQuest is not null || Person is not null);
     /// <summary>It gave up and was let go, so it is out of the fight alive.</summary>

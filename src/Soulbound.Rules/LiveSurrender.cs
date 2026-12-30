@@ -27,11 +27,12 @@ public sealed partial class LiveCombat
     /// <summary>A foe that could have given up keeps fighting instead.</summary>
     public event Action<Foe>? FightsOn;
 
-    /// <param name="before">Its health before the blow. It makes up its mind once, with the blow that brings it that low.</param>
+    /// <param name="before">Its health before the blow. It makes up its mind once, with the blow that brings it that low, or with the first one after a guard's that did.</param>
     private void NearlyBeaten(Foe foe, double before)
     {
         if (!foe.Fights || foe.CalledBy is not null || foe.Hp >= Sparing.BelowHp * foe.MaxHp) return;
-        if (!foe.AlwaysGivesUp) { if (!foe.Def.Surrenders || before < Sparing.BelowHp * foe.MaxHp) return; if (_rng.NextDouble() < Sparing.FightsOnChance) { FightsOn?.Invoke(foe); return; } }
+        var chooses = foe.StillToChoose || before >= Sparing.BelowHp * foe.MaxHp; foe.StillToChoose = false;
+        if (!foe.AlwaysGivesUp) { if (!foe.Def.Surrenders || !chooses) return; if (_rng.NextDouble() < Sparing.FightsOnChance) { FightsOn?.Invoke(foe); return; } }
         foe.GaveUp = true; _gaveUp[foe] = Time; _ailing.Remove(foe); foe.ShakesOff(); foe.Marks = null; GaveUp?.Invoke(foe);   // nothing goes on hurting it
     }
 
