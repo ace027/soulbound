@@ -13,6 +13,8 @@ public sealed class WillRecord
     public string? Trying { get; set; }
     /// <summary>What this life has been told of once: that it can Surge or imbue, and that its soul pulls two ways.</summary>
     public HashSet<string> Told { get; } = [];
+    /// <summary>The spell that the player set onto each technique.</summary>
+    public Dictionary<string, string> Carries { get; } = [];
 }
 
 /// <summary>Why something can't be done with Will.</summary>
@@ -34,11 +36,11 @@ public sealed class WillArts(LifeState life, SkillGrowth growth, WillRecord reco
     private bool _half, _pressed, _clashed;
 
     /// <summary>For test starts and measurements: bring a life to a Will rank without putting anything else on its skill bar. It masters the Will skills it knows, and what is missing counts as mastery of one that was used up.</summary>
-    public static void Train(LifeState life, int rank)
+    public static void Train(LifeState life, int rank, string system = "will")
     {
-        bool There() => LifeEngine.Rank(life, "will") >= rank;
-        foreach (var s in life.Skills.Values.Where(s => life.Content.Skills[s.Id].System == "will")) { s.Points = 1e6; while (s.Level < 10 && !There()) s.Level++; }
-        for (var more = 1; more <= 1000 && !There(); more++) life.Growth.UsedUp["tech:stance:ward"] = new(more, "power_strike");
+        bool There() => LifeEngine.Rank(life, system) >= rank; var spent = life.Content.Skills.Values.First(s => s.System == system && !life.Skills.ContainsKey(s.Id)).Id; if (system == "will") spent = "tech:stance:ward";
+        foreach (var s in life.Skills.Values.Where(s => life.Content.Skills[s.Id].System == system)) { s.Points = 1e6; while (s.Level < 10 && !There()) s.Level++; }
+        for (var more = 1; more <= 1000 && !There(); more++) life.Growth.UsedUp[spent] = new(more, system == "will" ? "power_strike" : "ember_bolt");
     }
 
     public WillRecord Record => record;
@@ -183,11 +185,18 @@ public sealed class WillArts(LifeState life, SkillGrowth growth, WillRecord reco
         return _c.Magic.StabilityOf(w, more + held);
     }
 
+    /// <summary>The lower of the two ranks.</summary>
+    public int RankInBoth => Math.Min(growth.Rank("magic"), Rank);
+    /// <summary>Whether techniques can carry spells: with the skill for it, or in Unison.</summary>
+    public bool MayCarry => HasBody && (Unison || growth.Works(Rules.Hybrid.CarrySkill));
+    /// <summary>What a technique's power and that of the spell on it come to, up to a budget.</summary>
+    public double Together(double both, Weave? w, double now) { var h = Rules.Hybrid; return Math.Min(w is not null && UnisonArt(w, now) ? h.ArtMost : h.CarryMost, both * (Unison ? h.UnisonTimes : 1)); }
+
     /// <summary>A technique with a known weave on it. Null without the skill for it, or if the life doesn't hold the spell. In Unison they are worth half as much again. Only a <see cref="UnisonArt"/> goes above the Mythic budget. The hit leaves one mark and can set off one reaction.</summary>
     public Carried? Carry(TechniquePlan plan, string spell, double now)
     {
-        var h = Rules.Hybrid; if (!Unison && !growth.Works(h.CarrySkill) || !HasBody || plan.Power <= 0 || !growth.Works(spell) || !life.Skills.ContainsKey(spell) || _c.Skills[spell].Weave is not { } w) return null;
-        return new(Math.Min(UnisonArt(w, now) ? h.ArtMost : h.CarryMost, (plan.Power + w.Power) * (Unison ? h.UnisonTimes : 1)), PriceOf(plan, now), w.Cost, w.Aspects[0]);
+        if (!MayCarry || plan.Power <= 0 || !growth.Works(spell) || !life.Skills.ContainsKey(spell) || _c.Skills[spell].Weave is not { } w) return null;
+        return new(Together(plan.Power + w.Power, w, now), PriceOf(plan, now), w.Cost, w.Aspects[0]);
     }
     /// <summary>A Unison Art: a weave of three aspects on a technique during a Surge that spent a full meter.</summary>
     public bool UnisonArt(Weave w, double now) => Unison && Surging(now) && !_half && _c.Magic.Mix(w).Mixing == Mixing.Tertiary;

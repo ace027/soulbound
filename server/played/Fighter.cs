@@ -358,6 +358,7 @@ public sealed class Fighter : IRival
             case Press.Arrange: worked = Changes(Fight.Arrange(p.Skill, p.Other)); break;
             case Press.Sleep: worked = Changes(LiveCombat.IsCharge(p.Skill) || WillPlaces.All.Contains(p.Skill) ? Fight.TakeOff(p.Skill) : Fight.Sleep(p.Skill, p.Other != 0)); break;   // a weapon's spell, a Surge and Will in the weapon are taken off the bar
             case Press.Weave when p.Other == 1: var tries = WillTechnique.Of(p.Skill); worked = (p.Skill == "" || tries is not null) && Changes(Fight.Try(tries)); break;   // a technique to try out, or none
+            case Press.Weave when p.Other == 2: worked = p.Skill.Split(' ') is [var on, var carried] && Changes(Fight.Carry(on, carried == "" ? null : carried)); break;   // a spell for a technique to carry, or none
             case Press.Weave: worked = Life.Content.Skills.ContainsKey(p.Skill) && Changes(Fight.Weave(p.Skill)); break;
             case Press.Say: _region.Folk.Say(this, p); break;
             case Press.Rest: if (p.Other != 2) Fight.StopGathering(); if (p.Other != 1) Fight.StopWork(); break;

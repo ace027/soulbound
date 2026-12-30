@@ -41,7 +41,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         if (plain) return 0;   // for comparing: a player who only strikes, guards and dodges
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
         if (reacts && Mix(fight, foe, gap, me) is > 0 and var mixed) return mixed;
-        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.SkillOf(bar[i]) switch
+        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && !Carried(fight, bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.SkillOf(bar[i]) switch
         {
             "tactical_retreat" => false,   // only from a blow, below
             "gust_step" => false,          // it has nowhere to be
@@ -63,6 +63,12 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     {
         if (place == WillPlaces.Surge || fight.Surging || Stands(fight, place) || !(place is WillPlaces.Imbue or "power_strike" or "battle_cry" || fight.FormOf(fight.SkillOf(place)) is not null)) return false;
         foreach (var on in fight.SkillBar) if (on == WillPlaces.Surge) return true; return false;
+    }
+    /// <summary>A spell that a technique on the bar carries is let go alone only when there are motes for both.</summary>
+    private static bool Carried(LiveCombat fight, string place)
+    {
+        if (!fight.Carries || place.StartsWith("will:")) return false; var spell = fight.SkillOf(place); if (!fight.IsSpell(spell)) return false;
+        foreach (var on in fight.SkillBar) if (!on.StartsWith("will:") && fight.CarriedBy(fight.SkillOf(on)) is { } carried && fight.Life.Motes < fight.Price(place) + fight.Price(carried)) return true; return false;
     }
     private static bool Stands(LiveCombat fight, string place) => !place.StartsWith("will:") && fight.IsStance(fight.SkillOf(place));
 

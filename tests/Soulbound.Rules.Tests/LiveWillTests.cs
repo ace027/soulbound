@@ -6,7 +6,7 @@ namespace Soulbound.Rules.Tests;
 public class LiveWillTests
 {
     /// <summary>The player stands in the middle, everybody else where the test puts them.</summary>
-    private sealed class Field : Dictionary<Foe, (double X, double Z)>, IWhereabouts
+    internal sealed class Field : Dictionary<Foe, (double X, double Z)>, IWhereabouts
     {
         public (double X, double Y, double Z) Me => (0, 0, 0);
         public (double X, double Y, double Z) At(Foe foe) => this.TryGetValue(foe, out var p) ? (p.X, 0, p.Z) : default;

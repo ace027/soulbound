@@ -200,7 +200,7 @@ The played game uses these (`client/game/README.md`, "Battle Will"). The simulat
 
 - `Techniques.cs`: `content.Will.Plan` turns a form and its intents into all that one use does and costs. `RankFor` and `Fits` say who can build what. A new form or intent is data only while it uses effects that exist.
 - `WillArts.cs`: one `WillArts` for a life. It answers for Proficiency, Discipline, Drive, `Surge`, `Imbue`, `CutsSpell`, `Presses` and `Clash`, and for magic and Will together (`Divided`, `Carry`, `StabilityOf`). The caller owns the meter and the clock.
-- **How the game uses it (`LiveWill.cs`):** `WillRecord` is saved with the life, `BeginFight`, `Learn` and `Landed` are called for each fight, weapon and technique. `Cut`, not `CutsSpell`, is asked for a creature, because a cut counts as control. Only a technique's first hit builds Will. Clash, `Carry` and Unison wait for a part of their own.
+- **How the game uses it (`LiveWill.cs`):** `WillRecord` is saved with the life, `BeginFight`, `Learn` and `Landed` are called for each fight, weapon and technique. `Cut`, not `CutsSpell`, is asked for a creature, because a cut counts as control. Only a technique's first hit builds Will. `LiveBlade.cs` uses `Carry`. Clash waits for a part of its own.
 - **Stances.** Until 2026-12-30 one cost 10 Will a second and stopped all Will gain. A player in one lost their techniques, and even a nearly free stance won 1 or 2 of 20 dungeons, against 17 with techniques alone. Now Will is still gained and each intent has its own small price. In 20 paired dungeons each, Crush won 20, Ward 19, Swift, Pierce and Fortress (Ward with Steel) 18, Sever 15 and Steel 12. None of them clearly beats techniques alone, which is the aim. Only Ward clearly saves health, and Fortress clearly takes longer. Steel looks weak rather than strong.
 
 ## Race skills (rules only)
@@ -361,7 +361,7 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **What is shown:** `SoulQuests.Page` has what a player may know. A quest that is still hidden is on no page, and the Drift and the menu lead to the page of the soul only once there is something on it.
 - **A life counts after 3 in-game days of its own play**, for quests about lives and deaths. Fusions, forms, echoes and the Codex always count.
 - **A new quest is data** as long as something in `SoulTally` counts it. What another system sees comes in through `SoulQuests.Note`, with an id that tells apart what must not count twice.
-- **What waits:** five quests name in `waits` what they need, and a test lists them. Their counting works. The way back to the world of the last life (Wanderer's Soul) isn't built, because nobody has decided it.
+- **What waits:** four quests name in `waits` what they need, and a test lists them. Their counting works. The way back to the world of the last life (Wanderer's Soul) isn't built, because nobody has decided it.
 
 ## Oaths (rules only)
 

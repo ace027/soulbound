@@ -13,7 +13,7 @@ public partial class Main
     /// <summary>The key for weaving opens the page that was read last.</summary>
     private bool _willLast;
     /// <summary>How often each thing was seen, for the tests.</summary>
-    private int _alsoHits, _wavesSeen, _cutsSeen;
+    private int _alsoHits, _wavesSeen, _cutsSeen, _carriedSeen;
 
     private void BeginWill()
     {
@@ -24,6 +24,7 @@ public partial class Main
         _fight.ImbuedWeapon += () => { _effects.Ring(_player.HandPosition(), 0.9f, Blaze, 0.4f); _effects.Word(Over(), _content.Name("skill", WillPlaces.Imbue), Blaze, 0.5f); };
         _fight.Felt += (foe, how) => { if (_creatures.Find(c => c.Foe == foe) is { } c) { c.Flash(Blaze, 0.5f); _effects.Word(c.Middle + Vector3.Up * (c.Bulk + 0.8f), _hud.Word(how == Pressed.Flees ? "will.flees" : "will.hesitates"), Blaze, 0.45f); } };
         _fight.SpellCut += foe => { if (_creatures.Find(c => c.Foe == foe) is { } c) ShowCut(c); };
+        _fight.CarriedOver += (foe, id) => { if (_creatures.Find(c => c.Foe == foe) is { } c) ShowCarried(c, id); };
         _fight.Offers += (id, fits) => _hud.Found([fits ? _hud.Word("will.offer", _content.Name("skill", id), _hud.KeyOf(_fight.SkillBar.ToList().IndexOf(id) + 1)) : _hud.Word("will.offer_full", _content.Name("skill", id))]);
         _fight.BecameDivided += () => _hud.Found([_hud.Word("will.became_divided")]);
     }
@@ -40,6 +41,12 @@ public partial class Main
     {
         _alsoHits++; c.Hurt(_player.Position, 1); if (c.Foe.Alive && threw > 0) { c.Stagger((float)threw); _effects.Number(c.Middle + Vector3.Up * (c.Bulk + 0.9f), _hud.Word("skill.staggered"), Gilt, 0.45f); }
         _effects.Sparks(c.Middle, Vector3.Up, new Color("ffe9a8"), 14, 6); _effects.Number(c.Middle + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", Gilt, 1.1f);
+    }
+
+    /// <summary>A spell landed with a technique: its color, and its name for whoever can't tell colors apart.</summary>
+    private void ShowCarried(Creature c, string spell)
+    {
+        var tint = Aspects.Tint(_content.Skills[spell].Aspect); _carriedSeen++; _effects.Ring(c.Middle, 1.3f, tint, 0.35f); _effects.Sparks(c.Middle, Vector3.Up, tint, 20, 6); _effects.Word(c.Middle + Vector3.Up * (c.Bulk + 0.6f), _content.Name("skill", spell), tint, 0.4f);
     }
 
     private void ShowCut(Creature c) { _cutsSeen++; _effects.Word(c.Middle + Vector3.Up * (c.Bulk + 1.2f), _hud.Word("will.cut"), Colors.White, 0.6f); _effects.Ring(c.Middle, 1.8f, Colors.White, 0.3f); }

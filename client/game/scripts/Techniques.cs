@@ -37,7 +37,7 @@ public partial class Main
         if (_skills is not null || _bag is not null || _weaving is not null || _techniques is not null || _tree is not null || _change is not null || _player.Down) return;
         if (!MayEvolve) { _hud.Notice("skills.not_now"); return; }
         if (_link is null) Pause(true); else _hud.Visible = false;
-        AddChild(_skills = _link is not { } link ? new SkillsScreen() : new SkillsScreen { Moves = (id, place) => link.Press(Press.Arrange, place, id), Rests = (id, sleeps) => link.Press(Press.Sleep, sleeps ? 1 : 0, id) }); _skills.Setup(_content, _fight, _soulLight ? SoulLight.Of(_content, _soul, _fight.Life) : null); _skills.Closed += CloseSkills;
+        AddChild(_skills = _link is not { } link ? new SkillsScreen() : new SkillsScreen { Moves = (id, place) => link.Press(Press.Arrange, place, id), Rests = (id, sleeps) => link.Press(Press.Sleep, sleeps ? 1 : 0, id), Carries = (id, spell) => link.Press(Press.Weave, 2, $"{id} {spell}") }); _skills.Setup(_content, _fight, _soulLight ? SoulLight.Of(_content, _soul, _fight.Life) : null); _skills.Closed += CloseSkills;
         _skills.Grows += id => { if (_link is { } link) link.Press(Press.Grow, skill: id); else if (_fight.Grow(id) is { } into) _hud.Grew(id, into); };
         if (_bot is null) Hold(false);
     }

@@ -114,11 +114,11 @@ public sealed partial class LiveCombat
         if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || IsWoven(strike.Id) || Time > _busyUntil) return 0;
         if (IsWave(strike.Id)) return 0;   // it flies, and meets whom it meets
         strike.Landed = true; StrikeThrew = 0; if (FormOf(strike.Id) is { } form) return FormLands(foe, strike, form, offFace); Join(foe); if (GoesWide(_own)) return 0;
-        var fromItem = strike.Charge is not null; var skill = _c.Skills[strike.Id]; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? PowerOfSpell(skill, fromItem) * strike.Times : 1); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
+        var fromItem = strike.Charge is not null; var skill = _c.Skills[strike.Id]; var with = IsSpell(strike.Id) ? Bound.Alone : Binds(strike.Id, skill.Power!.Value); if (Fallen) return 0; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? PowerOfSpell(skill, fromItem) * strike.Times : with.Scale); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
         var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, pierces: IgnoresArmor(strike.Id) ? 1 : 0, offFace: offFace, critical: strike.Critical, skilled: spell ? 0 : Skilled); strike.Critical = CriticalBlow;
         Used(strike.Id, fromItem, !foe.Alive); if (spell) SpellTouches(foe, SkillPlans.Of(_c, skill)!, power / skill.Power!.Value, damage); else Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
-        if (spell) MagicDone(fromItem); if (Staggers(strike.Id)) StrikeThrew = Throw(foe); if (!spell && WillNumbers.Skills.TryGetValue(strike.Id, out var made) && _arts.WillFromArmor(PlanOf(made)) is > 0 and var more) AddWill(more);
-        return damage;
+        if (spell) MagicDone(fromItem); if (Staggers(strike.Id)) StrikeThrew = Throw(foe); if (!spell && WillNumbers.Skills.TryGetValue(strike.Id, out var made) && _arts.WillFromArmor(PlanOf(made)) is > 0 and var more) AddWill(more); if (!spell) CountImbued(foe);
+        return damage + SpellLands(foe, with, 1, true);
     }
 
     /// <summary>Light bursts from the player over everyone near.</summary>
