@@ -21,10 +21,10 @@ public interface IHeel : IBody
 }
 
 /// <summary>
-/// What a tamed beast at its tamer's side does: it follows, goes for what fights them, and lies where it fell. <see cref="LiveCombat"/> and <see cref="Pack"/> decide what it can do.
+/// What a tamed beast or a golem at its tamer's side does: it follows, goes for what fights them, and lies where it fell. <see cref="LiveCombat"/> and <see cref="Pack"/> decide what it can do.
 /// The same in the game played alone and on a server, as <see cref="Mind"/> is for creatures.
 /// </summary>
-public sealed class Heel(TamedBeast beast, Kind kind, int place, IRival tamer, IHeel body, IReadOnlyList<Mind> creatures) : IPet
+public sealed class Heel(Follower beast, Kind kind, int place, IRival tamer, IHeel body, IReadOnlyList<Mind> creatures) : IPet
 {
     /// <summary>Farther away than this it is suddenly there again. So near to its tamer it helps.</summary>
     private const float Lost = 32, Helps = 15;
@@ -33,14 +33,16 @@ public sealed class Heel(TamedBeast beast, Kind kind, int place, IRival tamer, I
     private Vector3 _shoveWay;
     private int _place = place;
 
-    public TamedBeast Beast => beast;
+    public Follower Beast => beast;
     public Kind Kind => kind;
     public IRival Tamer => tamer;
     public IReadOnlyList<Mind> Creatures => creatures;
     public float Bulk => kind.Bulk;
     public Vector3 At => body.At;
-    public bool Stands => beast.FellAt is null;
+    public bool Stands => !beast.Down;
     public bool InTheWay => Stands && tamer.Fight.Pack.Fights(beast);
+    /// <summary>A golem of metal keeps a slower step than a beast.</summary>
+    private float Hurry => beast is Golem golem ? (float)tamer.Fight.Pack.Golems.Speed(golem) : 1;
     /// <summary>The others at their tamer's side.</summary>
     public IReadOnlyList<IPet> Others { get; set; } = [];
 
@@ -81,7 +83,7 @@ public sealed class Heel(TamedBeast beast, Kind kind, int place, IRival tamer, I
         else
         {
             var to = Space.Flat(Side - At); var far = Space.Length(to);
-            if (far > (_speed > 0.2f ? 0.5f : 1.6f)) { want = Math.Clamp(far * 1.9f, 1.2f, Math.Max(kind.Run, 12)); Turn(Way(Side), 7, dt); if (_busy <= 0) Gait(want); }
+            if (far > (_speed > 0.2f ? 0.5f : 1.6f)) { want = Math.Clamp(far * 1.9f, 1.2f, Math.Max(kind.Run, 12 * Hurry)); Turn(Way(Side), 7, dt); if (_busy <= 0) Gait(want); }
             else if (_busy <= 0) body.Show(tamer.Still && !fight.InFight ? kind.Rests[0] : kind.Stand, 0.35f);
         }
         _speed = Space.Ease(_speed, want, 9, dt); Walk((Space.Facing(body.Yaw) * _speed + _shoveWay * _shove) * dt); body.Settle(dt, kind.FourLegs && !under);

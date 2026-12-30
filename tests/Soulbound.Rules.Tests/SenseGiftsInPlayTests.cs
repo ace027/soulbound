@@ -162,10 +162,10 @@ public class SenseGiftsInPlayTests
     public void ThingsFromBeforeTheirMakersWereKnownAreReadAsTheyWereWritten()
     {
         Gear Sword(Maker by) => new() { Kind = "sword", Material = "iron", Quality = "fine", By = by }; byte[] Whole(Maker by) { var l = TestData.NewLife(); l.Belongings = new(); l.Belongings.Bag.Add(Sword(by)); l.Belongings.Coin = 7; var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); return room.ToArray(); }
-        var one = Whole(Maker.Self); var other = Whole(Maker.Smith); var at = Enumerable.Range(0, one.Length).Single(i => one[i] != other[i]); Assert.Equal(23, one[0]);
-        byte[] old = [22, .. one[1..at], .. one[(at + 1)..]]; var life = SavedLife.Read(Content, new BinaryReader(new MemoryStream(one)));
-        foreach (Action<Keeper> part in (Action<Keeper>[])[life.Pack.Keep, k => SavedStory.Keep(k, life)]) { var its = Keeper.Save(Content, 23, part); old[old.AsSpan().IndexOf(its)] = 22; }   // parts within it say the version too
+        var one = Whole(Maker.Self); var other = Whole(Maker.Smith); var at = Enumerable.Range(0, one.Length).Single(i => one[i] != other[i]); const byte now = 24, before = 23; Assert.Equal(now, one[0]);
+        byte[] old = [before, .. one[1..at], .. one[(at + 1)..]]; var life = SavedLife.Read(Content, new BinaryReader(new MemoryStream(one)));
+        foreach (Action<Keeper> part in (Action<Keeper>[])[life.Pack.Keep, k => SavedStory.Keep(k, life), life.GolemRecord.Keep]) { var its = Keeper.Save(Content, now, part); old[old.AsSpan().LastIndexOf(its)] = before; }   // parts within it say the version too
         var room = new MemoryStream(old); var back = SavedLife.Read(Content, new BinaryReader(room)); Assert.Equal(old.Length, room.Position); Assert.Equal(("sword", "fine", Maker.Unknown, 7), (back.Belongings!.Bag[0].Kind, back.Belongings.Bag[0].Quality, back.Belongings.Bag[0].By, back.Belongings.Coin));
-        foreach (var format in (byte[])[27, 28, 29, 30]) { var find = new Find { Coin = 3 }; find.Gear.Add(Sword(Maker.Self)); Find? lies = null; Keeper.Load(Content, Keeper.Save(Content, format, k => LiveCombat.Keep(k, find)), SavedGame.PlayFormat, k => lies = LiveCombat.Keep(k, (Find?)null)); Assert.Equal((3, format < 30 ? Maker.Unknown : Maker.Self), (lies!.Coin, lies.Gear[0].By)); }
+        foreach (var format in (byte[])[27, 28, 29, 30, 31]) { var find = new Find { Coin = 3 }; find.Gear.Add(Sword(Maker.Self)); Find? lies = null; Keeper.Load(Content, Keeper.Save(Content, format, k => LiveCombat.Keep(k, find)), SavedGame.PlayFormat, k => lies = LiveCombat.Keep(k, (Find?)null)); Assert.Equal((3, format < 31 ? Maker.Unknown : Maker.Self), (lies!.Coin, lies.Gear[0].By)); }
     }
 }

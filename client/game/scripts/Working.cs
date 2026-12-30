@@ -53,7 +53,7 @@ public partial class Main
     }
 
     /// <summary>What a piece of work came to, in words.</summary>
-    private string Told(Finished done) => Told(done.Quality is null, done.Got);
+    private string Told(Finished done) => Golems.Makes(done.Recipe) && done.Quality is not null ? Ui.Word(_content, "craft.golem_stands", _content.Name("material", done.Recipe.Takes[0].Id)) : Told(done.Quality is null, done.Got);
     private string Told(bool ruined, Find got) => ruined ? got.Empty ? Ui.Word(_content, "craft.ruined") : Ui.Word(_content, "craft.ruined_left", Things.Listed(_content, got)) : Ui.Word(_content, "craft.made", Things.Listed(_content, got));
 
     private (string Word, Action Use)? OfferGround()

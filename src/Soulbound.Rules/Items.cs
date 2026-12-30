@@ -360,8 +360,8 @@ public static class Merchant
 {
     /// <summary>The stalls trade with whoever the town lets in, and the trader outside its gate with everybody who isn't Hunted.</summary>
     public static bool Serves(LifeState l, bool outside) => outside ? Reputation.TierOf(l, Reputation.RulerHere(l)) > Tier.Hunted : Reputation.TownOpen(l, l.Towns.Here);
-    /// <summary>What is asked of this life, against the listed price.</summary>
-    private static double Markup(LifeState l) => Reputation.TierOf(l, Reputation.RulerHere(l)) >= Tier.Trusted ? 1 : 1 + l.Content.Factions.Rules.Wary;
+    /// <summary>What is asked of this life, against the listed price: more of whom the town doesn't trust, less of whoever haggles.</summary>
+    private static double Markup(LifeState l, bool haggled = true) => (Reputation.TierOf(l, Reputation.RulerHere(l)) is var tier && (tier >= Tier.Trusted || tier == Tier.Wary && People.Honeyed(l)) ? 1 : 1 + l.Content.Factions.Rules.Wary) * (haggled ? l.Powers.Buys : 1);
 
     public static List<MaterialDef> Materials(ContentSet c) => [.. c.Materials.Values.Where(m => m.Sold)];
     public static List<Gear> Gear(ContentSet c) => [.. Outfit.Common(c)];
@@ -371,8 +371,9 @@ public static class Merchant
     /// <summary>The listed price, which those the town trusts pay.</summary>
     public static int Asks(ContentSet c, MaterialDef m) => Up(Outfit.Price(c, m));
     public static int Asks(ContentSet c, Gear g) => Up(Outfit.Price(c, g));
-    public static int Asks(LifeState l, MaterialDef m) => Up(Outfit.Price(l.Content, m) * Markup(l));
-    public static int Asks(LifeState l, Gear g) => Up(Outfit.Price(l.Content, g) * Markup(l));
+    /// <param name="haggled">False for what somebody else of the same standing pays.</param>
+    public static int Asks(LifeState l, MaterialDef m, bool haggled = true) => Up(Outfit.Price(l.Content, m) * Markup(l, haggled));
+    public static int Asks(LifeState l, Gear g, bool haggled = true) => Up(Outfit.Price(l.Content, g) * Markup(l, haggled));
     public static int Pays(ContentSet c, MaterialDef m) => Down(Outfit.Price(c, m) * c.Config.Spec.Economy.SellToNpcFraction);
     /// <summary>What they give for a piece as it is now: worn gear is worth less.</summary>
     public static int Pays(ContentSet c, Gear g) => Down(Outfit.Price(c, g) * c.Config.Spec.Economy.SellToNpcFraction * g.Condition);

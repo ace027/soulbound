@@ -86,7 +86,7 @@ public partial class CraftScreen : CanvasLayer
     public void Take(LiveCombat fight) => _fight = fight;
     public void Tell(string words) { _answer.Text = words; }
     public void Stopped(WorkUse why) { if (why is not WorkUse.Ready) _answer.Text = _answer.Text == "" ? Why(why) : $"{_answer.Text} {Why(why)}"; }
-    private string Why(WorkUse why) => Say(why switch { WorkUse.TooHard => "too_hard", WorkUse.Lacking => "lacking", WorkUse.Unknown => "unknown", _ => "not_now" });
+    private string Why(WorkUse why) => Say(why switch { WorkUse.TooHard => "too_hard", WorkUse.Lacking => "lacking", WorkUse.Unknown => "unknown", WorkUse.NoRoom => "no_room", _ => "not_now" });
 
     public void Step(float dt)
     {
@@ -102,7 +102,7 @@ public partial class CraftScreen : CanvasLayer
     /// <summary>What a piece of work makes, in words. What is swapped for a better material is told apart.</summary>
     private string Named(Recipe r)
     {
-        var name = r.Gear is { } g ? Things.Name(_content, g) : Things.Name(_content, r.Makes, r.Count);
+        if (Golems.Makes(r)) return Say(r.Makes, _content.Name("material", r.Takes[0].Id)); var name = r.Gear is { } g ? Things.Name(_content, g) : Things.Name(_content, r.Makes, r.Count);
         return r.Daring ? Say("daring", name, _content.Name("material", r.Takes.Last(t => _content.Materials[t.Id].Kind != "crystal").Id)) : r.Gear is null && r.Takes.Count == 1 && r.Id.Contains(':') ? Say("from", name, _content.Name("material", r.Takes[0].Id)) : name;
     }
     private bool New(Recipe r) => r.Station == Crafting.CookingFire && !Life.HasMet(Crafting.Dishes, Crafting.DishKind(r.Takes[0].Id, r.Takes[1].Id));
@@ -121,8 +121,8 @@ public partial class CraftScreen : CanvasLayer
         }
         if (Open.Count == 0) _list.AddChild(Ui.Para(Say(_station == Crafting.CookingFire ? "no_food" : "nothing"), Hud.Dim, 15));
         var unknown = _content.Recipes.Values.Where(r => r.Station == _station && !r.Waits && !r.Daring && r.Learn is not null && !Crafting.Knows(Life, r)).Select(r => r.Learn).Distinct().Count(); if (unknown > 0) _list.AddChild(Ui.Para(Say("more", unknown), Hud.Dim, 14));
-        foreach (var group in _content.Recipes.Values.Where(r => r.Station == _station && r.OnlyWithSkill && !Life.Skills.ContainsKey(r.Craft!)).GroupBy(r => r.Craft!)) _list.AddChild(Ui.Para(Say("needs", _content.Name("skill", group.Key), string.Join(", ", group.Select(r => _content.Name("material", r.Makes)))), Hud.Dim, 14));
-        var points = Crafting.RankPoints(Life); _rank.Text = string.Join("\n", _content.Recipes.Values.Where(r => r.Station == _station && r.Craft is not null).Select(r => r.Craft!).Distinct().Select(Practice).Append(Say("rank", Crafting.Rank(Life), points)));
+        foreach (var group in _content.Recipes.Values.Where(r => r.Station == _station && r.OnlyWithSkill && !Golems.Makes(r) && !LifeEngine.Knows(Life, r.Craft!)).GroupBy(r => r.Craft!)) _list.AddChild(Ui.Para(Say("needs", _content.Name("skill", group.Key), string.Join(", ", group.Select(r => _content.Name("material", r.Makes)))), Hud.Dim, 14));
+        var points = Crafting.RankPoints(Life); _rank.Text = string.Join("\n", _content.Recipes.Values.Where(r => r.Station == _station && r.Craft is not null && (!Golems.Makes(r) || Crafting.Skill(Life, r) is not null)).Select(r => r.Craft!).Distinct().Select(Practice).Append(Say("rank", Crafting.Rank(Life), points)));
         if (_picked is { } was && Open.All(o => o.What.Id != was.Id)) _picked = _fight.Work;
         Show(_picked ?? focus ?? Open.FirstOrDefault().What); Offer(act);
         if (_picked is not null && Actions.Count > 0) return;
@@ -132,6 +132,7 @@ public partial class CraftScreen : CanvasLayer
     /// <summary>How far along a craft skill is.</summary>
     private string Practice(string craft)
     {
+        if (Life.Growth.UsedUp.TryGetValue(craft, out var used)) return Say("skill", _content.Name("skill", craft), used.Mastery);
         if (Life.Skills.TryGetValue(craft, out var has)) return Say("skill", _content.Name("skill", craft), has.Level);
         var (have, need) = _fight.Toward(_content.Skills[craft]); return Say("toward", _content.Name("skill", craft), $"{Math.Floor(have):0}", $"{need:0}");
     }
@@ -139,7 +140,7 @@ public partial class CraftScreen : CanvasLayer
     private Button Piece(Recipe r)
     {
         var picked = _picked?.Id == r.Id; var can = _fight.CanMake(r); var name = Hud.Text(Hud.Title, 17, can is WorkUse.Ready ? Hud.Ink : Hud.Dim); name.Text = Named(r); name.AutowrapMode = TextServer.AutowrapMode.WordSmart; name.CustomMinimumSize = new Vector2(230, 0);
-        var sub = Hud.Text(Hud.Strong, 12, can is WorkUse.Ready ? Hud.Gold : Hud.Dim); sub.Text = _fight.Work?.Id == r.Id ? Say("working") : Life.Begun.ContainsKey(r.Id) ? Say("left_off") : can is WorkUse.Ready ? Say(New(r) ? "ready_new" : "ready", Most(r)) : Say(can is WorkUse.TooHard ? "short.too_hard" : "short.lacking");
+        var sub = Hud.Text(Hud.Strong, 12, can is WorkUse.Ready ? Hud.Gold : Hud.Dim); sub.Text = _fight.Work?.Id == r.Id ? Say("working") : Life.Begun.ContainsKey(r.Id) ? Say("left_off") : can is WorkUse.Ready ? Say(New(r) ? "ready_new" : "ready", Most(r)) : Say(can is WorkUse.TooHard ? "short.too_hard" : can is WorkUse.NoRoom ? "short.no_room" : "short.lacking");
         var words = Hud.Stack<VBoxContainer>(0, name, sub); words.Alignment = BoxContainer.AlignmentMode.Center; var b = new Button { CustomMinimumSize = new Vector2(258, 52), MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         b.AddThemeStyleboxOverride("normal", Ui.Box(picked ? new Color("2c2612") : Panel, picked ? Hud.Gold : Edge, 10, 14, 6, picked ? 2 : 1)); b.AddThemeStyleboxOverride("hover", Ui.Box(Panel.Lightened(0.08f), Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("pressed", Ui.Box(Panel, Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(10));
         Ui.Fill(b, words, 8); Ui.Grow(b, words, 12); b.FocusEntered += () => { if (_picked is null) Show(r); }; b.MouseEntered += () => { if (_picked is null) Show(r); }; b.Pressed += () => { _picked = r; _answer.Text = ""; Lay(r); };
@@ -159,12 +160,13 @@ public partial class CraftScreen : CanvasLayer
         if (_fight.CanMake(r) is WorkUse.TooHard) { _ways.AddChild(Ui.Para(Why(WorkUse.TooHard), new Color("ffb36b"), 14)); return; }
         var ways = _fight.Gifts.Chances(r).ToList(); if (ways.Exists(w => w.Quality is null)) _ways.AddChild(Ui.Para(Say("risky"), new Color("ffb36b"), 14));
         foreach (var (quality, chance) in ways) _ways.AddChild(Ui.Para(Say("way", $"{chance * 100:0}", quality is null ? Say("ruin") : Gives(r, quality)), quality is null ? Hud.Dim : Hud.Ink, 14));
-        if (r.Craft is { } craft && !Life.Skills.ContainsKey(craft)) _ways.AddChild(Ui.Para(Say(r.Station == Crafting.CookingFire ? "no_skill_dish" : "no_skill", _content.Name("skill", craft)), Hud.Dim, 14));
+        if (r.Craft is { } craft && Crafting.Skill(Life, r) is null) _ways.AddChild(Ui.Para(Say(r.Station == Crafting.CookingFire ? "no_skill_dish" : "no_skill", _content.Name("skill", craft)), Hud.Dim, 14));
     }
 
     /// <summary>What one way it can turn out gives, with its numbers.</summary>
     private string Gives(Recipe r, string quality)
     {
+        if (Golems.Makes(r)) { var made = new Golem { Material = r.Takes[0].Id, Quality = quality, Mount = r.Makes == "golem_mount" }; var of = _content.Materials[made.Material].Kind; return Say("golem_gives", _content.Name("quality", quality), $"{_fight.Pack.Golems.MaxHp(made):0}", Say($"golem.{of}", $"{_content.Golems.Bodies[of].Armor:0}")); }
         if (r.Gear is { } like) { var g = new Gear { Kind = like.Kind, Material = like.Material, Aspect = like.Aspect, Quality = quality }; return Say("gives", Things.Full(_content, g), Things.Tell(Life, g).Facts); }
         var id = Crafting.Variant(_content.Materials[r.Makes], quality); return Say("gives", Things.Name(_content, id, r.Count), Things.Tell(_content, id).What);
     }
@@ -176,7 +178,7 @@ public partial class CraftScreen : CanvasLayer
         void Add(string id, string words, Action act) { var b = Ui.Button(words, Actions.Count == 0, act); Actions[id] = b; _actions.AddChild(b); }
         void Begin(int count) { var came = _fight.StartWork(r.Id, count); _answer.Text = came is WorkUse.Ready ? "" : Why(came); if (came is WorkUse.Ready) Began?.Invoke(r.Id, count); Lay(r); }
         if (_fight.Work is { } work) { if (work.Id == r.Id || _picked is null) Add("stop", Say("stop"), () => { _fight.StopWork(); Left?.Invoke(); Lay(r); }); else Add("one", Say("instead"), () => Begin(1)); }
-        else if (_fight.CanMake(r) is WorkUse.Ready and var _) { Add("one", Say(Life.Begun.ContainsKey(r.Id) ? "go_on" : "one"), () => Begin(1)); if (Most(r) > 1) Add("all", Say("all", Most(r)), () => Begin(Most(r))); }
+        else if (_fight.CanMake(r) is WorkUse.Ready and var _) { Add("one", Say(Life.Begun.ContainsKey(r.Id) ? "go_on" : "one"), () => Begin(1)); if (Most(r) > 1 && !Golems.Makes(r)) Add("all", Say("all", Most(r)), () => Begin(Most(r))); }
         else if (_answer.Text == "") _answer.Text = Why(_fight.CanMake(r));
         if (Actions.Count > 0) (focus is not null && Actions.TryGetValue(focus, out var same) ? same : Actions.Values.First()).GrabFocus();
     }

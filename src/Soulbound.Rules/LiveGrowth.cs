@@ -16,6 +16,12 @@ public sealed partial class LiveCombat
     /// <summary>What a skill grows into and what it still waits for, or null where it goes no further here.</summary>
     public NextStep? GrowsInto(string id) => Growth.Next(id) is { Waits: not Waits.NotBuilt } next ? next : null;
 
+    /// <summary>Skills that can become one now. It never happens by itself, and what is used up can't be earned again in this life, so the player has to be told first.</summary>
+    /// <param name="found">The skills that any life of this soul has had. Only the fusions among them are known.</param>
+    public List<FusionOffer> CanFuse(IReadOnlySet<string> found) => Growth.Fusions(found).Where(o => o.Waits == Waits.Nothing).ToList();
+    /// <summary>Two skills became one.</summary>
+    public event Action<FusionOffer>? Fused;
+    public bool Fuse(FusionOffer offer) { if (!Growth.Fuse(offer, AtPeace)) return false; Fused?.Invoke(offer); return true; }
     /// <summary>The player says yes to what a skill would become. Only in peace. Returns what it is now, or null if it wasn't ready.</summary>
     public string? Grow(string id) => Growth.Agree(id, AtPeace);
 

@@ -221,6 +221,8 @@ public static partial class TechniqueCards
             ["seconds"] = s.After?.Seconds ?? 0, ["after"] = s.After?.Deals ?? 0, ["faster"] = s.After?.Moves ?? 0, ["less"] = s.Resists is { } r ? 1 - r.Now("calamity") : 0, ["shorter"] = 1 - s.Shortens.Values.DefaultIfEmpty(1).Min(),
             ["points"] = s.WeakSpots * 100, ["turns"] = c.Config.Assumed.Senses.WeakSpotSeconds, ["sooner"] = s.BlowsShowSooner, ["reach"] = s.Unveils?.Meters ?? s.Analyzes?.Meters ?? s.SeesMagic, ["looks"] = s.Analyzes?.AfterSeconds ?? 0, ["wild"] = s.InTheWild?.Deals ?? 0,
             ["trail"] = s.Tracks?.Seconds ?? 0, ["ahead"] = s.Tracks?.Meters ?? 0, ["signs"] = s.HazardSignSeconds, ["changes"] = s.WeatherAhead, ["map"] = s.MapMeters, ["looking"] = s.Forages?.Seconds ?? 0,
+            ["cheaper"] = s.BuysCheaper, ["asks"] = s.Persuades?.Requests ?? 0, ["lies"] = s.Persuades?.Lies ?? 0, ["threats"] = s.Persuades?.Threats ?? 0, ["trust"] = s.TrustFaster, ["cows"] = (s.Frightens ?? s.Clang)?.Meters ?? 0, ["runs"] = (s.Frightens ?? s.Clang)?.Seconds ?? 0,
+            ["talks"] = s.TalksDown?.Seconds ?? 0, ["hears"] = s.TalksDown?.Meters ?? 0, ["waits"] = s.TalksDown?.WaitSeconds ?? 0,
         };
         return all.Where(n => n.Value > 0).ToDictionary();
     }
@@ -229,7 +231,7 @@ public static partial class TechniqueCards
     public static string? Text(ContentSet c, string skill)
     {
         if (!c.Strings.TryGetValue($"skill.{skill}.now", out var text)) return null;
-        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers)) { if (c.GeneralSkills.ById.GetValueOrDefault(skill) is not { Kind: "passive" or "resistance" or "sense" } general) return null; numbers = Numbers(c, general); }
+        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers)) { if (c.GeneralSkills.ById.GetValueOrDefault(skill) is not { Kind: "passive" or "resistance" or "sense" or "social" } general) return null; numbers = Numbers(c, general); }
         if (skill == "shadow_meld") numbers = new(numbers) { ["lasts"] = c.Config.Spec.Stealth.MeldSeconds, ["meters"] = c.Config.Spec.Stealth.LeastMeters };   // the spec's own numbers
         if (skill == "swimming") numbers = new(numbers) { ["faster"] = c.Config.Spec.Moving.Swimming.SkillSpeedBonus };
         if (skill == Theft.Lockpicking) numbers = new(numbers) { ["seconds"] = c.Factions.Rules.Theft.LockSecondsWithSkill, ["without"] = c.Factions.Rules.Theft.LockSeconds };

@@ -63,6 +63,7 @@ public partial class Main
         if (e.Who == 2) { if (_fight.Life.Belongings!.All.FirstOrDefault(g => Chore.Like(g) == e.Text) is { } whole) _hud.Found([Ui.Word(_content, "craft.repaired", Things.Name(_content, whole))]); return; }
         if (e.Who == 3) { if (_fight.Life.Belongings!.All.ElementAtOrDefault((int)e.A) is { } held) Enchanted(held, e.Text); return; }
         if (e.Who == 4) { Carved(e.A < 0 ? null : _fight.Life.Belongings!.All.ElementAtOrDefault((int)e.A), e.Text); return; }
+        if (e.Who == 5) { if (_creatures.ElementAtOrDefault((int)e.A) is { } deaf) WordsFail(deaf); return; }
         var why = (WorkUse)(int)e.A; if (why == WorkUse.NotHere) return; _craft?.Stopped(why); if (_craft is null && why is not WorkUse.NotNow) _hud.Found([Ui.Word(_content, why is WorkUse.Ready ? "craft.done" : "craft.lacking")]);
     }
 }

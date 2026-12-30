@@ -240,8 +240,8 @@ public sealed partial class GeneralSkillDef : RaceSkillDef
     /// </summary>
     public string Bucket { get; set; } = "skill";
 
-    /// <summary>The biggest of its bonuses, for the validator. More armor counts for the damage it takes off.</summary>
-    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, Alone?.Deals ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, CastsFaster, MotesFaster, CoreMore, Combo?.Reactions ?? 0, InTheWild?.Deals ?? 0, InTheWild?.Moves ?? 0, SprintsFaster, NearWater, ReactsLonger, BloodPact?.Deals ?? 0, KeepsWord?.Deals ?? 0, Beast?.Moves ?? 0, FindsMore, BuysCheaper, TrustFaster, LoreMore, (Leads?.Followers ?? 0) + (Orders?.Target ?? 0), Leads?.Party ?? 0, WeakSpots * (c.Config.Spec.Critical.Multiplier - 1), (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
+    /// <summary>The biggest of its bonuses, for the validator. More armor counts for the damage it takes off. How much people like somebody isn't among them: opinions are whole points, and a tenth more of them is nothing.</summary>
+    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, Alone?.Deals ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, CastsFaster, MotesFaster, CoreMore, Combo?.Reactions ?? 0, InTheWild?.Deals ?? 0, InTheWild?.Moves ?? 0, SprintsFaster, NearWater, ReactsLonger, BloodPact?.Deals ?? 0, KeepsWord?.Deals ?? 0, Beast?.Moves ?? 0, FindsMore, BuysCheaper, LoreMore, (Leads?.Followers ?? 0) + (Orders?.Target ?? 0), Leads?.Party ?? 0, WeakSpots * (c.Config.Spec.Critical.Multiplier - 1), (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
 }
 
 /// <summary>The most that all bonuses together may reach, whatever their buckets come to.</summary>
@@ -407,7 +407,8 @@ public static class GeneralSkills
 
     /// <summary>Whether a skill frightens this one: a foe that <see cref="Hears"/>, and for some skills no stronger than their bearer. Whoever flees from it gives nothing by that.</summary>
     /// <param name="reached">What <see cref="AreaReach"/> says about it.</param>
-    public static bool Cows(GeneralSkillDef s, Foe foe, int level, bool reached) => (s.Frightens ?? s.Clang) is { } f && Hears(foe, f.Tiers, reached) && (!s.OnlyTheWeaker || foe.Level <= level);
+    public static bool Cows(GeneralSkillDef s, Foe foe, int level, bool reached) => (s.Frightens ?? s.Clang) is { } f && Cows(s, f, foe, level, reached);
+    public static bool Cows(GeneralSkillDef s, RaceClang f, Foe foe, int level, bool reached) => Hears(foe, f.Tiers, reached) && (!s.OnlyTheWeaker || foe.Level <= level);
 
     /// <summary>Whether a dish can lend this one: Basic, passive, and nothing that gives coin, items or experience.</summary>
     public static bool Lends(GeneralSkillDef s) => s is { Tier: "basic", Kind: "passive" or "resistance" or "sense", Waits: null, Forages: null, Performs: null, LoreMore: 0, BuysCheaper: 0 };

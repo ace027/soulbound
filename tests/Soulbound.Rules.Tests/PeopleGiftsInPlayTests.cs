@@ -1,6 +1,6 @@
 namespace Soulbound.Rules.Tests;
 
-/// <summary>Familiar Face, Steady Forge, Masterwork Spark, Brewer's Instinct, Mender and Living Workshop in the played game, from birth and awake.</summary>
+/// <summary>Familiar Face, Steady Forge, Masterwork Spark, Brewer's Instinct, Mender, Living Workshop and Honeyed Words in the played game, from birth and awake.</summary>
 public class PeopleGiftsInPlayTests
 {
     private static ContentSet Content => TestData.Content;
@@ -85,5 +85,34 @@ public class PeopleGiftsInPlayTests
         l.PlayMinutes += 6 * Day; f.Advance(1); Assert.Equal(1, Done(f)); Assert.Equal(1.09 * plain, Outfit.Edge(l), 9); var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); room.Position = 0; var back = SavedLife.Read(Content, new BinaryReader(room)); Assert.Equal((3, "Dawn's bEdgeb"), Play(back).Gifts.Known(back.Belongings!.Main!)); Assert.Equal(1.09 * plain, Outfit.Edge(back), 9);
         l.Belongings.Main = null; f.Advance(1); l.Belongings.Main = blade; Assert.Equal(plain, Outfit.Edge(l), 9);   // it was out of their hands
         var suit = new Gear { Kind = "jerkin", Material = "leather" }; l.Belongings.Suit = suit; var armor = Outfit.Armor(l); f.Gifts.Made(suit); l.PlayMinutes += 3 * Day; f.Advance(1); Assert.Equal(1.03 * armor, Outfit.Armor(l), 9);
+    }
+
+    // ---- Honeyed Words ----
+
+    [Fact]
+    public void HoneyedWordsMakePricesAndOpinionsBetter()
+    {
+        var one = Play(Life("silver_tongue")); var other = Play(Life("momentum")); var p = Content.People.ById["posy_millard"]; var like = Merchant.Gear(Content)[0]; int Asks(LiveCombat f, double at) { f.Life.Standings[Reputation.TownRuler].Now = at; return Merchant.Asks(f.Life, like); }
+        var listed = Asks(other, 30); Assert.Equal((listed, listed), (Asks(one, 30), Asks(one, 0))); Assert.True(Asks(other, 0) > listed); Assert.Equal(Asks(other, -40), Asks(one, -40));   // nobody forgives a crime for a kind word
+        Assert.Equal(People.Regard(other.Life, p) + 3, People.Regard(one.Life, p)); var bot = Life("silver_tongue"); Assert.Equal(People.Regard(other.Life, p), People.Regard(bot, p));   // the simulator does without
+        var news = Content.People.Requests.First(r => r.Id == "news"); while (People.Regard(other.Life, p) < Content.People.Rules.Friend - 3) foreach (var x in new[] { one, other }) People.Remember(x.Life, p, Content.People.Rules.Memories.Where(m => m.Value > 0).MinBy(m => m.Value).Key);
+        Assert.Equal((Feeling.Friend, Feeling.Stranger), (People.Feels(one.Life, p), People.Feels(other.Life, p))); var plain = Content.People.Manners.First(m => m.Id == "plain"); Assert.True(one.Chance(p, news, plain) > other.Chance(p, news, plain));
+    }
+
+    [Fact]
+    public void AnAwakenedHoneyedTongueTalksOneFoeADayOutOfAFight()
+    {
+        Foe Bandit() { var f = Combat.MakeFoe(Content, Content.Creatures["bandit"], 5); return new Foe { Def = f.Def, Level = 5, Lf = f.Lf, Hp = f.MaxHp, MaxHp = f.MaxHp, Armor = f.Armor }; }
+        var young = Play(Life("silver_tongue")); var foe = Bandit(); young.Engage(foe); Assert.Null(young.TalksDown(foe, 5)); int works = 0;
+        for (var seed = 0; seed < 60; seed++)
+        {
+            var f = Play(Life("silver_tongue", true), seed); Foe one = Bandit(), two = Bandit(); bool? heard = null; f.Talked += (_, w) => heard = w; f.Engage(one); f.Engage(two); Assert.NotNull(f.TalksDown(one, 5)); Assert.Equal(1, f.Gifts.UsesLeft);
+            Assert.True(f.TalkTo(one, 5)); one.Hp -= 1; for (var i = 0; i < 25; i++) f.Advance(0.1); Assert.Null(heard); Assert.Equal(1, f.Gifts.UsesLeft);   // broken off, so nothing is spent
+            Assert.True(f.TalkTo(two, 5)); for (var i = 0; i < 25; i++) f.Advance(0.1); Assert.NotNull(heard); Assert.Equal((0, heard), (f.Gifts.UsesLeft, two.GaveUp)); if (heard == true) works++; var three = Bandit(); f.Engage(three); Assert.Null(f.TalksDown(three, 5));
+        }
+        Assert.InRange(works, 10, 40);
+        // Before that the skill Silver Tongue does it, and what it ends counts for the deed.
+        var counted = 0; for (var seed = 0; seed < 20; seed++) { var f = Play(Life("silver_tongue", false, "silver_tongue"), seed); var one = Bandit(); f.Engage(one); Assert.True(f.TalkTo(one, 5)); for (var i = 0; i < 25; i++) f.Advance(0.1); Assert.Equal(one.GaveUp ? 1 : 0, Done(f)); if (one.GaveUp) counted++; } Assert.InRange(counted, 1, 19);
+        var mirror = Play(Life("silver_tongue", true), mirror: true); var there = Bandit(); mirror.Engage(there); Assert.True(mirror.TalkTo(there, 5)); for (var i = 0; i < 25; i++) mirror.Advance(0.1); Assert.Equal((1, false), (mirror.Gifts.UsesLeft, there.GaveUp));   // the region decides
     }
 }

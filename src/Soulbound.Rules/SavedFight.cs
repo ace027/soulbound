@@ -120,8 +120,9 @@ public sealed partial class LiveCombat
         if (k.Since(24)) KeepWays(k);
         if (k.Since(25)) KeepMoreGifts(k);
         if (k.Since(28)) KeepMagicGifts(k);
-        if (k.Since(30)) KeepSenseGifts(k);
-        if (k.Since(31)) KeepOaths(k);
+        if (k.Since(29)) KeepPeople(k);
+        if (k.Since(31)) KeepSenseGifts(k);
+        if (k.Since(32)) KeepOaths(k);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
@@ -187,7 +188,7 @@ public sealed partial class LiveCombat
         find ??= new Find(); find.Coin = k.It(find.Coin); k.All(find.Goods, id => k.Text(id) is var m ? Known(m, c.Materials.ContainsKey(m)) : m, k.It);
         k.All(find.Gear, g =>
         {
-            var kind = k.Text(g?.Kind!); var material = k.Text(g?.Material!); var quality = k.Text(g?.Quality!); var aspect = k.It(g?.Aspect); var condition = k.It(g?.Condition ?? 0); var starting = k.It(g?.Starting ?? false); var held = g?.In; if (k.Since(19)) held = k.Maybe(held, i => Imbued.Keep(k, i)); var by = g?.By ?? Maker.Unknown; if (k.Since(30)) by = k.Pick(by);
+            var kind = k.Text(g?.Kind!); var material = k.Text(g?.Material!); var quality = k.Text(g?.Quality!); var aspect = k.It(g?.Aspect); var condition = k.It(g?.Condition ?? 0); var starting = k.It(g?.Starting ?? false); var held = g?.In; if (k.Since(19)) held = k.Maybe(held, i => Imbued.Keep(k, i)); var by = g?.By ?? Maker.Unknown; if (k.Since(31)) by = k.Pick(by);
             return g ?? new Gear { Kind = Known(kind, c.Gear.ContainsKey(kind)), Material = Known(material, c.Materials.ContainsKey(material)), Quality = Known(quality, c.Config.Spec.Items.Quality.ContainsKey(quality)), Aspect = aspect, Condition = condition, Starting = starting, In = held, By = by };
         });
         return find;

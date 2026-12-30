@@ -30,7 +30,7 @@ public sealed partial class LiveCombat
     /// </summary>
     private void LearnsToday(string id)
     {
-        if (Mirrors || Asleep(id) || !Life.Skills.ContainsKey(id) || _c.Skills[id].Category is not ("passive" or "resistance" or "sense")) return;
+        if (Mirrors || Asleep(id) || !Life.Skills.ContainsKey(id) || _c.Skills[id].Category is not ("passive" or "resistance" or "sense" or "social")) return;
         var day = Today; if (Life.LearnedOn.TryGetValue(id, out var last) && last >= day) return;
         Life.LearnedOn[id] = day; LifeEngine.Practice(Life, id, Spec.Mastery.PassivePerDay);
     }

@@ -148,6 +148,8 @@ public sealed class CreatureDef
     /// <summary>What it does when it is nearly beaten: a thinking foe "surrenders", unless it fights on (<see cref="SparingSpec.FightsOnChance"/>). A beast "flees" only where a quest is about it, and otherwise fights to the end. Null for what never gives up: constructs, elementals, mindless undead, leaders, the brave, and guards at their post.</summary>
     public string? GivesUp { get; set; }
     [JsonIgnore] public bool Surrenders => GivesUp == "surrenders";
+    /// <summary>A beast that would run if it ever gave up. Its tracks home can be followed.</summary>
+    [JsonIgnore] public bool Flees => GivesUp == "flees";
     /// <summary>The material in its body. Null for creatures the played game hasn't got yet.</summary>
     public string? Drops { get; set; }
     /// <summary>The meat a beast always leaves.</summary>
@@ -167,6 +169,9 @@ public sealed class CreatureDef
 
 public sealed class RegionDef
 {
+    /// <summary>The same region with another aether.</summary>
+    internal RegionDef With(Dictionary<string, double> aether) { var other = (RegionDef)MemberwiseClone(); other.Aether = aether; return other; }
+
     public string Id { get; set; } = "";
     public int Number { get; set; }
     public int DangerTier { get; set; }

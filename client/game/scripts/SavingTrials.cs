@@ -44,13 +44,19 @@ public partial class Main
                 Must(_first!.Dealt is not null, "three birthrights are dealt"); GD.Print($"Dealt: {Cards(_first.Dealt!)}"); if (step == "deal-crash") OS.Kill(OS.GetProcessId()); break;
             case "deal-again":
                 await Continue(); await Wait(0.3); GD.Print($"Dealt: {Cards(_first!.Dealt!)}"); Must(_first.Choices.Count == 3 && _first.Page == 4, "the cards are back"); await Hit(_first.Choices[2]); await Hit(_first.Begin!); await Until(() => _first is null); await Weapon(0);
-                Must(_soul.FirstWords.Count == 3 && _fight.Life.Birthright is not null, $"born holding {_fight.Life.Birthright?.Id}, and the answers are kept"); await Wait(1); await Snap("born"); break;
+                Must(_soul.FirstWords.Count == 3 && _fight.Life.Birthright is not null, $"born holding {_fight.Life.Birthright?.Id}, and the answers are kept"); if (Asked("--holding") is { } held) _fight.Life.Birthright = new BirthrightState { Id = held }; await Wait(1); await Snap("born"); break;
 
             // ---- a world of its own ----
             case "world": case "world-again":
                 await Back(); GD.Print($"World: {_fight.Life.World!.Seed:x16}, towns {string.Join(" ", _world.Wide!.Earth.Places.Where(p => p.Kind == PlaceKind.Haven).Select(p => p.Id))}, wide ground {_world.Height(1500, 900):0.000} {_world.Height(-2100, -1700):0.000}");
                 if (step == "world-again") { Must(!_moved && Math.Abs(_player!.Position.Y - _world.Height(_player.Position.X, _player.Position.Z)) < 0.8f, $"stands where it was, on the ground: {_player.Position}"); break; }
                 var town = _world.Wide.Earth.Places.First(p => p.Kind == PlaceKind.Haven && p.Id != "dawnwick"); var gate = _world.Wide.Here(town.X, town.Z); Stand(_world.On(gate.X, gate.Y), 0); await Wait(1); Stand(_world.On(gate.X, gate.Y), 0); await Wait(1); break;
+
+            case "nose":
+                await Back(); var far = _world.Wide!.Earth.Places.First(p => p.Kind == PlaceKind.Haven && p.Id != "dawnwick"); var there = _world.Wide.Here(far.X, far.Z);
+                bool Roams() => _gifts.Smelled.Any(c => c.Mind.Herd > 0); foreach (var g in _world.Wide.Life.Groups.OrderBy(g => g.Level).Take(12)) { if (Roams()) break; var near = _world.Wide.Here(g.X, g.Z) + new Vector2(0, 80); Stand(_world.On(near.X, near.Y), 0); await Wait(1); }
+                Must(Roams(), "it smells somebody of a group that roams the land"); var roamer = _gifts.Smelled.FirstOrDefault(c => c.Mind.Herd > 0); Stand(_world.On(there.X, there.Y), 0); await Until(() => roamer is null || !_creatures.Contains(roamer)); break;
+            case "nose-again": await Back(); break;
 
             // ---- a fight ----
             case "fight":

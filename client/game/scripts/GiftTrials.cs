@@ -184,6 +184,11 @@ public partial class Main
                     var q = Branch(_fight.Life); await Decide(q); Check($"both ways are shown: {string.Join(" / ", Lines())}", Lines().Count(l => l.Contains("standing with")) == 2 && Ui.Spilling(_talk!).Count == 0); _talk!.Choices["end.tell"].EmitSignal(BaseButton.SignalName.Pressed); CloseTalk(); await Run(0.1f);
                     OpenQuests(QuestScreen.Shows.Held); Check($"a choice it showed counts: {_fight.Awakening.Done}, and stays made", _fight.Awakening.Done == 1 && !_quests!.Choices.ContainsKey(q.Id)); CloseQuests(); break;
                 }
+                case "silver_tongue":
+                {
+                    var l = _fight.Life; var like = Merchant.Gear(_content)[0]; var ruler = Reputation.RulerHere(l); int Asks(double at) { l.Standings[ruler].Now = at; return Merchant.Asks(l, like); } var (trusted, wary) = (Asks(30), Asks(0));
+                    var posy = _folk.All.First(p => p.Def.Id == "posy_millard").Def; Check($"a wary town asks {wary} coin and a trusting one {trusted}; {posy.Id} thinks {People.Regard(l, posy)} of a stranger", wary == trusted && People.Regard(l, posy) == 3); break;
+                }
                 case "familiar_face":
                 {
                     var liked = _content.Factions.Factions[0].Id; var other = _content.Factions.Factions[1].Id; _soul.Legacy[liked] = 5; var again = Holding(def.Id); foreach (var s in again.Standings.Values) s.Now = 0; again.BelongTo(_soul); BeginLife(again); await Run(0.3f); _soul.Legacy.Remove(liked);
@@ -315,7 +320,12 @@ public partial class Main
             var q = Branch(_fight.Life); await Decide(q); _talk!.Choices["end.tell"].EmitSignal(BaseButton.SignalName.Pressed); CloseTalk(); await Run(0.1f); OpenQuests(QuestScreen.Shows.Held); void Picks(string what) { if (_quests!.Choices.GetValueOrDefault(what) is { } b) b.EmitSignal(BaseButton.SignalName.Pressed); else Check($"{what} is there, not only {string.Join(", ", _quests.Choices.Keys)}", false); }
             if (!_quests!.Choices.ContainsKey("undo")) Picks(q.Id); Picks("undo"); Picks("undo"); CloseQuests(); Check($"takes the choice back, and stands at the branch again: {Quests.Choosing(_fight.Life, q)}", Quests.Choosing(_fight.Life, q)); await Decide(q); Check("and may choose anew", _talk!.Choices.ContainsKey("end.hide")); CloseTalk();
         }
-        if (await Awake("beast_friend")) { await Open(60, 40, 0); await Run(3); Check($"{_beasts.Count} beast walks along: {string.Join(", ", _beasts.Select(b => b.Beast.Kind))}", _beasts.Count == 1); }
+        if (await Awake("silver_tongue"))
+        {
+            var bandit = await Beside(Kind.Bandit, 6); foreach (var c in _creatures) if (c != bandit && c.Room < 0 && c.Position.DistanceTo(bandit.Position) < 60) c.MoveTo(c.Position + new Vector3(160, 0, 0)); _fight.Life.LifeLevel = Math.Max(_fight.Life.LifeLevel, bandit.Foe.Level); _fight.Engage(bandit.Foe); bandit.Foe.NextAttack = _fight.Time + 30; await Run(1, until: () => _hud.Offered?.Contains('%') == true);
+            Check($"offers to talk: {_hud.Offered}", _hud.Offered?.Contains('%') == true); await Run(0.1f, () => new Intent { Use = true, Using = true }); await Run(3, until: () => _fight.TalksTo is null); Check($"has talked, and the one of the day is spent: it {(bandit.Foe.GaveUp ? "listened" : "didn't listen")}", _fight.TalksTo is null && _fight.Gifts.UsesLeft == 0 && _fight.TalksDown(bandit.Foe, 5) is null);
+        }
+        if (await Awake("beast_friend")) { await Open(60, 40, 0); await Run(3); Check($"{_beasts.Count} beast walks along: {string.Join(", ", _beasts.Select(b => b.Beast).OfType<TamedBeast>().Select(b => b.Kind))}", _beasts.Count == 1); }
         if (await Awake("grudgebearer")) { await Beside(Kind.Boar, 3); await Run(20, until: () => _blows.GetValueOrDefault(BlowOutcome.Hit) > 0, heal: true); await Run(0.1f, () => new Intent { Gift = true }); await Run(0.2f); Check($"the way to the grudge: {_hud.Way}", _hud.Way.Contains("grudge")); }
         GD.Print(bad == 0 ? "Every birthright works." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }

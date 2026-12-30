@@ -4,13 +4,13 @@ using Soulbound.World;
 
 namespace Soulbound.Played;
 
-/// <summary>What a player asks of a beast that follows them.</summary>
+/// <summary>What a player asks of a beast that follows them. For a golem Feed is fuel, Bandage a kit, Revive a new Crystal, and Release takes it apart.</summary>
 public enum TendKind : byte { Feed = 1, Bandage, Revive, Release, Saddle, Prefer, Call, GetOff }
 
 /// <summary>What happened to somebody's beasts, see <see cref="EventKind.Pack"/>.</summary>
-public enum PackNews : byte { Bit = 1, Mauled, Fell, Left, Thrown, Courted, Joined }
+public enum PackNews : byte { Bit = 1, Mauled, Fell, Left, Thrown, Courted, Joined, Stands }
 
-/// <summary>A tamed beast at its tamer's side. What it does is decided by its <see cref="Heel"/>, the same as in the game played alone.</summary>
+/// <summary>A tamed beast or a golem at its owner's side. What it does is decided by its <see cref="Heel"/>, the same as in the game played alone.</summary>
 public sealed class Companion : IHeel, IPet
 {
     /// <summary>It wades no deeper than this.</summary>
@@ -18,7 +18,7 @@ public sealed class Companion : IHeel, IPet
     private readonly PlayedRegion _region;
     internal Heel Mind { get; }
     public Fighter Tamer { get; }
-    public TamedBeast Beast => Mind.Beast;
+    public Follower Beast => Mind.Beast;
     public Kind Kind => Mind.Kind;
     public Vector3 Feet { get; private set; }
     public Vector2 At => Feet.Down();
@@ -29,9 +29,9 @@ public sealed class Companion : IHeel, IPet
     /// <summary>It is no longer in the world, so nothing goes for it any more.</summary>
     internal bool Gone { get; set; }
 
-    internal Companion(PlayedRegion region, Fighter tamer, TamedBeast beast, int place, Vector3 at, float yaw, IReadOnlyList<Mind> creatures)
+    internal Companion(PlayedRegion region, Fighter tamer, Follower beast, int place, Vector3 at, float yaw, IReadOnlyList<Mind> creatures)
     {
-        _region = region; Tamer = tamer; Mind = new(beast, Kind.Tamed(beast.Kind), place, tamer, this, creatures); Mind.Stand(at, yaw);
+        _region = region; Tamer = tamer; Mind = new(beast, Kind.Beside(tamer.Life.Content, beast), place, tamer, this, creatures); Mind.Stand(at, yaw);
     }
 
     internal void Step(float dt) { var was = At; Mind.Step(dt); Velocity = Vector2.Distance(At, was) < 3 ? (At - was) / dt : default; }
@@ -75,7 +75,7 @@ public sealed class Companions(PlayedRegion region)
     public IReadOnlyList<Companion> All => _all;
     /// <summary>One player's, the first one first.</summary>
     public IEnumerable<Companion> Of(Fighter f) => _all.Where(c => c.Tamer == f).OrderBy(c => Place(f, c.Beast));
-    private static int Place(Fighter f, TamedBeast beast) { var all = f.Fight.Pack.Companions; for (var i = 0; i < all.Count; i++) if (all[i] == beast) return i; return all.Count; }
+    private static int Place(Fighter f, Follower beast) { var i = 0; foreach (var one in f.Fight.Pack.Followers) { if (one == beast) break; i++; } return i; }
 
     /// <summary>The creatures that companions can go for, and that can go for them.</summary>
     internal void Begin(Mind[] wild) { _wild = wild; foreach (var m in wild) m.Pets = _all; }
@@ -84,7 +84,7 @@ public sealed class Companions(PlayedRegion region)
     {
         var fight = f.Fight;
         void News(PackNews what, float a = 0, float b = 0, string text = "", bool life = true) { region.Tell(f, new Event(EventKind.Pack, (int)what, a, b, 0, text)); if (life) region.Tell(f, new Event(EventKind.Life, 0)); }
-        fight.BeastLeft += b => News(PackNews.Left, text: b.Kind); fight.BeastFell += b => News(PackNews.Fell, text: b.Kind); fight.Thrown += () => News(PackNews.Thrown, life: false); fight.BeastJoined += b => News(PackNews.Joined, text: b.Kind);
+        fight.BeastLeft += b => News(PackNews.Left, text: b.Kind); fight.BeastFell += b => News(PackNews.Fell, text: Word(b)); fight.GolemStands += g => News(PackNews.Stands, text: Word(g)); fight.Thrown += () => News(PackNews.Thrown, life: false); fight.BeastJoined += b => News(PackNews.Joined, text: b.Kind);
         fight.CourtEnded += (foe, end, earned) =>
         {
             var by = region.Beasts.Find(b => b.Foe == foe); News(PackNews.Courted, (int)end, by?.Number ?? -1, foe.Def.Id); if (earned is not null) region.Grounds.Taught(f, earned); if (by is null || end != Courted.Tamed) return;
@@ -94,19 +94,22 @@ public sealed class Companions(PlayedRegion region)
         foreach (var b in region.Beasts.Where(b => b.Foe.Who is { } who && fight.Pack.All.Any(mine => mine.Who == who)).ToList()) region.Tamed(b, f);
     }
 
-    private void Come(Fighter f, TamedBeast beast, Vector3 at, float yaw) => _all.Add(new(region, f, beast, Place(f, beast), at, yaw, _wild) { Mind = { Others = _all } });
+    /// <summary>What a game calls it: the kind of a beast, or "golem:" and its material.</summary>
+    private static string Word(Follower one) => one is Golem golem ? $"golem:{golem.Material}" : ((TamedBeast)one).Kind;
+
+    private void Come(Fighter f, Follower beast, Vector3 at, float yaw) => _all.Add(new(region, f, beast, Place(f, beast), at, yaw, _wild) { Mind = { Others = _all } });
 
     /// <summary>Everybody who should be at somebody's side is, and nobody else.</summary>
     private void Gather()
     {
-        foreach (var c in _all.ToList()) if (!c.Tamer.Here || c.Tamer.Gone || !Beside(c.Tamer).Contains(c.Beast)) { c.Gone = true; _all.Remove(c); }
+        foreach (var c in _all.ToList()) if (!c.Tamer.Here || c.Tamer.Gone || !Beside(c.Tamer).Contains(c.Beast)) { c.Gone = true; _all.Remove(c); if (c.Beast is Golem) region.Tell(c.Tamer, new Event(EventKind.Life, 0)); }
         foreach (var f in region.Fighters)
         {
             if (!f.Here || f.Gone) continue; var mine = Beside(f);
             foreach (var b in mine) if (_all.Find(c => c.Tamer == f && c.Beast == b) is { } old) old.Mind.Take(Place(f, b)); else Come(f, b, f.Feet - Space.Facing(f.Yaw) * 2.5f, f.Yaw);
         }
     }
-    private static List<TamedBeast> Beside(Fighter f) => [.. f.Fight.Pack.Companions.Where(b => !f.Fight.Pack.Waits(b) || b.FellAt is not null)];
+    private static List<Follower> Beside(Fighter f) => [.. f.Fight.Pack.Followers.Where(b => !f.Fight.Pack.Waits(b) || b.Down)];
 
     internal void Step()
     {
@@ -146,14 +149,27 @@ public sealed class Companions(PlayedRegion region)
     internal int Tend(Fighter f, TendKind what, string who)
     {
         var fight = f.Fight; if (what == TendKind.Call) return (int)fight.Call(Open(f)); if (what == TendKind.GetOff) { fight.GetOff(); return 1; }
+        if (f.Life.GolemRecord.All.Find(g => g.Who == who) is { } golem) return Tend(f, what, golem);
         if (fight.Pack.All.FirstOrDefault(b => b.Who == who) is not { } beast || fight.Pack.Waits(beast)) return 0;
         var done = what switch
         {
             TendKind.Feed => fight.Feed(beast), TendKind.Bandage => fight.Bandage(beast), TendKind.Release => fight.Release(beast), TendKind.Saddle => fight.Saddle(beast),
-            TendKind.Revive => _all.Find(c => c.Tamer == f && c.Beast == beast) is { } lies && Vector3.Distance(lies.Feet, f.Feet) < Reach + Leeway && fight.Revive(beast),
+            TendKind.Revive => Near(f, beast) && fight.Revive(beast),
             TendKind.Prefer => Prefers(fight, beast), _ => false,
         };
         if (done) region.Tell(f, new Event(EventKind.Life, 0)); return done ? 1 : 0;
     }
-    private static bool Prefers(LiveCombat fight, TamedBeast beast) { if (!fight.AtPeace || beast == fight.Pack.Mount) return false; fight.Pack.Prefer(beast); return true; }
+    private int Tend(Fighter f, TendKind what, Golem golem)
+    {
+        var fight = f.Fight; if (!golem.Mount && !golem.Dark && fight.Pack.Waits(golem)) return 0;
+        var done = what switch
+        {
+            TendKind.Feed => fight.Refuel(golem) == GolemUse.Ready, TendKind.Bandage => (golem.Mount || Near(f, golem)) && fight.Mend(golem) == GolemUse.Ready, TendKind.Revive => fight.Relight(golem) == GolemUse.Ready,
+            TendKind.Release => fight.AtPeace && TakenApart(f, golem), TendKind.Prefer => Prefers(fight, golem), _ => false,
+        };
+        if (done) region.Tell(f, new Event(EventKind.Life, 0)); return done ? 1 : 0;
+    }
+    private static bool TakenApart(Fighter f, Golem golem) { f.Fight.TakeApart(golem); return !f.Life.GolemRecord.All.Contains(golem); }
+    private bool Near(Fighter f, Follower one) => _all.Find(c => c.Tamer == f && c.Beast == one) is { } it && Vector3.Distance(it.Feet, f.Feet) < Reach + Leeway;
+    private static bool Prefers(LiveCombat fight, Follower beast) { if (!fight.AtPeace || beast == fight.Pack.Steed) return false; fight.Pack.Prefer(beast); return true; }
 }

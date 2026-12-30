@@ -45,6 +45,7 @@ class Test:
         lines = [l for l in out.splitlines() if l and not l.startswith(("Godot Engine", "Bodies not final", "Frames:"))]
         self.log += [f"  > {' '.join(options)}   ({time.time() - begun:.0f} s)"] + [f"    {l}" for l in lines]
         wrong = [l for l in lines if l.startswith("FAIL") or "Exception" in l or l.startswith(("ERROR", "SCRIPT ERROR"))]
+        wrong += [l.strip() for i, l in enumerate(lines) if l.lstrip().startswith("at ") and l not in wrong][:12]   # where it happened
         if wrong or not killed and run.returncode != 0:
             raise Failed(f"{options} ended with {run.returncode}: {wrong}")
         return lines
@@ -101,6 +102,15 @@ def world(t):
     b = t.game("--saving=world-again", "--away=0")
     t.same(a, b, "World", "the life comes back to its own world")
     t.must(told(a, "Left with") == told(b, "Back with"), "far out in it, everything is exactly as it was")
+
+
+def nose(t):
+    """Keen Nose remembers whom it smelled, also creatures that are far away by now."""
+    t.game("--saving=deal-crash", killed=True)
+    t.game("--saving=deal-again", "--holding=keen_nose")
+    a = t.game("--saving=nose")
+    b = t.game("--saving=nose-again", "--away=0")
+    t.must(told(a, "Left with") == told(b, "Back with"), "with Keen Nose, far from those it smelled, everything is as it was")
 
 
 def patch(t):
@@ -269,7 +279,7 @@ TESTS = [
     whole("fights", 100, [13.5, 33, 61.2, 80]), whole("skills", 80, [7.7, 20, 31, 44.4, 60], "--spells"), whole("rebirths", 100, [14, 18, 24, 38, 50, 58, 80, 94], "--careless"),
     whole("rescues", 90, [10, 21, 40, 55], "--careless", "--rescue"), whole("rewind", 50, [6, 21, 33], "--gift=rewind", "--race=elf", "--spells"), whole("slime", 50, [9, 25, 38], "--gift=borrowed_time", "--race=slime", "--careless"),
     whole("bow", 60, [8.3, 20, 37.7], "--weapon=bow"), whole("heavies", 40, [9, 11.4, 13.8, 16.2, 18.6, 21], "--heavies=full", catches="while charging a heavy attack"), ("before_things", before_things),
-    ("world", world), ("patch", patch), ("fight", fight), ("talk", talk), ("work", work), ("fallen", fallen), ("crash", crash), ("unreadable", unreadable), ("anew", anew), ("windows", windows),
+    ("world", world), ("nose", nose), ("patch", patch), ("fight", fight), ("talk", talk), ("work", work), ("fallen", fallen), ("crash", crash), ("unreadable", unreadable), ("anew", anew), ("windows", windows),
 ]
 
 

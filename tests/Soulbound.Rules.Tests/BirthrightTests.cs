@@ -21,7 +21,7 @@ public class BirthrightTests
         var groups = Content.Birthrights.Values.GroupBy(b => b.Group).ToList(); Assert.Equal(8, groups.Count);
         Assert.All(groups, g => Assert.Equal((5, 2, 1), (g.Count(b => b.Rarity == "common"), g.Count(b => b.Rarity == "rare"), g.Count(b => b.Rarity == "fabled"))));
         Assert.Equal(["aspect_born", "bound_thread", "echo_reader", "familiar_face", "old_soul"], Content.Birthrights.Values.Where(b => b.NeedsPast).Select(b => b.Id).Order());
-        Assert.Equal(48, Content.Birthrights.Values.Count(b => b.Playable));
+        Assert.Equal(49, Content.Birthrights.Values.Count(b => b.Playable));
         foreach (var q in Content.SoulQuestions) { Assert.Equal(4, q.Answers.Count); Assert.True(Content.Strings.ContainsKey($"question.{q.Id}")); Assert.All(q.Answers, a => Assert.True(Content.Strings.ContainsKey($"question.{q.Id}.{a.Id}"))); }
         Assert.All(groups, g => Assert.True(Content.Strings.ContainsKey($"birthright_group.{g.Key}.name")));
     }
@@ -61,9 +61,10 @@ public class BirthrightTests
     /// <summary>How much likelier one birthright became against another of its rarity, compared with a soul that did nothing special.</summary>
     private static double Pull(string id, string against, SoulRecord soul, PastLife past)
     {
-        double Ratio(SoulRecord s, PastLife p) { var rng = new Random(11); var got = Enumerable.Range(0, 40000).Select(_ => Birthrights.Deal(Content, s, Slime, p, rng).Options[0].Birthright.Id).ToList(); return got.Count(b => b == id) / (double)got.Count(b => b == against); }
-        return Ratio(soul, past) / Ratio(new SoulRecord { Lives = 1 }, past.Life is null ? New() : Past());
+        double Ratio(SoulRecord s, PastLife p) { var rng = new Random(11); var got = Enumerable.Range(0, 80000).Select(_ => Birthrights.Deal(Content, s, Slime, p, rng).Options[0].Birthright.Id).ToList(); return got.Count(b => b == id) / (double)got.Count(b => b == against); }
+        var usual = (id, against, past.Life is null); if (!Usual.TryGetValue(usual, out var by)) Usual[usual] = by = Ratio(new SoulRecord { Lives = 1 }, past.Life is null ? New() : Past()); return Ratio(soul, past) / by;
     }
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, string, bool), double> Usual = new();
 
     [Fact]
     public void TheLastLifeTheAnswersAndTheUnknownAllTiltTheDeal()

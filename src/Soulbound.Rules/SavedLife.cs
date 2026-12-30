@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 23;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what skills have grown into, 17 the general skills that world knows and what skills have to remember, 18 what was put into its things, 19 its oaths and what its birthright remembers, 20 the time it was away, 21 what it learned of Battle Will, 22 the spells that techniques carry, 23 who made its things
+    public const byte Format = 24;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what skills have grown into, 17 the general skills that world knows and what skills have to remember, 18 what was put into its things, 19 its oaths and what its birthright remembers, 20 the time it was away, 21 what it learned of Battle Will, 22 the spells that techniques carry, 23 its golems, 24 who made its things
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -52,6 +52,7 @@ public static class SavedLife
         w.Write(l.AwayMinutes);
         Write(w, l.Will.ByFamily); Write(w, l.Will.Landed); w.Write(l.Will.Trying ?? ""); Write(w, l.Will.Told);
         w.Write(l.Will.Carries.Count); foreach (var (on, spell) in l.Will.Carries.OrderBy(c => c.Key, StringComparer.Ordinal)) { w.Write(on); w.Write(spell); }
+        var golems = Keeper.Save(l.Content, Format, l.GolemRecord.Keep); w.Write(golems.Length); w.Write(golems);
     }
 
     private static void Write(BinaryWriter w, Dictionary<string, double> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }
@@ -179,6 +180,8 @@ public static class SavedLife
         l.Will.Trying = Text(r); for (var n = r.ReadInt32(); n > 0; n--) l.Will.Told.Add(r.ReadString());
         if (format < 22) return l;
         for (var n = r.ReadInt32(); n > 0; n--) { var on = r.ReadString(); l.Will.Carries[on] = r.ReadString(); }
+        if (format < 23) return l;
+        Keeper.Load(c, r.ReadBytes(r.ReadInt32()), format, l.GolemRecord.Keep);
         return l;
     }
 
@@ -211,7 +214,7 @@ public static class SavedLife
     }
 
     private static void Write(BinaryWriter w, Gear g) { w.Write(g.Kind); w.Write(g.Material); w.Write(g.Quality); w.Write(g.Aspect ?? ""); w.Write(g.Condition); w.Write(g.Starting); w.Write(g.In is not null); g.In?.Write(w); w.Write((byte)g.By); }
-    private static Gear ReadGear(BinaryReader r, byte format) => new() { Kind = r.ReadString(), Material = r.ReadString(), Quality = r.ReadString(), Aspect = r.ReadString() is { Length: > 0 } aspect ? aspect : null, Condition = r.ReadDouble(), Starting = r.ReadBoolean(), In = format >= 18 && r.ReadBoolean() ? Imbued.Read(r) : null, By = format >= 23 ? (Maker)r.ReadByte() : Maker.Unknown };
+    private static Gear ReadGear(BinaryReader r, byte format) => new() { Kind = r.ReadString(), Material = r.ReadString(), Quality = r.ReadString(), Aspect = r.ReadString() is { Length: > 0 } aspect ? aspect : null, Condition = r.ReadDouble(), Starting = r.ReadBoolean(), In = format >= 18 && r.ReadBoolean() ? Imbued.Read(r) : null, By = format >= 24 ? (Maker)r.ReadByte() : Maker.Unknown };
 
     private static void Write(BinaryWriter w, Tally t) { w.Write(t.Count); foreach (var (name, v) in t) { w.Write(name); w.Write(v); } }
     private static void Write(BinaryWriter w, Dictionary<string, int> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }

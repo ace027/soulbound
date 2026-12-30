@@ -56,7 +56,7 @@ public class SavedGameTests
     internal void FillPack(Pack pack)
     {
         foreach (var kind in new[] { "forest_wolf", "dire_boar" }) { var b = new TamedBeast { Who = "text " + ++_next, Kind = kind }; Fill(b, "Who", "Kind"); ((List<TamedBeast>)pack.Companions).Add(b); }
-        var mount = new TamedBeast { Who = "mount", Kind = "cave_bear" }; Fill(mount, "Who", "Kind"); typeof(Pack).GetProperty("Mount")!.SetValue(pack, mount); Fill(pack, "_life", "_companions", "Mount");
+        var mount = new TamedBeast { Who = "mount", Kind = "cave_bear" }; Fill(mount, "Who", "Kind"); typeof(Pack).GetProperty("Mount")!.SetValue(pack, mount); Fill(pack, "_life", "_companions", "Mount", "_golems");
     }
 
     /// <summary>What names something of the content has to name something real, or the save is refused.</summary>
@@ -559,4 +559,13 @@ public sealed class SoulStoreTests : IDisposable
 
     [Fact]
     public void InAHurryOnlyTheLatestSaveCounts() { using (var s = Open()) { for (var n = 1; n <= 200; n++) s.Save(Soul(n)); s.Finish(); Assert.InRange(s.Written, 1, 200); } Assert.Equal(200, Lives(Now)); }
+
+    /// <summary>Keen Nose remembers whom it smelled. One of them was gone when the game was saved, and the save couldn't be loaded.</summary>
+    [Fact]
+    public void WhatWasKeptAboutSomebodyWhoHadLeftIsLetGo()
+    {
+        var smelled = new Dictionary<string, int> { ["boar"] = 1, ["left"] = 2, ["wolf"] = 3 }; var after = 7; void Part(Keeper k) { k.All(smelled, who => k.It(who == "left" ? null : who)!, k.It); after = k.It(after); }
+        var saved = Keeper.Save(Content, SavedGame.PlayFormat, Part); smelled = new() { ["old"] = 9 }; after = 0; Keeper.Load(Content, saved, SavedGame.PlayFormat, Part);
+        Assert.Equal(new() { ["boar"] = 1, ["wolf"] = 3 }, smelled); Assert.Equal(7, after);
+    }
 }

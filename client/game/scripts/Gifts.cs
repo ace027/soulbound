@@ -52,12 +52,15 @@ public sealed partial class Gifts : Node3D
 
     /// <summary>How many scent marks are on show.</summary>
     internal int Scent => _scent?.Multimesh.VisibleInstanceCount ?? 0;
+    /// <summary>Whoever was smelled, also those who are gone by now.</summary>
+    internal IEnumerable<Creature> Smelled => _smelled.Keys;
     /// <summary>Told apart from other flashes so a test can count them.</summary>
     internal int Warnings { get; private set; }
 
     public void Keep(Keeper k)
     {
         _anchor = k.It(_anchor); _anchoredAt = k.It(_anchoredAt); k.All(_path, p => (k.It(p.Time), k.It(p.At)));
+        if (!k.Loading) foreach (var gone in _smelled.Keys.Except(_creatures).ToList()) _smelled.Remove(gone);   // nobody is left to follow
         k.All(_smelled, c => k.One(_creatures, c)!, k.It); var trail = _trail.ToList(); k.All(trail, p => (k.It(p.Time), k.It(p.At))); if (!k.Loading) return;
         _trail.Clear(); foreach (var mark in trail) _trail.Enqueue(mark);
     }

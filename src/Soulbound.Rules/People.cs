@@ -205,9 +205,14 @@ public static class People
     /// <summary>What this person makes of the soul in front of them: their own memories, and a little of what others say.</summary>
     public static int Regard(LifeState l, PersonDef p)
     {
-        var own = l.People.TryGetValue(p.Id, out var known) ? known.Memories.Sum(m => Worth(l.Content, m.Kind)) : 0;
-        return own + Losses.Blamed(l, p) * Worth(l.Content, "kin") + Math.Sign(Heard(l, p)) * l.Content.People.Rules.Hearsay;
+        var own = l.People.TryGetValue(p.Id, out var known) ? Likes(l, known) + known.Memories.Sum(m => Math.Min(0, Worth(l.Content, m.Kind))) : 0;
+        return own + Losses.Blamed(l, p) * Worth(l.Content, "kin") + Math.Sign(Heard(l, p)) * l.Content.People.Rules.Hearsay + (Honeyed(l) ? (int)l.Content.Birthrights[l.Birthright!.Id].Values["regard"] : 0);
     }
+    /// <summary>Born with Honeyed Words: everybody starts out with a better opinion, and those who are wary ask no more than of somebody they trust. The simulator does without.</summary>
+    public static bool Honeyed(LifeState l) => l.Played && l.Birthright?.Id == "silver_tongue";
+
+    /// <summary>What they like the player for. Charm makes it more, and does nothing about what they hold against them.</summary>
+    private static int Likes(LifeState l, Acquaintance known) => (int)Math.Floor(known.Memories.Sum(m => Math.Max(0, Worth(l.Content, m.Kind))) * l.Powers.Trust + 1e-9);
 
     public static Feeling Feels(LifeState l, PersonDef p) => FeelsAt(l.Content, Regard(l, p));
     /// <summary>What an opinion of this much comes to.</summary>
@@ -242,9 +247,12 @@ public static class People
     /// <summary>They will remember this. Only the strongest memories stay; of equally strong ones, the newer.</summary>
     public static void Remember(LifeState l, PersonDef p, string kind)
     {
-        var kept = Known(l, p).Memories; kept.Add(new Memory(kind, l.WorldMinutes)); if (kept.Count <= l.Content.People.Rules.MemoriesKept) return;
-        kept.Remove(kept.MinBy(m => Math.Abs(Worth(l.Content, m.Kind))));   // the first of the weakest, and so the oldest
+        var known = Known(l, p); var kept = known.Memories; kept.Add(new Memory(kind, l.WorldMinutes)); if (kept.Count > l.Content.People.Rules.MemoriesKept) kept.Remove(kept.MinBy(m => Math.Abs(Worth(l.Content, m.Kind))));   // the first of the weakest, and so the oldest
+        if (l.Played && Feels(l, p) >= Feeling.Friend && known.Told.Add(BecameFriend)) l.Bump(LiveCounters.PeopleBefriended);
     }
+
+    /// <summary>Among what they have told: that they became a friend, which counts once in a life, whatever comes after.</summary>
+    private const string BecameFriend = "became.friend";
 
     /// <summary>The chance in a hundred that a request works, put like this. The player sees it before they choose.</summary>
     public static int Chance(LifeState l, PersonDef p, RequestDef request, MannerDef manner, int skill = 0)
@@ -283,7 +291,7 @@ public sealed partial class LiveCombat
     private void Line(PersonDef p)
     {
         var known = People.Known(Life, p); var today = People.DayOf(Life); if (known.Day != today) { known.Day = today; known.Lines = 0; }
-        if (++known.Lines == _c.People.Rules.LinesInATalk) People.Remember(Life, p, "talk");
+        if (++known.Lines == _c.People.Rules.LinesInATalk) { People.Remember(Life, p, "talk"); Pleases(); Earns(); }
     }
 
     /// <summary>Pass the time of day. Returns the trait that shows in what they say, or null if they won't talk.</summary>
@@ -296,21 +304,25 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>Whether a request can be tried now, without trying it.</summary>
-    public TalkUse MayAsk(PersonDef p, RequestDef request)
+    /// <param name="manner">How. Null asks for any way at all.</param>
+    public TalkUse MayAsk(PersonDef p, RequestDef request, MannerDef? manner = null)
     {
         if (MayTalk(p) is not TalkUse.Done and var why) return why;
         if (!Life.People.TryGetValue(p.Id, out var known)) return TalkUse.Done;
-        return known.Told.Contains(request.Id) ? TalkUse.ToldAlready : known.Asked.GetValueOrDefault(request.Id, -1) == People.DayOf(Life) ? TalkUse.AskedToday : TalkUse.Done;
+        return known.Told.Contains(request.Id) ? TalkUse.ToldAlready : known.Asked.GetValueOrDefault(request.Id, -1) == People.DayOf(Life) && !MayTryAgain(known.Asked, request.Id, manner) ? TalkUse.AskedToday : TalkUse.Done;
     }
 
-    /// <summary>Ask for something. One try a day for each request and person.</summary>
+    /// <summary>Whether they were asked for it today already.</summary>
+    public bool Asked(PersonDef p, RequestDef request) => Life.People.TryGetValue(p.Id, out var known) && known.Asked.GetValueOrDefault(request.Id, -1) == People.DayOf(Life);
+
+    /// <summary>Ask for something. One try a day for each request and person, or two with the skill for it.</summary>
     public Answer Ask(PersonDef p, RequestDef request, MannerDef manner)
     {
-        if (MayAsk(p, request) is not TalkUse.Done and var why) return new Answer(why);
+        if (MayAsk(p, request, manner) is not TalkUse.Done and var why) return new Answer(why);
         if (manner.Kind == "threat" && p.Child) return new Answer(TalkUse.NotForThem);
         if (!People.Listens(Life, p, manner)) return new Answer(TalkUse.WontListen);   // and so it isn't the day's try
-        var chance = People.Chance(Life, p, request, manner); var works = _rng.NextDouble() * 100 < chance || GiftTries(chance / 100.0); var known = People.Known(Life, p);
-        known.Asked[request.Id] = People.DayOf(Life); if (works) known.Told.Add(request.Id);
+        var chance = Chance(p, request, manner); var works = _rng.NextDouble() * 100 < chance || GiftTries(chance / 100.0); var known = People.Known(Life, p);
+        HasTried(known.Asked, request.Id, manner, works); if (works) { known.Told.Add(request.Id); Won(p, manner.Kind); }
         Line(p); if (manner.Kind == "threat") Wronged(p, "threat", Watched?.Invoke() == true); else if (manner.Kind == "lie" && !works) Wronged(p, "lie", true);
         var outcome = works ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure;
         var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags["persuade"].Concat(manner.Tags), Spec.Affinity.Base["persuade"], 1, Formulas.Context("persuade", p.Id, Region.Id), outcome, Region.DangerTier);
@@ -343,5 +355,5 @@ public sealed partial class LiveCombat
     private TalkUse MayGive(PersonDef p, double worth) =>
         MayTalk(p) is not TalkUse.Done and var why ? why : People.Known(Life, p).GiftDay == People.DayOf(Life) ? TalkUse.GivenToday : worth < _c.People.Rules.GiftWorth ? TalkUse.TooLittle : TalkUse.Done;
 
-    private void Given(PersonDef p) { People.Known(Life, p).GiftDay = People.DayOf(Life); Line(p); People.Remember(Life, p, "gift"); Tell(Reputation.SmallDeed(Life, p.Faction)); }
+    private void Given(PersonDef p) { People.Known(Life, p).GiftDay = People.DayOf(Life); Line(p); People.Remember(Life, p, "gift"); Pleases(); Earns(); Tell(Reputation.SmallDeed(Life, p.Faction)); }
 }
