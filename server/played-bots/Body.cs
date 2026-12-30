@@ -117,7 +117,7 @@ public sealed class Body(Link link, Map map)
         if (age > hit) return Vector2.Zero;
         // Close the gap before the blade arrives, but never push into the foe.
         var foe = Nearest(5.5f); var room = foe is null ? 1.1f : Math.Clamp(Vector2.Distance(foe.At, At) - foe.Kind.Bulk - 0.75f - (float)Fight.Reach, 0, 2.4f);
-        return Flat.Facing(Yaw) * MathF.Min(room / MathF.Max(hit - age, 0.05f), 11 * (float)Fight.Quicker);
+        return Flat.Facing(Yaw) * MathF.Min(room / MathF.Max(MathF.Max(hit - age, 0.05f), dt), 11 * (float)Fight.Quicker);
     }
 
     private bool Skill()
@@ -159,6 +159,6 @@ public sealed class Body(Link link, Map map)
         var (foe, before, seconds, wind, hit) = strike; var age = before + dt; _strike = age >= seconds ? null : strike with { Age = age }; if (age >= hit && before < hit) hurry = true;
         if (age < wind && foe.Solid) Yaw = Flat.Turn(Yaw, Flat.YawTo(foe.At - At), 9, dt);
         if (!foe.Solid || age < wind - 0.12f || age > hit || Fight.CurrentTechnique is { } own && Fight.IsWave(own.Id)) return Vector2.Zero;
-        return Flat.Facing(Yaw) * MathF.Min(MathF.Max(0, Vector2.Distance(foe.At, At) - foe.Kind.Bulk - 0.75f) / MathF.Max(hit - age, 0.03f), 22);
+        return Flat.Facing(Yaw) * MathF.Min(MathF.Max(0, Vector2.Distance(foe.At, At) - foe.Kind.Bulk - 0.75f) / MathF.Max(MathF.Max(hit - age, 0.03f), dt), 22);   // a slow frame never carries the body past the foe
     }
 }

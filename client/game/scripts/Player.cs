@@ -427,7 +427,7 @@ public partial class Player : Actor
         // Close the gap before the blade arrives, but never push into the foe.
         if (_swingAge > hit) return Vector3.Zero;
         var foe = Nearest(5.5f); var room = foe is null ? 1.1f : Mathf.Clamp(foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f * Tall - (float)_fight.Reach, 0, 2.4f);
-        return Facing * Mathf.Min(room / Mathf.Max(hit - _swingAge, 0.05f), 11 * (float)_fight.Quicker);
+        return Facing * Mathf.Min(room / Mathf.Max(Mathf.Max(hit - _swingAge, 0.05f), dt), 11 * (float)_fight.Quicker);
     }
 
     // ---- skills --------------------------------------------------------------
@@ -498,7 +498,7 @@ public partial class Player : Actor
         }
         if (_strikeAge >= (float)_strike!.Seconds) { _strike = null; return Vector3.Zero; }
         if (gone || _strikeAge < look.Wind - 0.12f || _strikeAge > hit || _fight.IsWave(_strike.Id)) return Vector3.Zero;
-        return Facing * Mathf.Min(Mathf.Max(0, foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f * Tall) / Mathf.Max(hit - _strikeAge, 0.03f), 22);
+        return Facing * Mathf.Min(Mathf.Max(0, foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f * Tall) / Mathf.Max(Mathf.Max(hit - _strikeAge, 0.03f), dt), 22);   // a slow frame never carries the body past the foe
     }
 
     /// <summary>A spell takes shape in the hand. The caster can shuffle but not run, and turns with whoever it is meant for.</summary>
