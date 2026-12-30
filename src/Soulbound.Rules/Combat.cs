@@ -103,6 +103,8 @@ public sealed class FightResult
     public int Blocks => Blocked.Count;
     public int RangedHits { get; set; }
     public bool UsedMagic { get; set; }
+    /// <summary>A charge from an item was used. It is no magic of the fighter's own, and the fight wasn't won by blows alone.</summary>
+    public bool UsedCharge { get; set; }
     /// <summary>The last blow by hand was an arrow, so the kills count as shot and not as struck. Played fights only.</summary>
     public bool Ranged { get; set; }
     public int TerrorFaced { get; set; }

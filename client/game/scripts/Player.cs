@@ -341,14 +341,14 @@ public partial class Player : Actor
     private bool UseSkill(Vector3 move)
     {
         var bar = _fight.SkillBar; if (_slot > bar.Count) { _wantSkill = 0; return false; }
-        var id = bar[_slot - 1]; var cry = id == "battle_cry"; var flare = _fight.IsFlare(id); var meters = (float)_fight.ReachOf(id);
+        var place = bar[_slot - 1]; var id = _fight.SkillOf(place); var cry = id == "battle_cry"; var flare = _fight.IsFlare(id); var meters = (float)_fight.ReachOf(id);
         var target = cry || flare ? null : Nearest(StrikeFrom, seen: true);
         var reached = new List<Creature>();
         if (target is not null) reached.Add(target); else if (cry || flare) foreach (var c in Creatures) if (c.Solid && !c.Hidden && (c.Angry || flare && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);
-        var woven = _fight.IsWoven(id); var leaps = _fight.LeapMeters(id) is > 0; var use = _fight.StartSkill(id, reached.ConvertAll(c => c.Foe));
+        var woven = _fight.IsWoven(id); var leaps = _fight.LeapMeters(id) is > 0; var use = _fight.StartSkill(place, reached.ConvertAll(c => c.Foe));
         if (use == SkillUse.Busy) return false;   // a press just before the last swing ends still counts
         _wantSkill = 0; if (use != SkillUse.Started) { Refused?.Invoke(use); return false; }
-        _wantSwing = 0; _drawn = 2.5f; _swing = null; _swingDone = true; _guardShown = false; Tell(Press.Skill, target, id);
+        _wantSwing = 0; _drawn = 2.5f; _swing = null; _swingDone = true; _guardShown = false; Tell(Press.Skill, target, place);
         if (leaps) { Leap(id, move); return true; }
         if (id == "mana_shield") { _busy = (float)_fight.CastSeconds(id); Show("guard", 0.08f); Shielded?.Invoke(); return true; }
         if (id == "shadow_meld") { _busy = (float)_fight.CastSeconds(id); Show("guard", 0.12f); Vanished?.Invoke(); return true; }

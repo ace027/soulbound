@@ -111,11 +111,11 @@ public class GolemTests
     [Fact]
     public void PracticeRunesCountForTheDeedAndDoNothingElse()
     {
-        var (l, _) = Start(); var c = l.Content; var items = new ImbuedItems(); var work = new Imbuing(l, new SkillGrowth(l, new GrowthRecord()), items); var goods = l.Belongings!.Goods;
+        var (l, _) = Start(); var c = l.Content; var work = new Imbuing(l, new SkillGrowth(l, new GrowthRecord())); var goods = l.Belongings!.Goods;
         Assert.Equal(ImbueUse.NeedsSkill, work.Practice("oak")); l.Skills["runecraft"] = new SkillState { Id = "runecraft" }; Assert.Equal((ImbueUse.WrongItem, ImbueUse.WrongItem), (work.Practice("iron"), work.Practice("guardian_stone")));
-        for (var i = 0; i < 20; i++) Assert.Equal(ImbueUse.Ready, work.Practice("oak")); Assert.Equal((20, 0, 79, 79, 99), (items.Practiced, items.Carved, goods["oak"], goods["shard"], goods["crystal"]));
+        for (var i = 0; i < 20; i++) Assert.Equal(ImbueUse.Ready, work.Practice("oak")); Assert.Equal((20, 0, 79, 79, 99), ((int)l.Counter("runes_practiced"), (int)l.Counter("runes_carved"), goods["oak"], goods["shard"], goods["crystal"]));
         goods.Remove("shard"); Assert.Equal(ImbueUse.Lacking, work.Practice("oak")); Assert.Empty(work.Worn);
-        var g = l.Belongings.Main = new Gear { Kind = "sword", Material = "iron", Quality = "fine" }; Assert.Equal(ImbueUse.Ready, work.Carve(g, "rune_of_embers")); Assert.Equal((1, 20), (items.Carved, items.Practiced));
+        var g = l.Belongings.Main = new Gear { Kind = "sword", Material = "iron", Quality = "fine" }; Assert.Equal(ImbueUse.Ready, work.Carve(g, "rune_of_embers")); Assert.Equal((1, 20), ((int)l.Counter("runes_carved"), (int)l.Counter("runes_practiced")));
         Assert.True(c.Config.Spec.Crafting.ShortWork < 1);
     }
 }

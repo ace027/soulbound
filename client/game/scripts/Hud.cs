@@ -204,9 +204,9 @@ public partial class Hud : CanvasLayer
         for (var i = 0; i < _slots.Count; i++)
         {
             var (slot, name, key, sign) = _slots[i]; var here = i < bar.Count; slot.Visible = here || i < FirstSet; if (!slot.Visible) continue;
-            var spell = here && fight.TakesMotes(bar[i]); var ready = here && fight.CanPay(bar[i]) && !fight.Resting(bar[i]); var aspect = spell ? _content.Skills[bar[i]].Aspect : null; sign.Aspect = aspect; sign.Visible = aspect is not null;
-            name.Text = here ? _content.Name("skill", bar[i]) : ""; name.Modulate = !ready ? Dim : spell ? Aspects.Tint(aspect) : Gold; var price = here ? $"{Math.Ceiling(fight.Price(bar[i])):0}" : "";
-            key.Text = !here ? KeyOf(i + 1) : bar[i] == fight.Learning ? Ui("key.learning", KeyOf(i + 1), $"{fight.CastsOf(bar[i]):0}", $"{fight.Toward(_content.Skills[bar[i]]).Need:0}") : Ui(spell ? "key.spell" : "key.skill", KeyOf(i + 1), price);
+            var item = here && LiveCombat.IsCharge(bar[i]) ? fight.ItemOf(bar[i]) : null; var skill = here ? fight.SkillOf(bar[i]) : ""; var spell = here && (item is not null || fight.TakesMotes(skill)); var ready = here && fight.CanPay(bar[i]) && !fight.Resting(bar[i]); var aspect = spell ? _content.Skills[skill].Aspect : null; sign.Aspect = aspect; sign.Visible = aspect is not null;
+            name.Text = here ? _content.Name("skill", skill) : ""; name.Modulate = !ready ? Dim : spell ? Aspects.Tint(aspect) : Gold; var price = here ? $"{Math.Ceiling(fight.Price(bar[i])):0}" : "";
+            key.Text = !here ? KeyOf(i + 1) : item?.In?.Weave is { } set ? item.Broken ? Ui("key.broken", KeyOf(i + 1)) : fight.ChargeWait > 0 && set.Charges >= 1 ? Ui("key.wait", KeyOf(i + 1), $"{Math.Ceiling(fight.ChargeWait):0}") : Ui("key.charges", KeyOf(i + 1), $"{Math.Floor(set.Charges + 1e-9):0}", set.Most) : bar[i] == fight.Learning ? Ui("key.learning", KeyOf(i + 1), $"{fight.CastsOf(bar[i]):0}", $"{fight.Toward(_content.Skills[bar[i]]).Need:0}") : Ui(spell ? "key.spell" : "key.skill", KeyOf(i + 1), price);
             slot.Modulate = new Color(1, 1, 1, ready ? 1 : here ? 0.75f : 0.4f);
         }
         // Long names must not push the row past the edges of the screen.
@@ -229,6 +229,7 @@ public partial class Hud : CanvasLayer
         if (fight.Handling is { } trap) { Doing(Ui(fight.Lifting ? "trap.lifting" : "trap.laying", _content.Name("material", trap.Material)), fight.HandlingShare); return; }
         if (fight.Work is { } work) { Doing(Ui("craft.at_work", work.Gear is { } g ? Things.Name(_content, g) : _content.Name("material", work.Makes)), fight.WorkShare(work)); return; }
         if (fight.Repairing is { } mended) { Doing(Ui("craft.repairing", Things.Name(_content, mended)), fight.RepairShare); return; }
+        if (fight.Enchanting is { } item) { Doing(Ui("enchant.at_work", Things.Name(_content, item)), fight.EnchantingShare); return; }
         void Doing(string words, double share) { _castBox.Visible = true; _castName.Text = words; _castName.Modulate = Gold; _castBar.Set(share, 9); }
         _castBox.Visible = fight.Casting && fight.CurrentTechnique!.Id == fight.Learning; if (!_castBox.Visible) return;
         _castName.Text = _content.Name("skill", fight.Learning!); _castName.Modulate = Aspects.Tint(_content.Skills[fight.Learning!].Aspect); _castBar.Set(fight.CastShare, 9);

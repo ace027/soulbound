@@ -205,7 +205,7 @@ public static class Traits
             // It eats one of the fallen, heals by it and may gain a skill from it.
             "devourer" => new([Families.Copy, Families.Heal], [new() { Does = "trigger", On = "kill", Gives = "health", Amount = more.DevourerHealFraction }], Moves: []),
             // No effect of any family: crafts, taming, and what works only outside a fight. Steady Aim shows a text but does nothing yet.
-            "steady_aim" or "cooking" or "smithing" or "alchemy" or "herbalism" or "tailoring" or "carpentry" or "trap_making" or "mining" or "fishing" or "water_breathing" or "animal_taming" or "beast_master" or "lockpicking" => new([]),
+            "steady_aim" or "cooking" or "smithing" or "enchanting" or "alchemy" or "herbalism" or "tailoring" or "carpentry" or "trap_making" or "mining" or "fishing" or "water_breathing" or "animal_taming" or "beast_master" or "lockpicking" => new([]),
             _ => null,
         };
     }

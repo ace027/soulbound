@@ -205,6 +205,12 @@ public sealed class WorldGround
     }
     /// <summary>Meters to the bank of the nearest river, 0 in its water, or null when none is within about 48 m.</summary>
     public double? RiverGap(double x, double z) => IsDeep(z) ? Deep!.RiverGap(x, z - DeepFrom) : Gap(x, z, true);
+    /// <summary>Whether one of the world's leylines, which run straight from shrine to shrine, passes this near.</summary>
+    public bool OnLeyline(double x, double z, double near) => !IsDeep(z) && World.Leylines.Any(l =>
+    {
+        var (ax, az) = Middle(l.From); var (bx, bz) = Middle(l.To); var (dx, dz) = (bx - ax, bz - az); var long2 = dx * dx + dz * dz; var t = long2 <= 0 ? 0 : Math.Clamp(((x - ax) * dx + (z - az) * dz) / long2, 0, 1);
+        return Math.Sqrt(Math.Pow(ax + t * dx - x, 2) + Math.Pow(az + t * dz - z, 2)) < near;
+    });
 
     private double? Gap(double x, double z, bool water)
     {

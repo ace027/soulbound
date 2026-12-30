@@ -93,6 +93,25 @@
       "target": "single"
     },
     {
+      "id": "enchanting",
+      "number": 57,
+      "tier": "basic",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "magic",
+        "crafting"
+      ],
+      "unlock": [
+        {
+          "counter": "items_infused",
+          "gte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
       "id": "alchemy",
       "number": 53,
       "tier": "basic",

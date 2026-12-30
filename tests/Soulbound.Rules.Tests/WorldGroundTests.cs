@@ -191,4 +191,12 @@ public class WorldGroundTests
     }
 
     [Fact] public void StrongerCreaturesStayAwayLonger() => Assert.Equal([10, 10, 20, 40], ((string[])["forest_wolf", "dire_boar", "shadow_panther", "roc"]).Select(c => WorldLife.ReturnsAfterMinutes(Content, c)));
+
+    [Fact]
+    public void LeylinesRunStraightFromShrineToShrine()
+    {
+        var m = Make(5); var line = m.World.Leylines.MaxBy(l => { var (ax, az) = m.Ground.Middle(l.From); var (bx, bz) = m.Ground.Middle(l.To); return Math.Pow(ax - bx, 2) + Math.Pow(az - bz, 2); })!; var (fx, fz) = m.Ground.Middle(line.From); var (tx, tz) = m.Ground.Middle(line.To);
+        foreach (var share in new[] { 0.0, 0.3, 0.5, 1.0 }) Assert.True(m.Ground.OnLeyline(fx + (tx - fx) * share, fz + (tz - fz) * share, 5));
+        var off = 0; for (var i = 0; i < 400; i++) if (!m.Ground.OnLeyline(fx + (i % 20 - 10) * 400, fz + (i / 20 - 10) * 400, 5)) off++; Assert.True(off > 380, $"{off}");
+    }
 }
