@@ -232,7 +232,7 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **The hard caps** hold over all of it: `caps` in the data, `GeneralCaps` in the code, one test for each. Cooldowns, prices, healing from own damage and avoided hits have their rule and wait for the skills that need it.
 - **Armor** is judged by the damage it takes off, not by its number: `GeneralSkills.LessTaken`, in the best suit of the tier. Stone Skin takes off 8%, Iron Body 12%.
 - **What nobody can earn yet:** `deed` names a deed that nothing counts. A test lists them. Whoever connects a skill adds its counter in the same step, never before.
-- **For whoever connects this:** a world that a saved life is in must keep its draw of skills, and `Awakening.Draw` takes a share of all there are. So save the drawn set, or a version of the catalog, before these skills are added. Stone Skin, Fire Resistance, Cold Resistance, Parry and the others that are in the game already do their work there: where one has grown into a skill of this file, count the better of the two, not both. The caller keeps the time that `Wakes` gives, and what `HealsFrom` has healed in the last second. A shield, a thing to throw or a bow in hand is asked with `Holds(skill, family, shield)`.
+- **For whoever connects this:** a world keeps the skills it drew (see the next part), so a skill added to the catalog later changes nothing for a life that has begun. Stone Skin, Fire Resistance, Cold Resistance, Parry and the others that are in the game already do their work there: where one has grown into a skill of this file, count the better of the two, not both. The caller keeps the time that `Wakes` gives, and what `HealsFrom` has healed in the last second. A shield, a thing to throw or a bow in hand is asked with `Holds(skill, family, shield)`.
 - **Who a taunt and a war cry reach:** `GeneralSkills.Hears`. Never a boss, a person, a calm animal or somebody who has given up. Assassinate kills like any other blow, so it breaks a Peaceful Vow, and whoever sleeps is unaware. Perfect Parry sends back only what a plain parry can stop, never the big blow that a boss announces.
 - **Spells** of the catalog are weaves: `GeneralSkills.Spell` works out price, power, stability and effects from the motes. `GeneralPowers.Motes` is the price for this life and `CastSeconds` the time. `power` in this file is the whole power of the weave, as in the Magic tab. `skills.magic.json` keeps what is left after the burn and other effects, so move them over with care: the simulator reads that file. Ember Trail hurts each foe once per cast, and shields of Mana Barrier don't add up.
 - **Control:** Spell Focus takes the instability off two motes at energy 4, Quick Cast off all of them. Motes at energy 5, open bonds, opposed pairs and armor cost what they always do. Pass `SteadyMotes` to `WillArts.StabilityOf`: with a focus and with Unison it never adds up, the best one counts.
@@ -272,6 +272,16 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **Endless Maw and Perfect Mimic:** call `Absorbed` for what was learned, and ask `Works` in place of `SkillGrowth.Works`. `Keeps` makes the copy of this fight stay if there is room: 36 power together, each counted as the most of its tier. A copy grows from level 1 and never into another skill. `RaceRecord.Absorbed` and `Copies` have to be saved.
 - **Living Forge:** `Minutes` is 0 for forged things of Epic and Legendary materials, and as always for all others. `Anywhere` works in peace.
 - **For the rules of bosses:** ice does nothing at all to a Frost Heart, so no boss may rely on ice alone.
+
+### Which skills a world knows
+
+A world awakens 60% of the 200 general skills, more likely those of the aspects it is rich in. `Awakening.Draw` picks them, and `KnownSkills` is the drawn set, which is saved with the life. **It is switched off** (`drawCounts` in `data/lands.json`) until enough skills are connected, so every world knows them all today.
+
+- **One question:** `life.CanLearn(id)`. Deeds, lessons, growth, echoes and the Skills page ask it. What a life has already, it keeps.
+- **Everything awake can be reached.** A skill that only grows out of others waits until one of its ways is drawn. A test looks at 400 worlds.
+- **Always awake:** what a race tree needs, and the Soul skills, which count inside the 60%.
+- **On the server** everybody in a region lives in the world of that region, so they all know the same skills.
+- **Saved with a life** (format 17): the drawn set, what skills used up or absorbed (`SkillRecord`), and the last day on which each skill learned from being of use (`LearnedOn`).
 
 ## Titles (rules only)
 
@@ -326,7 +336,7 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **Crossroads:** every choice in a quest goes through `GiftPowers.Decides`, so that it can be taken back. That undoes what the choice did to this life, not what the world saw, and a skill earned meanwhile stays.
 - **Second Chance** is asked right after a failure, before the failure costs anything. The caller never asks twice for the same thing.
 - **Appraiser's Eye**, awakened, sees who made an item, but `Gear` doesn't remember its maker yet.
-- **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal doesn't read it yet: whoever connects a birthright makes sure that it is never dealt to them.
+- **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal skips it for them. A birthright kept by an echo stays, whatever the next body is.
 - **Hundred Hands, Hollow Core and Loaded Dice** have to be measured in the game before they can be dealt. If Hollow Core is too strong, turn the distance first (25 m in place of 10), then the share. Hollow Core is worth 1.80 times its budget to somebody who reaches a fresh place every 4 seconds, and stays within 1.32 only at 8 seconds and more. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
 
 ## The calendar and the rifts (rules only)
@@ -391,6 +401,23 @@ python3 tools/batch.py first --race human=<dir>/human --race wolf=<dir>/wolf ...
 ```
 
 Reports: `reports/world-run37.md` and `reports/world-compare-run37-anchor.md` (a spirit comes back at its Anchor), `reports/world-run36.md` and `reports/world-compare-run36-spirits.md` (spirits pay for their spells), `reports/world-compare-run35-return20.md`, `-return20-halfcoin.md` and `-return5-halfcoin.md` (paired against run 34: how soon strong creatures return, and half the creature coin), `-companions.md` and `-hazards.md` (what companions, and then hazards by region, add), `reports/world-run35.md` (all of it together), `reports/world-run34.md` (quests, gear, small deeds and lessons, before the coin change), `reports/world-run32.md` (gear, loot and crafting), `reports/world-compare-run32-gear.md` (paired: with and without gear), `reports/world-run33.md` and `reports/world-run33-quests.md` (the written quests, without gear), `reports/world-compare-run31-meat.md` and `reports/world-compare-run31-repair.md` (paired, one switch each, on the code before critical hits by chance), `reports/world-run31.md` (foes who give up, karma from deeds; without gear), `reports/world-run30.md` (critical hits by chance, without gear), `reports/world-compare-run29-run30.md` (paired: no clear effect), `reports/world-run29.md` (25% health after a revival), `reports/world-compare-run28-run29.md` (paired: no clear effect), `reports/batch-run28.md` and `reports/world-run28.md` (the code before run 29), `reports/batch-run23.md` to `reports/batch-run27.md` and `reports/first-lives-*.md` (the 22 races, group by group), `reports/batch-compare-run22-run28.md` and `reports/world-compare-run22-run28.md` (all of them together, paired), `reports/batch-run22.md` and `reports/world-run22.md` (the code before run 23), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Run 39, mastery counts the region (20 seeds, 1,000 bots; medians with 90% ranges)
+
+A gap closed, no value tuned. Mastery slows down for a skill that is used on the same kind of creature again and again, and the Numbers tab says "in the same region". The code left the region out, so a kind that was worn out in one land stayed worn out in all of them. Now practice in another region is new again. Paired against the same version without it (`--set mastery-region=0`) on the same seeds (`reports/world-compare-run39-mastery-region.md`, all of it in `reports/world-run39.md`, the baseline for later runs):
+
+| Measure | Before | Now | Difference |
+|---|---|---|---|
+| Lives with a skill at mastery 7 | 15.2% [14.7 to 15.6] | 32.3% [32.0 to 32.8] | +17.1 points [+16.4 to +17.7] |
+| Hours until the first one, in those lives | 11.7 [11.4 to 11.8] | 10.6 [10.4 to 10.6] | -1.1 [-1.3 to -1.0] |
+| Lives with a skill at mastery 10 | 0.9% [0.8 to 1.0] | 6.9% [6.6 to 7.2] | +6.0 points [+5.7 to +6.4] |
+| Hours until the first one, in those lives | 15.1 [14.1 to 15.4] | 15.4 [15.1 to 15.6] | no clear effect |
+| Lives in which a skill grew into an Advanced one | 0.1% [0.0 to 0.1] | 0.3% [0.2 to 0.4] | +0.2 points [+0.1 to +0.3] |
+
+- **Mastery 10 still takes most of a life:** 15.4 hours, and half of all lives are over after 17.5. More lives get there, not sooner. The hours are those of the lives that made it, so they say little about the others.
+- **No clear effect** on all other measures: life length, stages reached, skills learned in a life (5.4), deaths, Griefers (31.2% of deaths) and coin.
+- Skills hardly ever grow here, because the simulator's bots know few skills that can, and those also need magic rank 2.
+- The played game, a player at one spell (Ember Touch) with creatures of three lands: with 30 kinds mastery 10 after 86 fights and 644 casts, with 20 kinds after 356 fights and 1,554 casts, with 12 kinds it stops at mastery 8 (3,000 fights). Before, 20 kinds stopped at 8 as well.
 
 ### Run 37, a spirit comes back at its Anchor (20 seeds, 1,000 bots; medians with 90% ranges)
 

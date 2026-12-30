@@ -59,7 +59,7 @@ Someone who has fallen can be helped up by the other one: stand within 2 m for a
 With accounts (`--gate` or `--database`) a soul keeps its life here. `Keeping.cs` has the parts, `Host.cs` uses them, and [`Souls.cs`](../accounts/Souls.cs) says what a place that keeps souls must do.
 
 - **The first birth** happens in the game's own screen, but the server throws the dice. What it dealt is written down before the player sees it, so nobody gets a second draw by leaving.
-- **What is kept:** the soul, the life, and how the body stands: its place, wounds, Will, waits, what it suffers from, how long it has lain fallen. Its traps go back into the bag. The creatures of the fight aren't kept.
+- **What is kept:** the soul, the life, and how the body stands: its place, wounds, Will, waits, what it suffers from, how long it has lain fallen. With the life, in the same writing, go the piles it laid down and the plants it has picked, so a stop in between never loses or doubles a thing. Its traps go back into the bag. The creatures of the fight aren't kept.
 - **When it is written:** for everybody every 5 seconds, when somebody leaves, and at once after a gain such as a level, a skill, a title or a rare thing. The player is told of such a gain only when it is safe. So after a crash up to 5 seconds are lost, or 10 if the database was away before it, but never something that was celebrated.
 - **Only the newest hold may write.** Taking a soul gives it a number that only goes up. If the same soul enters somewhere else, the older place can't write any more and lets the body go.
 - **If the database is away,** it is tried again ten times a second. When the oldest change has waited for more than 5 seconds, the region stands still and says so on every screen. It goes on by itself.
@@ -80,9 +80,33 @@ What isn't right yet:
 - Whoever leaves and comes back finds the time a creature didn't see them counted anew, as with any other creature.
 - The soul light of a joined game is that of a fresh soul.
 
+## Things and work
+
+`Grounds.cs` knows what lies and grows where and who may trade and work there. What comes of it, `LiveCombat` decides, as in the game played alone.
+
+- **Every wish is a press:** wear, take off, drop, take apart, buy, sell and repair (`Press.Chore`, with a `Chore` in it), gather, pick up, work, and stopping. The server looks at the place, the coin, the weight and the hands, and answers each one by its number. The page changes nothing by itself. It waits for that answer and the life that comes after it.
+- **A chore names the thing it is about** and where it lies in the bag, because the page may be older than the bag. If something else lies there by now, nothing happens.
+- **Plants and veins** are each player's own, so nobody can empty a place for others. What is Rare or better is there once. If two reach for it, the first one has it and the other one's hands stop.
+- **Piles** are seen and taken only by whoever laid them down, or found them too heavy. They lie for one day of the world. One player can have 24 of them, each with up to 40 kinds of things. What comes after that goes onto the nearest one, and nothing is lost.
+- **Work at a station** goes on while its player stands there. Walking off, a fight or leaving the world ends it, and what was begun stays begun.
+- **No page stops the world.** A page closes when something comes for its player.
+- **Time goes on for who is away:** piles run out and plants grow back in real time.
+
+`ThingsTests.cs` has a cheat for every one of these presses, and `KeepingTests.cs` kills the server between laying down and taking up. With the real programs, in about two minutes:
+
+```
+python3 server/played-server/run-errands-test.py --godot $GODOT
+```
+
+What isn't right yet:
+
+- There are no townspeople here, so the stall outside the gate is always minded, and no price depends on what a player did to somebody.
+- What only one can pick is there again when the region starts anew. That comes with the world's time, a later step of this part.
+- Chests and the dungeon come with part 5.
+
 ## The map
 
-`sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, the lamps, the river's deep stretch, where creatures live, and the numbers of the player's body and blows. `sunfields.solid` beside it holds the shapes of everything solid. The game writes it, so that nothing is copied by hand. After a change to the land, to where creatures live or to `Player.cs`:
+`sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, what grows where, the stations and the stalls, the lamps, the river's deep stretch, where creatures live, and the numbers of the player's body and blows. `sunfields.solid` beside it holds the shapes of everything solid. The game writes it, so that nothing is copied by hand. After a change to the land, to where creatures live or to `Player.cs`:
 
 ```
 godot --headless --path client/game -- --map=$PWD/server/played/sunfields.json
@@ -101,7 +125,8 @@ With `--join` the game shows what the server says, and only the player's own bod
 - `--together-shots=FOLDER` with `--at=fight`, `--at=fall` or `--at=40` saves one picture and ends. Both games choose the same moment, so their pictures can be compared.
 - `--hike=1` with `--play=50` lets the bot wander over the whole land instead: it runs, jumps, swims, dives and goes over edges. The server's last lines say how often it put a body back and why. For somebody honest that should be never.
 - `--throws=1` with `--play=60` lets the bot step into a raiders' snare, throw what it has and lead creatures over its traps. The server gives it these things with `--also smoke_bomb,sleep_pollen,snare,spike_trap`.
-- The server's `--also ember_bolt,gust_step,bow,blink` gives every new life these skills, things to use, a first weapon or a birthright, to try them.
+- `--errands=town` or `--errands=field` with `--play` presses the page's real buttons: see "Things and work". The server's `--at 31,249` lets everybody begin there, and `--coin 60` gives them coin.
+- The server's `--also ember_bolt,gust_step,bow,blink` gives every new life these skills, materials, things to use, a first weapon or a birthright, to try them.
 - The server's `--weaken 20` leaves the first player 1 health in the first fight after 20 s, to see a fall.
 
 **Does the own body answer at once (row 2)?** Two pairs of games for five minutes each, played by the bot at 40 ms with 1% lost:
@@ -195,13 +220,13 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 - **A cheat can still gain** up to 0.2 s of reaction time by keeping quiet until a blow has landed, and a meter or so from each dodge.
 - **At 120 ms each way** some messages come later than 0.2 s. Presses then count later than they were made, which makes early guards look timed. It helps more than it hurts: such players win 5.8 of 100 fights more than those near the server (90% range 2.9 to 11.7). Counting presses from when they arrive would take 17.8 from them and stop no cheat, so it stays. Look at it again before outsiders join.
 - Players can't hurt each other.
-- **What is too heavy to carry is lost,** as there are no piles on the ground here. A trap that wouldn't fit into the bag stays where it lies.
+- A trap that wouldn't fit into the bag stays where it lies.
 - **Everybody's game knows where every trap lies,** also those a player sees only from 8 m. A changed game could show them all.
 - **Players can stand inside each other.** Nothing pushes them apart.
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
 - The help on the screen and the belt still show keys that do nothing here, such as weaving a new spell.
 - A picture that takes longer than a second to draw counts as a lost connection. The body is taken up again right after.
-- Left out: pages, people, quests, the dungeon, companions and mounts.
+- Left out: the pages for skills, weaving and evolving, people, quests, the dungeon, companions and mounts.
 - Test players aren't people. They guard on time or not by luck, and never plan together.
 
 ## What assumes one player

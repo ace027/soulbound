@@ -1,3 +1,4 @@
+using System.Numerics;
 using Soulbound.Accounts;
 using Soulbound.Rules;
 
@@ -7,24 +8,33 @@ namespace Soulbound.Played;
 /// Where somebody's body is and how it is: its place, the waits, its Will, what it suffers from, how long it has lain fallen, and the traps it left in the ground. The life itself has none of that.
 /// What they were fighting isn't kept. Whoever comes back after the server was stopped stands where they stood, as hurt as they were, and the creatures are at home again.
 /// </summary>
-public sealed record Stay(string Place, float X, float Z, float Height, float Yaw, DateTime At, ulong Luck, byte[] Fight)
+public sealed record Stay(string Place, float X, float Z, float Height, float Yaw, DateTime At, ulong Luck, byte[] Fight, byte[]? Holds = null)
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    private const byte Format = 1;
+    private const byte Format = 2;
 
     internal static byte[] Write(string place, Fighter f, DateTime now)
     {
         var room = new MemoryStream(); using var w = new BinaryWriter(room);
         w.Write(Format); w.Write(place); w.Write(f.At.X); w.Write(f.At.Y); w.Write(f.Height); w.Write(f.Yaw); w.Write(now.Ticks); w.Write(f.Luck.State);
-        var fight = Keeper.Save(f.Life.Content, SavedGame.PlayFormat, f.Fight.Keep); w.Write(fight.Length); w.Write(fight); w.Flush(); return room.ToArray();
+        var fight = Keeper.Save(f.Life.Content, SavedGame.PlayFormat, f.Fight.Keep); w.Write(fight.Length); w.Write(fight); var holds = Keeper.Save(f.Life.Content, SavedGame.PlayFormat, k => Keep(k, f.Holds, f.Clock)); w.Write(holds.Length); w.Write(holds); w.Flush(); return room.ToArray();
     }
 
     public static Stay Read(byte[] saved)
     {
-        using var r = new BinaryReader(new MemoryStream(saved)); if (r.ReadByte() is > Format) throw new NewerSaveException();
+        using var r = new BinaryReader(new MemoryStream(saved)); var format = r.ReadByte(); if (format > Format) throw new NewerSaveException();
         var stay = new Stay(r.ReadString(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), new(r.ReadInt64(), DateTimeKind.Utc), r.ReadUInt64(), r.ReadBytes(r.ReadInt32()));
+        if (format >= 2) stay = stay with { Holds = r.ReadBytes(r.ReadInt32()) };
         return float.IsFinite(stay.X + stay.Z + stay.Height + stay.Yaw) ? stay : throw new InvalidDataException("a body stands nowhere");
     }
+
+    /// <summary>Piles and picked places go on in real time while their player is away, so they are kept by the seconds that are left.</summary>
+    private static void Keep(Keeper k, Holdings h, double now)
+    {
+        var n = k.It(h.Piles.Count); for (var i = 0; i < n; i++) { var p = k.Loading ? null : h.Piles[i]; var number = k.It(p?.Number ?? 0); Vector3 at = new(k.It(p?.At.X ?? 0), k.It(p?.At.Y ?? 0), k.It(p?.At.Z ?? 0)); var left = k.It((p?.Until ?? 0) - now); var what = LiveCombat.Keep(k, p?.What); if (k.Loading && left > 0) h.Piles.Add(new(number, at, now + left, what)); }
+        var picked = h.Picked.ToList(); n = k.It(picked.Count); for (var i = 0; i < n; i++) { var key = k.Text(k.Loading ? "" : picked[i].Key); var left = k.It(k.Loading ? 0 : picked[i].Value - now); if (k.Loading && left > 0) h.Picked[key] = now + left; }
+    }
+    internal void Hold(ContentSet content, Holdings h, double now, DateTime today) { if (Holds is not null) Keeper.Load(content, Holds, SavedGame.PlayFormat, k => Keep(k, h, now - Math.Max(0, (today - At).TotalSeconds))); foreach (var p in h.Piles.Where(p => p.Until <= now).ToList()) h.Piles.Remove(p); }
 }
 
 /// <summary>What a player is proud of. Once their game has shown it, it may never be lost, so when any of this changes, the life is written down before the player hears of it.</summary>

@@ -85,7 +85,7 @@ internal sealed class UnlockTracker
                 var bit = BitOperations.TrailingZeroCount(left);
                 _pending[word] &= ~(1UL << bit);
                 var skill = index.Skills[word * 64 + bit];
-                if (!LifeEngine.Knows(l, skill.Id) && LifeEngine.RuleHolds(l, skill.Unlock, skill))
+                if (!LifeEngine.Knows(l, skill.Id) && l.CanLearn(skill) && LifeEngine.RuleHolds(l, skill.Unlock, skill))
                 {
                     l.Skills[skill.Id] = new SkillState { Id = skill.Id, LastUsedMinute = l.ClockMinutes };
                     l.SkillsUnlocked++; l.EarnedThisLife.Add(skill.Id); granted.Add(skill.Id);

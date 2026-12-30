@@ -48,15 +48,19 @@ public class LiveGrowthTests
     }
 
     /// <summary>From the first use to the end by play alone, with the magic rank asked for: two alike at a time, another kind each time, one spell after the other. Ten mastery in one spell aren't rank 2, so a second one has to grow with it.
-    /// It takes 30 kinds of creature: practice on the same kind teaches less each time, and with 20 kinds 3,000 fights aren't enough.</summary>
-    [Fact]
-    public void ASkillGrowsByPlayAlone()
+    /// Practice on the same kind in the same land teaches less each time. In three lands, 30 kinds in each take 86 fights and 20 kinds 356. With 12 kinds 3,000 fights aren't enough.</summary>
+    [Theory]
+    [InlineData(12, false)]
+    [InlineData(20, true)]
+    [InlineData(30, true)]
+    public void ASkillGrowsByPlayAlone(int kinds, bool grows)
     {
         var f = New("ember_touch", "ember_bolt"); var l = f.Life; var casts = new Dictionary<string, int> { ["ember_touch"] = 0, ["ember_bolt"] = 0 }; var fights = 0;
-        var met = Content.Creatures.Values.Where(c => c.Tier is "lesser" or "common" or "elite" && !c.Id.StartsWith("townsperson")).OrderBy(c => c.Tier == "lesser" ? 0 : c.Tier == "common" ? 1 : 2).ThenBy(c => c.Id, StringComparer.Ordinal).Take(30).ToArray();
+        var met = Content.Creatures.Values.Where(c => c.Tier is "lesser" or "common" or "elite" && !c.Id.StartsWith("townsperson")).OrderBy(c => c.Tier == "lesser" ? 0 : c.Tier == "common" ? 1 : 2).ThenBy(c => c.Id, StringComparer.Ordinal).Take(kinds).ToArray();
+        string[] lands = ["sunfields", "ashlands", "frostreach"];
         for (; fights < 400 && l.Skills.ContainsKey("ember_touch"); fights++)
         {
-            var def = met[fights % met.Length]; Foe[] pair = [Combat.MakeFoe(Content, def, l.LifeLevel), Combat.MakeFoe(Content, def, l.LifeLevel)]; foreach (var b in pair) f.Engage(b);
+            f.Enter(Content.Regions[lands[fights / met.Length % 3]]); var def = met[fights % met.Length]; Foe[] pair = [Combat.MakeFoe(Content, def, l.LifeLevel), Combat.MakeFoe(Content, def, l.LifeLevel)]; foreach (var b in pair) f.Engage(b);
             for (var turn = 0; pair.FirstOrDefault(b => b.Alive && !b.GaveUp) is { } foe && turn < 200; turn++)
             {
                 l.Hp = LifeEngine.Derive(l).MaxHp; l.Motes = f.MaxMotes; var id = casts["ember_touch"] <= casts["ember_bolt"] ? "ember_touch" : "ember_bolt"; if (f.StartSkill(id, [foe]) != SkillUse.Started) { f.Advance(0.5); continue; }
@@ -64,7 +68,15 @@ public class LiveGrowthTests
             }
             for (var i = 0; i < 60 && f.InFight; i++) f.Advance(0.5);
         }
-        Assert.True(l.Skills.ContainsKey("flame_burst"), $"mastery {l.Skills["ember_bolt"].Level} after {fights} fights"); Assert.True(LifeEngine.Rank(l, "magic") >= 2); Assert.InRange(casts["ember_touch"], 1000, 2500); Assert.InRange(fights, 150, 300);
+        if (!grows) { Assert.InRange(l.Skills["ember_touch"].Level, 4, 9); return; }
+        Assert.True(l.Skills.ContainsKey("flame_burst"), $"mastery {l.Skills["ember_bolt"].Level} after {fights} fights"); Assert.True(LifeEngine.Rank(l, "magic") >= 2); Assert.InRange(casts["ember_touch"], 400, 2500);
+    }
+
+    [Fact]
+    public void PracticeInAnotherRegionIsNewAgain()
+    {
+        var l = TestData.NewLife(); l.Skills["ember_bolt"] = new SkillState { Id = "ember_bolt" }; double Learns(string kind, string region) { var had = l.Skills["ember_bolt"].Points; LifeEngine.PracticeOn(l, "ember_bolt", kind, region, 6); return (l.Skills["ember_bolt"].Points - had) / l.DepthMultiplier; }
+        Assert.Equal(6, Learns("dire_boar", "sunfields"), 9); Assert.Equal(3, Learns("dire_boar", "sunfields"), 9); Assert.Equal(6, Learns("dire_boar", "ashlands"), 9); Assert.Equal(6, Learns("goblin_raider", "sunfields"), 9); Assert.Equal(2, Learns("dire_boar", "sunfields"), 9);
     }
 
     [Fact]

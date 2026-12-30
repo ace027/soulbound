@@ -77,9 +77,7 @@ public static class Encounters
         var rank = Formulas.Risk(spec.Affinity.Risk, startHpFraction, pack.Count - 1, Math.Max(0, pack[0].Level - l.LifeLevel));
         foreach (var (skillId, uses) in res.SkillUses)
         {
-            var key = $"skill:{skillId}:{species}";
-            l.ContextsSeen.TryGetValue(key, out var seen); l.ContextsSeen[key] = seen + 1;
-            LifeEngine.Practice(l, skillId, uses * fx.MasteryPointsPerUse * rank * Formulas.Novelty(seen));
+            LifeEngine.PracticeOn(l, skillId, species, o.Region.Id, uses * fx.MasteryPointsPerUse * rank);
         }
 
         // --- blocks earn defense affinity (Numbers tab); a blow taken without blocking earns none
@@ -103,7 +101,7 @@ public static class Encounters
             if (l.Skills.ContainsKey("devourer"))
             {
                 l.Hp = Math.Min(st.MaxHp, l.Hp + fx.DevourerHealFraction * st.MaxHp);
-                if (foe.Def.Teaches is { } teach && !LifeEngine.Knows(l, teach) && rng.NextDouble() < fx.DevourerSkillChance)
+                if (foe.Def.Teaches is { } teach && !LifeEngine.Knows(l, teach) && l.CanLearn(teach) && rng.NextDouble() < fx.DevourerSkillChance)
                 { l.Skills[teach] = new SkillState { Id = teach, LastUsedMinute = l.ClockMinutes }; l.SkillsUnlocked++; l.EarnedThisLife.Add(teach); sum.NewSkills.Add(teach); }
             }
 

@@ -45,7 +45,8 @@ public sealed partial class LiveCombat
     private void AdvanceGathering()
     {
         if (_gathering is not { } id || Time < _gatheredAt || !_c.Materials.ContainsKey(id)) return;
-        _gathering = null; var s = Spec.Gathering; var m = _c.Materials[id]; var way = m.Gather!; var tier = TierOf(m.Grade);
+        _gathering = null; if (Mirrors) return;   // what comes of it, the region says
+        var s = Spec.Gathering; var m = _c.Materials[id]; var way = m.Gather!; var tier = TierOf(m.Grade);
         var skill = s.Skills.GetValueOrDefault(way) is { } known && Life.Skills.ContainsKey(known) ? known : null; var find = new Find();
         find.Add(id, skill is not null && _rng.NextDouble() < s.SecondUnitChance ? 2 : 1);
         if (_rng.NextDouble() < (skill is null ? s.ShardChance : s.ShardChanceWithSkill.GetValueOrDefault(way, s.ShardChance))) find.Add("shard", 1);
@@ -82,6 +83,8 @@ public sealed partial class LiveCombat
         StopGathering(); _repairing = null; _work = id; _workLeft = count;
         return WorkUse.Ready;
     }
+    /// <summary>One more is made, the region says. This mirror only counts.</summary>
+    public void ShowMade() { if (_workLeft > 1) _workLeft--; }
     /// <summary>The player walked away. What is done stays done.</summary>
     public void StopWork() { _work = null; _workLeft = 0; _repairing = null; }
 
@@ -90,10 +93,11 @@ public sealed partial class LiveCombat
         if (_repairing is not null && !AtPeace) _repairing = null;
         if (_repairing is { } g && Time >= _repairedAt)
         {
-            _repairing = null; var own = Life.Belongings!;
+            _repairing = null; if (Mirrors) return; var own = Life.Belongings!;
             if (own.All.Contains(g) && Crafting.Kit(_c, g) is { } kit && own.Goods.ContainsKey(kit.Id)) { Spend(own, kit.Id, 1); g.Condition = 1; Repaired?.Invoke(g); }
         }
         if (Work is not { } r) return;
+        if (Mirrors && (!AtPeace || Helpless || !Life.Begun.ContainsKey(r.Id) && CanMake(r) is not WorkUse.Ready)) return;   // it waits for a word from the region
         if (!AtPeace || Helpless) { StopWork(); WorkStopped?.Invoke(r, WorkUse.NotNow); return; }
         for (var needs = r.Minutes * 60; seconds > 0 || _workLeft <= 0;)
         {
@@ -105,6 +109,7 @@ public sealed partial class LiveCombat
             }
             var step = Math.Min(seconds, needs - Life.Begun[r.Id]); seconds -= step;
             if ((Life.Begun[r.Id] += step) < needs - 1e-9) return;
+            if (Mirrors) { Life.Begun[r.Id] = needs - 1e-6; return; }   // nearly done, until the region says what it has become
             Life.Begun.Remove(r.Id); _workLeft--; Finish(r); if (_work is null) return;
         }
     }

@@ -168,7 +168,7 @@ public partial class Main
     }
 
     /// <summary>Running from them, seen from the front.</summary>
-    private async Task Hunted(float seconds)
+    private async Task FlightFromHunters(float seconds)
     {
         var way = Bounty(11, 6); await Prepare(0.2f); SendPatrol(tell: false); foreach (var c in Hunters) c.Provoke(); await Prepare(0.6f, () => new Intent { Move = -way, Sprint = true }); _camera.Distance = 5.2f; _camera.Pitch = -0.16f; _camera.Yaw = YawOf(way) + 0.35f; var road = Land.Roads[0]; var step = 5;
         await Film(seconds, _ => Follow(YawOf(way), 0.35f), () => { var here = new Vector2(_player.Position.X, _player.Position.Z); while (step > 0 && here.DistanceTo(road[step]) < 2) step--; var to = (road[step] - here).Normalized(); return new Intent { Move = new Vector3(to.X, 0, to.Y), Sprint = true }; }, show: true);
