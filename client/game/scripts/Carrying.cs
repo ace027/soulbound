@@ -61,7 +61,7 @@ public partial class Main
 
     private void OnFound(string what)
     {
-        if (what == "core") Unties(); else _hud.Notice("chest"); var (found, left) = _fight.Plunder(what == "core", _den?.Plan.Core, _den?.Plan.Id ?? "old ruin"); OnLoot(found, left, AtFeet());
+        if (what == "core") Unties(); else _hud.Notice("chest"); var (found, left) = _fight.Plunder(what == "core", what == "puzzle" ? _content.Areas.Rules.Dungeon.Puzzle.Loot : _den?.Plan.Core, what == "puzzle" ? null : _den?.Plan.Id ?? "old ruin"); OnLoot(found, left, AtFeet());
     }
 
     private Vector3 AtFeet() => _player.Position with { Y = _player.Position.Y - Math.Max(0, _player.Lift) };
