@@ -56,7 +56,8 @@ public static class Encounters
     }
 
     /// <summary>Numbers tab, 'Defeat': any win in a party of 3 or fewer where the player dealt at least 20% of the damage.</summary>
-    private static bool Defeat(FightResult res, FightOptions o, SpecConfig spec) => res.Won && o.PartySize <= spec.DefeatCondition.MaxPartySize && res.PlayerShare >= spec.DefeatCondition.MinDamageShare;
+    private static bool Defeat(FightResult res, FightOptions o, SpecConfig spec) => Defeat(res, o.PartySize, spec);
+    internal static bool Defeat(FightResult res, int party, SpecConfig spec) => res.Won && party <= spec.DefeatCondition.MaxPartySize && res.PlayerShare >= spec.DefeatCondition.MinDamageShare;
 
     /// <summary>Everything that follows a fight: counters, affinity events, XP, mastery, unlocks. Death and revival are the caller's business.</summary>
     public static EncounterSummary Apply(ContentSet c, LifeState l, FightResult res, List<Foe> pack, FightOptions o, double startHpFraction, Random rng)
