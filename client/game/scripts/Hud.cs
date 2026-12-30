@@ -105,9 +105,9 @@ public partial class Hud : CanvasLayer
             var def = foe.Foe.Def;
             _foeName.Text = Ui("foe", foe.Named ?? _content.Name("creature", def.Id), Ui($"tier.{def.Tier}"), foe.Foe.Level);
             _foeTeaches.Text = (def.Teaches ?? def.TeachesHere) is { } t ? Ui("teaches", _content.Name("skill", t)) : "";
-            _foeHp.Set(foe.Foe.Hp / foe.Foe.MaxHp, dt); Fill(_foeAils, fight.Ails(foe.Foe).Select(id => (id, $"{Marks.Sign(id)} {_content.Name("effect", id)}")));
+            _foeHp.Set(foe.Foe.Hp / foe.Foe.MaxHp, dt); Fill(_foeAils, MarkLine(fight.MarkOn(foe.Foe)).Concat(fight.Ails(foe.Foe).Select(id => (id, $"{Marks.Sign(id)} {_content.Name("effect", id)}"))));
         }
-        Fill(_ails, fight.OwnAils.Select(a => (a.Effect, Ui("effect.left", $"{Marks.Sign(a.Effect)} {_content.Name("effect", a.Effect)}", _content.Text("effect", a.Effect, "now"), $"{Math.Ceiling(a.Seconds):0}"))));
+        Fill(_ails, MarkLine(fight.MarkOnMe).Concat(fight.OwnAils.Select(a => (a.Effect, Ui("effect.left", $"{Marks.Sign(a.Effect)} {_content.Name("effect", a.Effect)}", _content.Text("effect", a.Effect, "now"), $"{Math.Ceiling(a.Seconds):0}")))));
         ShowHint(dt, fight); StepFound(dt); _coin.Visible = life.Belongings is not null; if (life.Belongings is { } own) { _coin.Text = Ui("coin", own.Coin); _broken.Text = string.Join("\n", new[] { own.Main, own.Off, own.Suit }.OfType<Gear>().Where(g => g.Broken).Select(g => Ui("broken_now", Things.Name(_content, g)))); }
         _touched.Visible = LifeEngine.IsDriftTouched(life) && !_breathing.Visible;   // breath takes its place
         if (_touched.Visible) _touched.Text = Ui("touched", FallenScreen.Clock((life.DriftTouchedUntilMinute - life.ClockMinutes) * 60));
@@ -160,6 +160,16 @@ public partial class Hud : CanvasLayer
         foreach (var (effect, words) in lines) { if (n == on.GetChildCount()) on.AddChild(Text(Strong, 13, Colors.White)); var l = (Label)on.GetChild(n++); l.Text = words; l.Modulate = Marks.Tint(effect).Lightened(0.15f); l.Visible = true; }
         for (; n < on.GetChildCount(); n++) ((Label)on.GetChild(n)).Visible = false;
     }
+    private IEnumerable<(string, string)> MarkLine(string? aspect) => aspect is null ? [] : [($"mark.{aspect}", Ui("mark.on", _content.Name("aspect", aspect)))];
+    private readonly List<MarkSign> _marks = [];
+    /// <summary>The signs over marked creatures: where on the screen, which aspect, and how much time it has left.</summary>
+    public void Marked(IReadOnlyList<(Vector2 At, string Aspect, float Left)> signs)
+    {
+        while (_marks.Count < signs.Count) { var m = new MarkSign(); _root.AddChild(m); _root.MoveChild(m, 0); _marks.Add(m); }
+        for (var i = 0; i < _marks.Count; i++) { _marks[i].Visible = i < signs.Count; if (i < signs.Count) { _marks[i].Position = signs[i].At - _marks[i].Size / 2; _marks[i].Show(signs[i].Aspect, signs[i].Left); } }
+    }
+    /// <summary>The aspects whose signs show now, for the tests.</summary>
+    internal IReadOnlyList<string> MarksShown => [.. _marks.Select(m => m.Aspect).OfType<string>()];
     private static string Said(BoxContainer on) => string.Join("; ", on.GetChildren().OfType<Label>().Where(l => l.Visible).Select(l => l.Text));
     /// <summary>What the player and the foe are said to suffer from, and what the belt says, for the tests.</summary>
     internal string Ails => Said(_ails);
@@ -264,7 +274,8 @@ public partial class Hud : CanvasLayer
         var live = content.Config.Assumed.LiveCombat; var ails = content.Config.Spec.Status.Effects; var def = content.Skills[skill]; string Percent(double by) => $"{Math.Abs(by - 1) * 100:0}";
         var price = def.System == "magic" ? def.Weave?.Cost ?? Formulas.MoteCost(content.Config.Spec, content.Config.Assumed, def.Power ?? 0) : Formulas.WillCost(content.Config.Spec.Will, def.Power ?? 0);
         return string.Format(now, Percent(live.BattleCryFoeDamage), Percent(live.BattleCryOwnDamage), live.BattleCryLastsSeconds, $"{Math.Ceiling(price):0}", ails["burn"].Seconds, live.PushMeters,
-            $"{(def.Power ?? 0) * content.Config.Spec.Healing.PerPower:0}", Percent(ails["slow"].Moves), ails["slow"].Seconds, ails["blind"].Seconds, $"{ails["blind"].Misses * 100:0}", live.LightFlareMeters);
+            $"{(def.Power ?? 0) * content.Config.Spec.Healing.PerPower:0}", Percent(ails["slow"].Moves), ails["slow"].Seconds, ails["blind"].Seconds, $"{ails["blind"].Misses * 100:0}", live.LightFlareMeters,
+            Percent(ails["heavy_slow"].Moves), ails["heavy_slow"].Seconds, ails["bind"].Seconds, Percent(ails["weaken"].Deals), ails["weaken"].Seconds);
     }
 
     /// <summary>Say all the time that this is a test start, not the game as it is meant to begin.</summary>

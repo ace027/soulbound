@@ -9,6 +9,8 @@ public sealed record Technique(string Id, double Seconds)
     internal bool Landed { get; set; }
     internal double ReadyAt { get; init; }
     internal double Began { get; init; }
+    /// <summary>What an overload makes of a spell's power.</summary>
+    internal double Times { get; set; } = 1;
     /// <summary>It landed as a critical hit.</summary>
     public bool Critical { get; internal set; }
 }
@@ -71,7 +73,7 @@ public sealed partial class LiveCombat
         if (foes.Count == 0) return SkillUse.NoTarget;
         if (!CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
 
-        DoesHarm(); LowerGuard(); Pay(id); CurrentSwing = null; BeginBlow(); if (ComesApart(id)) return SkillUse.CameApart;
+        DoesHarm(); LowerGuard(); Pay(id); CurrentSwing = null; BeginBlow(); var times = CastEnds(id); if (times <= 0 || Fallen) return SkillUse.CameApart;
         var seconds = (id == BattleCry ? Live.BattleCrySeconds : StrikeSeconds(id)) / _own.Acts(Status);
         _busyUntil = Time + seconds;
         if (id == BattleCry) 
@@ -79,8 +81,8 @@ public sealed partial class LiveCombat
             _cryUntil = Time + Live.BattleCryLastsSeconds; foreach (var f in foes) { _shaken[f] = _cryUntil; f.ShakenUntil = Math.Max(f.ShakenUntil, FoesTime + Live.BattleCryLastsSeconds); }   // again renews it, and never adds up
             CountUse(id);
         }
-        else if (id == LightFlare) Flare(foes);
-        else CurrentTechnique = new Technique(id, seconds);
+        else if (id == LightFlare) Flare(foes, times);
+        else CurrentTechnique = new Technique(id, seconds) { Times = times };
         return SkillUse.Started;
     }
 
@@ -92,18 +94,18 @@ public sealed partial class LiveCombat
     {
         if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || IsWoven(strike.Id) || Time > _busyUntil) return 0;
         strike.Landed = true; StrikeThrew = 0; Join(foe); if (GoesWide(_own)) return 0;
-        var skill = _c.Skills[strike.Id]; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? Outfit.FocusPower(Life, skill.Aspect) : 1); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
+        var skill = _c.Skills[strike.Id]; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? Outfit.FocusPower(Life, skill.Aspect) * strike.Times : 1); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
         var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace, critical: strike.Critical); strike.Critical = CriticalBlow;
-        CountUse(strike.Id); Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
+        CountUse(strike.Id); if (spell) SpellTouches(foe, SkillPlans.Of(_c, skill)!, power / skill.Power!.Value, damage); else Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
         if (spell) _result.UsedMagic = true; if (Staggers(strike.Id)) StrikeThrew = Throw(foe);
         return damage;
     }
 
     /// <summary>Light bursts from the player over everyone near.</summary>
-    private void Flare(IReadOnlyList<Foe> foes)
+    private void Flare(IReadOnlyList<Foe> foes, double times)
     {
-        var skill = _c.Skills[LightFlare]; var power = skill.Power!.Value * Outfit.FocusPower(Life, skill.Aspect); CountUse(LightFlare); if (Mirrors) return;
-        foreach (var foe in foes) { Join(foe); _result.UsedMagic = true; if (GoesWide(_own)) continue; Flared?.Invoke(foe, Deal(foe, power, foe == foes[0] ? 1 : 0, physical: false)); Inflict(foe, skill, power); }
+        var skill = _c.Skills[LightFlare]; times *= Outfit.FocusPower(Life, skill.Aspect); var power = skill.Power!.Value * times; var plan = SkillPlans.Of(_c, skill)!; CountUse(LightFlare); if (Mirrors) return;
+        foreach (var foe in foes) { Join(foe); _result.UsedMagic = true; if (GoesWide(_own)) continue; var damage = Deal(foe, power, foe == foes[0] ? 1 : 0, physical: false); Flared?.Invoke(foe, damage); SpellTouches(foe, plan, times, damage); }
     }
     /// <summary>A flare hurt a foe.</summary>
     public event Action<Foe, double>? Flared;

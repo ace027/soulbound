@@ -15,7 +15,7 @@ namespace Soulbound.Game;
 /// <summary>
 /// "--join=127.0.0.1:7777": play the Sunfields with one other player on a server of the two-player test, see server/played/README.md. "--name=" and "--race=" say who comes.
 /// The soul is made up and nothing is saved. Pages, people, the dungeon and most belongings are left out. Everything here only runs with "--join", so the game played alone doesn't change.
-/// "--delay=40" plays as if the server were 40 ms away, give or take 10, with 1% of packets lost. "--play=60" lets the bot play and prints what it measured. "--together-shots=FOLDER" saves one picture and ends: with "--at=40" at that second of the server's time, with "--at=fight" just before a creature strikes with both players near, with "--at=fall" when somebody has fallen. Two games then save the same moment.
+/// "--only=tide_bolt" lets the bot use no other skill, so that what the magic of two players does together can be told apart. "--delay=40" plays as if the server were 40 ms away, give or take 10, with 1% of packets lost. "--play=60" lets the bot play and prints what it measured. "--together-shots=FOLDER" saves one picture and ends: with "--at=40" at that second of the server's time, with "--at=fight" just before a creature strikes with both players near, with "--at=fall" when somebody has fallen. Two games then save the same moment.
 /// </summary>
 public partial class Main
 {
@@ -68,11 +68,11 @@ public partial class Main
         while (link.Happened.TryDequeue(out var e)) Happen(e);
         LooseTies(); ShowTraps();
         var me = link.Me; if (me is { } mine) { if (mine.Health <= 0 && !_player.Down) _player.Collapse(); else if (mine.Health > 0 && _player.Down && _toldFallen) { _player.Rise(); _toldFallen = false; } }
-        for (var i = 0; i < _creatures.Count; i++) _creatures[i].Follow(link.Beasts[i], link.Time, dt); SeeEffects();
+        for (var i = 0; i < _creatures.Count; i++) _creatures[i].Follow(link.Beasts[i], link.Time, dt); SeeEffects(); StepReactions();
         var other = Array.Find(link.Sight!.Fighters, f => f.Number != link.You); if (other.Name is null) { _partner?.QueueFree(); _partner = null; }
         else { if (_partner is null) { AddChild(_partner = new Partner()); _partner.Setup(_world, _content, other); _hud.Notice("together.joined", other.Name); } _partner.Follow(other, link.Sight.At, link.Time, _content, dt); }
 
-        var want = _bot is null ? Unless(Read()) : Hikes(dt) ?? Throws(Staged(Together(_bot.Think(_player, _creatures, _fight), other), other)); OnlyWhatWorks(ref want); var near = CanHelp(other); var mercy = near || _player.Down ? null : KneelsHere(); var trap = near || mercy is not null || _player.Down ? null : OfferTrap(); if (mercy is not null) _hud.Offer("spare.key", NameOf(mercy)); else if (trap is { } lies) _hud.Offer(lies.Word, _offered); else _hud.Offer(near ? "together.help" : null, near ? other.Name! : "");
+        var want = _bot is null ? Unless(Read()) : Hikes(dt) ?? Throws(Staged(Together(_bot.Think(_player, _creatures, _fight), other), other)); OnlyWhatWorks(ref want); if (Asked("--only") is { } spell && want.Skill > 0) want.Skill = _fight.SkillBar.ToList().IndexOf(spell) + 1; var near = CanHelp(other); var mercy = near || _player.Down ? null : KneelsHere(); var trap = near || mercy is not null || _player.Down ? null : OfferTrap(); if (mercy is not null) _hud.Offer("spare.key", NameOf(mercy)); else if (trap is { } lies) _hud.Offer(lies.Word, _offered); else _hud.Offer(near ? "together.help" : null, near ? other.Name! : "");
         if (_helping >= 0) { if (link.Time > _helpUntil || !near || want.Attack || want.Dodge || want.Jump || want.Guard || want.Skill > 0 || want.Move.LengthSquared() > 0.01f && _bot is null) _helping = -1; else want = new Intent { Aim = want.Aim }; }
         else if (near && want.Use) { link.Press(Press.Help, other.Number); _helping = other.Number; _helpUntil = link.Time + Fighter.HelpSeconds + 0.5; want = new Intent { Aim = want.Aim }; }
         else if (mercy is not null && want.Use) { link.Press(Press.Spare, _creatures.IndexOf(mercy)); _mercyAt = link.Time; want.Use = false; }
@@ -278,6 +278,7 @@ public partial class Main
         var life = _link.Fight!.Life; string Blows() => string.Join(", ", _blows.Select(b => $"{b.Key} {b.Value}")); var slow = _frames.Order().ToList();
         GD.Print($"TOGETHER {_link.Me?.Name}: {_kills} kills, {_falls} falls, {_raised} helped up, {_mercies} let go, level {life.LifeLevel}, {life.Belongings!.Coin} coin, put back {_putBack} times, {_link.BadPackets} bad packets, a life is {_link.Life?.Length} bytes. Blows: {Blows()}");
         GD.Print($"  Skills and spells of its own that landed: {_skillsUsed}, spells let go: {_cast}. Of what the other player did to creatures it showed {_effectsSeen}: {string.Join(", ", _saidOf.Keys.Select(k => k.Effect).Distinct())}");
+        GD.Print($"  Magic of both on the same creatures: {_reactions} reactions seen, {_patchesShown} pieces of ground or cloud, marks shown for {_marksShown / 60.0:0} s");
         GD.Print($"  Own body: {_answered} of {_asked} moves and swings began in the frame they were asked for");
         GD.Print($"  Damage shown after the blade arrived: {waits.Count} hits, median {At(0.5):0} ms, 99% within {At(0.99):0} ms, slowest {At(1):0} ms; {waits.Count(w => w <= 0.2)} within 200 ms");
         if (Asked("--throws") is not null) GD.Print($"  Things thrown: {_threw}, traps laid: {_lays}, asked to take up: {_lifts}, creatures seen caught: {_caughtOnes}, stepped into a snare: {_trapped}, still in the ground: {_link.Traps.Count}, on the screen: {_trapLooks.Count}");

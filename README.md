@@ -162,13 +162,14 @@ Nothing in the played game or the simulator uses this yet, and nothing calls an 
 - **Whoever connects it** runs a new name and flavor text through the safety filter before its finder sees them. A person reads them before the skill is shared. It also has to fill `Dossier.Contexts` (deeds by place and kind of foe) and to tell the catalog when a fight and when a life is over. Uses count for probation after each fight. An idea that ends in a known skill (`Found.Known`) never hands that skill over: it may be shown as a hint, but the soul has to earn it by its own rule, whatever its tier.
 - **Not built:** comparing skills by meaning, the look at lore and tone (a person reads each name and text before others get the skill), Unison Arts, weaves on oneself without Vita, constructs, death saves and conversions in new passives, craft and social skills, evolutions and fusions proposed by themselves, creatures and item recipes.
 
-## Compounds, reactions and skill growth (rules only)
+## Compounds, reactions and skill growth
 
-Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/magic.json`; the skill links are in `data/growth.json`.
+Compounds and reactions work in the played game (`client/game/README.md`, "Marks and reactions"); the simulator uses neither, and skill growth is still rules only. The numbers are first values, in `data/magic.json`; the skill links are in `data/growth.json`.
 
 - `Compounds.cs`: what a weave's core is (`Mix`), how well it holds (`StabilityOf`), the tags it feeds, the rank it takes, and what happens when a cast goes wrong (`EndOf`, `Lands`, `Backlash`). The game throws the dice, and only for a weave below 100%.
 - `SkillPlan.cs`: `SkillPlans.Of(content, skill)` turns a skill's data into everything its hit does. **A new spell is data only:** give it a `weave`, and it does what its compound does. Give it `effects` to do something else. Its `power` is what is left after the effects are paid for, and the validator checks the sum.
 - `Reactions.cs`: one `Marks` for each body. Call `Hit` for every hit with an aspect, and `Suffer` on each body the reaction reaches. Pass `triggered: true` for whatever a trigger did.
+- `LiveReactions.cs`: marks and reactions in a played fight. The mark is on the creature (`Foe.Marks`), so two players can work together. The rules know no distances: the game answers through `IWhereabouts`, and without one a reaction reaches only the creature that was hit.
 - `SkillGrowth.cs`: `Next` and `Evolve`, `Fusions` and `Fuse`, `Sleep` and `Wake`, `Clashes` and `Strength`. A link works as soon as both skills are in a skills file.
 - **For whoever connects this:** `GrowthRecord` has to be saved with the life. Unlock rules, crafts and passive bonuses have to ask `Knows` and `Works` instead of looking at the list of skills, and a skill that was used up must not be earned again. `LifeEngine.EvolveSkills` still grows Ember Touch in the simulator, without the rank rules, until those have been measured.
 
@@ -199,7 +200,7 @@ Nothing in the played game or the simulator uses these yet. The numbers are firs
 
 ## Race skills (rules only)
 
-What the skills of the races and forms do, for the races that can't be played yet. All 23 are in: 427 skills, of which 87 wait for something the game lacks. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
+What the skills of the races and forms do, for the races that can't be played yet. All 23 are in: 427 skills, of which 86 wait for something the game lacks. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
 
 - `RaceSkills.cs` holds the data's shape and the validator. `Of(life)` lists the skills a life has: a form's skill stays for the whole life. `BodyOf(life)` says what its body can and can't do, where the newest form's number counts. `Plan` says what one use does and costs.
 - `RacePowers.cs`: one `RacePowers` for a life answers what the fight asks: `Struck` and `Reflects`, `Deals`, `Blow`, `Rise`, `Meal`, `Sun`, `Consecrated`, `Mends` and so on. It changes only its `RaceRecord`. The caller owns health, Will, motes and the clock.
@@ -278,6 +279,17 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **Marks of shame:** Oathbreaker stays for the life, also after a broken Peaceful Vow. Wanted ends with the last bounty. Neither can be hidden, inherited or counted for the soul, and `OnDisplay` names both if a life has both.
 - **`WorldDeeds`:** a deed that counts kinds, lands or places asks for a number or all that this world has. Some worlds have fewer than the six kinds of beasts that Monster Hunter asks for. Bosses are left out of what a world has, but they count when beaten.
 - **What waits:** seven titles name in `waits` the system they need. A test lists them.
+
+## Soul quests and Soul skills (rules only)
+
+`SoulQuests.cs` counts the 17 quests that a soul works on over many lives, and `SoulSkills.cs` does what the 11 Soul skills say. Nothing in the played game or the simulator uses them yet. The numbers are first values that nobody has played, in `data/soul.json`.
+
+- **`SoulStory` has to be saved with the soul**, beside `SoulRecord`. It holds what was counted, what is done, and what the soul has and keeps. Its last four parts are about the life being lived.
+- **For whoever connects this, in this order:** `SoulEngine.EndLife`, then `SoulQuests.End` with what the life itself doesn't know (`EndedLife`), then in the Drift `AgainFrom`, `Races`, `Offers` and `Check`, then `LifeEngine.Create`, then `SoulSkills.Begin`. What a quest gives already helps the birth that follows. The Drift must refuse to sell an echo of a tier that a free one has taken.
+- **During a life:** `SoulQuests.Evolved` after each evolution, `Learned` for each new skill, `Rank` wherever a rank is asked, `Touch` and `Affinity` for world echoes, `Titles` with the soul's skills. Hand `SoulSkills.Kept` to `RacePowers.FromTheSoul`: those are the two skills of races that a soul keeps. Hand `SoulStory.Races` to every draw and to the odds on the Drift screen.
+- **A life counts after 3 in-game days of its own play**, for quests about lives and deaths. Fusions, forms, echoes and the Codex always count.
+- **A new quest is data** as long as something in `SoulTally` counts it. What another system sees comes in through `SoulQuests.Note`, with an id that tells apart what must not count twice.
+- **What waits:** five quests name in `waits` what they need, and a test lists them. Their counting works. The way back to the world of the last life (Wanderer's Soul) isn't built, because nobody has decided it.
 
 ## The calendar and the rifts (rules only)
 
