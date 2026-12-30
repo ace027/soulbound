@@ -148,7 +148,7 @@ public enum TalkUse { Done, NotNow, Refused, AskedToday, ToldAlready, NotForThem
 /// <summary>What people think of a life, and what a request comes to. Nothing here rolls or changes anything but <see cref="Remember"/>.</summary>
 public static class People
 {
-    public static int DayOf(LifeState l) => DayAt(l, l.ClockMinutes);
+    public static int DayOf(LifeState l) => DayAt(l, l.WorldMinutes);
     public static int DayAt(LifeState l, double minute) => (int)Math.Floor(minute / l.Content.Config.Spec.Time.InGameDayRealMinutes);
 
     /// <summary>The name of a person. Of those who could hold a post, the world's seed picks one, and the same world always has the same.</summary>
@@ -173,7 +173,7 @@ public static class People
     public static PersonDef Now(LifeState l, string post)
     {
         var (many, last) = Losses.Gone(l, post); if (last is null) return Holder(l, post);
-        return l.ClockMinutes >= last.Followed ? After(l, post, many, last) : many == 1 ? Holder(l, post) : After(l, post, many - 1, l.Dead[Losses.Key(post, many - 2)]);
+        return l.WorldMinutes >= last.Followed ? After(l, post, many, last) : many == 1 ? Holder(l, post) : After(l, post, many - 1, l.Dead[Losses.Key(post, many - 2)]);
     }
 
     /// <summary>One of the dead, as they were.</summary>
@@ -227,7 +227,7 @@ public static class People
         foreach (var (id, other) in l.People)
         {
             if (id == p.Id || !l.Content.People.ById.TryGetValue(id, out var from)) continue;
-            Tells(from, other, l.ClockMinutes);
+            Tells(from, other, l.WorldMinutes);
         }
         void Tells(PersonDef from, Acquaintance about, double until) { var days = NewsDays(l.Content, from, p); foreach (var m in about.Memories) if (until - m.Minute >= days * day && !rules.Private.Contains(m.Kind)) sum += Worth(l.Content, m.Kind); }
         foreach (var (id, d) in l.Dead) if (d.Knew is { } knew) Tells(l.Content.People.ById[Losses.Post(id)], knew, d.Minute);   // the dead tell nothing more
@@ -245,7 +245,7 @@ public static class People
     /// <summary>They will remember this. Only the strongest memories stay; of equally strong ones, the newer.</summary>
     public static void Remember(LifeState l, PersonDef p, string kind)
     {
-        var known = Known(l, p); var kept = known.Memories; kept.Add(new Memory(kind, l.ClockMinutes)); if (kept.Count > l.Content.People.Rules.MemoriesKept) kept.Remove(kept.MinBy(m => Math.Abs(Worth(l.Content, m.Kind))));   // the first of the weakest, and so the oldest
+        var known = Known(l, p); var kept = known.Memories; kept.Add(new Memory(kind, l.WorldMinutes)); if (kept.Count > l.Content.People.Rules.MemoriesKept) kept.Remove(kept.MinBy(m => Math.Abs(Worth(l.Content, m.Kind))));   // the first of the weakest, and so the oldest
         if (l.Played && Feels(l, p) >= Feeling.Friend && known.Told.Add(BecameFriend)) l.Bump(LiveCounters.PeopleBefriended);
     }
 

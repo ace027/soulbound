@@ -47,7 +47,7 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
 {
     private readonly ContentSet _c = life.Content;
     private RaceSkillSet Rules => _c.RaceSkills;
-    private int Today => People.DayAt(life, life.ClockMinutes - record.Skipped);
+    private int Today => People.DayAt(life, life.WorldMinutes - record.Skipped);
     private RaceBodyDef? _body; private List<RaceSkillDef>? _skills; private int _forms = -1; private bool _shifted;
 
     public RaceRecord Record => record;

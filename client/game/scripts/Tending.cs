@@ -9,7 +9,7 @@ namespace Soulbound.Game;
 public partial class Main
 {
     private void BeginTreating() => _fight.Beside = meters => _link is null ? _beasts.Where(b => b.Stands && Faces(b.Position, meters + b.Bulk)).OrderBy(b => b.Position.DistanceTo(_player.Position)).Select(b => _fight.Wounds(b.Beast))
-        : _partner is { Down: false } other && _link.Sight!.Fighters.FirstOrDefault(f => f.Name == other.Called) is { Name: not null } view && Faces(other.Position, meters) ? [new Seen(view, other)] : [];
+        : _link.Others.Where(f => f.Health > 0 && !f.Adrift).Select(f => (View: f, Who: _partners.GetValueOrDefault(f.Number))).Where(f => f.Who is not null && Faces(f.Who.Position, meters)).OrderBy(f => f.Who!.Position.DistanceTo(_player.Position)).Select(f => new Seen(f.View, f.Who!));
 
     private bool Faces(Vector3 at, double meters) { var way = (at - _player.Position) with { Y = 0 }; var gap = way.Length(); return gap <= meters && (gap < 0.7f || way.Dot(_player.Facing) / gap > 0.2f); }
 
