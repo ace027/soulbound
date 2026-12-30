@@ -4,6 +4,7 @@
   "rules": {
     "levels": [[1, 9], [10, 18], [19, 27], [28, 46], [47, 65]],
     "cores": {"2": "shard", "3": "crystal", "4": "heart"},
+    "wildCores": {"1": "shard", "2": "shard", "3": "crystal", "4": "heart", "5": "heart"},
     "inside": {"shard": ["lesser", "common"], "crystal": ["lesser", "common", "elite"], "heart": ["lesser", "common", "elite", "champion"]},
     "lonelyLevels": [5, 9],
     "living": {"haven": ["lesser"], "works": ["lesser", "common"], "wilds": ["lesser", "common", "elite", "champion"], "boss": ["elite"]},
