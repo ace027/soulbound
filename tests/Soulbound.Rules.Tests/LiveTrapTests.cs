@@ -25,7 +25,7 @@ public class LiveTrapTests
         Assert.Equal((0, 6), (Content.Materials["snare"].Use!.Power, Content.Materials["spike_trap"].Use!.Power)); Assert.Equal((8, 8), (Outfit.Price(Content, Content.Materials["snare"]), Outfit.Price(Content, Content.Materials["spike_trap"])));
         // A bind costs one power for each second, so the better trap is worth exactly what a Basic skill may be.
         Assert.Equal(8, Content.Materials["spike_trap"].Use!.Power + Content.Config.Spec.Status.Effects["bind"].Seconds);
-        Assert.Contains(Merchant.Materials(Content), m => m.Id == "snare"); Assert.DoesNotContain(Merchant.Materials(Content), m => m.Kind == "trap" && m.Id != "snare");
+        Assert.Equal(5, Spec.TheirsADay); Assert.Contains(Merchant.Materials(Content), m => m.Id == "snare"); Assert.DoesNotContain(Merchant.Materials(Content), m => m.Kind == "trap" && m.Id != "snare");
     }
 
     [Fact]
@@ -54,6 +54,7 @@ public class LiveTrapTests
     {
         var f = Start(); var trap = Lay(f); LaidTrap? taken = null; f.TrapTaken += (t, left) => { taken = t; Assert.True(left.Empty); }; Assert.Equal(ItemUse.Done, f.TakeTrap(trap)); Wait(f, 1.8); Assert.Single(f.Traps); Assert.True(f.Lifting); Wait(f, 0.3); Assert.Empty(f.Traps); Assert.Equal(trap, taken); Assert.Equal(1, Of(f, "snare"));
         f.TakeTrap(new LaidTrap("snare", 50, 0, 0)); Wait(f, 2.1); Assert.Equal(2, Of(f, "snare"));   // somebody else's
+        var told = 0; f.TrapTaken += (_, left) => told++; f.FallsApart = t => t.X > 50; f.TakeTrap(new LaidTrap("snare", 60, 0, 0)); Wait(f, 2.1); Assert.Equal((1, 2), (told, Of(f, "snare")));   // one too many falls apart
     }
 
     [Fact]
@@ -133,6 +134,13 @@ public class LiveTrapTests
             var gear = Content.Recipes.Values.Where(r => Plain(r) && r.Gear is not null).ToDictionary(r => r.Id, r => AnHourOf(life, r)); var least = gear.Values.Min();
             foreach (var id in new[] { "snare", "spike_trap" }) Assert.True(AnHourOf(life, Content.Recipes[id]) <= least, $"{points}: {id} {AnHourOf(life, Content.Recipes[id]):0.0} an hour, {string.Join(", ", gear.OrderBy(g => g.Value).Take(4).Select(g => $"{g.Key} {g.Value:0}"))} to {gear.Values.Max():0}");
         }
+    }
+
+    /// <summary>Nor should anybody live off the raiders' snares: all that can be kept in a day of the world, 40 minutes, are worth less than an hour of the poorest craft.</summary>
+    [Fact]
+    public void TheRaidersSnaresAreNoLiving()
+    {
+        var day = Spec.TheirsADay * Merchant.Pays(Content, Content.Materials["snare"]); Assert.InRange(day * 60 / Content.Config.Assumed.LiveWorld.DayMinutes, 10, 40);
     }
 
     [Fact]

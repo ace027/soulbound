@@ -8,7 +8,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>"--join" with "--play" and "--errands": buys, sells, lays down, gathers, cooks and sets a spell into a sword in a world that a server decides, with the page's real buttons. See run-errands-test.py beside the server.</summary>
+/// <summary>"--join" with "--play" and "--errands": buys, sells, lays down, gathers, cooks and sets a spell into a sword or carves a rune in a world that a server decides, with the page's real buttons. See run-errands-test.py beside the server.</summary>
 public partial class Main
 {
     private Func<Intent>? _errand;
@@ -108,6 +108,12 @@ public partial class Main
         {
             var pet = await Until(() => _pets.Values.Any(p => p.Told.Place != PetView.Mount), 330); Check("they see somebody's beast walk along", pet); Check("it is the other's, not theirs", !_fight.Pack.All.Any() && _pets.Keys.All(k => k.Owner != _link!.You));
             Check("and then the other on its back", await Until(() => _partners.Values.Any(p => p.Saddle > 0), 60)); await Wait(1); Check($"who sits {_partners.Values.Max(p => p.Seat):0.0} m up", _partners.Values.Any(p => p.Seat > 0.5f)); Check("and gets off", await Until(() => _pets.Count == 0 && _partners.Values.All(p => p.Saddle == 0), 60));
+        }
+        else if (asked == "runes")
+        {
+            var bench = _stations.All.Where(s => s.Id == Crafting.Workbench).MinBy(s => s.At.DistanceTo(_player.Position))!; Check("they walk to the workbench", await Walk(bench.At, 1.8f)); await Once(new Intent { Use = true }); Press(_craft?.Carve, "the way to the page"); Check("its page opens", _carve is not null && _craft is null); if (_carve is null) return;
+            var piece = _carve.Open.Keys.FirstOrDefault(k => k.StartsWith("plain:"))?[6..] ?? "nothing"; var had = (Has(piece), Has("shard")); Press(_carve.Open.GetValueOrDefault($"plain:{piece}"), piece); Press(_carve.Begin, "begin"); await Wait(3); Check($"a practice rune goes on: {_fight.CarvingShare * 100:0.0}%", _fight.CarvingShare > 0.01 && (Has(piece), Has("shard")) == had);
+            Check($"it gets done: {_carve?.Told}", await Until(() => _fight.Practicing is null, _content.Imbuing.Runes.Minutes * 60 + 3)); await Wait(0.5); Check($"it took one {piece} and one shard, and counts", (Has(piece), Has("shard")) == (had.Item1 - 1, had.Item2 - 1) && _fight.Life.Counter(LiveCounters.RunesPracticed) == 1); CloseCarving();
         }
         else
         {
