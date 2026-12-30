@@ -159,7 +159,7 @@ public readonly record struct Own(int LastInput, float Will, byte Potions, uint 
 public static class Packets
 {
     /// <summary>A server and a game of different versions don't play together.</summary>
-    public const byte Format = 26;   // 23 to 25 belong to quests, raids and the dungeon
+    public const byte Format = 27;   // 23 to 25 belong to quests, raids and the dungeon
     /// <summary>The most bytes in one packet, so that no network on the way has to split it.</summary>
     public const int MostBytes = 1200;
     /// <summary>What IPv4 and UDP add to every packet.</summary>
@@ -198,7 +198,7 @@ public static class Packets
         w.Write(key); w.Write(number); w.Write(lastEvent); w.Write(moved); w.Write(now.At); Put(w, now.Place); w.Write(now.Yaw); w.Write(now.Height); var n = Math.Min(MostPresses, presses.Count); w.Write((byte)n);
         for (var i = 0; i < n; i++) { var p = presses[i]; w.Write(p.Number); w.Write((byte)p.What); w.Write(p.At); w.Write(p.Other); if (Named(p.What)) w.Write(p.Skill); if (Placed(p.What)) Put(w, p.To); }
     });
-    private static bool Named(Press what) => what is Press.Skill or Press.Take or Press.Lay or Press.Chore or Press.Work or Press.Evolve or Press.Carry or Press.Born or Press.Grow or Press.Say or Press.Arrange or Press.Sleep or Press.Weave or Press.Tend or Press.Reborn or Press.Title;
+    private static bool Named(Press what) => what is Press.Skill or Press.Take or Press.Lay or Press.Chore or Press.Work or Press.Evolve or Press.Carry or Press.Born or Press.Grow or Press.Say or Press.Arrange or Press.Sleep or Press.Weave or Press.Tend or Press.Reborn or Press.Title or Press.Ask;
     private static bool Placed(Press what) => what is Press.Loose or Press.Gift or Press.Lay or Press.Chore or Press.Work or Press.Say;
     public static (uint Number, int LastEvent, int Moved, Spot Now, Input[] Presses) ReadPlay(BinaryReader r)
     {

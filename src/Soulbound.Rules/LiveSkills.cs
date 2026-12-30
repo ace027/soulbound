@@ -153,10 +153,10 @@ public sealed partial class LiveCombat
     /// <summary>A heavy attack that lands counts toward Power Strike, once for each foe it hits.</summary>
     private void CountHeavy(Foe foe) { Life.Bump(LiveCounters.HeavyHits); Life.AddDistinct(LiveCounters.HeavyTargets, foe.Def.Id); }
 
-    /// <summary>The skills closest to being earned, the closest first. Only those with a deed to count, and only once a tenth of the way is done.</summary>
+    /// <summary>The skills closest to being earned, the closest first. Only those with a deed to count, and only once a tenth of the way is done, or with Long Memory anything at all.</summary>
     public IReadOnlyList<(SkillDef Skill, double Have, double Need)> NearlyEarned(int most) =>
         [.. _c.Skills.Values.Where(s => !LifeEngine.Knows(Life, s.Id) && Life.CanLearn(s) && (Learns(s) || s.Unlock?.Any(Counts) == true))   // meeting many kinds of foes is no deed to chase by itself
-            .Select(s => { var (have, need) = Toward(s); return (Skill: s, Have: have, Need: need); }).Where(n => n.Need > 0 && (Learns(n.Skill) || n.Have / n.Need >= 0.1)).OrderByDescending(n => Learns(n.Skill) ? 2 : n.Have / n.Need).Take(most)];
+            .Select(s => { var (have, need) = Toward(s); return (Skill: s, Have: have, Need: need); }).Where(n => n.Need > 0 && (Learns(n.Skill) || Gifts.Hints(n.Have, n.Need, 0.1))).OrderByDescending(n => Learns(n.Skill) ? 2 : n.Have / n.Need).Take(most)];
 
     /// <summary>Whether the player is taking a lesson in it. How far that skill is, is always shown.</summary>
     public bool Learns(SkillDef s) => Life.Lesson?.Skill == s.Id;

@@ -106,10 +106,11 @@ public sealed partial class LiveCombat
 
     /// <summary>What a dungeon's chest, or its core once it is shattered, gives.</summary>
     /// <param name="grade">The core's grade, or that of the old ruin.</param>
-    public (Find Found, Find TooHeavy) Plunder(bool core, string? grade = null)
+    /// <param name="dungeon">Names that one dungeon of this world, for whoever finds more in it once.</param>
+    public (Find Found, Find TooHeavy) Plunder(bool core, string? grade = null, string? dungeon = null)
     {
         grade ??= _c.Config.Assumed.LiveCreatures.CoreGrade; var found = Life.Belongings is null ? new Find() : core ? Loot.Core(_c, grade) : Loot.Chest(_c, grade, _rng, Life);
-        if (found.Lesson is { } lesson) Life.AddDistinct(Crafting.Learned, lesson);
+        if (found.Lesson is { } lesson) Life.AddDistinct(Crafting.Learned, lesson); if (!core && Life.Belongings is not null) GiftOpens(found, dungeon, grade);
         return (found, Take(found));
     }
 
@@ -161,7 +162,7 @@ public sealed partial class LiveCombat
     public ItemUse Buy(Gear like)
     {
         var sold = Merchant.Gear(_c).Find(g => (g.Kind, g.Material, g.Quality, g.Aspect) == (like.Kind, like.Material, like.Quality, like.Aspect));
-        return Buy(sold is not null, sold is null ? 0 : Merchant.Asks(Life, sold), sold is null ? 0 : Outfit.Weight(_c, sold), like.Kind, own => own.Bag.Add(sold!));
+        return Buy(sold is not null, sold is null ? 0 : Merchant.Asks(Life, sold), sold is null ? 0 : Outfit.Weight(_c, sold), like.Kind, own => { sold!.By = Maker.Smith; own.Bag.Add(sold); });
     }
     private ItemUse Buy(bool sold, int price, double weight, string what, Action<Belongings> give)
     {
