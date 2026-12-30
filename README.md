@@ -336,7 +336,7 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 - **Crossroads:** every choice in a quest goes through `GiftPowers.Decides`, so that it can be taken back. That undoes what the choice did to this life, not what the world saw, and a skill earned meanwhile stays.
 - **Second Chance** is asked right after a failure, before the failure costs anything. The caller never asks twice for the same thing.
 - **Appraiser's Eye**, awakened, sees who made an item, but `Gear` doesn't remember its maker yet.
-- **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal doesn't read it yet: whoever connects a birthright makes sure that it is never dealt to them.
+- **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal skips it for them. A birthright kept by an echo stays, whatever the next body is.
 - **Hundred Hands, Hollow Core and Loaded Dice** have to be measured in the game before they can be dealt. If Hollow Core is too strong, turn the distance first (25 m in place of 10), then the share. Hollow Core is worth 1.80 times its budget to somebody who reaches a fresh place every 4 seconds, and stays within 1.32 only at 8 seconds and more. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
 
 ## The calendar and the rifts (rules only)
