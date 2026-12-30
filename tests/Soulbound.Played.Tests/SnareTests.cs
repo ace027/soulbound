@@ -21,7 +21,7 @@ public class SnareTests
             Who = [.. Enumerable.Range(0, players).Select(i => Region.Join($"P{i}", Region.NewLife("human"), map.Start + new Vector2(i * 3, 0)))];
         }
         public Beast Foe => Region.Beasts[0];
-        public void Says(int who, Press what, int other = 0, string thing = "", Vector2 to = default) { var f = Who[who]; f.Stands(Region.Now, new Input(++_presses[who], what, Region.Now, (byte)other, thing, to)); }
+        public void Says(int who, Press what, int other = 0, string thing = "", Vector2 to = default) { var f = Who[who]; f.Stands(Region.Now, new Input(++_presses[who], what, Region.Now, (ushort)other, thing, to)); }
         public void Pass(double seconds) { for (var end = Region.Now + seconds; Region.Now < end - 1e-6;) { Region.Step(); foreach (var f in Who) if (!f.Adrift) f.Stands(Region.Now); } }
         public void Walks(int who, Vector2 to) { var f = Who[who]; for (var i = 0; i < 400 && Vector2.Distance(f.At, to) > 0.01f && !f.Fight.Rooted; i++) { Region.Step(); foreach (var g in Who) if (g != f) g.Stands(Region.Now); f.Hear(Region.Now, new Spot(Region.Now, f.At + Flat.Unit(to - f.At) * Math.Min(0.2f, Vector2.Distance(f.At, to)), f.Yaw), f.Moved, []); } }
         public void Lays(int who, string what = "snare") { Says(who, Press.Lay, thing: what, to: Who[who].At + Vector2.UnitY * Snares.Ahead); Pass(Spec.LaySeconds + 0.3); }
