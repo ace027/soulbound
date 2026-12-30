@@ -1,3 +1,5 @@
+using Soulbound.Rules;
+
 namespace Soulbound.World;
 
 /// <summary>How a kind of creature looks, moves and attacks. What it can take and how hard it hits are rules, and live in the data.</summary>
@@ -17,6 +19,13 @@ public sealed partial record Kind(string Id, string Model, Move[] Moves)
     /// <summary>Seconds until another takes its place out in the open.</summary>
     public float Returns { get; init; } = 40;
     public float Roams { get; init; } = 6;
+    /// <summary>How far from its home it goes after a player.</summary>
+    public float Leash { get => _leash ?? GiveUp * 1.6f; init => _leash = value; }
+    private readonly float? _leash;
+    /// <summary>It minds nobody who is farther from its home than it goes.</summary>
+    public bool Bound => _leash is not null;
+    /// <summary>The same kind where it lives by the sea. A few steps are left for where it stands in its group.</summary>
+    public Kind ByTheSea(Soulbound.Rules.ShoreRules r) => this with { Leash = (float)(r.Farthest - r.Home) - 3 };
     public string[] Rests { get; init; } = ["idle"];
     public string Stand { get; init; } = "ready";
     public string RunClip { get; init; } = "run";
@@ -134,5 +143,13 @@ public sealed partial record Kind(string Id, string Model, Move[] Moves)
     public static Kind InTheWild(string id) => Book.Rovers.FirstOrDefault(k => k.Id == id) ?? Of(id);
     /// <summary>How a tamed one looks and moves.</summary>
     public static Kind Tamed(string id) => Knows(id) ? Of(id) : Boar;
+    /// <summary>The same for a golem: a figure in the color of what it is made of, and one to ride on has the shape of a boar.</summary>
+    /// <param name="of">What kind of material it is made of.</param>
+    public static Kind Golem(ContentSet c, string of, bool mount)
+    {
+        var color = of switch { "wood" => "9a7448", "stone" => "8b8d92", _ => "6f7c8c" }; if (mount) return Boar with { StandIn = color };
+        return Of("iron_golem") with { StandIn = color, Scale = 1.3f, Bulk = 0.58f, Middle = 1.3f, RunPace = 6.5f, Run = Boar.Run * (float)c.Golems.Bodies[of].Speed };
+    }
+    public static Kind Beside(ContentSet c, Follower one) => one is Golem golem ? Golem(c, c.Materials[golem.Material].Kind, golem.Mount) : Tamed(((TamedBeast)one).Kind);
     public static bool Knows(string id) => Book.ById.ContainsKey(id);
 }

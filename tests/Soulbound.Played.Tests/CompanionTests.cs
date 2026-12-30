@@ -134,4 +134,41 @@ public class CompanionTests
         }
         Assert.True(tame > 3 && wild > 3, $"{tame} tame and {wild} still wild");
     }
+
+    /// <summary>A life that builds golems, with what they need.</summary>
+    private static Golem Builds(Fighter f, string of = "iron", bool mount = false)
+    {
+        var l = f.Life; l.LifeLevel = 60; foreach (var id in new[] { "golem_craft", "golem_lord", "smithing" }) l.Skills[id] = new SkillState { Id = id, Level = 60 }; foreach (var id in new[] { of, "crystal", "shard", "repair_kit", "bandage" }) l.Belongings!.Goods[id] = 90;
+        for (var luck = new SavedLuck(3); ;) if (f.Fight.Pack.Golems.Build(of, mount, luck) is { Use: GolemUse.Ready } done) { if (done.Made is { } made) return made; } else Assert.Fail("it can't be built");
+    }
+
+    [Fact]
+    public void AGolemFollowsAndIsLookedAfterByItsMakerAlone()
+    {
+        var t = new Field(); var (f, other) = (t.Who[0], t.Who[1]); var g = Builds(f); t.Pass(0.2); var it = Assert.Single(t.Region.Companions.All); Assert.Same(g, it.Beast);
+        foreach (var w in t.Who) { var seen = Assert.Single(t.Sees(w).Pets); Assert.Null(seen.Named(C)); Assert.Equal(Kind.Beside(C, g), seen.Looks(C)); Assert.True(seen.Stands); }
+        foreach (var what in Enum.GetValues<TendKind>()) if (what is not (TendKind.Call or TendKind.GetOff)) Assert.Equal(0, t.Tends(1, what, g.Who)); foreach (var what in new[] { TendKind.Bandage, TendKind.Revive, TendKind.Saddle }) Assert.Equal(0, t.Tends(0, what, g.Who));   // it lacks nothing
+        g.Health = 0.5; f.Life.PlayMinutes += 5; t.Pass(1.5); var kits = Has(f, "repair_kit"); Assert.Equal(1, t.Tends(0, TendKind.Bandage, g.Who)); Assert.True(g.Health > 0.7); Assert.Equal(kits - 1, Has(f, "repair_kit")); var fuel = g.Fuel; Assert.Equal(1, t.Tends(0, TendKind.Feed, g.Who)); Assert.True(g.Fuel > fuel + 30);
+        f.Fight.Pack.Golems.Hurt(g, 1e6); t.Pass(0.2); Assert.False(Assert.Single(t.Sees(other).Pets).Stands); f.Life.PlayMinutes += 99; t.Pass(1.5); Assert.True(g.Dark); Assert.Empty(t.Region.Companions.All);
+        Assert.Equal(1, t.Tends(0, TendKind.Revive, g.Who)); t.Pass(0.2); Assert.Single(t.Region.Companions.All); var iron = Has(f, "iron"); Assert.Equal(1, t.Tends(0, TendKind.Release, g.Who)); Assert.True(Has(f, "iron") > iron); t.Pass(0.2); Assert.Empty(t.Region.Companions.All); Assert.Equal(0, t.Tends(0, TendKind.Release, g.Who));
+    }
+
+    [Fact]
+    public void AGolemFightsBesideABeastAndCarriesItsMaker()
+    {
+        var t = new Field(1); var f = t.Who[0]; var golem = Builds(f); var wood = Builds(f, "oak"); t.Pass(0.2); Assert.Equal(2, t.Region.Companions.All.Count); Assert.Equal([0, 1], t.Sees(f).Pets.Select(p => (int)p.Place)); Assert.Equal(2, t.Sees(f).Pets.Select(p => p.Kind).Distinct().Count());
+        t.Heard.Clear(); t.Pass(12, () => { f.Do(() => f.Fight.Engage(t.Boar.Foe)); if (!t.Boar.Mind.Angry) t.Boar.Mind.Provoke(f); t.Boar.Foe.Hp = t.Boar.Foe.MaxHp; f.Life.Hp = LifeEngine.Derive(f.Life).MaxHp; }); Assert.Contains(t.Heard, h => h.Heard is { Kind: EventKind.Pack, Who: (int)PackNews.Bit, A: > 0 } && h.Heard.Text == golem.Who); Assert.Contains(t.Heard, h => h.Heard is { Kind: EventKind.Pack, Who: (int)PackNews.Bit } && h.Heard.Text == wood.Who);
+        var calm = new Field(1); var rider = calm.Who[0]; var steed = Builds(rider, mount: true); calm.Pass(0.2); Assert.Empty(calm.Region.Companions.All); Assert.Equal((int)MountUse.Started, calm.Tends(0, TendKind.Call)); calm.Pass(C.Config.Spec.Taming.MountCallSeconds + 0.5); Assert.True(rider.Fight.Riding);
+        var ridden = Assert.Single(calm.Sees(calm.Region.Join("P9", calm.Region.NewLife("human"), rider.At + new Vector2(0, -2))).Pets); Assert.Equal((PetView.Mount, Kind.Beside(C, steed)), (ridden.Place, ridden.Looks(C)));
+    }
+
+    /// <summary>In the player's own game a golem stands up and is taken apart while the fight goes on being shown.</summary>
+    [Fact]
+    public void TheGameOfItsMakerShowsAGolemComeAndGo()
+    {
+        var t = new Table(C, Given.Boar.On(Given.Map), Network.Usual, 3); var ada = t.Sit("x", "human", 3, true); ada.Bot.Idle = true; Assert.True(t.Run(5, () => ada.Link.Ready)); var f = t.Region.Fighters[0]; Golem Mine() => Assert.IsType<Golem>(Assert.Single(ada.Link.Fight!.Pack.Followers));
+        Builds(f, "oak"); ada.Link.Press(Press.Weave, 1, "tech:strike:crush"); Assert.True(t.Run(4, () => ada.Link.Fight!.Pack.Followers.Any())); Assert.Equal("oak", Mine().Material);
+        f.Life.GolemRecord.All[0].Health = 0.4; t.Run(0.5); Assert.Equal(0.4, Mine().Health, 0.02); ada.Link.Press(Press.Tend, (int)TendKind.Bandage, Mine().Who); t.Run(1); Assert.True(Mine().Health > 0.6);
+        ada.Link.Press(Press.Tend, (int)TendKind.Release, Mine().Who); Assert.True(t.Run(2, () => !ada.Link.Fight!.Pack.Followers.Any())); t.Run(1); Assert.Empty(ada.Link.Sight!.Pets);
+    }
 }

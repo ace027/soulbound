@@ -41,6 +41,8 @@ public partial class BagScreen : CanvasLayer
     internal Button? Quests { get; private set; }
     /// <summary>The buttons of the things on the page, in order, by their names.</summary>
     internal List<(string Name, Button On)> Open { get; } = [];
+    /// <summary>What the stall writes under each of its things.</summary>
+    internal List<string> Prices { get; } = [];
     /// <summary>What can be done with the thing that was pressed, by the ids below.</summary>
     internal Dictionary<string, Button> Actions { get; } = [];
     internal Button Back { get; private set; } = null!;
@@ -107,7 +109,7 @@ public partial class BagScreen : CanvasLayer
     private void Lay(Thing? focus)
     {
         foreach (var old in _columns.GetChildren()) { _columns.RemoveChild(old); old.QueueFree(); }
-        Open.Clear(); Count(); Button? there = null; var buttons = new List<(Thing Thing, Button On)>();
+        Open.Clear(); Prices.Clear(); Count(); Button? there = null; var buttons = new List<(Thing Thing, Button On)>();
         Button On(Thing t, float wide) { var b = Piece(t, wide); buttons.Add((t, b)); Open.Add((Named(t), b)); if (Same(t, focus)) there = b; return b; }
         VBoxContainer Column(float share)
         {
@@ -141,13 +143,15 @@ public partial class BagScreen : CanvasLayer
     private static bool Same(Thing a, Thing? b) => b is not null && (a.Gear is not null && b.Gear is not null && a.Where != Lies.Stock && b.Where != Lies.Stock ? ReferenceEquals(a.Gear, b.Gear) : a.Where == b.Where && a.Material == b.Material && (a.Gear?.Kind, a.Gear?.Aspect) == (b.Gear?.Kind, b.Gear?.Aspect));
     private string Named(Thing t) => t.Gear is { } g ? Things.Name(_content, g) : t.Material is { } m ? _content.Name("material", m) : Say(t.Where switch { Lies.Suit => "none", Lies.Main => Outfit.CanHold(Life) ? "bare" : "own", _ => "none" });
     private string Slot(Lies where) => Say(where switch { Lies.Main => "main", Lies.Off => "off", _ => "suit" });
+    /// <summary>What a thing on the stall costs somebody who doesn't haggle.</summary>
+    private int Full(Thing t) => t.Gear is { } g ? Merchant.Asks(Life, g, haggled: false) : Merchant.Asks(Life, _content.Materials[t.Material!], haggled: false);
     private int Price(Thing t) => t.Where == Lies.Stock ? t.Gear is { } g ? Merchant.Asks(Life, g) : Merchant.Asks(Life, _content.Materials[t.Material!]) : t.Gear is { } mine ? Merchant.Pays(_content, mine) : Merchant.Pays(_content, _content.Materials[t.Material!]);
 
     private Button Piece(Thing t, float wide)
     {
         var picked = Same(t, _picked); var worn = t.Where is Lies.Main or Lies.Off or Lies.Suit;
         var name = Hud.Text(Hud.Title, 17, t.Gear is null && t.Material is null ? Hud.Dim : Hud.Ink); name.Text = t.Material is { } m ? Things.Name(_content, m, t.Count) : Named(t); name.ClipText = true; name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        var line = t.Where == Lies.Stock ? Shop("price", Price(t)) : t.Gear is { } g ? Things.State(_content, g) : t.Material is { } of ? _content.Name("grade", _content.Materials[of].Grade) : ""; if (worn) line = line == "" ? Slot(t.Where) : $"{Slot(t.Where)}  ·  {line}";
+        var line = t.Where == Lies.Stock ? (Full(t) is var full && full > Price(t) ? Shop("price.less", Price(t), full) : Shop("price", Price(t))) : t.Gear is { } g ? Things.State(_content, g) : t.Material is { } of ? _content.Name("grade", _content.Materials[of].Grade) : ""; if (t.Where == Lies.Stock) Prices.Add(line); if (worn) line = line == "" ? Slot(t.Where) : $"{Slot(t.Where)}  ·  {line}";
         var sub = Hud.Text(Hud.Strong, 12, t.Gear is { Broken: true } ? new Color("ff9d7a") : t.Where == Lies.Stock && Price(t) <= Own.Coin ? Hud.Gold : Hud.Dim); sub.Text = line; var words = Hud.Stack<VBoxContainer>(0, name, sub); words.Alignment = BoxContainer.AlignmentMode.Center;
         var b = new Button { CustomMinimumSize = new Vector2(wide, 52), MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         b.AddThemeStyleboxOverride("normal", Ui.Box(picked ? new Color("2c2612") : Panel, picked ? Hud.Gold : Edge, 10, 14, 6, picked ? 2 : 1)); b.AddThemeStyleboxOverride("hover", Ui.Box(Panel.Lightened(0.08f), Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("pressed", Ui.Box(Panel, Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(10));
@@ -158,7 +162,8 @@ public partial class BagScreen : CanvasLayer
     private void Tell(Thing t)
     {
         _name.Text = t.Material is { } m ? Things.Name(_content, m, t.Count) : t.Gear is { } g ? Things.Full(_content, g) : Named(t);
-        (_what.Text, _facts.Text) = t.Gear is { } piece ? Things.Tell(Life, piece) : t.Material is { } id ? Things.Tell(_content, id) : ("", ""); if (_fight.Powers.Appraises && Things.Worth(_content, t.Gear, t.Material) is { } worth) _facts.Text = _facts.Text == "" ? worth : $"{_facts.Text}   ·   {worth}"; _answer.Text = "";
+        (_what.Text, _facts.Text) = t.Gear is { } piece ? Things.Tell(Life, piece) : t.Material is { } id ? Things.Tell(_content, id) : ("", ""); if (_fight.Gifts.Appraises && Things.Worth(_content, t.Gear, t.Material) is { } worth) _facts.Text = _facts.Text == "" ? worth : $"{_facts.Text}   ·   {worth}"; _answer.Text = "";
+        if (_fight.Gifts.SeesMaker && t.Gear is { } made) _what.Text += " " + Ui.Word(_content, $"thing.by.{made.By.ToString().ToLowerInvariant()}");
     }
 
     // ---- what can be done with it ----------------------------------------------------------
