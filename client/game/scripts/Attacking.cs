@@ -15,7 +15,7 @@ public partial class TalkScreen
     public bool Sacred { get; init; }
 
     /// <summary>The trader at the gate still risks one small job with those who have a price on their head.</summary>
-    private bool Hunted => _who.Role == "gate_trader" && Reputation.TierOf(Life, Reputation.TownRuler) == Tier.Hunted;
+    private bool Hunted => _who.Role == "gate_trader" && Reputation.TierOf(Life, Reputation.RulerOf(_content, _who.Home)) == Tier.Hunted;
 
     private IEnumerable<(string, string, string?, bool, Action)> AttackLines()
     {
@@ -38,7 +38,11 @@ public partial class Main
 {
     /// <summary>How near a guard runs up before the fight begins, how fast, and how far from the player nobody follows somebody who runs.</summary>
     private const float GuardMeets = 9, GuardRuns = 5.6f, OutOfSight = 45, DawnHour = 6;
-    private static readonly Vector2 GateStall = Land.Town + new Vector2(4.4f, -71.5f);
+    private static readonly Vector2 DawnwicksStall = Land.Town + new Vector2(4.4f, -71.5f);
+    /// <summary>The town the player is at. Everything about gates, guards and traders asks for it.</summary>
+    private string TownHere => _fight.Life.Towns.Here;
+    private bool AtHome => TownHere == People.TownHome;
+    private Vector2 GateStall => AtHome ? DawnwicksStall : _towns.Stall(TownHere) ?? new Vector2(1e6f, 1e6f);
     private double _marchAgain, _shutTold;
     private bool _chased, _alarmTold;
     private string _dying = "";
@@ -47,7 +51,7 @@ public partial class Main
     /// <summary>The people who are in a fight, or lie there after one.</summary>
     private IEnumerable<Creature> Turned => _creatures.Where(c => c.Foe.Person is not null);
     private Person PersonOf(Creature c) => _folk.All.First(p => p.Def.Id == c.Foe.Person);
-    private Person GateTrader => _folk.All.First(p => p.Def.Role == "gate_trader");
+    private string GateTrader => AtHome ? _folk.Own.First(p => p.Def.Role == "gate_trader").Def.Id : Soulbound.Rules.Townsfolk.Id(TownHere, "gate_trader");
     private float FromPlayer(Vector3 at) => Dungeon.Under(_player.Position) ? 999 : at.DistanceTo(_player.Position);
 
     private void BeginAttacks()
@@ -62,11 +66,11 @@ public partial class Main
     /// <summary>The temple with its garden, and the ground around a shrine.</summary>
     private bool Sacred(Vector3 at)
     {
-        var off = new Vector2(at.X, at.Z) - Land.Town; return off.Y >= 20 && off.Y < Land.TownRadius && off.X is > -16 and < 18 || _world.Shrines.Exists(s => s.DistanceTo(at) < AttackRules.ShrineMeters);
+        var off = new Vector2(at.X, at.Z) - Land.Town; return off.Y >= 20 && off.Y < Land.TownRadius && off.X is > -16 and < 18 || _world.Shrines.Exists(s => s.DistanceTo(at) < AttackRules.ShrineMeters) || _world.Wide is { } land && land.Shrines.Any(s => s.DistanceTo(new Vector2(at.X, at.Z)) < AttackRules.ShrineMeters);
     }
 
     /// <summary>Beside the trader outside the gate nobody touches the Hunted, or they would never find a way back. That doesn't help whoever has just struck somebody.</summary>
-    private bool Haven(Vector3 at) => World.Shelter(at) && !World.InTown(at) || !_fight.Alarmed && new Vector2(at.X, at.Z).DistanceTo(GateStall) < _content.Factions.Rules.Patrols.NeutralMeters;
+    private bool Haven(Vector3 at) => World.Shelter(at) && !World.InTown(at) || _world.AtShrine(at) || !_fight.Alarmed && new Vector2(at.X, at.Z).DistanceTo(GateStall) < _content.Factions.Rules.Patrols.NeutralMeters;
 
     private void Strike(Person who)
     {
@@ -124,10 +128,10 @@ public partial class Main
 
     private void Joins(Person guard) { var c = TurnInto(guard, _fight.GuardTurns(guard.Def)); c.Provoke(); GD.Print($"{guard.Def.Id} comes for the player."); }
 
-    /// <summary>Guards at their posts go for whoever the Crown hunts.</summary>
+    /// <summary>Guards at their posts go for whoever is hunted by those who run their town.</summary>
     private void StepHunted()
     {
-        if (_fight.Alarmed || _fight.Fallen || _player.Down || Patrols.Sheltered(_fight.Life) || _fight.Life.Quests.Raid is not null || _world.Below is not null || Haven(_player.Position) || Reputation.TierOf(_fight.Life, Reputation.TownRuler) != Tier.Hunted) return;
+        if (_fight.Alarmed || _fight.Fallen || _player.Down || Patrols.Sheltered(_fight.Life) || _fight.Life.Quests.Raid is not null || _world.Below is not null || Haven(_player.Position) || Reputation.TierOf(_fight.Life, Reputation.RulerHere(_fight.Life)) != Tier.Hunted) return;
         foreach (var p in _folk.All) if (Guards(p.Def) && p.Visible && !p.Away && FromPlayer(p.Position) < _content.Factions.Rules.Patrols.GuardMeters) { if (!_fight.InFight) _hud.Notice("guard.hunted"); Joins(p); }
     }
 
@@ -159,7 +163,7 @@ public partial class Main
     private void KeepTurned(Keeper k)
     {
         List<string> ids = k.Loading ? [] : [.. Turned.Select(c => c.Foe.Person!)]; k.All(ids); if (!k.Loading) return;
-        foreach (var id in ids) { var who = _folk.All.First(p => p.Def.Id == id); TurnInto(who, Attacks.Foe(_content, who.Def)); }
+        foreach (var id in ids) { var who = _folk.Of(id, _fight.Life); TurnInto(who, Attacks.Foe(_content, who.Def)); }
         if (_herds is not null) InOrder();
     }
 }

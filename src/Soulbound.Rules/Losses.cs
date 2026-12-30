@@ -26,6 +26,8 @@ public static class Losses
 {
     /// <summary>Who remembers those who had nobody.</summary>
     public const string Gravekeeper = "edmund_loam";
+    /// <summary>In the towns of the seed that is the priest, and after a priest the healer.</summary>
+    private static string KeeperOf(LifeState l, string post) { var home = l.Content.People.ById[post].Home; return !l.Content.People.Towns.Towns.Exists(t => t.Id == home) ? Gravekeeper : post == Townsfolk.Id(home, "priest") ? Townsfolk.Id(home, "healer") : Townsfolk.Id(home, "priest"); }
 
     /// <summary>What the dead are kept under: the first to hold a post by its own id, and whoever came after them with a number.</summary>
     internal static string Key(string post, int holder) => holder == 0 ? post : $"{post}~{holder}";
@@ -58,7 +60,7 @@ public static class Losses
     /// <summary>Whoever the last words are for: those close to the dead, or the gravekeeper if nobody is left.</summary>
     public static bool Hears(LifeState l, PersonDef p, string dead)
     {
-        var close = dead == Post(dead) ? l.Content.People.ById[dead].Close.Where(id => First(l, id)).ToList() : []; return Lives(l, p.Id) && (close.Count > 0 ? close.Contains(p.Id) : p.Id == Gravekeeper);
+        var close = dead == Post(dead) ? l.Content.People.ById[dead].Close.Where(id => First(l, id)).ToList() : []; return Lives(l, p.Id) && (close.Count > 0 ? close.Contains(p.Id) : p.Id == KeeperOf(l, Post(dead)));
     }
 
     /// <summary>Whether everybody a quest still needs is alive. A newcomer has small jobs like anybody else, but what the dead had on their mind died with them.</summary>
