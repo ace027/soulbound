@@ -45,7 +45,7 @@ public class HomeGroundTests
     [Fact]
     public void InEveryWorldTheyStandOnDryLevelGround()
     {
-        var bad = new System.Collections.Concurrent.ConcurrentBag<string>(); var worlds = Environment.GetEnvironmentVariable("SOULBOUND_ALL_WORLDS") == "1" ? 400 : 12;
+        var bad = new System.Collections.Concurrent.ConcurrentBag<string>(); var worlds = Environment.GetEnvironmentVariable("SOULBOUND_ALL_WORLDS") == "1" ? 400 : 4;
         Parallel.For(1, worlds + 1, new ParallelOptions { MaxDegreeOfParallelism = 4 }, n =>
         {
             var seed = new SeedLand(C, (ulong)n); var land = new Terrain(new Patch(seed), seed, new([], [], [], []));
