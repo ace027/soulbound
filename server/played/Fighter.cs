@@ -421,8 +421,10 @@ public sealed class Fighter : IRival
     private IReadOnlyList<Foe> Near(double meters) => [.. _region.Beasts.Where(b => b.Solid && !b.Mind.Hidden && Fight.Concerns(b.Foe) && (Fight.Foes.Contains(b.Foe) || b.Mind.HostileTo(this)) && MathF.Abs(b.Stood(Known).Y - Height) < 3 && Gap(b) <= meters).OrderBy(Gap).Select(b => b.Foe)];
     private float Gap(Beast b) => Vector2.Distance(b.Where(Known), At) - b.Kind.Bulk;
 
+    /// <summary>Farther off than anybody can be talked to. The rules know how far exactly.</summary>
+    private const float TalkReach = 15;
     /// <summary>The player begins to talk to a foe that fights them. Their word for one that kneels comes the same way.</summary>
-    private bool TalksTo(int number) { var talks = false; if (_region.Beasts.Find(b => b.Number == number) is { Solid: true } b && Sees(b)) Do(() => talks = Fight.TalkTo(b.Foe, Gap(b) - Slack)); return talks; }
+    private bool TalksTo(int number) { var talks = false; if (_region.Beasts.Find(b => b.Number == number) is { Solid: true } b && Gap(b) < TalkReach && Sees(b)) Do(() => talks = Fight.TalkTo(b.Foe, Gap(b) - Slack)); return talks; }
 
     private SkillUse UseSkill(Input p)
     {
@@ -498,7 +500,7 @@ public sealed class Fighter : IRival
         {
             GiftUse.None or GiftUse.NotReady or GiftUse.NoTarget => false,
             GiftUse.Duel => Vector2.Distance(target!.Where(Known), from) < 17,
-            GiftUse.Blink => far <= Fight.Value("metres") + 0.5 && Open(p.To), GiftUse.Swap => Open(p.To) && _legs.Lift <= 0.3f && Vector2.Distance(target!.Where(Known), from) <= Fight.Value("metres") + 0.5 && Vector2.Distance(target.Where(Known), p.To) < 1.5f && !_region.Map.Safe(from),
+            GiftUse.Blink => far <= Fight.Value("metres") + 0.5 && Open(p.To), GiftUse.Swap => _legs.Lift <= 0.3f && Vector2.Distance(target!.Where(Known), from) <= Fight.Value("metres") + 0.5 && Vector2.Distance(target.Where(Known), p.To) < 1.5f && !_region.Map.Safe(from) && Open(p.To),
             GiftUse.ReturnToAnchor => Vector2.Distance(p.To, _anchor) < 1,   // back along the way it came, which was open
             GiftUse.Rewind => _path.Passed(p.To, Known - Fight.Value("seconds")),
             _ => true,
