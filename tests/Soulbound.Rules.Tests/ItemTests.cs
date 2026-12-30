@@ -409,6 +409,32 @@ public class ItemTests
         f.Engage(Endless()); Assert.Equal(ItemUse.NotNow, f.Wear(bow));
     }
 
+    [Fact]
+    public void AWishThatTravelsDoesWhatTheHandWouldDo()
+    {
+        // The same things done by hand, and by a wish as it is sent to a server, on two lives that are alike.
+        var hands = new Random(4); LiveCombat a = Rich(), b = Rich(); var done = new Dictionary<ChoreKind, int>(); Find? lies = null; var iron = Content.Materials["iron"];
+        LiveCombat Rich() { var f = With(Sword, Sword, Jerkin); f.Life.Standings["the_crown"].Now = 20; var own = f.Life.Belongings!; own.Coin = 3000; own.Goods["iron"] = 6; own.Bag.AddRange([Piece("bow", "oak", condition: 0.4), Sword, Sword, Sword, Piece("shield", "oak"), Piece("shield", "oak", condition: 0.7), Piece("wand", "oak", aspect: "fire")]); return f; }
+        for (var i = 0; i < 3000; i++)
+        {
+            if (i % 60 == 0) (a, b) = (Rich(), Rich());
+            var what = Enum.GetValues<ChoreKind>()[hands.Next(9)]; var own = a.Life.Belongings!; var all = own.All.ToList(); var piece = all.Count == 0 ? null : all[hands.Next(all.Count)]; var count = hands.Next(1, 4); var stock = Merchant.Gear(Content); var like = stock[hands.Next(stock.Count)]; Chore wish; ItemUse by; Find? laid = null;
+            if (what is ChoreKind.Buy or ChoreKind.Sell or ChoreKind.Drop && hands.Next(2) == 0) { wish = new(what, "iron", count); by = what == ChoreKind.Buy ? a.Buy(iron) : what == ChoreKind.Sell ? a.Sell("iron", count) : (laid = a.LayDown("iron", count)) is null ? ItemUse.NotHere : ItemUse.Done; }
+            else if (what == ChoreKind.Buy) { wish = Chore.Buy(like); by = a.Buy(like); }
+            else if (piece is null) continue;
+            else
+            {
+                wish = Chore.With(what, a.Life, piece);
+                by = what switch { ChoreKind.Wear => a.Wear(piece), ChoreKind.Second => a.Wear(piece, second: true), ChoreKind.TakeOff => a.TakeOff(piece), ChoreKind.Salvage => a.Salvage(piece), ChoreKind.Kit => a.RepairWithKit(piece), ChoreKind.Sell => a.Sell(piece), ChoreKind.Mend => a.Repair(piece), _ => (laid = a.LayDown(piece)) is null ? ItemUse.NotHere : ItemUse.Done };
+            }
+            Assert.Equal(by, b.Do(wish, out lies)); Assert.Equal(laid is null, lies is null); Assert.Equal(Saved(a), Saved(b)); if (by == ItemUse.Done) done[what] = done.GetValueOrDefault(what) + 1; if (hands.Next(20) == 0) foreach (var f in new[] { a, b }) if (f.Life.Belongings!.All.FirstOrDefault() is { } worn) worn.Condition = 0.5;
+        }
+        Assert.Equal([ChoreKind.Kit], Enum.GetValues<ChoreKind>().Except(done.Keys));   // there is no repair kit in this bag
+        // A wish about a bag that has changed since does nothing.
+        var c = Rich(); var bow = Chore.With(ChoreKind.Drop, c.Life, c.Life.Belongings!.Bag[0]); Assert.Equal(ItemUse.Done, c.Do(bow, out _)); Assert.Equal(ItemUse.NotHere, c.Do(bow, out lies)); Assert.Null(lies); Assert.Equal(ItemUse.NotHere, c.Do(new(ChoreKind.Drop, "iron", 7), out _)); Assert.Equal(ItemUse.NotHere, c.Do(new(ChoreKind.Drop, "iron", -7), out _)); Assert.Equal(ItemUse.NotForSale, c.Do(new(ChoreKind.Buy, "crown/gold"), out _));
+        static string Saved(LiveCombat f) { var room = new MemoryStream(); SavedLife.Write(f.Life, new BinaryWriter(room)); return Convert.ToHexString(room.ToArray()); }
+    }
+
     // ---- lives ------------------------------------------------------------------------------------------
 
     [Fact]

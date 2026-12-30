@@ -1,0 +1,50 @@
+namespace Soulbound.Rules;
+
+/// <summary>What a player can do with what they carry, or at a stall.</summary>
+public enum ChoreKind : byte { Wear = 1, Second, TakeOff, Drop, Salvage, Kit, Buy, Sell, Mend }
+
+/// <summary>
+/// One such wish, in words that can travel to a server. It names what it is about, because the page it was made on may be older than the bag.
+/// </summary>
+/// <param name="Id">A material, or a piece of gear as <see cref="Like"/> writes it.</param>
+/// <param name="Place">Which of <see cref="Belongings.All"/> it is, for a piece the player has. Of two that are alike one can be worn out.</param>
+public sealed record Chore(ChoreKind What, string Id, int Count = 1, int Place = -1)
+{
+    /// <summary>A piece in one word: its kind, material, quality and aspect.</summary>
+    public static string Like(Gear g) => string.Join('/', g.Kind, g.Material, g.Quality, g.Aspect);
+    /// <summary>Something done with a piece from a stall.</summary>
+    public static Chore Buy(Gear g) => new(ChoreKind.Buy, Like(g));
+    /// <summary>Something done with a piece this life has.</summary>
+    public static Chore With(ChoreKind what, LifeState life, Gear g) => new(what, Like(g), Place: life.Belongings?.All.ToList().IndexOf(g) ?? -1);
+}
+
+public sealed partial class LiveCombat
+{
+    /// <summary>Do it, if it can be done. The caller knows whether a merchant stands here, and where to lay down what is dropped.</summary>
+    /// <param name="laid">What now lies on the ground.</param>
+    public ItemUse Do(Chore h, out Find? laid)
+    {
+        laid = null; if (Life.Belongings is not { } own || h.Count < 1) return ItemUse.NotHere;
+        if (_c.Materials.TryGetValue(h.Id, out var m)) switch (h.What)
+            {
+                case ChoreKind.Buy: return Buy(m);
+                case ChoreKind.Sell: return Sell(m.Id, h.Count);
+                case ChoreKind.Drop: laid = LayDown(m.Id, h.Count); return laid is not null ? ItemUse.Done : AtPeace ? ItemUse.NotHere : ItemUse.NotNow;
+                default: return ItemUse.NotHere;
+            }
+        if (h.What == ChoreKind.Buy) return Merchant.Gear(_c).Find(g => Chore.Like(g) == h.Id) is { } like ? Buy(like) : ItemUse.NotForSale;
+        if (h.Place < 0 || own.All.ElementAtOrDefault(h.Place) is not { } piece || Chore.Like(piece) != h.Id) return ItemUse.NotHere;
+        switch (h.What)
+        {
+            case ChoreKind.Wear: return Wear(piece);
+            case ChoreKind.Second: return Wear(piece, second: true);
+            case ChoreKind.TakeOff: return TakeOff(piece);
+            case ChoreKind.Salvage: return Salvage(piece);
+            case ChoreKind.Kit: return RepairWithKit(piece);
+            case ChoreKind.Sell: return Sell(piece);
+            case ChoreKind.Mend: return Repair(piece);
+            case ChoreKind.Drop: laid = LayDown(piece); return laid is not null ? ItemUse.Done : AtPeace ? ItemUse.NotHere : ItemUse.NotNow;
+            default: return ItemUse.NotHere;
+        }
+    }
+}

@@ -305,7 +305,7 @@ public sealed class GiftAwakening(LifeState life, GiftRecord record)
             if (!c.Strings.ContainsKey($"birthright.{b.Id}.deed")) Bad("no deed in strings.en.json"); if (d.Times < 1) Bad("nothing awakens it");
             if (d.Each is not (null or "day" or "land" or "kind" or "person")) Bad($"nobody can tell a different '{d.Each}'"); if (d.Of is { } of && (!Limits.ContainsKey(of) || d.Each is not ("land" or "kind"))) Bad($"a world doesn't limit it by '{of}'"); if (d.Each == "land" && d.Of is null) Bad("a world may not have so many lands");
             if (b is { Waits: not null, Playable: true }) Bad("it waits, so it can't be dealt"); if (b.Waits is not null && b.Values.Count + b.AwakenedValues.Count > 0) Bad("it waits, but has numbers");
-            foreach (var body in b.NothingFor) if (!c.Races.Values.Any(x => x.Category == body)) Bad($"no body is a '{body}'");
+            foreach (var body in b.NothingFor) if (!c.Races.Values.Any(x => x.Category == body || x.Id == body)) Bad($"no body is a '{body}'");
             if (d.Foe && InFights.Contains(b.Id)) Bad("a won fight looks at the level of the foe already");
         }
     }

@@ -37,14 +37,25 @@ public partial class GiftPowersTests
         var other = ContentSet.Load(DataDir); other.Birthrights["glimpse"].Playable = true; other.Birthrights["pathless"].Values["x"] = 1; var wrong = ContentValidator.Validate(other); Assert.Contains(wrong, e => e.StartsWith("birthright glimpse: it waits", StringComparison.Ordinal)); Assert.Contains(wrong, e => e.StartsWith("birthright pathless: it waits", StringComparison.Ordinal));
     }
 
-    /// <summary>Whoever connects the deal to these bodies reads it from the data. Nothing is dealt differently yet.</summary>
     [Fact]
     public void SomeDoNothingForSomeBodies()
     {
-        string[] For(string body) => [.. C.Birthrights.Values.Where(b => b.NothingFor.Contains(body)).Select(b => b.Id).Order()];
-        Assert.Equal(["deep_lungs", "hollow_core", "iron_gut", "leyline_child", "thick_blood"], For("spirit"));   // it has no Core, no blood and no lungs, and never eats. Of the constructs one breathes, the Homunculus
-        Assert.Equal(["iron_gut", "thick_blood"], For("construct")); Assert.Equal(["deep_lungs", "iron_gut"], For("undead")); Assert.All(C.Races.Values.Select(r => r.Category).Distinct().Except(["spirit", "construct", "undead"]), body => Assert.Empty(For(body)));
-        Assert.Equal(C.Config.Spec.Food.NeverHungry.Order(), C.Birthrights["iron_gut"].NothingFor.Order());
+        // What the data says of each race is what the rules of its body say.
+        foreach (var race in C.Races.Values)
+        {
+            var body = RaceSkills.BodyOf(NewLife(race.Id)); var nothing = new List<string>(); if (!Water.NeedsAir(race)) nothing.Add("deep_lungs"); if (race.Category == "spirit") nothing.AddRange(["hollow_core", "leyline_child"]);
+            if (C.Config.Spec.Food.NeverHungry.Contains(race.Category)) nothing.Add("iron_gut"); if (body.Immune.Contains("bleed") && body.Immune.Contains("poison")) nothing.Add("thick_blood"); Assert.Equal(nothing.Order(), C.Birthrights.Values.Where(b => !b.Suits(race)).Select(b => b.Id).Order());
+        }
+        Assert.True(C.Birthrights["deep_lungs"].Suits(C.Races["homunculus"])); Assert.False(C.Birthrights["deep_lungs"].Suits(C.Races["clay_golem"]));   // the only construct that breathes
+        // The deal skips them, and the odds it tells are those of the rest. For every other body nothing changes.
+        var plain = ContentSet.Load(DataDir); foreach (var b in plain.Birthrights.Values) b.NothingFor = []; var skipped = 0;
+        foreach (var race in C.Races.Values) for (var seed = 0; seed < 300; seed++)
+        {
+            var past = NewLife(); past.PlayMinutes = 600; BirthrightDeal Deal(ContentSet c) => Birthrights.Deal(c, new SoulRecord { Lives = 1 }, race, new PastLife(past, null, [], DeathCause.Drowning), new Random(seed)); var now = Deal(C); var was = Deal(plain);
+            Assert.Equal(3, now.Options.Count); Assert.All(now.Options, o => Assert.True(o.Birthright.Suits(race))); Assert.Equal(1, now.GroupOdds.Sum(o => o.Chance), 9);
+            if (C.Birthrights.Values.Where(b => b.Playable).All(b => b.Suits(race))) Assert.Equal(was.Options.Select(o => o.Birthright.Id), now.Options.Select(o => o.Birthright.Id)); else if (was.Options.Any(o => !o.Birthright.NothingFor.SequenceEqual(C.Birthrights[o.Birthright.Id].NothingFor))) skipped++;
+        }
+        Assert.True(skipped > 100);
         var other = ContentSet.Load(DataDir); other.Birthrights["iron_gut"].NothingFor = ["cloud"]; Assert.Contains(ContentValidator.Validate(other), e => e.StartsWith("birthright iron_gut: no body", StringComparison.Ordinal));
     }
 

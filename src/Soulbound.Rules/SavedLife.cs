@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 16;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what its skills grew into and which ones sleep
+    public const byte Format = 17;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what skills have grown into, 17 the general skills that world knows and what skills have to remember
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -45,6 +45,9 @@ public static class SavedLife
         w.Write(l.World is not null); if (l.World is { } world) { w.Write(world.Seed); w.Write(world.Land); }
         w.Write(l.Growth.UsedUp.Count); foreach (var (id, used) in l.Growth.UsedUp) { w.Write(id); w.Write(used.Mastery); w.Write(used.Into); }
         Write(w, l.Growth.Finishers); Write(w, l.Growth.Asleep); Write(w, l.Growth.RankDeeds);
+        w.Write(l.World?.Skills is not null); if (l.World?.Skills is { } k) { w.Write(k.A); w.Write(k.B); w.Write(k.C); w.Write(k.D); }
+        var kept = l.SkillRecord; Write(w, kept.UsedOn); w.Write(kept.Skipped); Write(w, kept.Spent); w.Write(kept.Grown); w.Write(kept.Souls); w.Write(kept.Wound); w.Write(kept.Tomes); w.Write(kept.Hoard); w.Write(kept.Shifted); w.Write(kept.Dose); Write(w, kept.Has); Write(w, kept.Absorbed); Write(w, kept.Copies);
+        Write(w, l.LearnedOn);
     }
 
     private static void Write(BinaryWriter w, Dictionary<string, double> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }
@@ -157,6 +160,12 @@ public static class SavedLife
         for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); l.Growth.UsedUp[id] = new(r.ReadInt32(), r.ReadString()); }
         for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); l.Growth.Finishers[id] = r.ReadInt32(); }
         foreach (var set in (HashSet<string>[])[l.Growth.Asleep, l.Growth.RankDeeds]) for (var n = r.ReadInt32(); n > 0; n--) set.Add(r.ReadString());
+        if (format < 17) return l;   // a world from before knows every skill
+        if (r.ReadBoolean()) { var known = new KnownSkills(r.ReadUInt64(), r.ReadUInt64(), r.ReadUInt64(), r.ReadUInt64()); l.World = l.World! with { Skills = known }; }
+        void Fill(HashSet<string> set) { for (var n = r.ReadInt32(); n > 0; n--) set.Add(r.ReadString()); }
+        void Days(Dictionary<string, int> days) { for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); days[id] = r.ReadInt32(); } }
+        var kept = l.SkillRecord; Days(kept.UsedOn); kept.Skipped = r.ReadDouble(); Fill(kept.Spent); kept.Grown = r.ReadDouble(); kept.Souls = r.ReadInt32(); kept.Wound = r.ReadDouble(); kept.Tomes = r.ReadInt32(); kept.Hoard = r.ReadDouble(); kept.Shifted = r.ReadBoolean(); kept.Dose = r.ReadBoolean(); Fill(kept.Has); Fill(kept.Absorbed); Fill(kept.Copies);
+        Days(l.LearnedOn);
         return l;
     }
 
