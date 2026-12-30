@@ -41,7 +41,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         if (plain) return 0;   // for comparing: a player who only strikes, guards and dodges
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
         if (reacts && Mix(fight, foe, gap, me) is > 0 and var mixed) return mixed;
-        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : fight.IsCry(bar[i]) ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.SkillOf(bar[i]) switch
+        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : fight.IsCry(bar[i]) ? bar[i] != "taunt" && angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.SkillOf(bar[i]) switch
         {
             "tactical_retreat" => false,   // only from a blow, below
             "gust_step" => false,          // it has nowhere to be
@@ -71,10 +71,13 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     {
         var magic = foe.Foe.Def.Power == "magic"; if (place == WillPlaces.Surge) return gap < 5 && !fight.Surging; if (place == WillPlaces.Imbue) return gap < 6 && !fight.WeaponImbued && (cuts && magic || LiveCombat.IsSpirit(foe.Foe));
         if (fight.Lacks(fight.SkillOf(place)) is not null) return false;
+        if (place == "fortress") return fight.Planted ? !Reaches(foe, gap, fight) : fight.Stance is null && Reaches(foe, gap, fight) && fight.Will > 0.3 * fight.MaxWill;   // nobody takes a step in it: up when the next one has to be walked to
         if (fight.IsStance(place)) return gap < 5 && fight.Stance is null && fight.Will > 0.01 * fight.MaxWill; if (fight.WindowLeft(place) <= 0) return false;
         if (cuts && magic && fight.FormOf(place)!.Plan.CutsSpells) return Seen(foe, fight.Time) && gap < 5 && fight.WeaponImbued;
         return gap < 5 + (float)fight.StartsFarther(place) && me.Sees(foe);
     }
+
+    private static bool Reaches(Creature foe, float gap, LiveCombat fight) => gap <= (fight.Range > 0 ? 12 : 1.55f + (float)fight.Reach) + foe.Bulk || foe.Angry && gap < foe.Reach + 1;
 
     /// <summary>The bolt that reacts with the sign on a foe. On one without a sign, a bolt that another on the bar could answer, once there are motes for both.</summary>
     private static int Mix(LiveCombat fight, Creature foe, float gap, Player me)
@@ -126,9 +129,10 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         if (!careless && foe.BlowIn is { } blow && gap < Mathf.Max(5, foe.Reach + 1))
         {
             if (_seen != foe) { _seen = foe; _circles = 0; _lead = _rng.RandfRange(0.05f, good ? 0.25f : 0.5f); _dodges = _rng.Randf() < 0.12f; }
+            if (fight.Planted) _dodges = false;   // a dodge would end it
             if (_dodges) want.Dodge = blow < 0.15f; else want.Guard = blow < _lead + 0.1f;
             if (want.Dodge) want.Move = to.Normalized().Rotated(Vector3.Up, 1.4f);
-            if (!want.Guard && !want.Dodge && gap < 4 + foe.Bulk && Around(me, fight, foe) is { } side) { want.Move = side; want.Sprint = true; return want; }
+            if (!want.Guard && !want.Dodge && !fight.Planted && gap < 4 + foe.Bulk && Around(me, fight, foe) is { } side) { want.Move = side; want.Sprint = true; return want; }
             if (blow > _lead + 0.75f) want.Attack = true;
             if (blow > 0.6f) want.Skill = Skill(me, creatures, fight, foe, gap);   // it lands first, and stops the blow
             if (Retreat(fight, blow) is > 0 and var away) want = new Intent { Skill = away };

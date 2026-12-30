@@ -23,6 +23,7 @@ public partial class Main
             worn.Main = new Gear { Kind = first.Kind, Material = first.Material, Aspect = first.Aspect, Quality = good }; worn.Suit = new Gear { Kind = "jerkin", Material = worn.Suit?.Material ?? "leather", Quality = good }; if (_content.Gear[first.Kind].Hands == 1) worn.Off = new Gear { Kind = "shield", Material = "iron", Quality = good };
             foreach (var rune in Asked("--carved")?.Split(',') ?? []) { var on = worn.Worn.First(g => (g.In?.Runes.Count ?? 0) < _fight.RuneSlots(g)); Imbued.Carve(_content, on, rune); }
         }
+        if (life.Belongings is { } bag) foreach (var thing in Asked("--carry")?.Split(',') ?? []) { var (id, count) = (thing.Split(':')[0], thing.Contains(':') ? int.Parse(thing.Split(':')[1]) : 1); bag.Goods[_content.Materials[id].Id] = bag.Goods.GetValueOrDefault(id) + count; }
         if (Asked("--held")?.Split(':') is { } held && life.Belongings?.Main is { } arm) { Imbued.Give(arm, _content.Skills[held[0]].Id, "crystal", held.Length > 1 ? int.Parse(held[1]) : _content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
         _piles?.QueueFree(); AddChild(_piles = new Piles()); _piles.Setup(_world, _fight);
         BeginBreaking();
