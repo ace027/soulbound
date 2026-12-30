@@ -93,6 +93,14 @@ public class TownsfolkTests
     }
 
     [Fact]
+    public void GuardsWhoAreStillAfterThePlayerWhenItIsSavedShutTheirOwnGate()
+    {
+        var f = Play(With("gullhaven")); var l = f.Life; l.Towns.Here = "gullhaven"; f.RaiseAlarm(); var saved = Keeper.Save(Content, SavedGame.PlayFormat, f.Keep);
+        l.Towns.Here = People.TownHome; var again = new LiveCombat(Content, l, Content.Regions["sunfields"], new SavedLuck(1)); Keeper.Load(Content, saved, SavedGame.PlayFormat, again.Keep);
+        Assert.True(again.Alarmed); again.CalmDown(); Assert.True(Reputation.TownOpen(l)); Assert.False(Reputation.TownOpen(l, "gullhaven"));
+    }
+
+    [Fact]
     public void SomebodyNewTakesThePostOfTheDeadAndTheTownMourns()
     {
         var seed = With("highhold"); var f = Play(seed); f.WorldSeed = () => seed; var l = f.Life; var gate = People.Now(l, "highhold.gate_trader"); var trader = People.Now(l, "highhold.trader"); f.Chat(gate);

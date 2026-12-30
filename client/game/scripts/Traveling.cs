@@ -47,7 +47,9 @@ public partial class Main
     private const float TownsGround = 90;
     private void StepTowns()
     {
-        if (_world.Wide is null || Dungeon.Under(_player.Position)) return; _fight.Life.Towns.Here = _towns.Close(_player.Position, TownsGround) ?? People.TownHome; _folk.StepTowns(_player.Position, _fight.Life);
+        if (_world.Wide is null || Dungeon.Under(_player.Position)) return; var life = _fight.Life;
+        if (_towns.Close(_player.Position, TownsGround) is { } here) life.Towns.Here = here; else if (!_fight.Alarmed || World.InTown(_player.Position)) life.Towns.Here = People.TownHome;   // guards who are still after the player shut their own gate, wherever they lose them
+        _folk.StepTowns(_player.Position, _fight.Life);
     }
 
     private (string Word, System.Action Use)? OfferShrine() => _fight.AtPeace && _fight.LeyTo is null && ShrineHere() is { } here ? ("ley.key", () => OpenShrine(here)) : null;

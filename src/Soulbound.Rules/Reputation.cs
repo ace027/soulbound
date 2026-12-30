@@ -152,6 +152,9 @@ public static class Reputation
         l.Towns.ShutUntil[town] = atLeast ? Math.Max(l.Towns.ShutUntil.GetValueOrDefault(town), until) : until;
     }
 
+    /// <summary>The town whose gate shut last for this life.</summary>
+    internal static string LastShut(LifeState l) { var last = People.TownHome; var until = l.OutsideUntil; foreach (var (town, minute) in l.Towns.ShutUntil) if (minute > until) (last, until) = (town, minute); return last; }
+
     /// <summary>A deed for or against a faction. Its friends share half, and its foes take the opposite half, one step and no further.</summary>
     /// <param name="held">The deed can't carry this life past the limit by itself: it was only fighting back.</param>
     /// <returns>What changed, by faction, the one it was done to first.</returns>
