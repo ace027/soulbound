@@ -161,9 +161,8 @@ public sealed class Ailing
         var def = s.Effects[id]; var seconds = length ?? def.Seconds;
         if (def.Control)
         {
-            if (now >= ControlEnds + s.ControlClearsSeconds) Controls = 0;
-            if (Controls >= s.ControlShares.Length) return 0;
-            seconds *= s.ControlShares[Controls++] * lasts;
+            var share = Controlled(s, now); if (share <= 0) return 0;
+            seconds *= share * lasts;
         }
         var had = Running.GetValueOrDefault(id); var it = new Ailment { Until = Math.Max(now + seconds, had?.Until ?? 0), Since = had?.Since ?? double.NegativeInfinity, By = by, Whose = whose };
         if (def.Harms)
@@ -179,10 +178,26 @@ public sealed class Ailing
     /// <summary>Something that breaks off what this body does, at once, such as cutting its spell. It counts as control, so it stops working on the same body as often and as long as control does.</summary>
     public bool Interrupt(StatusSpec s, double now)
     {
-        if (now >= ControlEnds + s.ControlClearsSeconds) Controls = 0;
-        if (Controls >= s.ControlShares.Length) return false;
-        Controls++; ControlEnds = Math.Max(ControlEnds, now);
+        if (Controlled(s, now) <= 0) return false;
+        ControlEnds = Math.Max(ControlEnds, now);
         return true;
+    }
+
+    /// <summary>
+    /// A skill or a technique throws this body off balance. That is control like any other: whole the first time, then a half, then a quarter, then not at all until long enough after the last.
+    /// A parry, a broken guard and a weapon's last blow are earned another way and don't ask here. Returns for how many of its <paramref name="seconds"/>, or 0 if it stands firm.
+    /// </summary>
+    public double Stagger(StatusSpec s, double now, double seconds)
+    {
+        var held = seconds * Controlled(s, now); if (held > 0) ControlEnds = Math.Max(ControlEnds, now + held);
+        return held;
+    }
+
+    /// <summary>Control takes hold of this body once more. Returns how much of its time it holds, or 0 if it no longer works.</summary>
+    private double Controlled(StatusSpec s, double now)
+    {
+        if (now >= ControlEnds + s.ControlClearsSeconds) Controls = 0;
+        return Controls < s.ControlShares.Length ? s.ControlShares[Controls++] : 0;
     }
 
     public bool Has(string id) => Running.ContainsKey(id);

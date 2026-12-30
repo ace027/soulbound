@@ -117,6 +117,14 @@ public class MindTests
         p.Fight.StartSwing(); p.Fight.SwingLands(boar.Foe); boar.Hurt(p, p.At, 2); boar.Stagger(); var most = land.Content.Config.Assumed.LiveCombat.StaggerSeconds; land.Pass(most - 0.1); Assert.Equal(Mood.Stagger, boar.Mood); land.Pass(0.2); Assert.NotEqual(Mood.Stagger, boar.Mood);
     }
 
+    [Fact]
+    public void AShortStaggerHoldsShortAndNeverEndsALongerOne()
+    {
+        var land = new Meadow(); var p = land.Join(0, 0); var (boar, _) = land.Put("dire_boar", 0, 4); boar.Provoke(p); land.Pass(0.2); boar.Stagger(0, 0.3f); land.Pass(0.2); Assert.Equal(Mood.Stagger, boar.Mood); land.Pass(0.2); Assert.NotEqual(Mood.Stagger, boar.Mood);
+        boar.Stagger(); boar.Stagger(0, 0.3f); land.Pass(1); Assert.Equal(Mood.Stagger, boar.Mood); land.Pass(0.3); Assert.NotEqual(Mood.Stagger, boar.Mood);
+        boar.Stagger(0.5f, 0.3f); Assert.Equal(Mood.Stagger, boar.Mood); land.Pass(0.2); Assert.NotEqual(Mood.Stagger, boar.Mood);   // it was over before it was known, but the blow still doesn't come
+    }
+
     // ---- several players ------------------------------------------------------------------
 
     [Fact]

@@ -130,7 +130,8 @@ public sealed partial class Creature : Actor, IBody
     /// <param name="push">Meters it is thrown back. 0 is only the jolt of the blow.</param>
     public void Hurt(Vector3 from, int step, float push = 0) { if (!Told) Mind.Hurt(_me, from.Plain(), step, push); }
     /// <summary>Knocked off balance: whatever it was about to do doesn't happen. A spell already in the air still arrives.</summary>
-    public void Stagger() { if (!Told) Mind.Stagger(); }
+    /// <param name="seconds">For how long. Not said: as long as a stagger ever holds.</param>
+    public void Stagger(float? seconds = null) { if (!Told) Mind.Stagger(0, seconds); }
     /// <summary>Nearly beaten. A thinking foe drops its blade, kneels and waits for the player's word. A beast runs.</summary>
     public void GiveUp() => Mind.GiveUp();
     /// <summary>Someone reached for the chest.</summary>
