@@ -145,6 +145,18 @@ The rules are in `Taming.cs` and `LiveTaming.cs`, the numbers in `spec.taming`. 
 - **Saved:** companions, the mount and friends belong to the life, so they survive a damaged place. Where they stand and what they were doing is saved with the place.
 - **What isn't there yet:** a riding pose, sounds, more tameable beasts, skills for companions, Calming Incense, and what Gentle Hands, Second Chance and Loaded Dice do for taming.
 
+## Golems
+
+The rules are in `Golems.cs`, the numbers in `data/golems.json`. A golem goes where a companion goes and does what a companion does, but it is a thing: it eats no food and never leaves out of hunger or fear.
+
+- **Two skills become one.** On the Skills page, whoever knows Enchanting and either Smithing or Carpentry finds both under "These could become one". The page says what is used up, that it can't be learned again in this life, and which other known fusions that would close. It takes two presses, in peace, and never happens by itself. What comes of it is named only if a life of this soul has had it before.
+- **Building:** with Golem Craft, the forge and the workbench offer golems of wood, stone and metal: eight pieces, an aether crystal and eight minutes. Metal ones can also be made to ride on. Better material and quality make a stronger one.
+- **Looking after them** (G, the page of the beasts): an aether shard keeps a golem going for a day, a repair kit gives back a quarter of its health, and one that stood broken for an hour goes dark. A crystal wakes it again.
+- **In a dungeon** one companion comes along, golem or beast. The page is where the player picks who.
+- **Golem Lord**, for up to three, is earned with golems built (`GolemRecord.Built`).
+- **What isn't there yet:** bodies of their own (stand-ins, colored by what they are made of).
+- **In a shared world** they follow like beasts do (`Heel`), and everybody sees them. Fuel, kits, a new crystal and taking one apart are the same presses as for a beast (`Press.Tend`), and two skills become one with `Press.Weave`, 3. The errand `golem` tries it.
+
 ## Traps
 
 The rules are in `LiveTraps.cs`, the numbers in `spec.traps`, and what each trap does is with it in `items.json`. The client (`Traps.cs`) knows where they lie and says who stepped on one.
@@ -494,6 +506,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--water`: swims, dives, nearly drowns, drowns, falls into the river and walks its bottom as a Dwarf, and prints what worked. `--water-shots=FOLDER` saves pictures.
 - `--taming`: sneaks up to a boar, befriends and tames it, fights beside it, looks after it, rides, closes and opens the game, and prints what worked. `--taming-shots=FOLDER` saves pictures; add `--only=riding,two` for some of them.
 - `--traps`: lays, takes up and saves traps, catches boars, earns Trap Making, makes a Spike Trap, and steps into the raiders' snares, leaps over one and takes one. `--trap-shots=FOLDER` saves pictures; without a graphics card use lavapipe (`--rendering-driver vulkan`), because the ground has to be seen. `--no-snares` with `--delve` leaves the raiders' out, to compare.
+- `--golem-work`: fuses two skills, builds a golem, lets it fight, mends, fuels and wakes it, rides one, closes and opens the game, and prints what worked. `--golem-shots=FOLDER` saves pictures, with `--only=` for some. `--golems=1` (or 3) starts with golems, as `--companions` does with beasts.
 - `--companions=1` (or 2): starts with companions that follow, to try them at once. With `--delve --unaided --trained` it measures the dungeon with them, and `--plain` makes a bot that only strikes, guards and dodges, and `--tended` makes companions whole after every fight.
 - `--mending`: tries every effect on both sides, the four skills that cause one, the belt, draughts, bandages, rest and Mend. `--mending-shots=FOLDER` saves pictures.
 - `--crafting`: takes something at every spot, works at every station, eats, takes apart, mends, and uses the new potions. `--crafting-shots=FOLDER` saves pictures of the spots (by material), the stations and their pages, for example `--only=forge,forge-page`.

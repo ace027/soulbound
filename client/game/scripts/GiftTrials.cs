@@ -208,7 +208,7 @@ public partial class Main
             var spot = _player.Position; await Run(4, () => new Intent { Move = Vector3.Forward }); Check($"fallen, it still drinks one thing ({_fight.Life.Belongings.Goods.GetValueOrDefault(drink)} left) and crawls {_player.Position.DistanceTo(spot):0.0} m in 4 s", _fight.Life.Belongings.Goods.GetValueOrDefault(drink) == 1 && _player.Position.DistanceTo(spot) is > 3.3f and < 5 && _fight.Fallen);
         }
         if (await Awake("blink")) { await Open(60, 40, 0); var from = _player.Position; await Run(Beat, () => new Intent { Gift = true }); await Run(0.3f); var first = _player.Position.DistanceTo(from); await Run(Beat, () => new Intent { Gift = true }); Check($"blinks twice: {first:0.0} m, then {_player.Position.DistanceTo(from):0.0} m", first > 7 && _player.Position.DistanceTo(from) > 14 && _gifts.Press(default) == GiftUse.NotReady); }
-        if (await Awake("beast_friend")) { await Open(60, 40, 0); await Run(3); Check($"{_beasts.Count} beast walks along: {string.Join(", ", _beasts.Select(b => b.Beast.Kind))}", _beasts.Count == 1); }
+        if (await Awake("beast_friend")) { await Open(60, 40, 0); await Run(3); Check($"{_beasts.Count} beast walks along: {string.Join(", ", _beasts.Select(b => b.Beast).OfType<TamedBeast>().Select(b => b.Kind))}", _beasts.Count == 1); }
         if (await Awake("grudgebearer")) { await Beside(Kind.Boar, 3); await Run(20, until: () => _blows.GetValueOrDefault(BlowOutcome.Hit) > 0, heal: true); await Run(0.1f, () => new Intent { Gift = true }); await Run(0.2f); Check($"the way to the grudge: {_hud.Way}", _hud.Way.Contains("grudge")); }
         GD.Print(bad == 0 ? "Every birthright works." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }

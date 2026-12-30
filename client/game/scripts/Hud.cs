@@ -122,7 +122,7 @@ public partial class Hud : CanvasLayer
         var knows = life.Skills.ContainsKey("parry");
         _guardLabel.Text = knows ? _content.Name("skill", "parry") : Ui("guard"); _guardLabel.Modulate = knows ? Gold : Dim;
 
-        Fill(_pack, fight.Pack.All.Select(b => (b.FellAt is null ? "" : "fear", BeastScreen.State(_content, fight, b, brief: true)))); _land.Text = Danger(fight); ShowGift(fight); ShowBelt(fight); ShowSkills(fight); ShowCast(fight);
+        Fill(_pack, BeastScreen.Corner(_content, fight)); _land.Text = Danger(fight); ShowGift(fight); ShowBelt(fight); ShowSkills(fight); ShowCast(fight);
 
         if (Visible && _unlockAge > 9 && _told.TryDequeue(out var told)) { (_unlockHead.Text, _unlockName.Text, _unlockHow.Text, _unlockWhat.Text) = told; _unlockHow.Visible = told.How != ""; _unlockAge = 0; }
         if (Visible) _unlockAge += dt; Slide(_unlock, _unlockAge, 9, -40);

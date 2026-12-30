@@ -185,13 +185,14 @@ Both are in the played game, see `client/game/README.md`. The simulator uses nei
 - **In the played game** `LiveImbuing.cs` does it: `StartEnchanting` for the work, `RefillCharge` for the motes. What is in an item is in `Gear.In`, so it is saved with it and goes where it goes. In a shared world both are chores (`LiveChores.cs`), and the server says when the work is done.
 - **Runes** are carved with `StartCarving`, practiced with `StartPractice`. Only a Runesmith can yet: the skill Runecraft is learned from books, which are not in the game, and still needs its entry in a skills file.
 
-## Golems (rules only)
+## Golems
 
-Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/golems.json`.
+The played game uses these (`client/game/README.md`, "Golems"), the simulator doesn't. The numbers are first values, in `data/golems.json`.
 
 - `Golems.cs`: one `Golems` for a life. `CanBuild` and `Build` make one, `Refuel`, `Mend` and `Relight` look after it, `Share`, `Blow`, `MaxHp` and `Defends` say what it does in a fight, `Within` says who comes along into a dungeon.
-- Beasts and golems share their places. The table in `golems.json` repeats the two taming skills of `spec.taming.bonds`, and the validator refuses it when they differ.
-- **For whoever connects this:** save `GolemRecord` with the life. `Pack` counts only beasts, so its room, power and health have to come from `Golems.Places` and `Golems.Share` for someone who has golems. A golem follows every other rule for companions. The skills Golem Craft and Golem Lord still need their entries, and their deed reads `GolemRecord.Built`. Measure golems in the dungeon first, as was done for beasts.
+- Beasts and golems share their places and are both a `Follower`. `Pack` holds them together and answers for both: who walks along, who fights, how strong each is. The table in `golems.json` repeats the two taming skills of `spec.taming.bonds`, and the validator refuses it when they differ.
+- **Golem Craft and Golem Lord** are not learned like others: Golem Craft is a fusion of Smithing or Carpentry with Enchanting (`data/growth.json`), and Golem Lord's deed asks for Golem Craft first. `GolemRecord` is saved with the life.
+- **Not on the shared server yet,** as companions and mounts. There nothing is offered that would build one.
 - Practice runes are `Imbuing.Practice`. The deed "carve 20 runes" is `ImbuedItems.Carved` and `Practiced` together.
 
 ## Battle Will: techniques, Surge, pressure
