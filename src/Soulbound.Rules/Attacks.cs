@@ -61,6 +61,9 @@ public sealed partial class LiveCombat
         var foe = Attacks.Foe(_c, p); Join(foe); return foe;
     }
 
+    /// <summary>The same, where a region has already put them there.</summary>
+    public bool Attack(PersonDef p, bool sacred, Foe foe) { if (MayAttack(p, sacred) != AttackUse.Done) return false; Join(foe); return true; }
+
     /// <summary>A guard joins in because of what the player did. Whatever happens to them, it was no attack on somebody peaceful.</summary>
     public Foe GuardTurns(PersonDef p) => Attacks.Foe(_c, p);
 
@@ -77,6 +80,18 @@ public sealed partial class LiveCombat
             Dies(p, true, Witnesses?.Invoke(p) ?? []); PersonFell?.Invoke(p, foe);
         }
         if (seen && (!foe.Alive || !first && !lingers)) RaiseAlarm();
+    }
+
+    /// <summary>Whether this player has struck them in the fight that goes on, and whether that person had come for the player.</summary>
+    public (bool Struck, bool Came) Did(Foe foe) => (_wronged.ContainsKey(foe), _cameForMe.Contains(foe));
+
+    /// <summary>A person has died in a world with other players. Whoever had struck them as well has killed them just as much, and the others have lost somebody.</summary>
+    /// <param name="struck">This player had, see <see cref="Did"/>.</param>
+    public void DiedAmongOthers(PersonDef p, Death d, bool struck, bool came)
+    {
+        if (!Losses.Lives(Life, p.Id)) return; var seen = struck && d.Saw.Count > 0;
+        if (seen) Deed(p.Faction, Attacks.IsGuard(p) ? "guard_killed" : "member_killed", came); if (struck && !came) Karma.Cruel(Life, Spec.Karma.PeacefulKill);
+        Dies(p, struck, d.Saw, d); if (seen) RaiseAlarm();
     }
 
     /// <summary>Word of a blow comes out that nobody had seen.</summary>
@@ -99,7 +114,7 @@ public sealed partial class LiveCombat
     public bool TellsAGuard(Foe foe)
     {
         if (foe is not { Person: { } id, Alive: true }) return false;
-        var p = People.Now(Life, id); if (_foes.Contains(foe) && !_wronged.ContainsKey(foe)) { LetsGo(foe); return false; }   // no blow has landed
+        var p = People.Now(Life, id); if (_foes.Contains(foe) && !_wronged.ContainsKey(foe)) { Leaves(foe); return false; }   // no blow has landed
         if (_wronged.TryGetValue(foe, out var known)) { if (!known) Reported(p, _cameForMe.Contains(foe)); _wronged[foe] = true; }
         var w = Life.Wrongs.FindLast(w => w.Person == id && w.Kind == "struck" && !w.Returned && Life.WorldMinutes - w.Minute < ToldWithinMinutes); if (w is not null && !Alarmed) w.Caught = Amends.Fine(_c, w) > 0;
         Leaves(foe); return w is not null;
@@ -107,7 +122,11 @@ public sealed partial class LiveCombat
     private const double ToldWithinMinutes = 5;
 
     /// <summary>This person has no more part in the fight: they got away, or were called off.</summary>
-    public void Leaves(Foe foe) { if (foe is { Person: not null, Alive: true, Spared: false } && _foes.Contains(foe)) LetsGo(foe); }
+    public void Leaves(Foe foe)
+    {
+        if (foe is not { Person: not null, Alive: true, Spared: false } || !_foes.Contains(foe)) return;
+        if (Shared is { } shared) shared.After.Remove(foe); else LetsGo(foe);   // others may still have a fight with them
+    }
 
     /// <summary>The fight with these people is over, whoever stands where: the fine is paid, the player is led out, or they got away.</summary>
     public void StandDown() { foreach (var foe in _foes) Leaves(foe); }

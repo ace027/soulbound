@@ -23,6 +23,10 @@ public sealed class RaidRules
     public double Share { get; set; }
     /// <summary>What a guard fights like.</summary>
     public string GuardTier { get; set; } = "";
+    /// <summary>In a shared world: how many more come for each further player, how many there are at most, and the part of one raider's health that makes somebody a defender.</summary>
+    public int MoreEach { get; set; }
+    public int Most { get; set; }
+    public double PartOfOne { get; set; }
     /// <summary>The people who stand at the gate.</summary>
     public string[] Guards { get; set; } = [];
 }
@@ -60,12 +64,57 @@ public static class Raids
     public static double Hour(ContentSet c, ulong world, int day) { var h = c.Quests.Rules.Raids.Hours; return h[0] + (h[1] - h[0]) * Share(world, day, 0xA11); }
     public static double BellHour(ContentSet c, ulong world, int day) => Hour(c, world, day) - c.Quests.Rules.Raids.BellMinutes / c.Config.Spec.Time.InGameDayRealMinutes * WorldClock.Hours;
 
+    /// <summary>How old a world is so many seconds before its first raid.</summary>
+    public static double NextIn(ContentSet c, ulong world, double seconds)
+    {
+        var day = Enumerable.Range(0, 100).First(d => On(c, d)); var w = c.Config.Assumed.LiveWorld;
+        return ((day * WorldClock.Hours + Hour(c, world, day) - w.StartHour) / WorldClock.Hours * w.DayMinutes * 60) - seconds;
+    }
+
     public static Raid Of(LifeState l, ulong world, int day)
     {
-        var r = l.Content.Quests.Rules.Raids; var mighty = ByAChampion(l.Content, day);
-        var raid = new Raid { Day = day, ByAChampion = mighty, Guards = [.. r.Guards.Select(id => Losses.Lives(l, id) ? 1.0 : -1)] }; var n = r.Count[0] + (int)(Share(world, day, 0xB22) * (r.Count[1] - r.Count[0] + 1));
-        raid.Foes.AddRange(Enumerable.Repeat(mighty ? r.ChampionRaider : r.Raider, n)); if (mighty) raid.Foes.Add(r.Champion); else if (l.Stage >= r.LeaderFromStage) raid.Foes.Add(r.Leader);
+        return Of(l.Content, world, day, 0, l.Stage >= l.Content.Quests.Rules.Raids.LeaderFromStage, id => Losses.Lives(l, id));
+    }
+
+    /// <summary>A raid on a town that several players share. More of them come for each further player, up to a limit.</summary>
+    /// <param name="further">The players in the town when the bell rings, less one.</param>
+    /// <param name="led">Whether one of them is far enough for a leader to come along.</param>
+    /// <param name="lives">Whether the one who always holds this post is alive.</param>
+    public static Raid Of(ContentSet c, ulong world, int day, int further, bool led, Func<string, bool> lives)
+    {
+        var r = c.Quests.Rules.Raids; var mighty = ByAChampion(c, day);
+        var raid = new Raid { Day = day, ByAChampion = mighty, Guards = [.. r.Guards.Select(id => lives(id) ? 1.0 : -1)] }; var n = r.Count[0] + (int)(Share(world, day, 0xB22) * (r.Count[1] - r.Count[0] + 1)); var leads = mighty || led;
+        if (further > 0) n = Math.Max(n, Math.Min(n + further * r.MoreEach, r.Most - (leads ? 1 : 0)));
+        raid.Foes.AddRange(Enumerable.Repeat(mighty ? r.ChampionRaider : r.Raider, n)); if (leads) raid.Foes.Add(mighty ? r.Champion : r.Leader);
         return raid;
+    }
+
+    // ---- blows between the guards and them, for whoever plays the raid out ----
+
+    private static CombatAssumed Assumed(ContentSet c) => c.Config.Assumed.Combat;
+    /// <summary>What a raider's blow would do to somebody without armor.</summary>
+    internal static double BlowOf(ContentSet c, Foe foe) => Formulas.Damage(c.Config.Spec.Combat, Assumed(c).CreatureTiers[foe.Def.Tier].Power * c.Config.Assumed.LiveCreatures.BlowPower.GetValueOrDefault(foe.Def.Id, 1), foe.Lf, 0);
+    private static double GuardsLevel(ContentSet c, int guard) => Formulas.LevelFactor(c.Config.Spec.Levels, c.People.ById[c.Quests.Rules.Raids.Guards[guard]].Level);
+    internal static double GuardsHealth(ContentSet c, int guard) => Assumed(c).CreatureTiers[c.Quests.Rules.Raids.GuardTier].Hp * GuardsLevel(c, guard);
+
+    /// <summary>A blow by somebody who is no player wakes a sleeper. Returns whether it can act again.</summary>
+    public static bool Rouse(ContentSet c, Foe foe, double now) => foe.Ailing is { } a && LiveCombat.Wake(c.Config.Spec.Status, a, now) && a.HelplessFor(c.Config.Spec.Status, now) <= 0;
+
+    /// <summary>A guard strikes a raider. Returns the harm.</summary>
+    /// <param name="variance">How well this blow lands, by luck.</param>
+    public static double GuardStrikes(ContentSet c, Raid raid, int guard, Foe foe, Func<double> variance)
+    {
+        if (!foe.Alive || raid.Guards[guard] <= 0) return 0; var spec = c.Config.Spec;
+        var harm = Math.Min(foe.Hp, Formulas.Damage(spec.Combat, Assumed(c).CreatureTiers[c.Quests.Rules.Raids.GuardTier].Power, GuardsLevel(c, guard), Formulas.Mitigation(spec.Combat, foe.Armor, foe.Lf)) * variance());
+        foe.Hp -= harm; raid.ByGuards += harm; return harm;
+    }
+
+    /// <summary>A raider strikes a guard. Returns the harm. The last one standing never falls: the gate holds.</summary>
+    public static double StrikesGuard(ContentSet c, Raid raid, Foe foe, int guard, Func<double> variance)
+    {
+        if (!foe.Fights || raid.Guards[guard] <= 0) return 0;
+        var health = GuardsHealth(c, guard); var harm = BlowOf(c, foe) * variance() / health; var last = raid.Guards.Count(g => g > 0) == 1;
+        raid.Guards[guard] = Math.Max(last ? 0.01 : 0, raid.Guards[guard] - harm); return harm * health;
     }
 }
 
@@ -76,38 +125,31 @@ public sealed partial class LiveCombat
     /// <summary>They are here. The caller puts them on the road.</summary>
     public Raid BeginRaid(ulong world, int day) => Life.Quests.Raid = Raids.Of(Life, world, day);
 
-    /// <summary>What a raider's blow would do to somebody without armor.</summary>
-    private double BlowOf(Foe foe) => Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[foe.Def.Tier].Power * _c.Config.Assumed.LiveCreatures.BlowPower.GetValueOrDefault(foe.Def.Id, 1), foe.Lf, 0);
-
-    private double GuardsHealth(int guard) => Assumed.CreatureTiers[RaidValues.GuardTier].Hp * GuardsLevel(guard);
-    private double GuardsLevel(int guard) => Formulas.LevelFactor(Spec.Levels, _c.People.ById[RaidValues.Guards[guard]].Level);
-
     /// <summary>A guard strikes a raider. Returns the harm.</summary>
     public double GuardStrikes(int guard, Foe foe)
     {
-        if (Life.Quests.Raid is not { } raid || !foe.Alive || raid.Guards[guard] <= 0) return 0;
-        var harm = Math.Min(foe.Hp, Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[RaidValues.GuardTier].Power, GuardsLevel(guard), Formulas.Mitigation(Spec.Combat, foe.Armor, foe.Lf)) * Variance());
-        foe.Hp -= harm; raid.ByGuards += harm; Wake(foe); return harm;
+        if (Life.Quests.Raid is not { } raid || Raids.GuardStrikes(_c, raid, guard, foe, Variance) is not (> 0 and var harm)) return 0;
+        Wake(foe); return harm;
     }
 
     /// <summary>A raider strikes a guard. Returns the harm. The last one standing never falls: the gate holds.</summary>
     public double StrikesGuard(Foe foe, int guard)
     {
-        if (Life.Quests.Raid is not { } raid || !foe.Fights || HelplessFor(foe) > 0 || raid.Guards[guard] <= 0) return 0;
-        var harm = BlowOf(foe) * Variance() / GuardsHealth(guard); var last = raid.Guards.Count(g => g > 0) == 1;
-        raid.Guards[guard] = Math.Max(last ? 0.01 : 0, raid.Guards[guard] - harm); return harm * GuardsHealth(guard);
+        return Life.Quests.Raid is not { } raid || HelplessFor(foe) > 0 ? 0 : Raids.StrikesGuard(_c, raid, foe, guard, Variance);
     }
 
     /// <summary>Dress a guard's wounds in the middle of it. It takes a bandage, and counts as part of the work.</summary>
-    public QuestUse DressWounds(int guard)
+    public QuestUse DressWounds(int guard) => DressWounds(guard, Life.Quests.Raid);
+    /// <param name="raid">The raid, which belongs to the world where several players share one.</param>
+    public QuestUse DressWounds(int guard, Raid? raid)
     {
-        if (Life.Quests.Raid is not { } raid || Fallen) return QuestUse.NotNow;
+        if (raid is null || Fallen) return QuestUse.NotNow;
         var bandage = _c.Materials.Values.First(m => m.Kind == "bandage"); if (raid.Guards[guard] is >= 1 or < 0) return QuestUse.NotHere; if ((Life.Belongings?.Goods.GetValueOrDefault(bandage.Id) ?? 0) < 1) return QuestUse.NotEnough;
-        Spend(Life.Belongings!, bandage.Id, 1); var by = Math.Min(bandage.Use!.Health, 1 - raid.Guards[guard]); raid.Guards[guard] += by; raid.ByPlayer += by * GuardsHealth(guard); return QuestUse.Done;
+        Spend(Life.Belongings!, bandage.Id, 1); var by = Math.Min(bandage.Use!.Health, 1 - raid.Guards[guard]); raid.Guards[guard] += by; var worth = by * Raids.GuardsHealth(_c, guard); if (Shared is not null) Shared.ForTheTown += worth; else raid.ByPlayer += worth; return QuestUse.Done;
     }
 
     /// <summary>The player stopped a raider's blow.</summary>
-    private void StoodInTheWay(Foe foe) { if (foe.Raids && Life.Quests.Raid is { } raid) raid.ByPlayer += BlowOf(foe); }
+    private void StoodInTheWay(Foe foe) { if (!foe.Raids) return; if (Shared is not null) Shared.ForTheTown += Raids.BlowOf(_c, foe); else if (Life.Quests.Raid is { } raid) raid.ByPlayer += Raids.BlowOf(_c, foe); }
 
     /// <summary>The player wasn't there for a part of it.</summary>
     public void AwayFromRaid() { if (Life.Quests.Raid is { } raid) raid.Missed = true; }
@@ -125,8 +167,16 @@ public sealed partial class LiveCombat
     {
         if (Life.Quests.Raid is not { } raid) return null;
         var share = RaidShare(foes); Life.Quests.Raid = null; Life.Quests.LastRaid = raid.Day;
-        if (raid.Missed || Fallen || share < RaidValues.Share) return new RaidResult(false, share, raid.ByAChampion);
-        Life.Bump(Counters.TownsDefended); Deed(Reputation.TownRuler, "town_defended"); if (raid.ByAChampion && !raid.Killed) Karma.SavedATown(Life);
+        return raid.Missed || Fallen || share < RaidValues.Share ? new RaidResult(false, share, raid.ByAChampion) : Defended(raid, share, raid.Killed);
+    }
+
+    /// <summary>The end of a raid that belongs to the world. The region says who did their part.</summary>
+    /// <param name="killed">This player killed one of them.</param>
+    public RaidResult RaidOver(Raid raid, bool defended, double share, bool killed) { Life.Quests.LastRaid = raid.Day; return defended ? Defended(raid, share, killed) : new RaidResult(false, share, raid.ByAChampion); }
+
+    private RaidResult Defended(Raid raid, double share, bool killed)
+    {
+        Life.Bump(Counters.TownsDefended); Deed(Reputation.TownRuler, "town_defended"); if (raid.ByAChampion && !killed) Karma.SavedATown(Life);
         var earned = new EncounterSummary(); earned.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life)); QuestsAfterRaid();
         return new RaidResult(true, share, raid.ByAChampion, earned);
     }

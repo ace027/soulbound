@@ -16,6 +16,17 @@ public sealed class Falling
     public bool Stopped { get; set; }
 }
 
+/// <summary>What brings somebody here for a while.</summary>
+public enum Errand : byte { Raid = 1, Patrol, Person }
+
+/// <param name="Mark">Who it is, for those who are somebody, or the faction that sent them.</param>
+/// <param name="From">The faction somebody of the town belongs to. Their game knows that by itself.</param>
+public sealed record Visit(Errand What, int Level = 1, string Mark = "", string From = "")
+{
+    /// <summary>What the rules have to know of it.</summary>
+    public void Put(Foe foe) { if (What == Errand.Raid) foe.Raids = true; else if (What == Errand.Patrol) (foe.Side, foe.Patrol) = (Mark, true); else (foe.Person, foe.Side, foe.Empty) = (Mark, From, true); }
+}
+
 /// <summary>
 /// A creature of the region. What it thinks and does is decided by its <see cref="Mind"/>, the same as in the game played alone. This is what a server adds: a body without looks, where it stood a moment ago, and blows that wait for what each player was doing.
 /// </summary>
@@ -52,14 +63,42 @@ public sealed class Beast : IBody
 
     /// <summary>The quest it stands here for, if it only does for one.</summary>
     public QuestFoe? ForQuest { get; }
-    /// <summary>It stands here for a quest that nobody needs it for now, and nothing of it is left to see.</summary>
-    public bool Absent => ForQuest is not null && (Mind.Away || Mind.Buried);
+    /// <summary>What it came for, if it doesn't live here and never comes back.</summary>
+    public Visit? Came { get; }
+    /// <summary>It is only here for a quest that nobody needs it for now, or for a while, and nothing of it is left to see.</summary>
+    public bool Absent => (ForQuest is not null || Came is not null) && (Mind.Away || Mind.Buried);
+    /// <summary>When it was last there to be seen.</summary>
+    internal double LastThere { get; private set; }
 
     internal Beast(PlayedRegion region, int number, Kind kind, Vector2 home, ulong seed, QuestFoe? quest = null)
     {
         ForQuest = quest;
         _region = region; Number = number; Mind = new Mind(kind, region.Ground, this, region.Map.Land.On(region.Map.Clear(home, 1)), quest?.Yaw ?? 0, seed);
     }
+
+    /// <summary>One that comes for a while, into a place that nobody has now.</summary>
+    /// <param name="turn">How many have had this place before.</param>
+    internal Beast(PlayedRegion region, int number, int turn, Kind kind, Vector2 at, float yaw, ulong seed, Visit came)
+    {
+        Came = came; Turn = turn; LastThere = region.Now; var home = region.Map.Land.On(kind.Anywhere ? at : region.Map.Clear(at, 1)); if (kind.Anywhere) home.Y = region.Map.Land.Under(home);
+        _region = region; Number = number; Mind = new Mind(kind, region.Ground, this, home, yaw, seed) { Level = came.Level };
+    }
+
+    // ---- those who live in the town go through its gate and around its houses ----
+
+    bool IBody.Feels => Kind.Anywhere;
+    /// <summary>Around what is solid, and along a wall that is in the way.</summary>
+    Vector3 IBody.Walk(Vector3 by)
+    {
+        var land = _region.Map.Land;
+        foreach (var part in (ReadOnlySpan<Vector3>)[by, by with { Z = 0 }, by with { X = 0 }])
+        {
+            var to = _region.Map.Around((Feet + part).Down(), Kind.Bulk * 0.82f); var at = new Vector3(to.X, Feet.Y, to.Y); if (!land.Passes(Feet, at, 1)) continue; at.Y = land.Under(at); return at;
+        }
+        return Feet;
+    }
+    bool IBody.Sees(Vector3 at) => _region.Map.Land.Clear(Feet + Vector3.UnitY, at + Vector3.UnitY);
+    IWay? IBody.Path(Vector3 to) => _region.Assaults.Paths.Through(At, to.Down());
 
     /// <summary>Where its feet are.</summary>
     public Vector3 Feet { get; private set; }
@@ -74,7 +113,7 @@ public sealed class Beast : IBody
     public bool Taken { get; internal set; }
 
     /// <summary>It has stood up anew.</summary>
-    internal void Made() { Turn++; Taken = false; if (ForQuest is null && _region.Content.Config.Spec.Taming.Beasts.ContainsKey(Kind.Id)) Foe.Who = _region.NameFor(Kind.Id); NextAttack = 0; Array.Fill(_trail, (_region.Now, Mind.Home.Down())); _region.Healed(this); }
+    internal void Made() { Turn++; Taken = false; if (ForQuest is null && Came is null && _region.Content.Config.Spec.Taming.Beasts.ContainsKey(Kind.Id)) Foe.Who = _region.NameFor(Kind.Id); NextAttack = 0; Array.Fill(_trail, (_region.Now, Mind.Home.Down())); _region.Healed(this); }
 
     /// <summary>Where it stood at a moment not long ago. Blows are judged by what the player saw.</summary>
     public Vector2 Where(double at)
@@ -95,6 +134,7 @@ public sealed class Beast : IBody
     internal void Step(double now, float dt)
     {
         var was = At; Foe.Ailing?.Fade(_region.Content.Config.Spec.Status, now); Mind.Step(dt); Velocity = (At - was) / dt;
+        if (!Absent) LastThere = now;
         _trailed = (_trailed + 1) % _trail.Length; _trail[_trailed] = (now, At);
     }
 

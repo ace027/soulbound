@@ -17,6 +17,8 @@ public sealed partial class Creature
     private float _deadFor;
     private const float LongGone = 60;
     private bool _wasInSight;
+    /// <summary>For how long it still strikes at a guard.</summary>
+    private float _swings;
 
     /// <summary>A server decides everything about it, so nothing that happens here changes it.</summary>
     internal bool Told { get; init; }
@@ -30,12 +32,13 @@ public sealed partial class Creature
     {
         var v = seen.View; var fresh = v.Turn != _turnTold || seen.InSight && !_wasInSight; _wasInSight = seen.InSight; var mood = v.Mood; _move ??= Kind.Moves[0]; var after = (float)(time - v.BlowAt); Mind.Mirror(seen.Foe, mood, seen.Angry, Array.IndexOf(Kind.Moves, _move), mood == Mood.Strike ? _move.Seconds - _move.Impact - after : -after - _move.Impact, after >= 0);
         var at = World.On(seen.At.X, seen.At.Y); var off = Flat(at - Position).Length();
-        if (fresh) { _turnTold = v.Turn; _hpTold = v.Health; _told = Mood.Rest; _deadFor = 0; ((IBody)this).Arm(true); Model.Position = Vector3.Zero; _mark.Visible = false; Thaw(); Show(Kind.Rests[0], 0); if (mood is Mood.Dead or Mood.Gone) { _told = mood; _deadFor = LongGone; } }   // it was away before this game came
+        if (fresh) { _turnTold = v.Turn; _hpTold = v.Health; _told = Mood.Rest; _deadFor = 0; ((IBody)this).Arm(true); Model.Position = Vector3.Zero; _mark.Visible = false; Thaw(); Show(Kind.Rests[0], 0); if (mood is Mood.Dead or Mood.Gone) { _told = mood; _deadFor = mood == Mood.Dead && Lingers > 0 ? 1 : LongGone; } }   // it was away before this game came
         var gap = Flat(_player.Position - at).Length(); Visible = seen.InSight && (gap <= Mind.SeenFrom || Angry);
         Position = fresh || off > 3 ? at : World.On(Mathf.Lerp(Position.X, at.X, 1 - Mathf.Exp(-22 * dt)), Mathf.Lerp(Position.Z, at.Z, 1 - Mathf.Exp(-22 * dt)));
         if (fresh) Yaw = v.Yaw; else TurnToward(v.Yaw, 12, dt);
         var fast = (float)v.Velocity.Length(); var began = mood != _told; if (began && _told is Mood.Yield && mood is not (Mood.Dead or Mood.Gone)) ((IBody)this).Arm(true); _told = mood; if (v.Health < _hpTold - 0.01) Flash(Colors.White, 0.45f); _hpTold = v.Health;
         if (v.Marked) { var m = Kind.Moves[v.Move]; if (v.BlowAt != _blowTold && mood == Mood.WindUp) { _blowTold = v.BlowAt; _move = m; Mind.Mirror(seen.Foe, mood, seen.Angry, v.Move, -after - m.Impact, after >= 0); Begins(m); _mark.Visible = true; } }
+        _swings = Math.Max(0, _swings - dt);
         switch (mood)
         {
             case Mood.WindUp:
@@ -48,8 +51,8 @@ public sealed partial class Creature
                 break;
             case Mood.Dead:
                 if (began) { Show("down", 0.06f); _deadFor = 0; }
-                _deadFor += dt; if (_deadFor > 1.8f) Model.Position = new Vector3(0, -(_deadFor - 1.8f) * 0.35f, 0);
-                if (_deadFor > 4) Visible = false;
+                _deadFor += dt; if (_deadFor > 1.8f + Lingers) Model.Position = new Vector3(0, -(_deadFor - Lingers - 1.8f) * 0.35f, 0);
+                if (_deadFor > 4 + Lingers) Visible = false;
                 break;
             case Mood.Yield:
                 if (began) { ((IBody)this).Arm(false); Show("down", 0.1f); _deadFor = 0; }
@@ -61,6 +64,7 @@ public sealed partial class Creature
             case Mood.Hurt: if (began) Show("hurt", 0.03f); break;
             case Mood.Stagger: if (began) Show(Kind.Daze, 0.03f, Kind.DazeSeconds / (float)_fight.Life.Content.Config.Assumed.LiveCombat.StaggerSeconds); break;
             default:
+                if (_swings > 0) break;   // in the middle of a blow at a guard
                 if (fast < 0.25f) Show(mood is Mood.Rest or Mood.Roam ? Kind.Rests[0] : Kind.Stand, 0.25f);
                 else if (mood == Mood.Roam || fast < 2) Show(Kind.Floats ? "drift" : "walk", 0.25f, Kind.FourLegs ? 1.1f : 0.85f);
                 else Show(Kind.FourLegs && fast < 4.6f ? "walk" : Kind.RunClip, 0.15f, Kind.Floats ? 1 : Kind.FourLegs && fast < 4.6f ? 2.4f : fast / Kind.RunPace);

@@ -3,7 +3,7 @@ using Soulbound.Rules;
 namespace Soulbound.Played;
 
 /// <summary>
-/// Hurt: Player did A damage to the creature. Healed: it is whole again, and nothing before counts. Left: it died and left A coin and N things. Share: Player got A coin and N things of that. Over: a fight ended for Player with A experience, N kills and B coin.
+/// Hurt: Player did A damage to the creature, or a guard of the town did if there is none. Healed: it is whole again, and nothing before counts. Left: it died and left A coin and N things. Share: Player got A coin and N things of that. Over: a fight ended for Player with A experience, N kills and B coin.
 /// Blow: a creature's blow on Player came to N (a <see cref="BlowOutcome"/>) and did A damage. Raised: player A helped Player up. GaveUp: the creature was nearly beaten by Player. Tamed: it goes along with Player. LetGo: it left alive by the word of Player, or of nobody, and handed over A coin.
 /// </summary>
 public enum What : byte { Hurt, Healed, Left, Share, Over, Blow, Raised, GaveUp, LetGo, Tamed }
@@ -33,8 +33,8 @@ public sealed class Journal
                 case What.Hurt: wounds[(l.Beast, l.Player)] = wounds.GetValueOrDefault((l.Beast, l.Player)) + l.A; break;
                 case What.Over: banked[l.Player] += l.B; counted[l.Player] += l.N; break;
                 case What.Left or What.LetGo:
-                    var own = wounds.Where(w => w.Key.Beast == l.Beast).ToDictionary(w => w.Key.Player, w => w.Value); var all = own.Values.Sum();
-                    var due = own.Where(o => o.Value >= share * all).Select(o => o.Key).ToList(); if (due.Count == 0) due = [own.MaxBy(o => o.Value).Key];
+                    var own = wounds.Where(w => w.Key.Beast == l.Beast).ToDictionary(w => w.Key.Player, w => w.Value); var all = own.Values.Sum(); own.Remove(-1); var byTown = i > 0 && Lines.FindLastIndex(i - 1, h => h.What == What.Hurt && h.Beast == l.Beast) is >= 0 and var last && Lines[last].Player < 0;
+                    var due = own.Where(o => o.Value >= share * all).Select(o => o.Key).ToList(); if (due.Count == 0 && !byTown) due = [own.MaxBy(o => o.Value).Key];
                     var got = new List<Line>(); for (var k = i + 1; k < Lines.Count && !(Lines[k].What == What.Healed && Lines[k].Beast == l.Beast); k++) if (Lines[k].What == What.Share && Lines[k].Beast == l.Beast) got.Add(Lines[k]);
                     var who = $"creature {l.Beast}, turn {l.Turn}, at {l.At:0.00}";
                     if (!got.Select(g => g.Player).Order().SequenceEqual(due.Order()) && !region.Fighters.Exists(f => f.Fight.LifeOver)) wrong.Add($"{who}: paid {string.Join(" and ", got.Select(g => g.Player))} instead of {string.Join(" and ", due)}");

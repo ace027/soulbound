@@ -53,6 +53,16 @@ public sealed class Rounds(Post day, Post evening, Post night, IReadOnlyList<Rou
 
     private double Leaves(int i) => (i switch { 0 => Rises, 1 => Rests, _ => Sleeps }) + _late;
 
+    /// <summary>Whoever stands looks up at somebody this close, and turns so fast. Nobody hears a sneaking player who comes from so far off the way they look, in degrees.</summary>
+    public const float LooksUp = 3.5f, Turns = 4, Behind = 75;
+    /// <summary>Whether they look up at a player.</summary>
+    /// <param name="facing">The way they look now, as an angle.</param>
+    public static bool Heeds(Vector2 at, float facing, Vector2 player, bool sneaks)
+    {
+        var way = player - at; if (way.Length() >= LooksUp) return false; if (!sneaks) return true; if (way.LengthSquared() < 1e-6f) return false;
+        return MathF.Abs(MathF.IEEERemainder(MathF.Atan2(way.X, way.Y) - facing, MathF.Tau)) * 180 / MathF.PI < Behind;
+    }
+
     /// <summary>Where they are at an hour, which way they look, whether they are walking there, and whether they are indoors.</summary>
     public (Vector2 At, float Yaw, bool Walks, bool Indoors) At(double now)
     {

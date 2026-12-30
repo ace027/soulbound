@@ -19,7 +19,7 @@ public sealed partial class LiveCombat
     /// <summary>It has surrendered to several players, and the word is another one's. Until that is spoken nobody else's blows hurt it.</summary>
     private bool OthersDecide(Foe foe) => Shared is { } shared && foe.GaveUp && foe.Def.Surrenders && !shared.Answers.Contains(foe);
     /// <summary>Whether a blow of the player's can reach this foe at all.</summary>
-    public bool MayHurt(Foe foe) => foe.Alive && !OthersDecide(foe);
+    public bool MayHurt(Foe foe) => foe.Alive && !OthersDecide(foe) && Concerns(foe);
 
     /// <summary>A region says that this foe waits for this player's word, and no longer for another's.</summary>
     public void Asks(Foe foe) { Shared!.Answers.Add(foe); _gaveUp[foe] = Time; }

@@ -4,7 +4,7 @@
     dotnet build -c Release server/played-server; dotnet build client/game
     python3 server/played-server/run-errands-test.py --godot godot
 
-One player buys, sells, wears, lays down, takes up and cooks in the town. Another sets a spell into their weapon at the forge. Two others go for the same plant in the wild, once a common one and once a rare one. Two talk to the same person at once, and change what is on their skill bars. One feeds boars until one follows, rides it and lets it go, and another watches. One takes a job from the board and gives it up, and two pay raiders off together and end that quest in ways of their own. Two walk somebody home. It takes up to seven minutes. Everything listens on this machine only.
+One player buys, sells, wears, lays down, takes up and cooks in the town. Another sets a spell into their weapon at the forge. Two others go for the same plant in the wild, once a common one and once a rare one. Two talk to the same person at once, and change what is on their skill bars. One feeds boars until one follows, rides it and lets it go, and another watches. One takes a job from the board and gives it up, and two pay raiders off together and end that quest in ways of their own. Two walk somebody home, and two meet a raid on the town. It takes up to seven minutes. Everything listens on this machine only.
 """
 import argparse, subprocess, sys, tempfile, threading
 from pathlib import Path
@@ -38,7 +38,11 @@ tasks = [("town", args.port, "31.2,249.5", [("Ada", "human", "town")], 150, "--a
          ("board", args.port + 3, "13,250.2", [("Fenn", "human", "board")], 40),
          ("band", args.port + 4, "-203,102", [("Gwen", "human", "band"), ("Hale", "elf", "beside")], 75, "--also", "her_name", "--coin", "40"),
          ("talk", args.port + 5, "20,238", [("Dana", "human", "talk"), ("Egon", "elf", "talk")], 60, "--also", "ember_bolt,power_strike,iron"),
-         ("road", args.port + 6, "6,152", [("Ida", "human", "road"), ("Jon", "dwarf", "along")], 200, "--also", "whole_road")]
+         ("road", args.port + 6, "6,152", [("Ida", "human", "road"), ("Jon", "dwarf", "along")], 200, "--also", "whole_road"),
+         ("raid", args.port + 7, "26,190", [("Kara", "human", "raid"), ("Lorn", "elf", "mends")], 420, "--also", "bandage", "--raid", "75"),
+         ("hunt", args.port + 8, "-60,60", [("Mira", "human", "hunted"), ("Nils", "elf", "friend")], 200, "--hunted", "Mira"),
+         ("strike", args.port + 9, "21,229.6", [("Orla", "human", "bold"), ("Pim", "elf", "sees")], 300, "--coin", "2000", "--frail", "0.35"),
+         ("steal", args.port + 10, "29.2,189.5", [("Quin", "human", "thief"), ("Rosa", "elf", "watch_out")], 120, "--also", "phantom_thief")]
 threads = [threading.Thread(target=errand, args=t) for t in tasks if not args.only or t[0] in args.only.split(",")]
 for t in threads: t.start()
 for t in threads: t.join()

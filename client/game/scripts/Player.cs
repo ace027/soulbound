@@ -345,7 +345,7 @@ public partial class Player : Actor
         var place = bar[_slot - 1]; var id = _fight.SkillOf(place); var cry = id == "battle_cry"; var flare = _fight.IsFlare(id); var meters = (float)_fight.ReachOf(id);
         var target = cry || flare ? null : Nearest(StrikeFrom, seen: true);
         var reached = new List<Creature>();
-        if (target is not null) reached.Add(target); else if (cry || flare) foreach (var c in Creatures) if (c.Solid && !c.Hidden && (c.Angry || flare && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);
+        if (target is not null) reached.Add(target); else if (cry || flare) foreach (var c in Creatures) if (c.Solid && !c.Hidden && _fight.Concerns(c.Foe) && (c.Angry || flare && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);
         var woven = _fight.IsWoven(id); var leaps = _fight.LeapMeters(id) is > 0; var use = _fight.StartSkill(place, reached.ConvertAll(c => c.Foe));
         if (use == SkillUse.Busy) return false;   // a press just before the last swing ends still counts
         _wantSkill = 0; if (use != SkillUse.Started) { Refused?.Invoke(use); return false; }
@@ -433,9 +433,10 @@ public partial class Player : Actor
     private Creature? Aimed(float meters)
     {
         const float wide = 0.45f; if (_aim == Vector3.Zero) return Nearest(meters, seen: true);
-        Creature? best = null; var least = float.MaxValue;
+        Creature? best = null; var least = float.MaxValue; var others = Others(meters);
         foreach (var c in Creatures)
         {
+            if (!others && !_fight.Concerns(c.Foe)) continue;
             var to = c.Position - Position; var far = to.Length(); if (!c.Solid || c.Hidden || !c.Angry && !c.Hostile && !c.Breaks || far > meters) continue;
             var off = _aim.AngleTo(to with { Y = 0 }); var score = off + far * 0.01f; if (off < wide + 1.2f / Mathf.Max(far, 1) && score < least && Sees(c)) { least = score; best = c; }
         }
@@ -448,10 +449,13 @@ public partial class Player : Actor
     /// <summary>Nothing solid stands between.</summary>
     public bool Sees(Creature c) => Rays.Clear(this, Position + Vector3.Up * 1.4f * Tall, c.Middle);
 
+    /// <summary>Nobody is near whom this player has to do with, so what they do can only be meant for those who came for somebody else.</summary>
+    private bool Others(float meters) => !Creatures.Any(c => c.Solid && !c.Hidden && (c.Angry || c.Hostile) && _fight.Concerns(c.Foe) && c.Position.DistanceTo(Position) < meters);
+
     private Creature? Nearest(float within, bool seen = false)
     {
-        Creature? best = null;
-        foreach (var b in Creatures) if (b.Solid && !b.Hidden && (b.Angry || b.Hostile || b.Breaks) && b.Position.DistanceTo(Position) < within && (!seen || Sees(b))) { within = b.Position.DistanceTo(Position); best = b; }
+        Creature? best = null; var others = Others(within);
+        foreach (var b in Creatures) if ((others || _fight.Concerns(b.Foe)) && b.Solid && !b.Hidden && (b.Angry || b.Hostile || b.Breaks) && b.Position.DistanceTo(Position) < within && (!seen || Sees(b))) { within = b.Position.DistanceTo(Position); best = b; }
         return best;
     }
 

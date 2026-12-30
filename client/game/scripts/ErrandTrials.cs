@@ -137,6 +137,81 @@ public partial class Main
             Check("they arrive, for both", await Until(() => Mine() is { Step: 1 }, 15)); Check($"the way was {string.Join(", ", Mine()?.Ways ?? [])}", Mine()?.Ways.SequenceEqual(["mill"]) == true); await Wait(leads ? 0.5 : 3);
             Check("they walk to where it ends", await Walk(SpotAt("west_road_end"), 1.6f)); await Once(new Intent { Use = true }); Check("the card opens", await Until(() => _talk is not null)); if (_talk is null) return; await Wait(0.3); Press(_talk.Choices.GetValueOrDefault(leads ? "end.on" : "end.back"), "the ending"); Check("the quest is over", await Until(() => Mine() is null)); await Wait(0.3); Check($"the card says: {_talk.Says} {_talk.Note}", _talk.Note != ""); CloseTalk();
         }
+        else if (asked is "raid" or "mends")
+        {
+            // One raid for both. One fights beside the guards, the other dresses their wounds.
+            var fights = asked == "raid"; var part = 0; var posts = Enumerable.Range(0, RaidRules.Guards.Length).Select(i => Guard(i)).ToList(); Check("the bell rings for both", await Until(() => RaidThere is { Coming: true }, 10)); Check($"the corner tells of it: {RaidNote()?.What}", RaidNote() is not null);
+            Check("the guards go to their posts", await Until(() => Enumerable.Range(0, posts.Count).All(i => new Vector2(posts[i].Position.X, posts[i].Position.Z).DistanceTo(Posts[i]) < 1), 60)); Check("they come", await Until(() => RaidThere is { Coming: false }, 60)); Check($"both see how many: {RaidThere?.Left}", RaidThere?.Left >= RaidRules.Count[0] + RaidRules.MoreEach);
+            Check("and see them", await Until(() => Raiders.Any(c => c.Visible && c.Solid), 30)); var seen = Raiders.First(c => c.Visible); Check($"a {seen.Kind.Id}, {seen.Position.DistanceTo(_player.Position):0} m away", seen.Foe.Raids && seen.Kind.Id == RaidRules.Raider);
+            if (fights) { var bot = new Bot(5); _errand = () => bot.Think(_player, _creatures, _fight); }
+            else
+            {
+                var i = -1; Check("a guard is hurt", await Until(() => (i = Array.FindIndex(RaidThere?.Guards ?? [], g => g is > 0 and < 70)) >= 0, 90)); if (i < 0) return; Check($"they walk to {posts[i].Called}, who has {RaidThere?.Guards.ElementAtOrDefault(i)}%", await Walk(posts[i].Position, 1.6f)); var had = Has("bandage"); var share = RaidThere?.Share; Check($"it is offered: {_hud.Offered}", _hud.Offered == _questOffer && _questOffer != "");
+                await Once(new Intent { Use = true }); Check($"the wounds are dressed: {had} bandages, then {Has("bandage")}", await Until(() => Has("bandage") == had - 1)); Check($"and it counts: {share}%, then {RaidThere?.Share}%", await Until(() => (part = RaidThere?.Share ?? 0) > share)); await Walk(_player.Position + new Vector3(12, 0, 12), 1);
+            }
+            await Until(() => { part = Math.Max(part, RaidThere?.Share ?? 0); return RaidThere is null; }, 400); Check($"it is over, with {part}% of what it takes", RaidThere is null); _errand = () => new Intent { Aim = _camera.Forward }; var due = part >= 100 ? 1 : 0; Check($"towns defended: {_fight.Life.Counter(Counters.TownsDefended)}", await Until(() => _fight.Life.Counter(Counters.TownsDefended) == due, 45));
+            Check("the guards go back to their day", await Until(() => posts.TrueForAll(p => p.Led is null), 90));
+        }
+        else if (asked is "hunted" or "friend")
+        {
+            // Soldiers come for one of them. The other strikes them all the same, once by mistake and then on purpose.
+            var hunted = asked == "hunted"; Check("soldiers come", await Until(() => Hunters.Any(c => c.Solid && c.Visible), 40)); var all = Hunters.ToList(); Check($"the corner tells the one they are after: {PatrolNote()}", (await Until(() => PatrolNote() is not null, 3)) == hunted); Check($"they have to do with that one alone: {all.Count}", all.Count == 2 && all.TrueForAll(c => _fight.Concerns(c.Foe) == hunted));
+            var coin = Own().Coin; var xp = _fight.Life.XpEarned; var bot = new Bot(5);
+            if (hunted) _errand = () => bot.Think(_player, _creatures, _fight);
+            else
+            {
+                Check("they come near", await Until(() => all.Exists(c => c.Solid && c.Position.DistanceTo(_player.Position) < 12), 40)); var swings = true;
+                _errand = () => { if (all.Where(c => c.Solid).MinBy(c => c.Position.DistanceTo(_player.Position)) is not { } c) return new Intent(); var to = (c.Position - _player.Position) with { Y = 0 }; return new Intent { Move = to.Length() > 1.7f ? to.Normalized() : Vector3.Zero, Attack = swings && to.Length() < 2.2f, Aim = to.Normalized() }; };
+                Check("a first blow only brings a warning", await Until(() => _warnings == 1, 40)); swings = false; Check("and nothing else", all.TrueForAll(c => !_fight.Concerns(c.Foe))); await Wait(Justice.Grace + 0.3); swings = true;
+                Check("a second one counts", await Until(() => all.Exists(c => _fight.Concerns(c.Foe)), 40)); Check($"for all of them, and with one warning: {_warnings}", _warnings == 1 && all.TrueForAll(c => _fight.Concerns(c.Foe))); _errand = () => bot.Think(_player, _creatures, _fight);
+            }
+            Check("it ends", await Until(() => all.TrueForAll(c => !c.Solid || !c.Visible), 100)); _errand = () => new Intent { Aim = _camera.Forward }; await Until(() => !_fight.InFight, 15); await Wait(1);
+            if (hunted) Check($"nobody hunts them any more today: {PatrolNote()}", PatrolNote() is null && _fight.Life.Patrol is null && _fight.Life.LastPatrol >= 0); else Check($"it paid nothing: {coin} coin, then {Own().Coin}, {xp:0} experience, then {_fight.Life.XpEarned:0}", Own().Coin == coin && _fight.Life.XpEarned == xp);
+        }
+        else if (asked is "bold" or "sees")
+        {
+            // One strikes the smith, pays for it, and then kills him. The other sees it all and hears his last words.
+            const string smith = "bertram_oake"; var bold = asked == "bold"; var who = _folk.All.First(p => p.Def.Id == smith); Creature? Body() => _creatures.Find(c => c.Foe.Person == smith && c.Visible); var other = _folk.All.First(p => p.Def.Id == who.Def.Close[0]);
+            async Task Attack()
+            {
+                Check($"they walk to {who.Called}", await Walk(who.Position, 1.7f)); await Once(new Intent { Use = true }); Check("a talk begins", await Until(() => _talk is not null)); if (_talk is null) return; await Wait(0.3);
+                Press(_talk.Choices.GetValueOrDefault("attack"), "attack"); await Wait(0.2); Press(_talk.Choices.GetValueOrDefault("yes"), "yes"); Check("the talk is over", await Until(() => _talk is null));
+            }
+            var again = 0.0; void Strikes(Func<bool> until, double every = 0) => _errand = () => { if (until() || Body() is not { Solid: true } c) return new Intent(); var to = (c.Position - _player.Position) with { Y = 0 }; return new Intent { Move = to.Length() > 1.6f ? to.Normalized() : Vector3.Zero, Sprint = to.Length() > 4, Attack = to.Length() < 2.4f && _link!.Time >= again && (again = _link.Time + every) > 0, Aim = to.Normalized() }; };
+            var coin = Own().Coin; if (bold) { await Wait(1); await Attack(); }
+            Check("everybody sees him in a fight", await Until(() => Body() is not null && !who.Visible, 30)); Check("it is the fight of one", Body() is { } b && _fight.Concerns(b.Foe) == bold); Check($"he has his own name: {NameOf(Body()!)}", NameOf(Body()!) == who.Called);
+            if (bold)
+            {
+                Strikes(() => _fight.Life.Wrongs.Exists(w => w.Person == smith), 2); var struck = await Until(() => _fight.Life.Wrongs.Exists(w => w.Person == smith), 20); Check($"a blow lands, and leaves him {Body()?.Foe.Hp:0} of {Body()?.Foe.MaxHp:0}", struck); _errand = () => new Intent { Aim = _camera.Forward };
+                Check("a guard asks for a fine", await Until(() => _talk is { Fined: true }, 60)); if (_talk is null) return; await Wait(0.3); var fine = _fight.Fine; Press(_talk.Choices.GetValueOrDefault("pay"), "pay"); var paid = await Until(() => _talk is null && Own().Coin == coin - fine); Check($"it is paid: {coin} coin, then {Own().Coin}", paid); 
+            }
+            Check("he goes back to his work", await Until(() => Body() is null && who.Visible && who.Led is not null, 60)); Check("and is there", await Until(() => who.Led is null, 120));
+            if (bold) { await Wait(2); await Attack(); Strikes(() => false); }
+            Check("he falls", await Until(() => !Losses.Lives(_fight.Life, smith), 90)); Check($"by whose hand: {_fight.Life.Dead.GetValueOrDefault(smith)?.Mine}", _fight.Life.Dead.GetValueOrDefault(smith)?.Mine == bold);
+            if (bold) { Check($"the guards come: {string.Join(", ", _creatures.Where(c => c.Visible && c.Foe.Person is not null && c.Foe.Person != smith).Select(c => c.Foe.Person))}", await Until(() => _creatures.Exists(c => c.Visible && c.Solid && c.Foe.Person is { } g && g != smith), 40)); var bot = new Bot(5); _errand = () => bot.Think(_player, _creatures, _fight); await Wait(15); }
+            else
+            {
+                Check("he lies there", await Until(() => Body() is { Solid: false }, 3)); if (Body() is not { } lies) return; Check("they go to him", await Walk(lies.Position, 1.4f)); Check($"it is offered: {_hud.Offered}", _hud.Offered == Word("dying.key", who.Called)); await Once(new Intent { Use = true });
+                Check("the last words are heard", await Until(() => _fight.Life.Dead[smith].Words == LastWords.Heard)); Check($"for {other.Called}", _fight.CarriesWordsFor(other.Def) == smith); Check($"nobody is after them: {_fight.InFight}", !_fight.InFight && Reputation.TownOpen(_fight.Life));
+            }
+        }
+        else if (asked is "thief" or "watch_out")
+        {
+            // Two rob the same baskets, each for themselves. One is seen by a guard, and the other isn't told of it.
+            var first = asked == "thief"; Wares.Ware At(string place) => _wares.All.First(w => w.Place.Id == place); async Task Hold(double seconds) { var begun = true; _errand = () => { var want = new Intent { Use = begun, Using = true, Aim = _camera.Forward }; begun = false; return want; }; await Wait(0.3); await Until(() => !_fight.Stealing, seconds); _errand = () => new Intent { Aim = _camera.Forward }; }
+            int Unseen() => (int)_fight.Life.Counter(Counters.TheftsUnseen); int Goods() => Own().Goods.Values.Sum(); var w = At("gate_stall"); if (!first) await Wait(1);
+            Check($"they go to the {w.Place.Id}", await Walk(w.At, 1.3f)); await Wait(0.5); Check($"it is offered: {_hud.Offered}", _hud.Offered?.StartsWith("Hold to steal") == true); var had = Goods(); var wrongs = _fight.Life.Wrongs.Count;
+            await Hold(0.6); await Wait(1); Check("letting go stops it", Goods() == had && Theft.Here(_fight.Life, w.Place) && !_fight.Stealing); await Hold(4); var theirs = await Until(() => Goods() > had && !Theft.Here(_fight.Life, w.Place)); Check($"then it is theirs: {Goods() - had} things", theirs); await Wait(0.3); Check("the basket is empty here", !w.Goods.Visible); Check($"seen {_fight.Life.Wrongs.Count - wrongs}, unseen {Unseen()}", _fight.Life.Wrongs.Count - wrongs + Unseen() == 1);
+            // One stands before somebody, who looks up at them. The other comes from behind.
+            var who = _folk.All.Where(p => p.Visible && !p.Def.Child && !Attacks.IsGuard(p.Def) && !p.At(_world.Sky.Hour).Walks).MinBy(p => p.Position.DistanceTo(w.At))!; var spot = new Vector2(who.Position.X, who.Position.Z); var way = Enumerable.Range(0, 24).Select(i => Vector2.FromAngle(i * Mathf.Tau / 24)).FirstOrDefault(a => _world.Free(spot + a * 2.4f, 0.6f) && _world.Free(spot - a * 1.5f, 0.6f) && _world.Free(spot - a * 3, 0.6f)); Check($"there is room around {who.Called}: {way}", way != default);
+            Vector3 By(float far) => _world.On(spot.X + way.X * far, spot.Y + way.Y * far);
+            if (!first) { Check("they stand before them", await Hike(By(2.4f), 0.5f, 40)); Check("who looks up", await Until(() => OffFace(who) < 10, 5)); await Wait(30); Check("nobody was robbed here", Theft.HasPurse(_fight.Life, who.Def)); }
+            else
+            {
+                await Wait(8); Check("they go around", await Hike(By(-6), 1, 40)); await Once(new Intent { Sneak = true }); Check("and sneak up", await Until(() => _fight.Sneaking) && await Walk(who.Position, 1.6f)); Check($"off their face by {OffFace(who):0} degrees", OffFace(who) > 90); Check($"it is offered: {_hud.Offered}", _hud.Offered?.StartsWith("Hold to empty") == true);
+                var coin = Own().Coin; await Hold(3); var emptied = await Until(() => Own().Coin == coin + _content.Factions.Rules.Theft.PocketCoin); Check($"the pocket is empty: {coin} coin, then {Own().Coin}", emptied); Check("and stays so", !Theft.HasPurse(_fight.Life, who.Def));
+            }
+        }
         else if (asked == "talk")
         {
             // Two talk to the same person at once. Neither is told what the other hears.

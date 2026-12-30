@@ -121,8 +121,6 @@ public partial class TalkScreen : CanvasLayer
 
     /// <summary>In a shared world the server decides what comes of it, and its answer takes a moment. Null in the game played alone.</summary>
     public Action<Say>? Elsewhere { get; init; }
-    /// <summary>Attacks on people aren't in a shared world yet.</summary>
-    private bool Alone => Elsewhere is null;
     private Action<Reply>? _then;
 
     /// <summary>Say it, and go on when there is an answer. Nothing else can be said meanwhile.</summary>

@@ -166,7 +166,7 @@ public sealed class Grounds(PlayedRegion region)
     internal void Taught(Fighter f, EncounterSummary sum) { if (sum.LevelsGained > 0 || sum.NewSkills.Count > 0) region.Tell(f, new Event(EventKind.Learned, sum.LevelsGained, Text: string.Join(',', sum.NewSkills))); }
 
     /// <summary>Things travel in as many events as they need. Each says which part it is and how many there are.</summary>
-    private void Told(Fighter f, Event e, Find? what)
+    internal void Told(Fighter f, Event e, Find? what)
     {
         if (what is null) { region.Tell(f, e); return; }
         foreach (var part in e.InParts(Bytes(Content, what))) region.Tell(f, part);

@@ -86,9 +86,9 @@ public class TableTests
     public void TheWholeWorldFitsInAPacketAndComesOutTheSame()
     {
         var region = new PlayedRegion(Given.Content, Given.Map, 1); for (var i = 0; i < 8; i++) region.Join(new string('W', Host<int>.MostName), region.NewLife("beastfolk")); region.Step();
-        var sight = Sight.Of(region); var e = Packets.Bytes(4, new Event(EventKind.Life, 9, 1, 2, 3, "x", new byte[Packets.LifePartBytes])); var bytes = Packets.State(5, sight, new Own(3, 1.5f, 1, 6), [e, e, e], out var fit); var sent = fit.Count;
+        var sight = Sight.Of(region); var e = Packets.Bytes(4, new Event(EventKind.Life, 9, 1, 2, 3, "x", new byte[Packets.LifePartBytes])); var bytes = Packets.State(5, sight, new Own(3, 1.5f, 1, [1, 2]), [e, e, e], out var fit); var sent = fit.Count;
         Assert.InRange(bytes.Length, 1, Packets.MostBytes); Assert.InRange(sent, 1, 3);
-        Assert.True(Packets.Read(bytes, (kind, r) => { Assert.Equal(PacketKind.State, kind); Assert.Equal(5u, r.ReadUInt32()); var (s, own, events) = Packets.ReadState(r); Assert.True(s.Same(sight)); Assert.Equal(new Own(3, 1.5f, 1, 6), own); Assert.Equal(sent, events.Count); Assert.Equal(4, events[0].Number); Assert.Equal("x", events[0].Event.Text); Assert.Equal(Packets.LifePartBytes, events[0].Event.Bytes.Length); }));
+        Assert.True(Packets.Read(bytes, (kind, r) => { Assert.Equal(PacketKind.State, kind); Assert.Equal(5u, r.ReadUInt32()); var (s, own, events) = Packets.ReadState(r); Assert.True(s.Same(sight)); Assert.Equal([1, 2], own.Fighting); Assert.Equal(new Own(3, 1.5f, 1, own.Fighting), own); Assert.Equal(sent, events.Count); Assert.Equal(4, events[0].Number); Assert.Equal("x", events[0].Event.Text); Assert.Equal(Packets.LifePartBytes, events[0].Event.Bytes.Length); }));
     }
 
     [Fact]

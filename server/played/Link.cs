@@ -9,6 +9,10 @@ public sealed class Seen(Kind kind, Foe foe)
     public Kind Kind { get; } = kind;
     /// <summary>The quest it stands there for. Such a one is only there while the server speaks of it.</summary>
     public QuestFoe? Quest { get; init; }
+    /// <summary>What it came for, if it is only here for a while. Another one can have its place after it.</summary>
+    public Visit? Came { get; init; }
+    /// <summary>For one that came: how many had its place, so that nobody takes the next one for it.</summary>
+    internal byte Turn { get; init; }
     /// <summary>A stand-in with the real one's health, for this player's own fight to look at.</summary>
     public Foe Foe { get; internal set; } = foe;
     public BeastView View { get; internal set; }
@@ -129,25 +133,43 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>A connection begins. If there was one before, the server may have been started again since, and then its time and everything it counts begin anew.</summary>
     private void Begin(uint key)
     {
-        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); _met.Clear(); _names.Clear(); Traps.Clear(); Piles.Clear(); Picked.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; _fell = null; _offsets.Clear(); SentOut = false; _first = _anew = true; foreach (var b in Beasts) b.Put = null;
+        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); _met.Clear(); _names.Clear(); if (Beasts.Count > Living) Beasts.RemoveRange(Living, Beasts.Count - Living); Traps.Clear(); Piles.Clear(); Picked.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; _fell = null; _offsets.Clear(); SentOut = false; _first = _anew = true; foreach (var b in Beasts) b.Put = null;
     }
 
     /// <summary>Blows are shown as soon as they are heard of. Everything else waits for its turn, and a lost part of a life can take a while to come again.</summary>
     private static bool Urgent(Event e) => e.Kind is EventKind.Hit or EventKind.Blow or EventKind.Met;
 
+    /// <summary>As many creatures as have a place for good.</summary>
+    private int Living => map.Creatures.Length + map.QuestFoes.Length;
+
+    private void Fill()
+    {
+        while (Beasts.Count < Living) { var quest = Beasts.Count < map.Creatures.Length ? null : map.QuestFoes[Beasts.Count - map.Creatures.Length]; var home = quest is null ? map.Creatures[Beasts.Count] : new(quest.Kind, quest.At); var kind = Kind.Of(home.Kind); var foe = Combat.MakeFoe(content, content.Creatures[kind.Id], 1); foe.ForQuest = quest?.Mark; Beasts.Add(new Seen(kind, foe) { Quest = quest, View = new((byte)Beasts.Count, byte.MaxValue, quest is null ? Mood.Rest : Mood.Gone, home.At, default, 0, (float)foe.Hp, -1), At = home.At }); }
+    }
+
+    /// <summary>Somebody comes who doesn't live here.</summary>
+    private void Comes(Event e)
+    {
+        var (turn, id, why) = Eyes.Guest(e); if (e.Who < Living || e.Who > byte.MaxValue || !content.Creatures.TryGetValue(id, out var def)) return; var kind = Kind.Of(id);
+        if (Beasts.Count < Living) Fill(); while (Beasts.Count < e.Who) Beasts.Add(Guest(Beasts.Count));
+        if (e.Who == Beasts.Count) Beasts.Add(Guest(e.Who)); else Beasts[e.Who] = Guest(e.Who);
+        Seen Guest(int number) { var foe = Combat.MakeFoe(content, def, why.Level); why.Put(foe); if (foe.Person is { } post) foe.Side = content.People.ById[post].Faction; return new Seen(kind, foe) { Came = why, Turn = turn, View = new((byte)number, turn, Mood.Gone, default, default, 0, (float)foe.Hp, -1) }; }
+    }
+
     private void Look(Sight sight, Own own)
     {
         Sight = sight = sight with { Fighters = [.. sight.Fighters.Where(f => _met.ContainsKey((f.Number, f.Came))).Select(f => _met[(f.Number, f.Came)] is var (name, race) ? f with { Name = name, Race = race } : f)] }; Own = own; _unheard.RemoveAll(p => p.Number <= own.LastInput);
         // Whatever the server doesn't speak of rests where it lives, as far as this game knows.
-        while (Beasts.Count < map.Creatures.Length + map.QuestFoes.Length) { var quest = Beasts.Count < map.Creatures.Length ? null : map.QuestFoes[Beasts.Count - map.Creatures.Length]; var home = quest is null ? map.Creatures[Beasts.Count] : new(quest.Kind, quest.At); var kind = Kind.Of(home.Kind); var foe = Combat.MakeFoe(content, content.Creatures[kind.Id], 1); foe.ForQuest = quest?.Mark; Beasts.Add(new Seen(kind, foe) { Quest = quest, View = new((byte)Beasts.Count, byte.MaxValue, quest is null ? Mood.Rest : Mood.Gone, home.At, default, 0, (float)foe.Hp, -1), At = home.At }); }
-        foreach (var b in Beasts) if (b.InSight && !Array.Exists(sight.Beasts, v => v.Number == b.View.Number)) { b.InSight = false; b.View = b.View with { Mood = b.Quest is not null ? Mood.Gone : b.Solid && !b.GaveUp ? Mood.Rest : b.View.Mood, Velocity = default, Target = -1, Ails = 0, Aspect = 0 }; LiveCombat.Show(b.Foe, [], false); }
+        Fill();
+        foreach (var b in Beasts) if (b.InSight && !Array.Exists(sight.Beasts, v => v.Number == b.View.Number)) { b.InSight = false; b.View = b.View with { Mood = b.Quest is not null || b.Came is not null ? Mood.Gone : b.Solid && !b.GaveUp ? Mood.Rest : b.View.Mood, Velocity = default, Target = -1, Ails = 0, Aspect = 0 }; LiveCombat.Show(b.Foe, [], false); }
         foreach (var v in sight.Beasts)
         {
             if (v.Number >= Beasts.Count) continue;
-            var b = Beasts[v.Number]; b.InSight = true; if (b.View.Turn != v.Turn) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.ForQuest = b.Quest?.Mark; b.Foe.Who = _names.TryGetValue(v.Number, out var known) && known.Turn == v.Turn ? known.Who : null; b.Foe.Hp = v.Health; b.Foe.GaveUp = b.GaveUp; b.Foe.Spared = v.Mood == Mood.Gone; var (ails, shaken) = Suffering.Read(content, v.Ails); LiveCombat.Show(b.Foe, ails, shaken);
+            var b = Beasts[v.Number]; if (b.Came is not null && b.Turn != v.Turn) continue;   // the one who has this place now hasn't been announced yet
+            b.InSight = true; if (b.View.Turn != v.Turn && b.Came is null) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.ForQuest = b.Quest?.Mark; b.Foe.Who = _names.TryGetValue(v.Number, out var known) && known.Turn == v.Turn ? known.Who : null; b.Foe.Hp = v.Health; b.Foe.GaveUp = b.GaveUp; b.Foe.Spared = v.Mood == Mood.Gone; var (ails, shaken) = Suffering.Read(content, v.Ails); LiveCombat.Show(b.Foe, ails, shaken);
         }
         // Will that was just spent here is only gone there once the server has heard of it.
-        if (Me is { } me && Fight is { } fight) { fight.Shared!.Answers.Clear(); foreach (var b in Beasts) if ((own.Answers >> b.View.Number & 1) != 0) fight.Shared.Answers.Add(b.Foe); fight.Show(Beasts.Where(b => (own.Fighting >> b.View.Number & 1) != 0).Select(b => b.Foe), Now(me, own), own.LastInput >= _lastPress); Beside(fight, sight, own); }
+        if (Me is { } me && Fight is { } fight) { fight.Shared!.Answers.Clear(); fight.Shared.After.Clear(); foreach (var number in own.After ?? []) if (number < Beasts.Count) fight.Shared.After.Add(Beasts[number].Foe); foreach (var b in Beasts) if (own.Answers?.Contains(b.View.Number) == true) fight.Shared.Answers.Add(b.Foe); fight.Show(Beasts.Where(b => own.Fighting.Contains(b.View.Number)).Select(b => b.Foe), Now(me, own), own.LastInput >= _lastPress); Beside(fight, sight, own); }
         if (Fight is not { } shows) return;
         foreach (var b in Beasts) { var (aspect, left) = Magic.Read(b.View.Aspect); shows.Show(b.Foe, aspect, left); }
         shows.Show(sight.Patches.Where(p => Magic.Named(content, p.Reaction) is not null).Select(p => (Magic.Named(content, p.Reaction)!, (double)p.X, (double)p.Y, (double)p.Z, p.Left / 10.0)));
@@ -177,6 +199,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     private void Happen(Event e)
     {
         if (e.Kind == EventKind.Named) { _names[e.Who] = ((byte)e.A, e.Text); if (e.Who < Beasts.Count && Beasts[e.Who].View.Turn == (byte)e.A) Beasts[e.Who].Foe.Who = e.Text; return; }
+        if (e.Kind == EventKind.Comes) { Comes(e); return; }
         if (e.Kind == EventKind.Trap) { var (number, owner, _, trap) = Snares.Read(e); Traps[number] = (trap, owner); Lies(); }
         if (e.Kind == EventKind.Sprung) { Traps.Remove(e.Who); Lies(); }
         if (e.Kind == EventKind.Moved) { _moved = e.Who; _spot = _spot with { Place = new(e.A, e.B), Height = e.C }; }
@@ -195,7 +218,8 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         if (e.Kind == EventKind.Found && (Finding)e.Who is Finding.Made or Finding.Ruined) Fight?.ShowMade();
         if (e.Kind == EventKind.Answer && e.B == (float)Played.Press.Work && (WorkUse)e.A != WorkUse.Ready) Fight?.StopWork();
         if (e.Kind == EventKind.Answer && e.B == (float)Played.Press.Gather && (ItemUse)e.A != ItemUse.Done) Fight?.StopGathering();
-        if (e.Kind == EventKind.Stopped) { if (e.Who == 0) Fight?.StopGathering(); else Fight?.StopWork(); }
+        if (e.Kind == EventKind.Stopped) { if (e.Who == 0) Fight?.StopGathering(); else if (e.Who == 3) Fight?.StopStealing(); else Fight?.StopWork(); }
+        if (e.Kind == EventKind.Answer && e.B == (float)Played.Press.Steal && (TheftUse)e.A != TheftUse.Done) Fight?.StopStealing();
         if (e.Kind != EventKind.Life) { Happened.Enqueue(e); return; }   // what comes of these is for whoever shows the fight
         if (e.A == 0) _life = new byte[(int)e.B][];
         if (e.A < _life.Length) _life[(int)e.A] = e.Bytes.ToArray(); if (_life.Length == 0 || _life.Any(p => p is null)) return;
