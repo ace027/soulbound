@@ -41,8 +41,8 @@
       ]
     },
     {
-      "id": "mother_of_thorns", "lair": 24, "run": 3.0, "turn": 3.5, "bulk": 1.6, "rests": 1.8, "keeps": 3.5, "opening": "buds",
-      "numbers": { "budHealth": 30, "budArmor": 0, "buds": 3, "budsEvery": 50, "budsWithin": 20, "blightGrows": 0.15, "blightMost": 5, "blightPower": 0.12, "healShare": 0.0003 },
+      "id": "mother_of_thorns", "lair": 24, "run": 3.0, "turn": 3.5, "bulk": 1.6, "rests": 1.8, "keeps": 2.5, "opening": "buds",
+      "numbers": { "budHealth": 30, "budArmor": 0, "buds": 3, "budsEvery": 65, "budsWithin": 20, "blightGrows": 0.15, "blightMost": 5, "blightPower": 0.12, "healShare": 0.0003 },
       "moves": [
         { "id": "thorns", "shape": "lane", "length": 17, "width": 2.2, "from": 16, "warns": 1.6, "big": true, "power": 1.8, "count": 3, "spread": 28, "every": 22 },
         { "id": "thorn", "shape": "lane", "length": 17, "width": 1.4, "from": 16, "warns": 1.1, "power": 0.9 },
@@ -56,7 +56,7 @@
       "moves": [
         { "id": "bolt", "shape": "lane", "length": 22, "width": 1.6, "from": 21, "warns": 1.1, "power": 0.9 },
         { "id": "strike", "shape": "circle", "place": "each", "length": 3, "from": 40, "warns": 1.3, "power": 0.8, "every": 20, "gap": 0.7 },
-        { "id": "storm", "part": 2, "place": "own", "shape": "lair", "warns": 3.5, "big": true, "power": 1.8, "every": 8 }
+        { "id": "storm", "part": 2, "place": "own", "shape": "lair", "warns": 3.5, "big": true, "power": 1.5, "every": 8 }
       ]
     },
     {
@@ -78,8 +78,8 @@
       ]
     },
     {
-      "id": "wild_hunt", "lair": 32, "run": 4.2, "turn": 4, "bulk": 1.3, "rests": 1.8, "keeps": 3.5, "opening": "true_one",
-      "numbers": { "falseEvery": 34, "falseLast": 16, "gap": 7 },
+      "id": "wild_hunt", "lair": 32, "run": 3.8, "turn": 4, "bulk": 1.3, "rests": 1.8, "keeps": 3.5, "opening": "true_one",
+      "numbers": { "falseEvery": 45, "falseLast": 12, "gap": 7 },
       "moves": [
         { "id": "bow", "shape": "lane", "length": 26, "width": 1.4, "from": 25, "warns": 1.1, "power": 0.9 },
         { "id": "riders", "place": "own", "shape": "lane", "length": 64, "width": 4, "warns": 1.5, "big": true, "power": 1.8, "count": 3, "gap": 1.1, "every": 24 },
@@ -108,8 +108,8 @@
       ]
     },
     {
-      "id": "lamplighter", "lair": 24, "run": 3.0, "turn": 4, "bulk": 0.9, "rests": 1.6, "keeps": 5, "opening": "lantern",
-      "numbers": { "lights": 2, "lightsEvery": 9, "lightSpeed": 3.2, "lightLasts": 8, "lightMeters": 1.4, "lightPower": 0.9, "callEvery": 28, "lanternMeters": 2.5, "daze": 1, "touches": 3, "touchesWithin": 30 },
+      "id": "lamplighter", "lair": 24, "run": 3.0, "turn": 4, "bulk": 0.9, "rests": 1.6, "keeps": 3.5, "opening": "lantern",
+      "numbers": { "lights": 2, "lightsEvery": 9, "lightSpeed": 3.2, "lightLasts": 8, "lightMeters": 1.4, "lightPower": 0.9, "callEvery": 40, "lanternMeters": 2.5, "daze": 1, "touches": 3, "touchesWithin": 30 },
       "things": [{ "kind": "lantern", "count": 6, "ring": 0.6, "radius": 1 }],
       "moves": [
         { "id": "wave", "shape": "lane", "length": 26, "width": 7, "from": 24, "warns": 1.8, "big": true, "power": 1.9, "every": 11, "inflicts": "slow" }
