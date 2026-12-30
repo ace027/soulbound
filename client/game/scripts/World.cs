@@ -41,6 +41,8 @@ public partial class World : Node3D
     /// <summary>The world's age in seconds.</summary>
     public double Age { get; set; }
     /// <summary>The time of day and weather right now.</summary>
+    /// <summary>What the sky will do.</summary>
+    internal WorldClock Clock => _clock;
     public SkyNow Sky => Hold ?? _clock.At(Age);
     /// <summary>Holds the sky still, for pictures.</summary>
     public SkyNow? Hold { get; set; }
