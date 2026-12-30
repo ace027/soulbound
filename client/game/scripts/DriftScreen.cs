@@ -31,6 +31,8 @@ public partial class DriftScreen : CanvasLayer
     private int _shown = -1;
     private bool _light;   // whether the soul light look is on
     private BirthrightCards? _birthrights;
+    private Control? _bodies;
+    private SoulPage? _page;
 
     private BirthrightDeal? _deal;
     /// <summary>The birthright an echo kept that does nothing for the new body.</summary>
@@ -42,6 +44,8 @@ public partial class DriftScreen : CanvasLayer
     public event Action<Imprint>? Changed;
     /// <summary>The soul wants to be born, and the server has to draw.</summary>
     public event Action? Asked;
+    /// <summary>One of several bodies was chosen: with Wanderer's Soul. Whoever saves the game does it now.</summary>
+    public event Action<string>? Embodied;
     /// <summary>Whether that has been asked.</summary>
     public bool Asking { get; private set; }
     /// <summary>The next life, once it has been drawn.</summary>
@@ -51,6 +55,11 @@ public partial class DriftScreen : CanvasLayer
     public event Action<LifeState>? Woken;
     /// <summary>The next body is about to be drawn. Whoever saves the game does it now, before anyone sees it.</summary>
     public event Action<SoulInTheDrift>? Drawing;
+    /// <summary>The bodies to choose from, by race, while there is a choice.</summary>
+    internal Dictionary<string, Button> Bodies { get; } = [];
+    /// <summary>Opens the page of the soul. Null while there is nothing on it.</summary>
+    internal Button? ToPage { get; private set; }
+    internal SoulPage? Page => _page;
     internal int Chosen => _soul.Offers.Count(o => o.Chosen);
     internal Button FirstCard => _cards[0];
     internal SoulInTheDrift Soul => _soul;
@@ -116,6 +125,8 @@ public partial class DriftScreen : CanvasLayer
     /// <summary>For the test bot: take the first imprint that can be had.</summary>
     public void ChooseFirst() { if (!Asking && _soul.Offers.FirstOrDefault(o => !o.Chosen && o.Refusal == Refusal.None) is { } o) Choose(o.Imprint); }
 
+    /// <summary>For the tests: press this imprint.</summary>
+    internal void Pick(Imprint i) => Choose(i);
     private void Choose(Imprint i) { if (Asking || !_soul.Toggle(i)) return; Changed?.Invoke(i); Refresh(); }
 
     /// <summary>For filming only: a chance that makes the draw land on this race.</summary>
@@ -123,13 +134,42 @@ public partial class DriftScreen : CanvasLayer
 
     public void BeReborn()
     {
-        if (Reborn is not null || Asking) return;
+        if (Reborn is not null || Asking || _bodies is not null) return;
         if (Elsewhere) { Asking = true; _reborn.Disabled = true; Asked?.Invoke(); return; }
-        Drawing?.Invoke(_soul); Born(_soul.BeReborn(_chance, _soul.Life.ClockMinutes));
+        Drawing?.Invoke(_soul); if (_soul.Draw(_chance, _soul.Life.ClockMinutes) is { } next) Born(next); else Offer([.. _soul.Bodies!]);
     }
 
     /// <summary>Back to the body that was drawn before the game closed. It is the same one, so the wheel doesn't turn again.</summary>
-    public void Again(byte[] drawn) { Born(SavedDraw.Again(_content, drawn, _soul, (SavedLuck)_chance, _soul.Life.ClockMinutes)); _draw = DrawSeconds - 0.01f; }
+    public void Again(byte[] drawn) { if (SavedDraw.Again(_content, drawn, _soul, (SavedLuck)_chance, _soul.Life.ClockMinutes) is not { } next) { Offer([.. _soul.Bodies!]); return; } Born(next); _draw = DrawSeconds - 0.01f; }
+
+    // ---- choosing a body ---------------------------------------------------------------
+
+    /// <summary>Wanderer's Soul: the bodies that were drawn, side by side. The choice is final, as the draw is.</summary>
+    internal void Offer(IReadOnlyList<RaceDef> bodies)
+    {
+        if (_bodies is not null || Reborn is not null) return;
+        _board.ProcessMode = ProcessModeEnum.Disabled; _board.Visible = false; var head = Ui.Centered(Hud.Title, 30, Hud.Ink); head.Text = Say("bodies"); var intro = Ui.Centered(Hud.Body, 15, Hud.Dim); intro.Text = Say("bodies.intro");
+        var row = Hud.Stack<HBoxContainer>(16); row.Alignment = BoxContainer.AlignmentMode.Center;
+        foreach (var race in bodies)
+        {
+            var (traits, notes) = Body.Tell(_content, race); var name = Hud.Text(Hud.Title, 26, Hud.Gold); name.Text = _content.Name("race", race.Id);
+            var card = new Button { CustomMinimumSize = new Vector2(290, 220), MouseDefaultCursorShape = Control.CursorShape.PointingHand }; card.AddThemeStyleboxOverride("focus", Ui.Ring(12));
+            card.AddThemeStyleboxOverride("normal", Ui.Box(new Color("0e1322") with { A = 0.92f }, new Color("26304c"), 12, 0, 0)); foreach (var state in new[] { "hover", "pressed" }) card.AddThemeStyleboxOverride(state, Ui.Box(new Color("1a2236"), Hud.Gold, 12, 0, 0));
+            var words = Ui.Fill(card, Hud.Stack<VBoxContainer>(8, name, Ui.Para(traits, new Color("dde3f0"), 14), Ui.Para(notes, new Color("b9a4ff"), 13))); words.OffsetLeft = 16; words.OffsetRight = -16; words.OffsetTop = 14; words.OffsetBottom = -14; Ui.Grow(card, words, 28);
+            card.Pressed += () => Embody(race.Id); Bodies[race.Id] = card; row.AddChild(card);
+        }
+        var all = Hud.Stack<VBoxContainer>(18, head, intro, row); all.Alignment = BoxContainer.AlignmentMode.Center;
+        _bodies = Ui.Fill(this, new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore }); _bodies.AddChild(all); MoveChild(_bodies, _born.GetIndex()); Bodies[bodies[0].Id].GrabFocus();
+    }
+
+    /// <summary>The body that was taken.</summary>
+    internal string? Worn { get; private set; }
+    /// <summary>Take one of the bodies.</summary>
+    internal void Embody(string race)
+    {
+        if (_bodies is null || !Bodies.Remove(race)) return; Worn = race; foreach (var other in Bodies.Values) other.Disabled = true; Bodies.Clear(); Embodied?.Invoke(race);
+        if (!Elsewhere) { Born(_soul.Draw(_chance, _soul.Life.ClockMinutes, race)!); _draw = DrawSeconds - 0.01f; }
+    }
 
     /// <summary>What the server has drawn. Whoever saw it before the game was closed isn't shown the wheel again.</summary>
     public void Show(LifeState next, BirthrightDeal? deal, string? letGo) { if (Reborn is not null) return; var again = !Asking; Asking = true; Born(next, deal, letGo); if (again) _draw = DrawSeconds - 0.01f; }
@@ -137,7 +177,7 @@ public partial class DriftScreen : CanvasLayer
     private void Born(LifeState next, BirthrightDeal? deal = null, string? letGo = null)
     {
         (_deal, _letGo) = Elsewhere ? (deal, letGo) : (_soul.Deal, _soul.LetGo);
-        Reborn = next; _draw = 0;
+        Reborn = next; _draw = 0; _page?.QueueFree(); _page = null; if (_bodies is not null) { _bodies.QueueFree(); _bodies = null; Bodies.Clear(); if (Elsewhere) _draw = DrawSeconds - 0.01f; }
         _board.ProcessMode = ProcessModeEnum.Disabled; _born.Visible = true; FillBirth(Reborn);
     }
 
@@ -190,7 +230,7 @@ public partial class DriftScreen : CanvasLayer
         // Left: what goes on, and what doesn't.
         var skills = life.Skills.Count == 0 ? Say("none") : string.Join(", ", life.Skills.Keys.Select(s => _content.Name("skill", s)));
         var left = Hud.Stack<VBoxContainer>(14,
-            Ui.Panel(Ui.Header(Say("keeps"), Hud.Dim), Row(Say("depth"), $"{record.Depth}"), Row(Say("codex"), $"+{_soul.NewInCodex}"), Row(Say("lives"), $"{record.Lives}"), Row(Say("essence_earned"), $"+{_soul.Earned:0}")),
+            Ui.Panel(Ui.Header(Say("keeps"), Hud.Dim), Row(Say("depth"), $"{record.Depth}"), Row(Say("codex"), $"+{_soul.NewInCodex}"), Row(Say("lives"), $"{record.Lives}"), Row(Say("essence_earned"), $"+{_soul.Earned:0}"), Lead()),
             Ui.Panel(Ui.Header(Say("left"), Hud.Dim), Ui.Para(Say("left_level", life.LifeLevel), new Color("c3cadb"), 13), Ui.Para(Say("left_skills", skills), new Color("c3cadb"), 13), Ui.Para(Say("left_gear"), new Color("c3cadb"), 13)));
         // Where the soul itself is known by now, for good or ill, the strongest first.
         if (record.Legacy.Where(l => Math.Abs(l.Value) >= 1).OrderByDescending(l => Math.Abs(l.Value)).ThenBy(l => l.Key, StringComparer.Ordinal).Take(3).ToList() is { Count: > 0 } known)
@@ -208,13 +248,16 @@ public partial class DriftScreen : CanvasLayer
         var middle = Hud.Stack<VBoxContainer>(8, title, line, Gap(8)); middle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         foreach (var told in Eulogy.Tell(_content, life, _soul.KilledBy, _soul.EndedBy)) { var l = Ui.Centered(Hud.Title, 19, new Color("dde3f0")); l.Text = told; _eulogy.Add(l); middle.AddChild(l); }
         middle.AddChild(Gap(4)); middle.AddChild(Ui.Header(Ui.Word(_content, "chronicle"), Hud.Gold, 2)); middle.AddChild(Gap(8));
-        middle.AddChild(_death = DeathCard());
+        middle.AddChild(_death = Hud.Stack<VBoxContainer>(10, DeathCard(), FinishedCard()));
 
         // Right: Essence, imprints and the draw.
         _left = Hud.Text(Hud.Strong, 21, Hud.Gold); var of = Hud.Text(Hud.Body, 13, Hud.Dim); of.Text = Say("essence_left", record.EssenceBank); of.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         var head = Ui.Header(Say("essence"), Hud.Dim); head.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         var list = Hud.Stack<VBoxContainer>(6); list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        foreach (var offer in _soul.Offers) { var card = new Card(); card.Pressed += () => Choose(offer.Imprint); _cards.Add(card); list.AddChild(card); }
+        // What Ouroboros offers can be a hundred skills, so they stay folded until somebody looks for one.
+        var any = _soul.Offers.Count(o => o.Imprint.Kind == ImprintKind.AnyEcho); var folded = Hud.Stack<VBoxContainer>(6); folded.Visible = false;
+        foreach (var offer in _soul.Offers) { var card = new Card(); card.Pressed += () => Choose(offer.Imprint); _cards.Add(card); (offer.Imprint.Kind == ImprintKind.AnyEcho ? folded : list).AddChild(card); }
+        if (any > 0) { list.AddChild(Fold = Ui.Button(Say("reclaim", any), false, () => folded.Visible = !folded.Visible)); list.AddChild(folded); } else folded.Free();
         var room = new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; foreach (var side in new[] { "left", "right", "top", "bottom" }) room.AddThemeConstantOverride($"margin_{side}", side == "right" ? 10 : 4); room.AddChild(list);
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true }; scroll.AddChild(room);
         var essence = Ui.Panel(Hud.Stack<HBoxContainer>(0, head, _left, of)); var inside = essence.GetChild<VBoxContainer>(0);
@@ -249,12 +292,30 @@ public partial class DriftScreen : CanvasLayer
         if (_soul.Death is not { } death) return Gap(0);
         var killer = _content.Name("creature", death.Killer); var name = death.Skill is { } s ? _content.Name("skill", s) : Tag(death.Tag!);
         var title = Hud.Text(Hud.Strong, 15, new Color("e6dcff")); title.Text = Say("imprint", name);
-        var what = Ui.Para(Say(death.Skill is null ? "imprint_tag" : "imprint_skill", killer, name), new Color("c3cadb"), 13); what.CustomMinimumSize = new Vector2(380, 0);
+        var what = Ui.Para(Say(death.Skill is null ? "imprint_tag" : "imprint_skill", killer, name), new Color("c3cadb"), 13); what.CustomMinimumSize = new Vector2(380, 0); if (_soul.DeathAgain is { } again) what.Text += " " + Say("imprint_again", Tag(again));
         var gem = new Panel { CustomMinimumSize = new Vector2(36, 36), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore }; gem.AddThemeStyleboxOverride("panel", Ui.Box(new Color("9b7bd4"), new Color("d9c8ff"), 18, 0, 0, 2));
         var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore }; card.AddThemeStyleboxOverride("panel", Ui.Box(new Color("17122a") with { A = 0.94f }, new Color("6a55a8"), 12, 18, 14));
         card.AddChild(Hud.Stack<HBoxContainer>(14, gem, Hud.Stack<VBoxContainer>(2, title, what)));
         return card;
     }
+
+    /// <summary>The soul quests that this life finished, and what they give. Empty when there are none.</summary>
+    private Control FinishedCard()
+    {
+        if (_soul.Finished.Count == 0) return Gap(0);
+        var rows = Hud.Stack<VBoxContainer>(4, Ui.Header(Say("finished"), Hud.Gold));
+        foreach (var q in _soul.Finished) { var name = Hud.Text(Hud.Strong, 15, new Color("fff0cf")); name.Text = _content.Text("soul_quest", q.Id, "name"); var gives = Ui.Para(SoulPage.Gives(_content, q), new Color("c3cadb"), 13); gives.CustomMinimumSize = new Vector2(430, 0); rows.AddChild(name); rows.AddChild(gives); }
+        var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore }; card.AddThemeStyleboxOverride("panel", Ui.Box(new Color("2a2414") with { A = 0.94f }, Hud.Gold, 12, 18, 14)); card.AddChild(rows); return card;
+    }
+
+    /// <summary>The way to the page of the soul. While nothing is on it, nothing tells of it.</summary>
+    private Control Lead()
+    {
+        if (!SoulPage.Any(_content, _soul.Soul)) return Gap(0);
+        return ToPage = Ui.Button(Ui.Word(_content, "soul.open"), false, () => { if (_page is not null) return; AddChild(_page = new SoulPage()); _page.Setup(_content, _soul.Soul, null); _page.Closed += () => { _page?.QueueFree(); _page = null; ToPage!.GrabFocus(); }; });
+    }
+    /// <summary>Shows and hides what Ouroboros offers.</summary>
+    internal Button? Fold { get; private set; }
 
     private void BuildBirth()
     {
@@ -299,10 +360,10 @@ public partial class DriftScreen : CanvasLayer
 
         public void Show(DriftScreen of, Offer o)
         {
-            var key = o.Imprint.Kind switch { ImprintKind.SkillEcho => "echo", ImprintKind.AffinityMemory => "memory", ImprintKind.RaceInfluence => "influence", ImprintKind.BirthrightEcho => "birthright_echo", ImprintKind.TitleInheritance => "title_keep", _ => "depth_offer" };
-            var name = o.Imprint.Kind switch { ImprintKind.SkillEcho => of._content.Name("skill", o.Imprint.Id), ImprintKind.AffinityMemory => of.Tag(o.Imprint.Id), ImprintKind.RaceInfluence => of._content.Name("category", o.Imprint.Id), ImprintKind.BirthrightEcho => of._content.Name("birthright", o.Imprint.Id), ImprintKind.TitleInheritance => of._content.Name("title", o.Imprint.Id), _ => "" };
+            var key = o.Imprint.Kind switch { ImprintKind.SkillEcho => "echo", ImprintKind.AffinityMemory => "memory", ImprintKind.RaceInfluence => "influence", ImprintKind.BirthrightEcho => "birthright_echo", ImprintKind.TitleInheritance => "title_keep", ImprintKind.UniqueEcho => "unique_echo", ImprintKind.AnyEcho => "any_echo", _ => "depth_offer" };
+            var name = o.Imprint.Kind switch { ImprintKind.SkillEcho or ImprintKind.UniqueEcho or ImprintKind.AnyEcho => of._content.Name("skill", o.Imprint.Id), ImprintKind.AffinityMemory => of.Tag(o.Imprint.Id), ImprintKind.RaceInfluence => of._content.Name("category", o.Imprint.Id), ImprintKind.BirthrightEcho => of._content.Name("birthright", o.Imprint.Id), ImprintKind.TitleInheritance => of._content.Name("title", o.Imprint.Id), _ => "" };
             _what.Text = of.Say(key, name);
-            _detail.Text = o.Refusal switch { Refusal.TooCostly => of.Say("too_costly"), Refusal.TierTaken => of.Say("tier_taken"), Refusal.OneInfluence => of.Say("one_influence"), Refusal.DepthFull => of.Say("depth_full"), Refusal.NotTwice => of.Say("not_twice"), Refusal.OneTitle => of.Say("one_title"), _ => of.Say($"{key}.detail", name) };
+            _detail.Text = o.Refusal switch { Refusal.TooCostly => of.Say("too_costly"), Refusal.TierTaken => of.Say("tier_taken"), Refusal.OneInfluence => of.Say("one_influence"), Refusal.DepthFull => of.Say("depth_full"), Refusal.NotTwice => of.Say("not_twice"), Refusal.OneTitle => of.Say("one_title"), Refusal.OneGift => of.Say("one_gift"), _ => of.Say($"{key}.detail", name) };
             _cost.Text = o.Free ? of.Say("free") : $"{o.Cost:0}";
             var shut = o.Refusal != Refusal.None; _what.Modulate = _cost.Modulate = o.Chosen ? new Color("f2d9a6") : shut ? new Color("8791ab") : Hud.Ink;
             var fill = o.Chosen ? new Color("2a2414") : new Color("0b0f1a"); var edge = o.Chosen ? Hud.Gold : new Color("26304c");

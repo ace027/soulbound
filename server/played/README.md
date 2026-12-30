@@ -131,7 +131,8 @@ What changes a whole life is asked for with a press, and the server answers. `Fi
 - **A skill that would leave the bar** waits for `Press.Grow` with its id. The server takes it in peace, as with evolving, if the skill is ready. The player is told after the fight that it is.
 - **Whoever has fallen** has an hour of real time in which others can raise them, also while their game is closed. They can call for help every 8 seconds, and everybody in the region is told where. They can let go. When the hour is up or they let go, the life is over.
 - **In the Drift** a soul has no body, and nothing in the world waits for it. It chooses what to carry, and each choice is a press. The server knows what the soul can afford.
-- **The dice of the Drift are thrown once.** What they gave (the race, the birthrights to choose from, the next life) is written down before the player sees it. Closing the game, losing the line and a server that is killed all lead back to the same draw.
+- **The dice of the Drift are thrown once.** What they gave (the race, the birthrights to choose from, the next life) is written down before the player sees it. Closing the game, losing the line and a server that is killed all lead back to the same draw. A soul that may choose its body is shown the bodies first (`Drawn.Bodies`), and `Press.Reborn` with one of them draws the rest.
+- **The soul goes with the life.** `Life.Soul` is saved and told with it, and the game hears of the soul again whenever it changed.
 - **Every life counts once.** Until the next life begins, the database keeps the life as it ended, with the draw beside it. The step into the next life is one writing.
 - **Before the draw,** what was chosen is known only to the game. If the server starts again, the game presses it again.
 

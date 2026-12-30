@@ -396,8 +396,10 @@ On trial: it only shows with `--soul-light`. Around each played body runs a thin
 ## Falling and being reborn
 
 1. **Fallen.** At 0 HP the body stays and the soul rises beside it for one real hour. Call for help, hold on and watch, or let go. Letting go asks twice, because it ends the life.
-2. **The Drift.** The Chronicle tells the life from what really happened in it. The death leaves a free imprint. The rest are bought with Soul Essence, and a soul's first death pays for one of them. A click or key skips the telling.
+2. **The Drift.** The Chronicle tells the life from what really happened in it. The death leaves a free imprint. The rest are bought with Soul Essence, and a soul's first death pays for one of them. A click or key skips the telling. If the life finished something the soul had worked on for longer, that is told here as well.
 3. **Reborn.** The next race is drawn with the odds shown, then a birthright is picked. Its card says what works here and whether its body is still a stand-in.
+
+**The page of the soul** (`SoulPage`) shows what the soul can do in every life and what it is working on. A button leads to it from the Drift and from the page of quests, or from the bag in a shared world. The button only appears once there is something to show.
 
 ## How it fits together
 
@@ -498,7 +500,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--technique-shots=FOLDER`: a picture of each of them. Add `--fixed-fps 60` before the `--`.
 - `--freezes`: lands every kind of blow and prints how many frames the picture stopped on each side, and whether the fight's clock, the swing and a dodge went on as they should. Needs `--fixed-fps 60` before the `--`.
 - `--soul-light`: turns on the soul light and the look that comes with it (see "The soul light"). Works with the others, for example `--trained`. **L** puts it away and brings it back, to compare. **K** tries on each color, then mercy, cruelty and the soul's own again; it changes nothing about the soul.
-- `--soul-trial=FOLDER`: fights, lives, dies and is reborn with it, and prints whether the light followed. Add `--headless --fixed-fps 60` before the `--` for the checks alone (about 10 seconds), and `--only=play` or `--only=death` for half of it.
+- `--soul-trial=FOLDER`: fights, lives, dies and is reborn with it, and prints whether the light followed. Add `--headless --fixed-fps 60` before the `--` for the checks alone (about 10 seconds), and `--only=play`, `--only=death` or `--only=quests` for a part of it. The last one is about what a soul remembers: its page, the free echoes, choosing a body, and the life that follows.
 - `--souls=FOLDER`: pictures of it on the Human, the Elf and the Slime at every hour. Add `--only=six,marks_night` for some of them; the list is in `SoulShots.cs`.
 - `--no-freeze`: leaves out the short stop when a blow lands, to compare. Works with the others. Played runs must print the same with and without it.
 - `--growth`: grows Ember Touch after a fight, puts a skill to sleep and wakes it, uses the four grown spells and the dark ones on three boars, and prints what worked. `--growth-shots=FOLDER` also saves pictures, with `--only=page,burst` for some.
