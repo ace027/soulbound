@@ -71,12 +71,18 @@ public sealed class BotAgent
     public WorldState World { get; } = new();
 }
 
+/// <summary>Somebody who watches the bots' lives for a report. Bots of the first phase run side by side, so each needs its own notes.</summary>
+public interface IOnlooker { void Began(BotAgent bot); void Fought(BotAgent bot, FightResult fight); void Passed(BotAgent bot); void Ended(BotAgent bot); }
+
 /// <summary>Plays one bot through a turning. Bots choose actions; the Rules library decides what happens.</summary>
 /// <param name="firstLifeHours">Diagnostic, for comparing races: when above 0, each bot stops when its first life ends or reaches this many play hours.</param>
 public sealed class Simulator(ContentSet content, int days, SharedWorld? world = null, double firstLifeHours = 0)
 {
     /// <summary>The play hours at which a life's XP is noted, for comparing races at equal age. A life that ends earlier keeps its final XP.</summary>
     public static readonly double[] XpHourMarks = [6, 12, 25];
+
+    /// <summary>Looks on without changing anything: a life began, a fight was over, time has passed, a life ended.</summary>
+    public IOnlooker? Onlooker { get; init; }
 
     private readonly SharedWorld? _world = world;
     private readonly ContentSet _c = content;
@@ -111,7 +117,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     {
         var before = bot.Life;
         var seconds = Step(bot);
-        Spend(bot, before, seconds);
+        Spend(bot, before, seconds); Onlooker?.Passed(bot);
         return seconds;
     }
 
@@ -145,12 +151,12 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         bot.TargetBranch = bot.GoalFormId;   // the branch it picked at birth
         var wait = _cfg.Assumed.Bots.PassAfterIdleHours;
         bot.PassAfterIdleHours = wait[1] > wait[0] ? wait[0] + bot.Rng.NextDouble() * (wait[1] - wait[0]) : wait[0];
-        _world?.OnBirth(bot);
+        _world?.OnBirth(bot); Onlooker?.Began(bot);
     }
 
     private void Record(BotAgent bot, string end, bool turningEnded, Distillation d)
     {
-        _world?.OnLifeEnd(bot, turningEnded);
+        _world?.OnLifeEnd(bot, turningEnded); Onlooker?.Ended(bot);
         var l = bot.Life;
         var stageHours = Enumerable.Repeat(double.NaN, 8).ToArray(); var stageDay = Enumerable.Repeat(double.NaN, 8).ToArray();
         foreach (var s in l.StageLog) { stageHours[s.Stage] = s.PlayMinutes / 60; stageDay[s.Stage] = s.ClockMinutes / 1440; }
@@ -751,6 +757,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var res = Combat.Fight(_c, l, foes, opts, rng);
         Encounters.Apply(_c, l, res, foes, opts, startFrac, rng);
         if (AwayFor(def2) is > 0 and var away && res.Killed.Count + res.Spared.Count > 0) bot.BackAt[(region.Id, def2.Id)] = bot.Clock + (seek + res.Seconds) / 60 + away;
+        Onlooker?.Fought(bot, res);
         _world?.OnFight(bot, res, opts.Beside, st, def2, l.Stage);
         _world?.OnKills(bot, res.Killed, chosen.Party); _world?.OnSpared(bot, res.Spared, chosen.Party);
         if (chosen.Party > 1)

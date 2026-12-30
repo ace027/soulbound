@@ -23,6 +23,7 @@ public partial class Main
     private void BeginBeasts(bool again)
     {
         _fight.CourtEnded += OnCourted; _fight.BeastLeft += b => { _hud.Notice("beast.left", Named(b.Kind)); GD.Print($"{b.Kind} left."); };
+        _fight.BeastJoined += b => { _hud.Notice("beast.joined", Named(b.Kind)); GatherBeasts(); GD.Print($"{b.Kind} joined."); };
         _fight.BeastFell += b => _hud.Notice("beast.fell", Named(b.Kind)); _fight.Thrown += () => { _hud.Notice("beast.thrown"); _effects.Dust(_player.Position, 12); };
         if (_withBeasts > 0 && !again) StartWith(_withBeasts);
     }

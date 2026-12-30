@@ -30,7 +30,7 @@ public sealed partial class Gifts : Node3D
     private MultiMeshInstance3D? _scent;
     private Vector3 _anchor;
     private double _anchoredAt;
-    private float _age, _untilScent;
+    private float _age, _untilScent, _untilFear;
 
     public void Setup(World world, LiveCombat fight, Effects effects, Player player, CameraRig camera, Hud hud, IReadOnlyList<Creature> creatures)
     {
@@ -38,7 +38,9 @@ public sealed partial class Gifts : Node3D
         AddChild(_grudge = Gem(0.16f, new Color("ff5a4a"))); AddChild(_anchorMark = Gem(0.20f, new Color("9fe6ff")));
         if (fight.Holds("keen_nose"))
             AddChild(_scent = new MultiMeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Meshes.Diamond(0.11f, Look.Of("toon", ("base_color", new Color("ff9a3c")), ("glow", 0.9f))), InstanceCount = TrailMarks, VisibleInstanceCount = 0 }, CustomAabb = new Aabb(-2000, -200, -2000, 4000, 400, 4000) });
-        fight.GiftStirred += Stirred;
+        fight.GiftStirred += Stirred; fight.GiftAwoke += id => { hud.Awoke(id); effects.Ring(player.Position + Vector3.Up, 3, new Color("ffcf6a"), 1.1f, 0); GD.Print($"{id} awakens."); };
+        fight.Around = meters => [.. creatures.Where(c => c.Solid && !c.Hidden && (c.Angry || c.Hostile) && Mathf.Abs(c.Position.Y - player.Position.Y) < 3 && Gap(c) <= meters).OrderBy(Gap).Select(c => c.Foe)];
+        float Gap(Creature c) => c.Position.DistanceTo(player.Position) - c.Bulk;
     }
 
     /// <summary>The server spoke of this life again. What the birthright shows goes on.</summary>
@@ -68,16 +70,26 @@ public sealed partial class Gifts : Node3D
         if (marked is not null) { _grudge.Position = marked.Middle + Vector3.Up * (marked.Bulk + 0.75f + Mathf.Sin(_age * 3) * 0.05f); _grudge.Rotation = new Vector3(0, _age * 2, 0); }
         _anchorMark.Visible = _fight.AnchorSecondsLeft > 0; _anchorMark.Position = _anchor + Vector3.Up * (0.9f + Mathf.Sin(_age * 2) * 0.08f); _anchorMark.Rotation = new Vector3(0, _age, 0);
         if (_fight.Holds("read_the_blade")) Warn();
-        if (_scent is not null) Smell(dt);
-        if (_fight.Holds("wayfinder")) { var (name, at) = NearestSanctuary(); var way = at - _player.Position; way.Y = 0; _hud.Point(name, way.Length(), Mathf.Atan2(way.Dot(_camera.Right), way.Dot(_camera.Forward))); }
+        if (_scent is not null) { Smell(dt); _fight.Sniffs(_creatures.Where(c => c.Solid && c.Visible && !c.Hidden).Select(c => (c.Foe, (double)c.Position.X, (double)c.Position.Z)), _player.Position.X, _player.Position.Z); Fear(dt); }
+        if (_fight.Holds("grudgebearer")) if (marked is not null && _fight.TracksGrudge) Point(_hud.Word("gift.grudge", _fight.Life.Content.Name("creature", marked.Foe.Def.Id)), marked.Position); else _hud.PointAway();
+        if (_fight.Holds("wayfinder")) { var (name, at) = NearestSanctuary(); Point(name, at); }
+    }
+
+    private void Point(string name, Vector3 at) { var way = at - _player.Position; way.Y = 0; _hud.Point(name, way.Length(), Mathf.Atan2(way.Dot(_camera.Right), way.Dot(_camera.Forward))); }
+
+    /// <summary>An awakened Keen Nose smells who is badly hurt, also behind a wall.</summary>
+    private void Fear(float dt)
+    {
+        if ((_untilFear -= dt) > 0 || !_fight.GiftAwake) return; _untilFear = 1.5f;
+        foreach (var c in _creatures) if (c.Solid && !c.Hidden && _fight.SmellsFear(c.Foe, c.Position.DistanceTo(_player.Position))) _effects.Word(c.Middle + Vector3.Up * (c.Bulk + 0.8f), _hud.Word("gift.fear"), new Color("ff9a3c"), 0.45f);
     }
 
     /// <summary>Where the player has been: the only way back a birthright may take.</summary>
     private void Remember()
     {
-        if (!_fight.Holds("anchor_point") && !_fight.Holds("rewind")) return;
+        if (_fight.GiftRemembers is not (> 0 and var back)) return;
         if (_path.Count > 0 && _fight.Time - _path[^1].Time < SampleSeconds) return;
-        _path.Add((_fight.Time, _player.Position)); var keep = _fight.Time - _fight.Value("seconds") - 1;
+        _path.Add((_fight.Time, _player.Position)); var keep = _fight.Time - back - 1;
         while (_path.Count > 1 && _path[1].Time < keep) _path.RemoveAt(0);
     }
 
@@ -150,7 +162,7 @@ var best = !Reputation.TownOpen(_fight.Life) || Gap(shrine) <= Gap(town) - Land.
             case GiftUse.Duel: Tell(target); _fight.UseGift(target!.Foe); if (!target.Angry) target.Provoke(); _hud.Notice("gift.duelists_call"); _effects.Ring(target.Middle, 1.6f, new Color("ffcf6a"), 0.5f, 0); return use;
             case GiftUse.SetAnchor: Tell(); _fight.UseGift(null); _anchor = from; _anchoredAt = _fight.Time; Say("anchor_set", new Color("9fe6ff")); _effects.Ring(from + Vector3.Up * 0.5f, 1.2f, new Color("9fe6ff"), 0.5f, 0); return use;
         }
-        var moved = use switch { GiftUse.Blink => Blink(way), GiftUse.Swap => Swap(target!), GiftUse.ReturnToAnchor => GoBack(_anchor, _anchoredAt), _ => Rewind() };
+        var moved = use switch { GiftUse.Blink => Blink(way) && Passes(from), GiftUse.Swap => Swap(target!), GiftUse.ReturnToAnchor => GoBack(_anchor, _anchoredAt), _ => Rewind() };
         if (!moved) { Say("blocked"); return GiftUse.None; }
         Tell(target); if (use == GiftUse.Swap) _player.Line?.Put(_creatures.ToList().IndexOf(target!), new(from.X, from.Z)); _fight.UseGift(target?.Foe); _path.Clear(); Remember();
         foreach (var at in new[] { from, _player.Position }) { _effects.Ring(at + Vector3.Up, 1.3f, new Color("9fe6ff"), 0.35f); _effects.Sparks(at + Vector3.Up, Vector3.Up, new Color("bdf0ff"), 12, 4); }
@@ -175,6 +187,14 @@ var best = !Reputation.TownOpen(_fight.Life) || Gap(shrine) <= Gap(town) - Land.
     private bool Clear(Vector3 a, Vector3 b) => a.DistanceSquaredTo(b) < 1e-6f || Rays.Clear(this, a, b);
 
     private bool Blink(Vector3 way) { way.Y = 0; return _player.Blink(way.LengthSquared() > 0.01f ? way.Normalized() : _player.Facing, (float)_fight.Value("metres"), ShortestBlink); }
+
+    /// <summary>Tell the fight which creature a blink went through, the last one if there are several. Always true.</summary>
+    private bool Passes(Vector3 from)
+    {
+        var way = (_player.Position - from) with { Y = 0 }; float Share(Creature c) => ((c.Position - from) with { Y = 0 }).Dot(way) / way.LengthSquared();
+        if (_creatures.Where(c => c.Solid && !c.Hidden && Share(c) is > 0 and < 1 && ((c.Position - from - way * Share(c)) with { Y = 0 }).Length() <= c.Bulk + 0.3f && Mathf.Abs(c.Position.Y - from.Y) < 3).MaxBy(Share) is { } passed) _fight.BlinkedThrough(passed.Foe);
+        return true;
+    }
 
     private bool Swap(Creature with)
     {
