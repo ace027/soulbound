@@ -25,7 +25,7 @@ public class DepthsTests
             if (peaceful) foreach (var b in Region.Depths.Dwellers) Slay(b, null);
         }
         public void Pass(double seconds, Func<bool>? until = null) { for (var end = Region.Now + seconds; Region.Now < end - 1e-6 && until?.Invoke() != true;) { Region.Step(); foreach (var f in All) if (f.Here) f.Hear(Region.Now, new Spot(Region.Now, f.At, f.Yaw), f.Moved, []); } }
-        public void Press(int who, Delving what) { var f = All[who]; var n = _presses[f] = _presses.GetValueOrDefault(f) + 1; f.Hear(Region.Now, new Spot(Region.Now, f.At, f.Yaw), f.Moved, [new Input(n, Played.Press.Delve, Region.Now, (byte)what)]); Pass(0.1); }
+        public void Press(int who, Delving what) { var f = All[who]; var n = _presses[f] = _presses.GetValueOrDefault(f) + 1; f.Hear(Region.Now, new Spot(Region.Now, f.At, f.Yaw), f.Moved, [new Input(n, Played.Press.Delve, Region.Now, (ushort)what)]); Pass(0.1); }
         public void Enter() { for (var i = 0; i < All.Count; i++) Press(i, Delving.Through); Assert.All(All, f => Assert.True(Map.Under(f.At))); }
         public void Put(int who, Vector3 at) { All[who].Led(at.Down(), 0, Depths.Door); Pass(0.1); }
         /// <summary>Walk as a game does it, through the halls.</summary>

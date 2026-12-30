@@ -147,7 +147,7 @@ public class GiftTests
         double Lost(bool press)
         {
             var (region, boar, who) = WithBoar("hundred_hands", true, -1.5f); who.Life.Skills["power_strike"] = new SkillState { Id = "power_strike" }; who.Do(() => { who.Fight.Engage(boar.Foe); who.Fight.FillWill(); }); region.Step(); who.Stands(region.Now, press ? [new Input(1, Press.Gift, region.Now)] : []);
-            Pass(region, who, 0.2); Assert.Equal(press, who.Fight.HandsSecondsLeft > 0); var whole = boar.Foe.Hp; region.Step(); who.Stands(region.Now, [new Input(press ? 2 : 1, Press.Skill, region.Now, (byte)boar.Number, "power_strike")]); Pass(region, who, 1.2); Assert.Empty(region.RefusedPresses); return whole - boar.Foe.Hp;
+            Pass(region, who, 0.2); Assert.Equal(press, who.Fight.HandsSecondsLeft > 0); var whole = boar.Foe.Hp; region.Step(); who.Stands(region.Now, [new Input(press ? 2 : 1, Press.Skill, region.Now, (ushort)boar.Number, "power_strike")]); Pass(region, who, 1.2); Assert.Empty(region.RefusedPresses); return whole - boar.Foe.Hp;
         }
         var once = Lost(false); Assert.True(once > 0); Assert.InRange(Lost(true) / once, 1.6, 2.4);
     }
@@ -184,7 +184,7 @@ public class GiftTests
         var mirror = new LiveCombat(Given.Content, Awake(region, "spell_thief", false), Given.Content.Regions["sunfields"], new Random(1)) { Shared = new SharedFight { Mirror = true } }; mirror.Life.Skills["ember_bolt"] = new SkillState { Id = "ember_bolt" }; mirror.Say(Rules.Said.Gift, "spell_thief", 0, null); Assert.Equal("ember_bolt", mirror.StolenSpell?.Id);
         for (var i = 0; i < 40 && !who.Fight.Casting; i++) { who.Life.Hp = Given.Most(who); region.Step(); who.Stands(region.Now, who.Fight.NextGift(null) == GiftUse.GiveBack ? [new Input(number++, Press.Gift, region.Now)] : []); }
         Assert.True(who.Fight.Casting); var whole = caster.Foe.Hp; var motes = who.Life.Motes; var casts = who.Fight.CastsOf("ember_bolt");
-        for (var i = 0; i < 100 && caster.Foe.Hp >= whole; i++) { who.Life.Hp = Given.Most(who); region.Step(); who.Stands(region.Now, who.Fight.CastShare >= 1 ? [new Input(number++, Press.Loose, region.Now, (byte)caster.Number) { To = caster.At - who.At }] : []); }
+        for (var i = 0; i < 100 && caster.Foe.Hp >= whole; i++) { who.Life.Hp = Given.Most(who); region.Step(); who.Stands(region.Now, who.Fight.CastShare >= 1 ? [new Input(number++, Press.Loose, region.Now, (ushort)caster.Number) { To = caster.At - who.At }] : []); }
         Assert.True(caster.Foe.Hp < whole); Assert.True(who.Life.Motes < motes); Assert.Equal(casts, who.Fight.CastsOf("ember_bolt"));
     }
 
