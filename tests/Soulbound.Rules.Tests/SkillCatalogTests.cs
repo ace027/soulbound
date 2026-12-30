@@ -52,6 +52,16 @@ public class SkillCatalogTests
     }
 
     [Fact]
+    public void UsesCountAsTheyHappenAndOnlyOnce()
+    {
+        var catalog = Empty(); var id = catalog.Propose(Veil(), Life(), Start).Skill!; catalog.Keep(id, "name", Start); void Fight(int uses, string soul = "soul_a") => catalog.FightOver(soul, "life_1", new Dictionary<string, int> { [id] = uses }); var s = catalog.Record.Skills[id];
+        Fight(8); Fight(0); Fight(9); Fight(50, "soul_b"); Assert.Equal((17, 2), (s.Uses, s.Fights)); Fight(3); Assert.Equal([id], catalog.Review(Start.AddDays(2))); Assert.Empty(s.Counted);   // its finder still lives
+        // The end of a life adds what nobody has told yet.
+        var other = Empty(); other.Propose(Veil(), Life(), Start); s = other.Record.Skills[id]; other.FightOver("soul_a", "life_1", new Dictionary<string, int> { [id] = 8 }); other.LifeOver(Life(), Used(id, 10, fights: 2)); Assert.Equal((10, 2), (s.Uses, s.Fights)); Assert.Empty(s.Counted);
+        other.LifeOver(Life(life: "life_2"), Used(id, 4, fights: 1)); Assert.Equal((14, 3), (s.Uses, s.Fights));
+    }
+
+    [Fact]
     public void WhateverSomebodyFlagsIsNotShared()
     {
         var catalog = Empty(); var id = catalog.Propose(Veil(), Life(), Start).Skill!; catalog.Keep(id, "name", Start); catalog.LifeOver(Life(), Used(id, 50)); catalog.Flag(id, "broken"); Assert.Empty(catalog.Review(Start.AddDays(5))); Assert.Empty(catalog.Open("soul_b")); Assert.Equal([id], catalog.Open("soul_a"));
@@ -166,9 +176,9 @@ public class SkillCatalogTests
     {
         var c = ContentSet.Load(DataDir); var catalog = Empty(c); catalog.Propose(Veil(), Life(), Start); catalog.Propose(Habit(), Life(), Start); Assert.Empty(catalog.Recheck(Start)); var before = catalog.Record.Skills["hot_blood"].Now.Recipe.Passive![0].Amount;
         // A new version without another number changes nothing but the version that each skill carries.
-        c.Gauntlet.ValidatorVersion = 2; Assert.Empty(catalog.Recheck(Start.AddDays(1))); Assert.All(catalog.Record.Skills.Values, s => { Assert.Single(s.Versions); Assert.Equal(2, s.Now.Provenance.ValidatorVersion); Assert.Equal("soul_a", s.Now.Provenance.SoulId); });
+        var version = c.Gauntlet.ValidatorVersion += 1; Assert.Empty(catalog.Recheck(Start.AddDays(1))); Assert.All(catalog.Record.Skills.Values, s => { Assert.Single(s.Versions); Assert.Equal(version, s.Now.Provenance.ValidatorVersion); Assert.Equal("soul_a", s.Now.Provenance.SoulId); });
         // A smaller cap makes the passive weaker, and a law that no longer knows a shape stops the spell.
-        c.Gauntlet.ValidatorVersion = 3; c.Config.Spec.PowerBudgets.PassiveBonusCap["advanced"] = 0.16; c.Gauntlet.Proposals.Shapes.Remove("aura"); Assert.Equal(["cinder_veil", "hot_blood"], catalog.Recheck(Start.AddDays(2)).Order());
+        c.Gauntlet.ValidatorVersion += 1; c.Config.Spec.PowerBudgets.PassiveBonusCap["advanced"] = 0.16; c.Gauntlet.Proposals.Shapes.Remove("aura"); Assert.Equal(["cinder_veil", "hot_blood"], catalog.Recheck(Start.AddDays(2)).Order());
         var habit = catalog.Record.Skills["hot_blood"]; Assert.Equal(2, habit.Versions.Count); Assert.Equal(before * 0.8, habit.Now.Recipe.Passive![0].Amount, 0.001); Assert.Equal(before, catalog.For("hot_blood", Start)!.Skill.Recipe.Passive![0].Amount); Assert.Contains(("cinder_veil", "laws"), catalog.Queue); Assert.Single(catalog.Record.Skills["cinder_veil"].Versions);
     }
 
