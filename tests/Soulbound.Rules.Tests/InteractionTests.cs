@@ -66,8 +66,20 @@ public class InteractionTests
     [Fact]
     public void ASpiritThatHealsMoreThanItPaysIsFoundOnceAndNotBesideEverySkill()
     {
-        Assert.DoesNotContain(Interactions.Try(Content, [Of("mend")]).Found, b => b.What == "free"); Assert.Contains(Interactions.Alone(Content, Of("mend")), b => b.What == "free");
-        Assert.Empty(Interactions.Beside(Content, [Of("mend"), Of("lamplight")]).Found); Assert.NotEmpty(Interactions.Try(Content, [Of("mend"), Of("lamplight")]).Found);
+        // A cast of its own gives a spirit back at most half of what it paid, so by the rules none does.
+        Assert.Empty(Interactions.Alone(Content, Of("mend"))); Assert.Empty(Interactions.Try(Content, [Of("mend"), Of("lamplight")]).Found);
+        var c = ContentSet.Load(DataDir); c.RaceSkills.Spirit.CastGivesBack = 9; SkillTraits Mine(string id) => Traits.All(c).First(t => t.Id == id);
+        Assert.DoesNotContain(Interactions.Try(c, [Mine("mend")]).Found, b => b.What == "free"); Assert.Contains(Interactions.Alone(c, Mine("mend")), b => b.What == "free");
+        Assert.Empty(Interactions.Beside(c, [Mine("mend"), Mine("lamplight")]).Found); Assert.NotEmpty(Interactions.Try(c, [Mine("mend"), Mine("lamplight")]).Found);
+    }
+
+    /// <summary>Whether it heals at once, over time, or by the harm it does.</summary>
+    [Fact]
+    public void ASpiritNeverStandsLongerByHealingWithItsOwnHealth()
+    {
+        TraitMove Art(double over, double drains = 0) => new("resonance", 8, 1) { Power = 22, Heals = drains > 0 ? 0 : 22, HealsOver = over, AtOnce = drains > 0 ? 22 : 0, Drains = drains, Mark = "life" };
+        Assert.All(new[] { Art(0), Art(6) }, m => { var kit = Active("a", "unique", m); Assert.Equal(1, Sparring.Of(Content, [kit], true).Endurance, 0.02); Assert.Empty(Interactions.Try(Content, [kit], true).Found); });
+        Assert.DoesNotContain("free", Interactions.Try(Content, [Active("a", "unique", Art(0, 0.25))], true).Found.Select(b => b.What));
     }
 
     [Fact]
