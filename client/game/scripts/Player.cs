@@ -248,7 +248,8 @@ public partial class Player : Actor
         at = _feet.Walk(Position, World.Inside(at) - Position, _grounded);
 
         var floor = _feet.Floor; at = InWater(at, floor, dive, dt);
-        if (_fight.Afloat) { _fight.Swam(((at - Position) with { Y = 0 }).Length()); } else if (_leap <= 0 && _dodge <= 0) _fight.Walked(((at - Position) with { Y = 0 }).Length(), dt);
+        if (!_fight.Afloat && _leap <= 0 && _dodge <= 0) _fight.Walked(((at - Position) with { Y = 0 }).Length(), dt);
+        if (_fight.Afloat) _fight.Swam(((at - Position) with { Y = 0 }).Length());
         else if (_grounded && floor < _floor - 0.45f) _grounded = false;
         if (_fight.Afloat) { }
         else if (_grounded) { _top = floor; _floor = Mathf.Lerp(_floor, floor, 1 - Mathf.Exp(-22 * dt)); at.Y = _floor; }
