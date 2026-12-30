@@ -156,18 +156,18 @@ public sealed partial class LiveCombat
 
     private ItemUse Trades(out Belongings own) { own = Life.Belongings!; return !AtPeace ? ItemUse.NotNow : own is null || !Merchant.Serves(Life, outside: true) ? ItemUse.NotHere : ItemUse.Done; }
 
-    public ItemUse Buy(MaterialDef m) => Buy(m.Sold, Merchant.Asks(Life, m), Outfit.Weight(_c, m), own => own.Goods[m.Id] = own.Goods.GetValueOrDefault(m.Id) + 1);
+    public ItemUse Buy(MaterialDef m) => Buy(m.Sold, Merchant.Asks(Life, m), Outfit.Weight(_c, m), m.Id, own => own.Goods[m.Id] = own.Goods.GetValueOrDefault(m.Id) + 1);
     /// <summary>Buy a new piece like the one in the merchant's stock.</summary>
     public ItemUse Buy(Gear like)
     {
         var sold = Merchant.Gear(_c).Find(g => (g.Kind, g.Material, g.Quality, g.Aspect) == (like.Kind, like.Material, like.Quality, like.Aspect));
-        return Buy(sold is not null, sold is null ? 0 : Merchant.Asks(Life, sold), sold is null ? 0 : Outfit.Weight(_c, sold), own => own.Bag.Add(sold!));
+        return Buy(sold is not null, sold is null ? 0 : Merchant.Asks(Life, sold), sold is null ? 0 : Outfit.Weight(_c, sold), like.Kind, own => own.Bag.Add(sold!));
     }
-    private ItemUse Buy(bool sold, int price, double weight, Action<Belongings> give)
+    private ItemUse Buy(bool sold, int price, double weight, string what, Action<Belongings> give)
     {
         if (Trades(out var own) is not ItemUse.Done and var why) return why;
         if (!sold) return ItemUse.NotForSale; if (own.Coin < price) return ItemUse.TooPoor; if (!Outfit.Fits(Life, weight)) return ItemUse.TooHeavy;
-        own.Coin -= price; give(own);
+        own.Coin -= price; give(own); Traded(what, price, saved: true);
         return ItemUse.Done;
     }
 
@@ -176,7 +176,7 @@ public sealed partial class LiveCombat
         if (Trades(out var own) is not ItemUse.Done and var why) return why;
         if (count < 1 || own.Goods.GetValueOrDefault(material) < count) return ItemUse.NotHere;
         if (_c.Materials[material].Unsold) return ItemUse.NotForSale;
-        own.Coin += Merchant.Pays(_c, _c.Materials[material]) * count; Spend(own, material, count);
+        var paid = Merchant.Pays(_c, _c.Materials[material]) * count; own.Coin += paid; Spend(own, material, count); Traded(material, paid, saved: false);
         return ItemUse.Done;
     }
 
@@ -185,7 +185,7 @@ public sealed partial class LiveCombat
     {
         if (Trades(out var own) is not ItemUse.Done and var why) return why;
         if (!own.Bag.Contains(g)) return ItemUse.NotHere; if (g.Starting) return ItemUse.NotForSale;
-        own.Coin += Merchant.Pays(_c, g); own.Bag.Remove(g);
+        var paid = Merchant.Pays(_c, g); own.Coin += paid; own.Bag.Remove(g); Traded(g.Kind, paid, saved: false);
         return ItemUse.Done;
     }
 
@@ -194,7 +194,7 @@ public sealed partial class LiveCombat
         if (Trades(out var own) is not ItemUse.Done and var why) return why;
         if (!own.All.Contains(g)) return ItemUse.NotHere; if (g.Condition >= 1) return ItemUse.NoNeed;
         var cost = Merchant.RepairCost(Life, g); if (own.Coin < cost) return ItemUse.TooPoor;
-        own.Coin -= cost; g.Condition = 1;
+        own.Coin -= cost; g.Condition = 1; Traded(g.Kind, cost, saved: true);
         return ItemUse.Done;
     }
 }

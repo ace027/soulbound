@@ -102,6 +102,8 @@ public partial class Player : Actor
     public event Action<Creature, double, string>? StruckHard;
     /// <summary>A Battle Cry went out, and these heard it.</summary>
     public event Action<IReadOnlyList<Creature>>? Cried;
+    /// <summary>A shout that makes foes run, and how far it reaches.</summary>
+    public event Action<double>? Shouted;
     /// <summary>A Mana Shield went up.</summary>
     public event Action? Shielded;
     /// <summary>The player melted into the dark.</summary>
@@ -342,10 +344,10 @@ public partial class Player : Actor
     private bool UseSkill(Vector3 move)
     {
         var bar = _fight.SkillBar; if (_slot > bar.Count) { _wantSkill = 0; return false; }
-        var place = bar[_slot - 1]; var id = _fight.SkillOf(place); var cry = id == "battle_cry"; var flare = _fight.IsFlare(id); var meters = (float)_fight.ReachOf(id);
-        var target = cry || flare ? null : Nearest(StrikeFrom, seen: true);
+        var place = bar[_slot - 1]; var id = _fight.SkillOf(place); var cry = id == "battle_cry"; var flare = _fight.IsFlare(id); var shout = _fight.IsShout(id); var meters = (float)_fight.ReachOf(id);
+        var target = cry || flare || shout ? null : Nearest(StrikeFrom, seen: true);
         var reached = new List<Creature>();
-        if (target is not null) reached.Add(target); else if (cry || flare) foreach (var c in Creatures) if (c.Solid && !c.Hidden && (c.Angry || flare && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);
+        if (target is not null) reached.Add(target); else if (cry || flare || shout) foreach (var c in Creatures) if (c.Solid && !c.Hidden && (c.Angry || !cry && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);
         var woven = _fight.IsWoven(id); var leaps = _fight.LeapMeters(id) is > 0; var use = _fight.StartSkill(place, reached.ConvertAll(c => c.Foe));
         if (use == SkillUse.Busy) return false;   // a press just before the last swing ends still counts
         _wantSkill = 0; if (use != SkillUse.Started) { Refused?.Invoke(use); return false; }
@@ -354,6 +356,7 @@ public partial class Player : Actor
         if (id == "mana_shield") { _busy = (float)_fight.CastSeconds(id); Show("guard", 0.08f); Shielded?.Invoke(); return true; }
         if (id == "shadow_meld") { _busy = (float)_fight.CastSeconds(id); Show("guard", 0.12f); Vanished?.Invoke(); return true; }
         if (cry) { _busy = (float)_fight.Life.Content.Config.Assumed.LiveCombat.BattleCrySeconds; Show("parry", 0.05f, 0.55f); Cried?.Invoke(reached); return true; }
+        if (shout) { _busy = (float)_fight.Life.Content.Config.Assumed.LiveCombat.BattleCrySeconds; Show("parry", 0.05f, 0.55f); Shouted?.Invoke(meters); return true; }
         if (flare) { _busy = (float)_fight.Life.Content.Config.Assumed.Combat.PlayerAttackIntervalSeconds; Show("parry", 0.05f, 0.7f); Flared?.Invoke(id, reached); return true; }
         if (_fight.LeavesTrail(id)) { _busy = 0.12f; Show("guard", 0.08f); Trailed?.Invoke(id); return true; }
         if (woven) { _cast = _fight.CurrentTechnique; _castAge = 0; _strike = null; _busy = 0; _target = _fight.Mends(id) ? null : Aimed(BoltMeters); if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero && !_fight.Mends(id)) Yaw = YawTo(_aim); Show("guard", 0.12f); return true; }

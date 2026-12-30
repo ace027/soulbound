@@ -407,7 +407,8 @@ public static class GeneralSkills
 
     /// <summary>Whether a skill frightens this one: a foe that <see cref="Hears"/>, and for some skills no stronger than their bearer. Whoever flees from it gives nothing by that.</summary>
     /// <param name="reached">What <see cref="AreaReach"/> says about it.</param>
-    public static bool Cows(GeneralSkillDef s, Foe foe, int level, bool reached) => (s.Frightens ?? s.Clang) is { } f && Hears(foe, f.Tiers, reached) && (!s.OnlyTheWeaker || foe.Level <= level);
+    public static bool Cows(GeneralSkillDef s, Foe foe, int level, bool reached) => (s.Frightens ?? s.Clang) is { } f && Cows(s, f, foe, level, reached);
+    public static bool Cows(GeneralSkillDef s, RaceClang f, Foe foe, int level, bool reached) => Hears(foe, f.Tiers, reached) && (!s.OnlyTheWeaker || foe.Level <= level);
 
     /// <summary>Whether a dish can lend this one: Basic, passive, and nothing that gives coin, items or experience.</summary>
     public static bool Lends(GeneralSkillDef s) => s is { Tier: "basic", Kind: "passive" or "resistance" or "sense", Waits: null, Forages: null, Performs: null, LoreMore: 0, BuysCheaper: 0 };

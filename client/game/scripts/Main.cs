@@ -179,7 +179,7 @@ public partial class Main : Node3D
         if (!again || _world.Wide is null || life.World!.Moved) life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");   // only now is it known which world this is
         _fight = new LiveCombat(_content, life, Areas.Region(_content, life.CurrentRegion), _even ?? _chance, _even is null ? new SavedLuck(from * 31 + 7) : null, new SavedLuck(from * 37 + 11));
         var body = Body.Of(_content, life.Race);
-        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body, () => _tried ?? SoulLight.Of(_content, _soul, life)); _player.Aura.Shown = SquareLook.Wide; _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + StartAt, 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Refused += OnRefused; _player.Moved += () => _camera.Snap(_player.Position, _world); _inTown = false;
+        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body, () => _tried ?? SoulLight.Of(_content, _soul, life)); _player.Aura.Shown = SquareLook.Wide; _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + StartAt, 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Shouted += OnShouted; _player.Refused += OnRefused; _player.Moved += () => _camera.Snap(_player.Position, _world); _inTown = false;
         Vector3 Stray(Vector3 home) => _soul.Lives == 0 ? home : home + new Vector3(_chance.NextSingle() * 14 - 7, 0, _chance.NextSingle() * 14 - 7);   // a new turning is never quite the same
         foreach (var at in Herd) Spawn(Kind.Boar, _world.Clear(Stray(at), 1.2f));
         foreach (var (kind, x, z) in Wilds) Spawn(kind, _world.Clear(Stray(new Vector3(x, 0, z)), 1));
@@ -190,7 +190,7 @@ public partial class Main : Node3D
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
         BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginDangers(); BeginWater(); BeginThings(life); BeginWork(); BeginBeasts(again); BeginTraps(); BeginWays();
-        AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects); BeginFolk(); BeginStanding(life); BeginAmends(); BeginAttacks(); BeginTheft(); BeginMercy(); BeginQuests(); BeginWild(); BeginWhere();
+        AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects); BeginFolk(); BeginStanding(life); BeginAmends(); BeginAttacks(); BeginTheft(); BeginMercy(); BeginWords(); BeginQuests(); BeginWild(); BeginWhere();
         if (life.Birthright is { } born && !again) _hud.BornHolding(born.Id);
         if (_trained && !_filming) _hud.TestStart();
     }
@@ -290,9 +290,9 @@ public partial class Main : Node3D
         if (_travel >= 0) StepTravel(dt);
         _dungeon.Step(dt, _world.Age, _player.Position); if (_den is null && _world.Below is not null) _world.Below = _dungeon.Power; StepDen(dt);
         StepWhere(dt); StepShrines(); StepWays();
-        var offer = _travel >= 0 || _player.Down ? null : OfferMercy() ?? OfferDying() ?? OfferPile(fits: true) ?? OfferTrap() ?? OfferShrine() ?? OfferBoat() ?? OfferDen() ?? _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferDressing() ?? OfferQuest() ?? OfferPlace() ?? OfferBoard() ?? OfferGround() ?? OfferTheft(sneaking: true) ?? OfferTalk() ?? OfferStation() ?? OfferStall() ?? OfferTheft(sneaking: false) ?? OfferPile(fits: false) ?? OfferFood() ?? OfferBeast();
+        var offer = _travel >= 0 || _player.Down ? null : OfferMercy() ?? OfferWords() ?? OfferDying() ?? OfferPile(fits: true) ?? OfferTrap() ?? OfferShrine() ?? OfferBoat() ?? OfferDen() ?? _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferDressing() ?? OfferQuest() ?? OfferPlace() ?? OfferBoard() ?? OfferGround() ?? OfferTheft(sneaking: true) ?? OfferTalk() ?? OfferStation() ?? OfferStall() ?? OfferTheft(sneaking: false) ?? OfferPile(fits: false) ?? OfferFood() ?? OfferBeast();
         _places.Step(dt, _world.Below is not null); StepQuests(dt); StepFine(); StepAttacks(dt); StepPatrol(dt); _growing.Step(dt, _player.Position); _stations.Step(_world.Below is not null); _wares.Step(dt, _fight.Life, _world.Below is not null); StepTowns(); _folk.Step(dt, _player.Position, _world.Below is not null, _fight.Sneaking); TellReady();
-        if (offer is { Word: "enter.dungeon" or "enter.cave" or "enter.down" or "enter.up" }) OfferDoor(offer.Value.Word); else if (offer is { Word: "enter" }) _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else if (offer is { Word: "talk.key" }) _hud.Offer("talk.key", _near!.Called); else if (offer is { Word: "spare.key" }) _hud.Offer("spare.key", NameOf(_kneeling!)); else if (offer is { Word: "dying.key" }) _hud.Offer("dying.key", _dying); else if (offer is { Word: "beast.feed_wild" or "beast.no_food" or "beast.was_hurt" }) _hud.Offer(offer.Value.Word, _offering); else if (offer is { Word: "quest.key" }) _hud.Offer("quest.key", _questOffer); else if (offer is { Word: var word } && (word.StartsWith("gather.") || word.StartsWith("trap.") || word is "station.key" or "pile.worth")) _hud.Offer(word, _offered); else if (offer is null && LooksForFood(dt, want)) _hud.Offer("gather.forage"); else if (offer is { Word: "steal" or "boat" }) _hud.Say(_offered); else _hud.Offer(offer?.Word);
+        if (offer is { Word: "enter.dungeon" or "enter.cave" or "enter.down" or "enter.up" }) OfferDoor(offer.Value.Word); else if (offer is { Word: "enter" }) _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else if (offer is { Word: "talk.key" }) _hud.Offer("talk.key", _near!.Called); else if (offer is { Word: "spare.key" }) _hud.Offer("spare.key", NameOf(_kneeling!)); else if (offer is { Word: "words.key" }) _hud.Offer("words.key", NameOf(_listener!), _fight.TalksDown(_listener!.Foe, 0) ?? 0); else if (offer is { Word: "dying.key" }) _hud.Offer("dying.key", _dying); else if (offer is { Word: "beast.feed_wild" or "beast.no_food" or "beast.was_hurt" }) _hud.Offer(offer.Value.Word, _offering); else if (offer is { Word: "quest.key" }) _hud.Offer("quest.key", _questOffer); else if (offer is { Word: var word } && (word.StartsWith("gather.") || word.StartsWith("trap.") || word is "station.key" or "pile.worth")) _hud.Offer(word, _offered); else if (offer is null && LooksForFood(dt, want)) _hud.Offer("gather.forage"); else if (offer is { Word: "steal" or "boat" }) _hud.Say(_offered); else _hud.Offer(offer?.Word);
         if (want.Use) { if (_fight.Riding) _fight.GetOff(); if (offer is { } does) does.Use(); else if (want.TendElse && _fight.Pack.All.Any()) { if (_fight.MayForage is null) OpenBeasts(); else _tends = true; } } if (_bag is not null || _talk is not null || _tending is not null || _quests is not null) return;
         var inTown = World.InTown(_player.Position); if (inTown && !_inTown && _fallen is null) _hud.Notice("place.sunfields_town"); _inTown = inTown;
         var foe = Focus();
@@ -363,6 +363,11 @@ public partial class Main : Node3D
         var meters = (float)_content.Config.Assumed.LiveCombat.BattleCryMeters; _skillsUsed++;
         _effects.Wave(_player.Position, meters, Roar, 0.7f); _effects.Wave(_player.Position, meters * 0.6f, Gilt, 0.55f); _effects.Ring(_player.Position + Vector3.Up * 1.4f * _player.Tall, 2.2f, Roar, 0.5f, 0); _player.Flash(Roar, 0.6f); _effects.Shake = 0.8f;
         foreach (var c in heard) { if (_link is not null) NewOn(_creatures.IndexOf(c), "shaken"); Lost(c); }
+    }
+
+    private void OnShouted(double meters)
+    {
+        _skillsUsed++; _effects.Wave(_player.Position, (float)meters, Roar, 0.6f); _effects.Ring(_player.Position + Vector3.Up * 1.4f * _player.Tall, 1.8f, Roar, 0.5f, 0); _player.Flash(Roar, 0.5f); _effects.Shake = 0.6f;
     }
 
     /// <summary>It lost its nerve.</summary>

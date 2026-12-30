@@ -351,7 +351,7 @@ public class GeneralSkillTests
         Assert.Equal((ask + 10, lie, threat), (Chance(With("persuasion"), "plain"), Chance(With("persuasion"), "lie"), Chance(With("persuasion"), "threaten"))); Assert.Equal(ask + 20, Chance(Grown("persuasion", "silver_tongue"), "plain"));
         Assert.Equal((ask, lie + 10), (Chance(With("deception"), "plain"), Chance(With("deception"), "lie"))); Assert.Equal((threat + 10, threat + 20), (Chance(With("intimidation"), "threaten"), Chance(Grown("intimidation", "dread_aura"), "threaten")));
         Assert.Equal((false, true, true, false), (plain.Now.AsksAgain, With("persuasion").Now.AsksAgain, With("silver_tongue").Now.AsksAgain, With("deception").Now.AsksAgain));
-        Assert.Equal(C.People.Rules.Request.Highest, People.Chance(plain.Life, who, small, C.People.Manners[0], 1000)); Assert.Equal((1, 1.1), (plain.Now.Trust, With("charm").Now.Trust));
+        Assert.Equal(C.People.Rules.Request.Highest, People.Chance(plain.Life, who, small, C.People.Manners[0], 1000)); Assert.Equal((1, 1.25), (plain.Now.Trust, With("charm").Now.Trust));
     }
 
     [Fact]

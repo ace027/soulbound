@@ -92,12 +92,12 @@ public partial class TalkScreen
     /// <summary>The ways to put it, with the chance of each. One try a day.</summary>
     private void Manners(HeldQuest q, WayDef w)
     {
-        _note.Text = ""; var use = _fight.MaySay(q, w); _head.Text = use == QuestUse.TriedToday ? Say("ask.today") : Say("manner"); var ask = LiveCombat.Request(q, w); var lines = new List<(string, string, string?, bool, Action)>();
+        _note.Text = ""; var use = _fight.MaySay(q, w); _head.Text = use == QuestUse.TriedToday ? Say("ask.today") : Say(_fight.Tried(q, w) ? "ask.second" : "manner"); var ask = LiveCombat.Request(q, w); var lines = new List<(string, string, string?, bool, Action)>();
         if (use == QuestUse.Done)
-            foreach (var m in _fight.Manners(w))
+            foreach (var m in _fight.Manners(q, w))
             {
                 var listens = _onlyQuest || People.Listens(Life, _who, m); var words = m.Kind == "lie" ? w.Manner == "lie" ? Quest(q.Id, $"talk.{w.Id}") : Say("quest.lie") : Say($"manner.{m.Id}");
-                lines.Add((m.Id, words, listens ? Say("chance", People.Chance(Life, _who, ask, m)) + (_onlyQuest || m.Kind is null ? "" : "  ·  " + Say(m.Kind == "lie" ? "costs.lie" : "costs.threaten")) : Say("wont_listen"), listens, () => Put(q, w, m)));
+                lines.Add((m.Id, words, listens ? Say("chance", _fight.Chance(_who, ask, m)) + (_onlyQuest || m.Kind is null ? "" : "  ·  " + Say(m.Kind == "lie" ? "costs.lie" : "costs.threaten")) : Say("wont_listen"), listens, () => Put(q, w, m)));
             }
         lines.Add(("back", Say(_backTo is null ? "leave" : "back"), null, true, () => { if (_backTo is { } to) to(); else Closed?.Invoke(); })); Offer([.. lines]);
     }
