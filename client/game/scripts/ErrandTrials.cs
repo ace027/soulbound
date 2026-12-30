@@ -60,7 +60,7 @@ public partial class Main
         {
             // Power Strike is ready to leave the bar. The server hears the yes.
             await Once(new Intent { Arrange = true }); Check("the Skills page opens", _skills is not null); if (_skills is null) return; var offer = _skills.Open.GetValueOrDefault("grow:power_strike"); Press(offer, "the offer"); Press(_skills.Rest, "change it"); await Wait(0.5); Check($"once is not enough: {_skills?.Rest.Text}", _fight.Life.Skills.ContainsKey("power_strike"));
-            Press(_skills?.Rest, "yes"); Check("the server lets it change", await Until(() => _fight.Life.Skills.ContainsKey("executioner"))); Check("and it has left the bar and the page", !_fight.SkillBar.Contains("power_strike") && _skills?.Open.ContainsKey("grow:power_strike") == false && _skills.Open.ContainsKey("executioner")); Check("the rest of the page only shows", _skills!.Rest.Disabled); _skills.Close(); Check("and it closes", _skills is null && _hud.Visible);
+            Press(_skills?.Rest, "yes"); Check("the server lets it change", await Until(() => _fight.Life.Skills.ContainsKey("executioner"))); Check("and it has left the bar and the page", !_fight.SkillBar.Contains("power_strike") && _skills?.Open.ContainsKey("grow:power_strike") == false && _skills.Open.ContainsKey("executioner")); _skills!.Close(); Check("and it closes", _skills is null && _hud.Visible);
             // The sword holds a spell already. One charge is used and filled again, then another spell takes its place.
             var charges = () => Own().Main?.In?.Weave?.Charges ?? 0; var full = charges(); Check($"the weapon holds a spell: {full} charges", full > 1 && _fight.SkillBar[0] == LiveCombat.MainCharge); await Once(new Intent { Skill = 1 }); Check("one is used", await Until(() => charges() < full - 0.5, 4)); await Until(() => _fight.AtPeace, 20);
             await Once(new Intent { Bag = true }); Pick(Things.Name(_content, Own().Main!)); Do("fill"); Check($"and filled from their own motes: {charges():0.#}", await Until(() => charges() > full - 0.5)); CloseBag();
@@ -68,6 +68,23 @@ public partial class Main
             var spell = _fight.Life.Skills.Keys.First(id => _content.WeaveOf(id) is not null); var had = Has("shard"); void Begin() { Press(_enchant!.Open.GetValueOrDefault($"spell:{spell}"), spell); Press(_enchant.Open.GetValueOrDefault("crystal:shard"), "a shard"); Press(_enchant.Begin, "begin"); }
             Begin(); await Wait(3); Check($"the work goes on: {_fight.EnchantingShare * 100:0.0}%", _fight.EnchantingShare > 0.01); Press(_enchant.Begin, "stop"); await Wait(0.5); Check("it can be stopped", _fight.Enchanting is null); Begin(); await Wait(1);
             Check($"it gets done: {_enchant?.Told}", await Until(() => _fight.Enchanting is null, _content.Imbuing.Enchanting.Minutes * 60 + 3)); await Wait(0.5); Check($"{spell} is in the weapon, and one shard is gone", Own().Main!.In!.Weave!.Skill == spell && charges() == _content.Imbuing.Enchanting.ChargesUntaught && Has("shard") == had - 1); CloseEnchanting();
+        }
+        else if (asked == "talk")
+        {
+            // Two talk to the same person at once. Neither is told what the other hears.
+            var who = _folk.All.Where(p => p.Visible && !p.Def.Child && !p.At(_world.Sky.Hour).Walks && !Attacks.IsGuard(p.Def)).MinBy(p => p.Position.DistanceTo(_player.Position))!; var id = who.Def.Id; Acquaintance? Known() => _fight.Life.People.GetValueOrDefault(id);
+            Check($"they walk to {who.Called}", await Walk(who.Position, 1.7f)); Check($"it is offered: {_hud.Offered}", _hud.Offered == Word("talk.key", who.Called)); await Once(new Intent { Use = true }); Check("a talk begins", await Until(() => _talk is not null)); if (_talk is null) return; await Wait(0.3);
+            for (var i = 0; i < 3; i++) { var lines = Known()?.Lines ?? 0; Press(_talk.Choices.GetValueOrDefault("chat"), "chat"); Check($"they say something: {_talk.Says}", await Until(() => Known()?.Lines == lines + 1) && _talk.Says != ""); await Wait(0.3); }
+            Check($"it is remembered: {_talk.Note}", Known()!.Memories.Exists(m => m.Kind == "talk")); Press(_talk.Choices.GetValueOrDefault("gift"), "gift"); await Wait(0.1); var had = Has("iron"); Press(_talk.Choices.GetValueOrDefault("give.iron"), "iron as a gift");
+            Check("a gift is taken", await Until(() => Has("iron") < had && Known()!.Memories.Exists(m => m.Kind == "gift"))); await Wait(0.3); Check($"and thanked for: {_talk.Says} {_talk.Note}", _talk.Note != ""); Check("one a day", _talk.Choices["gift"].Disabled);
+            var asks = _content.People.Requests[0]; Press(_talk.Choices.GetValueOrDefault($"ask.{asks.Id}"), asks.Id); await Wait(0.1); Press(_talk.Choices.GetValueOrDefault("plain"), "plain"); Check("a question is answered", await Until(() => _talk.Choices.ContainsKey("chat"))); Check($"with: {_talk.Says}", _fight.MayAsk(who.Def, asks) != TalkUse.Done); CloseTalk(); Check("they part", _talk is null); await Wait(0.3);
+
+            await Once(new Intent { Arrange = true }); Check("the skills open", await Until(() => _skills is not null)); if (_skills is null) return; var bar = _fight.Usable.ToList(); Check($"there is something to move: {string.Join(", ", bar)}", bar.Count > 1); if (bar.Count < 2) return;
+            Press(_skills.Open.GetValueOrDefault(bar[1]), bar[1]); Press(_skills.Open.GetValueOrDefault(bar[0]), bar[0]); Check("two change places", await Until(() => _fight.Usable.First() == bar[1])); await Wait(0.2);
+            _skills.Open[bar[0]].GrabFocus(); await Wait(0.1); Press(_skills.Rest, "sleep"); Check($"{bar[0]} is put to sleep", await Until(() => _fight.Asleep(bar[0]))); await Wait(0.2); _skills.Open[bar[0]].GrabFocus(); await Wait(0.1); Press(_skills.Rest, "wake"); Check("and wakes", await Until(() => !_fight.Asleep(bar[0]))); CloseSkills(); await Wait(0.3);
+
+            await Once(new Intent { Weave = true }); Check("weaving opens", await Until(() => _weaving is not null)); if (_weaving is null) return; var spell = _weaving.Open.First(o => !o.Value.Disabled && !_fight.Life.Skills.ContainsKey(o.Key)).Key; Press(_weaving.Open[spell], spell); await Wait(0.1); if (_weaving is not null && _fight.Learning != spell) Press(_weaving.Open.GetValueOrDefault(spell), spell);
+            Check($"{spell} is taken up", await Until(() => _fight.Learning == spell)); await Wait(0.3); Check("and the page closes", _weaving is null); CloseWeaving();
         }
         else if (asked == "runes")
         {

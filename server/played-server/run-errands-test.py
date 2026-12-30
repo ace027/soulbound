@@ -4,13 +4,13 @@
     dotnet build -c Release server/played-server; dotnet build client/game
     python3 server/played-server/run-errands-test.py --godot godot
 
-One player buys, sells, wears, lays down, takes up and cooks in the town. Another sets a spell into their weapon at the forge, and one carves a practice rune. Two others go for the same plant in the wild, once a common one and once a rare one. It takes about four minutes. Everything listens on this machine only.
+One player buys, sells, wears, lays down, takes up and cooks in the town. Another sets a spell into their weapon at the forge, and one carves a practice rune. Two others go for the same plant in the wild, once a common one and once a rare one. Two talk to the same person at once, and change what is on their skill bars. It takes about four minutes. Everything listens on this machine only.
 """
 import argparse, subprocess, sys, tempfile, threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-args = argparse.ArgumentParser(); args.add_argument("--godot", default="godot"); args.add_argument("--port", type=int, default=7961); args.add_argument("--delay", default="40"); args.add_argument("--keep", help="a folder for the logs"); args = args.parse_args()
+args = argparse.ArgumentParser(); args.add_argument("--godot", default="godot"); args.add_argument("--port", type=int, default=7961); args.add_argument("--delay", default="40"); args.add_argument("--keep", help="a folder for the logs"); args.add_argument("--only", help="the names of some errands, with commas"); args = args.parse_args()
 logs = Path(args.keep or tempfile.mkdtemp(prefix="soulbound-errands-")); logs.mkdir(parents=True, exist_ok=True); failed = []
 
 
@@ -33,9 +33,10 @@ def errand(name, port, at, players, seconds, *options):
 
 tasks = [("town", args.port, "31.2,249.5", [("Ada", "human", "town")], 150, "--also", "iron,carrot,wild_onion", "--coin", "60"),
          ("field", args.port + 1, "-74,101", [("Brom", "elf", "field"), ("Cleo", "dwarf", "field")], 45),
-         ("forge", args.port + 2, "22.5,234.8", [("Dara", "human", "forge")], 215, "--also", "held:frost_bolt,ember_bolt,shard,ready:power_strike"),
-         ("runes", args.port + 3, "15,228", [("Egon", "human", "runes")], 205, "--also", "took:runesmith,oak,shard")]
-threads = [threading.Thread(target=errand, args=t) for t in tasks]
+         ("forge", args.port + 12, "22.5,234.8", [("Uma", "human", "forge")], 215, "--also", "held:frost_bolt,ember_bolt,shard,ready:power_strike"),
+         ("talk", args.port + 2, "20,238", [("Dana", "human", "talk"), ("Egon", "elf", "talk")], 60, "--also", "ember_bolt,power_strike,iron"),
+         ("runes", args.port + 3, "15,228", [("Runa", "human", "runes")], 205, "--also", "took:runesmith,oak,shard")]
+threads = [threading.Thread(target=errand, args=t) for t in tasks if not args.only or t[0] in args.only.split(",")]
 for t in threads: t.start()
 for t in threads: t.join()
 print("Every errand went well" if not failed else f"FAILED: {', '.join(failed)}"); sys.exit(1 if failed else 0)
