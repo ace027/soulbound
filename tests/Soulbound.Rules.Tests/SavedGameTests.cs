@@ -28,7 +28,7 @@ public class SavedGameTests
         if (t == typeof(Patch)) { var p = new Patch("magma", _next, _next + 0.1, _next + 0.2, _next + 0.3, _next + 0.4); p.Met.Add((Foe)Some(typeof(Foe))); return p; }
         if (t == typeof(Marks)) { var m = new Marks(); Fill(m, "_spent", "_lasting"); return m; }
         if (t == typeof(SavedLuck)) return new SavedLuck((ulong)_next);
-        if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3, Times = _next + 0.4 };
+        if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3, Times = _next + 0.4, Charge = "text" };
         if (t.FullName!.StartsWith("System.ValueTuple")) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
         if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
         throw new NotSupportedException($"say here what some {t} is");
@@ -90,8 +90,8 @@ public class SavedGameTests
 
     // ---- the fight ------------------------------------------------------------------
 
-    /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair is saved by its place among the player's things: see CraftingTests.</summary>
-    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "Shared", "_me", "Ground",   // a fight shared with others belongs to a region, not to a save
+    /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair, and the one being enchanted, is saved by its place among the player's things: see CraftingTests and LiveImbuingTests.</summary>
+    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "_setting", "Shared", "_me", "Ground",   // a fight shared with others belongs to a region, not to a save
         "_bossTook",   // what a boss took within the last second
         "_ambushed", "SwingThrew", "SwingWithstood", "StrikeThrew", "_leyTo", "_leyAt", "_struckBy"];   // the first is told from who fights (see below), the others are read the moment a swing or a strike lands
 

@@ -31,10 +31,10 @@ public sealed partial class LiveCombat
     // ---- the spells that others grow into -------------------------------------------------------
 
     /// <summary>What a cast of a grown spell does. Its numbers stand in general-skills.json. Null for every other skill.</summary>
-    public SpellPlan? Grown(string id) => _c.GrownSpell(id);
+    public SpellPlan? Grown(string id) => _c.GrownSpell(SkillOf(id));
 
     /// <summary>It bursts from its caster over everyone near: Light Flare, and what it grows into.</summary>
-    public bool IsFlare(string id) => id == LightFlare || Grown(id)?.Skill is { Trail: null, Meters: 0, AreaMeters: > 0 };
+    public bool IsFlare(string id) => SkillOf(id) == LightFlare || Grown(id)?.Skill is { Trail: null, Meters: 0, AreaMeters: > 0 };
     /// <summary>It lies where its caster runs.</summary>
     public bool LeavesTrail(string id) => Grown(id)?.Skill.Trail is not null;
 
@@ -42,7 +42,7 @@ public sealed partial class LiveCombat
     private HitPlan PlanOf(SkillDef spell) => Grown(spell.Id) is { } g ? g.Hit with { AtOnce = g.Each, Statuses = g.Statuses, Total = g.Hit.Total * (g.Skill.Everyone ? _c.RaceSkills.AreaShare : 1) } : SkillPlans.Of(_c, spell)!;
 
     /// <summary>What the caster's focus and the conflict of opposed spells make of a spell's power.</summary>
-    private double PowerOfSpell(SkillDef spell) => Outfit.FocusPower(Life, spell.Aspect) * StrengthOf(spell.Id);
+    private double PowerOfSpell(SkillDef spell, bool fromItem = false) => fromItem ? 1 : Outfit.FocusPower(Life, spell.Aspect) * StrengthOf(spell.Id);
 
     /// <summary>A picture of a spell that somebody else let go. It does nothing.</summary>
     public Bolt Seen(string id) => Loose(id, 0);
@@ -54,7 +54,7 @@ public sealed partial class LiveCombat
     {
         if (Fallen || bolt.Landed || bolt.AreaMeters <= 0 || Ground is null) return false;
         bolt.Landed = true; if (GoesWide(_own)) return true;
-        if (Spreads(bolt, place, PlanOf(bolt.Spell), PowerOfSpell(bolt.Spell) * bolt.Times) > 0) { _result.UsedMagic = true; CountUse(bolt.Spell.Id); }
+        if (Spreads(bolt, place, PlanOf(bolt.Spell), PowerOfSpell(bolt.Spell, bolt.FromItem) * bolt.Times) > 0) { MagicDone(bolt.FromItem); Used(bolt.Spell.Id, bolt.FromItem); }
         return true;
     }
 
@@ -78,13 +78,13 @@ public sealed partial class LiveCombat
     public bool IsTrail(Patch p) => !_c.Magic.Reactions.Kinds.ContainsKey(p.Reaction);
 
     /// <summary>For some seconds fire lies wherever the player goes. A second cast begins a new trail, and the old one goes out.</summary>
-    private SkillUse LayTrail(string id)
+    private SkillUse LayTrail(string id, string? charge)
     {
         if (Stuck || Dodging || Time < _busyUntil) return SkillUse.Busy;
-        if (!CanPay(id)) return SkillUse.NotEnoughMotes;
-        LowerGuard(); Pay(id); CurrentSwing = null; var times = CastEnds(id); if (times <= 0 || Fallen) return SkillUse.CameApart;
-        _busyUntil = Time + Live.CastSeconds; CountUse(id); _patches.RemoveAll(IsTrail);
-        _trail = id; _trailUntil = Time + Grown(id)!.Skill.Trail!.Seconds; _trailTimes = times * PowerOfSpell(_c.Skills[id]); _trailAt = null; _trailMet = [];
+        if (charge is null && !CanPay(id)) return SkillUse.NotEnoughMotes;
+        LowerGuard(); if (charge is null) Pay(id); CurrentSwing = null; var times = Ends(id, charge); if (times <= 0 || Fallen) return SkillUse.CameApart;
+        _busyUntil = Time + Live.CastSeconds; _trailFromItem = charge is not null; Used(id, _trailFromItem); _patches.RemoveAll(IsTrail);
+        _trail = id; _trailUntil = Time + Grown(id)!.Skill.Trail!.Seconds; _trailTimes = times * PowerOfSpell(_c.Skills[id], _trailFromItem); _trailAt = null; _trailMet = [];
         return SkillUse.Started;
     }
 
@@ -101,7 +101,7 @@ public sealed partial class LiveCombat
     {
         foreach (var foe in Near((p.X, p.Y, p.Z), Live.TrailMeters).Where(f => !p.Met.Contains(f)).ToList())
         {
-            p.Met.Add(foe); Join(foe); DoesHarm(); _result.UsedMagic = true; var plan = PlanOf(_c.Skills[p.Reaction]); var damage = 0.0;
+            p.Met.Add(foe); Join(foe); DoesHarm(); MagicDone(_trailFromItem); var plan = PlanOf(_c.Skills[p.Reaction]); var damage = 0.0;
             if (plan.AtOnce > 1e-9) { damage = Deal(foe, plan.AtOnce * p.Power * plan.Against(foe.Def.Tags), 0, physical: false); Burst?.Invoke(foe, p.Reaction, damage); }
             SpellTouches(foe, plan, p.Power, damage);
         }

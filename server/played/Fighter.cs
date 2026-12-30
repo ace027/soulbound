@@ -240,7 +240,7 @@ public sealed class Fighter : IRival
     private void Pass(double to)
     {
         var dt = to - Known; if (dt <= 0) return;
-        EncounterSummary? end = null; var hp = Life.Hp; Do(() => { end = Fight.Advance(dt); Known = to; }); if (Becomes && !Fight.Fallen) Life.Hp = Math.Max(Life.Hp, hp); if (end is not null) _region.Over(this, end);
+        EncounterSummary? end = null; var hp = Life.Hp; Fight.OnLeyline = At.Length() < Life.Content.Imbuing.Enchanting.LeylineMeters; Do(() => { end = Fight.Advance(dt); Known = to; }); if (Becomes && !Fight.Fallen) Life.Hp = Math.Max(Life.Hp, hp); if (end is not null) _region.Over(this, end);
     }
 
     private void Shows(Doing what, string skill = "", int step = 0) { Doing = what; DoingSince = Known; Skill = skill; Step = step; }
@@ -376,11 +376,11 @@ public sealed class Fighter : IRival
 
     private SkillUse UseSkill(Input p)
     {
-        var use = SkillUse.NotKnown; var id = p.Skill; if (!Fight.SkillBar.Contains(id)) return use;
+        var use = SkillUse.NotKnown; var place = p.Skill; if (!Fight.SkillBar.Contains(place)) return use; var id = Fight.SkillOf(place);   // a place on the bar can be what an item holds
         var body = _region.Map.Player; var around = (float)Fight.ReachOf(id); var target = _region.Beasts.Find(b => b.Number == p.Other); var reached = new List<Beast>(); var flare = Fight.IsFlare(id);
         if (around > 0) reached.AddRange(_region.Beasts.Where(b => b.Solid && !b.Mind.Hidden && (b.Angry || flare && b.Mind.HostileTo(this)) && Vector2.Distance(b.Where(Known), At) - (flare ? b.Kind.Bulk : 0) < around && Sees(b)));
         else if (target is not null && Open(target) && Vector2.Distance(target.Where(Known), At) < body.StrikeFrom + 1 && Sees(target)) reached.Add(target);
-        Fight.Dim = _region.Dim(Feet); _flared.Clear(); Do(() => use = Fight.StartSkill(id, reached.ConvertAll(b => b.Foe)));
+        Fight.Dim = _region.Dim(Feet); _flared.Clear(); Do(() => use = Fight.StartSkill(place, reached.ConvertAll(b => b.Foe)));
         if (use == SkillUse.CameApart) _swing = null; if (use != SkillUse.Started) return use;
         _swing = null; _strike = null;
         if (Fight.LeapMeters(id) is > 0 and var leap) { Loose((float)leap + 0.5f, (float)leap + MostSlack); _leaps = Known + Fight.LeapSeconds(id) + 0.3; Shows(Doing.Leap, id); }

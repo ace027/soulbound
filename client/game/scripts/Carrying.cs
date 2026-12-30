@@ -18,6 +18,7 @@ public partial class Main
     private void BeginThings(LifeState life)
     {
         Outfit.Begin(life, Given());   // only for a life that was never asked: the test bot, the test starts, and bodies that can't hold anything
+        if (Asked("--held")?.Split(':') is { } held && life.Belongings?.Main is { } arm) { Imbued.Give(arm, _content.Skills[held[0]].Id, "crystal", held.Length > 1 ? int.Parse(held[1]) : _content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
         _piles?.QueueFree(); AddChild(_piles = new Piles()); _piles.Setup(_world, _fight);
         BeginBreaking();
         _player.Loosed += (shot, from, way, to) => _bolts.Shoot(shot, from, way, to, _player.Told); _bolts.Struck += (by, shot, damage, at) => OnArrow(by, shot.Step, shot.Counter, damage, at);
