@@ -252,7 +252,7 @@ public sealed partial class LiveCombat
     private void AddWill(double amount)
     {
         var low = Life.Hp / LifeEngine.Derive(Life).MaxHp < Spec.Will.LowHpThreshold ? Spec.Will.LowHpMultiplier : 1;
-        Will = Math.Min(MaxWill, Will + amount * low * (LifeEngine.IsDriftTouched(Life) ? Live.DriftTouchedWillMultiplier : 1));
+        Will = Math.Min(MaxWill, Will + amount * low * (LifeEngine.IsDriftTouched(Life) ? Live.DriftTouchedWillMultiplier : 1) * Kindred);
     }
 
     /// <summary>A fight begins.</summary>

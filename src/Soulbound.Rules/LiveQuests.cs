@@ -66,7 +66,7 @@ public sealed partial class LiveCombat
         if (named) { if (manner.Kind == "threat") Wronged(p, "threat", Watched?.Invoke() == true); else if (manner.Kind == "lie" && !works) Wronged(p, "lie", true); }
         var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags["persuade"].Concat(manner.Tags), Spec.Affinity.Base["persuade"], 1, Formulas.Context("persuade", p.Id, Region.Id), works ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure, Region.DangerTier);
         var earned = new EncounterSummary { Xp = ev.Xp, LevelsGained = LifeEngine.GainXp(Life, ev.Xp) }; earned.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life));
-        if (works) Finish(q, w);
+        if (works) { if (w.Foes is not null) GiftTalkedOut(null); Finish(q, w); }
         return (QuestUse.Done, works, earned);
     }
 

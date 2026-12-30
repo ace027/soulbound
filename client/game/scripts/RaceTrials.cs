@@ -95,10 +95,10 @@ public partial class Main
             foreach (var room in new[] { 0, 1, 2, 3 }) { var from = _player.Position; await Run(6, () => new Intent { Move = To(_dungeon.Way(_player.Position, _dungeon.Middle(room))), Sprint = true }, () => (_player.Position - _dungeon.Middle(room)).Length() < 3, heal: true); }
             Check($"goes down {under}, and through the dungeon's doors to {_player.Position.DistanceTo(_dungeon.Middle(3)):0.0} m from the treasury's middle", under && _player.Position.DistanceTo(_dungeon.Middle(3)) < 4);
 
-            // The Mimic, an ambusher: only a Beastfolk slips its first unguarded blow, and only that one.
-            await Again(); Descend(); var mimic = _dungeon.Mimic; Stand(mimic.Position + new Vector3(-2.2f, 0, 0), Mathf.Pi / 2); mimic.Wake(); var will = -1.0; var had = 0.0;
-            await Run(30, until: () => { if (will < 0 && _blows.GetValueOrDefault(BlowOutcome.Slipped) > 0) will = _fight.Will - had; had = _fight.Will; return _blows.GetValueOrDefault(BlowOutcome.Hit) >= 2; }, heal: true); var slipped = _blows.GetValueOrDefault(BlowOutcome.Slipped);
-            Check($"a Mimic's blows: {slipped} slipped, then {_blows.GetValueOrDefault(BlowOutcome.Hit)} hit" + (slipped > 0 ? $"; {will:0.0} Will from it" : ""), slipped == (race.Id == "beastfolk" ? 1 : 0) && will <= 0);
+            // The Mimic, an ambusher: only a Beastfolk slips its first unguarded blow, and only that one. Standing near a stronger foe fills Will a little on every beat, so the slip is held against the beat before it.
+            await Again(); Descend(); var mimic = _dungeon.Mimic; Stand(mimic.Position + new Vector3(-2.2f, 0, 0), Mathf.Pi / 2); mimic.Wake(); double? will = null; double had = _fight.Will, beat = 0;
+            await Run(30, until: () => { var more = _fight.Will - had; if (_blows.GetValueOrDefault(BlowOutcome.Slipped) > 0) will ??= more - beat; beat = more; had = _fight.Will; return _blows.GetValueOrDefault(BlowOutcome.Hit) >= 2; }, heal: true); var slipped = _blows.GetValueOrDefault(BlowOutcome.Slipped);
+            Check($"a Mimic's blows: {slipped} slipped, then {_blows.GetValueOrDefault(BlowOutcome.Hit)} hit" + (slipped > 0 ? $"; {will:0.000} Will from it" : ""), slipped == (race.Id == "beastfolk" ? 1 : 0) && (will ?? 0) < 1e-6);
 
             // Dawnwick: the Battlemage warns a Goblin or a Slime, gives it time to leave, and never follows it out. It minds no one else.
             await Again(); var mage = First(Kind.Battlemage); Stand(mage.Position + new Vector3(0, 0, -11), 0); await Run(0.5f); var warned = mage.Angry && !_fight.InFight; await Run(2.4f, () => new Intent { Move = Vector3.Forward }); var left = await Run(4, until: () => !mage.Angry) && !_fight.InFight;
