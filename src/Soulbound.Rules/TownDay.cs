@@ -47,7 +47,7 @@ public sealed class TownDay
         var p = _plan; double mx = p.Place.X, mz = p.Place.Z; var taken = new Dictionary<string, List<(double X, double Z)>> { ["day"] = [], ["evening"] = [], ["night"] = [], ["door"] = [] };
         var inn = p.Things.First(t => t.What == "inn"); var homes = p.Things.Where(TownPlan.IsHome).ToList(); var middle = p.Things.FirstOrDefault(t => t.What == TownPlan.Fountain) ?? new TownThing("", mx, mz, 1, 0, 2.8); _square = (middle.X, middle.Z + middle.Reach + 1);
         (double X, double Z)[] gates = [.. p.Gates.OrderBy(g => TownPlan.Off(g.X - p.TheShrine.X, g.Z - p.TheShrine.Z))];   // the one before the shrine first
-        if (gates.Length == 0) gates = [(mx + TownPlan.WallAt, mz)]; var guards = 0; var door = 0; var guests = 0; var all = new List<PostDay>();
+        if (gates.Length == 0) gates = [(mx + TownPlan.WallAt, mz)]; var door = 0; var guests = 0; var all = new List<PostDay>();
         foreach (var post in set.Posts)
         {
             var home = Front(homes.Count == 0 ? inn : homes[door % homes.Count], 0, 1); if (post.Night == "home") door++;
