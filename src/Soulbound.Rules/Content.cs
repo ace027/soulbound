@@ -202,6 +202,7 @@ public sealed class ContentSet
     public required Dictionary<string, string> Strings { get; init; }
     public required HashSet<string> Tags { get; init; }
     public required Dictionary<string, BirthrightDef> Birthrights { get; init; }
+    public required AwakeningRules GiftRules { get; init; }
     public required List<SoulQuestion> SoulQuestions { get; init; }
     public required Dictionary<string, TitleDef> Titles { get; init; }
     public required Dictionary<string, MaterialDef> Materials { get; init; }
@@ -318,7 +319,7 @@ public sealed class ContentSet
             Regions = regions.Regions.ToDictionary(r => r.Id),
             Strings = strings.Strings,
             Tags = tags.Families.Values.SelectMany(x => x).ToHashSet(),
-            Birthrights = birthrights.Birthrights.ToDictionary(b => b.Id),
+            Birthrights = birthrights.Birthrights.ToDictionary(b => b.Id), GiftRules = birthrights.Awakening,
             SoulQuestions = birthrights.Questions,
             Titles = titles.Titles.ToDictionary(t => t.Id),
             Materials = items.Materials.ToDictionary(m => m.Id),
@@ -349,7 +350,7 @@ public sealed class ContentSet
     /// <summary>What the played game finds in the body of a creature that the simulator meets too.</summary>
     private sealed class BodyDef { public string? Drops { get; set; } public string? Meat { get; set; } public string[] Wears { get; set; } = []; }
     private sealed class RegionsFile { public int SchemaVersion { get; set; } public List<RegionDef> Regions { get; set; } = []; }
-    private sealed class BirthrightsFile { public int SchemaVersion { get; set; } public List<SoulQuestion> Questions { get; set; } = []; public List<BirthrightDef> Birthrights { get; set; } = []; }
+    private sealed class BirthrightsFile { public int SchemaVersion { get; set; } public AwakeningRules Awakening { get; set; } = new(); public List<SoulQuestion> Questions { get; set; } = []; public List<BirthrightDef> Birthrights { get; set; } = []; }
     private sealed class TitlesFile { public int SchemaVersion { get; set; } public List<TitleDef> Titles { get; set; } = []; }
     private sealed class ItemsFile { public int SchemaVersion { get; set; } public List<MaterialDef> Materials { get; set; } = []; public List<GearDef> Items { get; set; } = []; public List<RecipeDef> Recipes { get; set; } = []; }
     private sealed class StringsFile { public int SchemaVersion { get; set; } public Dictionary<string, string> Strings { get; set; } = new(); }
@@ -440,6 +441,7 @@ public static class ContentValidator
         GauntletSet.Check(c, errs);
         SoulQuests.Check(c, errs);
         Soulbound.Rules.Oaths.Check(c, errs);
+        GiftAwakening.Check(c, errs);
         return new ValidationResult(errs, warns);
     }
 

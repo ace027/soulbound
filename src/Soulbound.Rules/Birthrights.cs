@@ -23,11 +23,20 @@ public sealed class BirthrightDef
     public bool Active { get; set; }
     /// <summary>The game can do what it says. The others wait for their systems and are never dealt.</summary>
     public bool Playable { get; set; }
+    /// <summary>What it needs that doesn't exist. Until then it has no rules and is never dealt, whatever else is connected.</summary>
+    public string? Waits { get; set; }
+    /// <summary>The kinds of bodies that it does nothing for, by category: a spirit has no Core and no blood. Whoever connects it never deals it to them.</summary>
+    public string[] NothingFor { get; set; } = [];
     /// <summary>Needs a past life or a bond, so a first life is never dealt it.</summary>
     public bool NeedsPast { get; set; }
     public List<Draw> DrawnBy { get; set; } = [];
     /// <summary>The spec's own numbers for the effect.</summary>
     public Dictionary<string, double> Values { get; set; } = [];
+    /// <summary>What awakens it at the highest mastery, and the numbers of its stronger form: see <see cref="GiftAwakening"/>.</summary>
+    public GiftDeed Deed { get; set; } = new();
+    public Dictionary<string, double> AwakenedValues { get; set; } = [];
+    /// <summary>It can't show itself every day, so every day of the life counts for its mastery.</summary>
+    public bool EveryDay { get; set; }
 }
 
 public sealed class SoulAnswer { public string Id { get; set; } = ""; public string[] Groups { get; set; } = []; }
