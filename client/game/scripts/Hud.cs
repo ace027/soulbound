@@ -282,7 +282,7 @@ public partial class Hud : CanvasLayer
     public void BornHolding(string birthright) => _told.Enqueue((Ui("chronicle"), Ui("birth.held", _content.Name("birthright", birthright)), "", BirthrightCards.Effect(_content, birthright)));
 
     /// <summary>Show the way to a place. The angle is from straight ahead, to the right.</summary>
-    public void Point(string place, float meters, float angle) { _way.Visible = true; _arrow.Rotation = angle; _wayText.Text = Ui("gift.wayfinder", Ui(place), $"{meters:0}"); }
+    public void Point(string name, float meters, float angle) { _way.Visible = true; _arrow.Rotation = angle; _wayText.Text = Ui("gift.wayfinder", name, $"{meters:0}"); }
 
     /// <summary>The words beside the arrow, for the tests.</summary>
     internal string Way => _wayText.Text;
