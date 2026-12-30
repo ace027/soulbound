@@ -66,4 +66,6 @@ internal sealed class Paper : IBody
     void IBody.Arm(bool armed) => Armed = armed;
     void IBody.Attacks(Blow blow) => Blows.Add(blow);
     void IBody.Warns() => Warnings++;
+    public int Sprung { get; private set; }
+    void IBody.Springs(IRival at) => Sprung++;
 }

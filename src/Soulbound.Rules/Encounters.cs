@@ -34,7 +34,7 @@ public static class Encounters
         if (pack.Count >= 2) yield return (Counters.FightsOutnumbered, 1);
         if (res.Won) yield return (Counters.FightsWon, 1);
         if (res is { Won: true, UsedMagic: false, RangedHits: 0 }) yield return (Counters.MeleeFightsWon, 1);
-        if (o.Ambush || pack.Any(f => f.Def.Behavior == "ambusher")) yield return (Counters.Ambushes, 1);
+        if (o.Ambush || (o.Ambushed ?? pack.Any(f => f.Def.Behavior == "ambusher"))) yield return (Counters.Ambushes, 1);
     }
 
     /// <summary>The counters one kill adds to.</summary>

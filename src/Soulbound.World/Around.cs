@@ -122,6 +122,8 @@ public interface IBody
     void Mark(bool shown) { }
     void Fill(float share, float fade = 1) { }
     void Begins(Move move) { }
+    /// <summary>It comes out of hiding with the first blow of a fight, aimed at this player.</summary>
+    void Springs(IRival at) { }
     /// <summary>It lets its blow go.</summary>
     /// <param name="prey">Whom it is meant for.</param>
     void Strikes(Move move, Vector3 prey) { }

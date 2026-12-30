@@ -32,6 +32,10 @@ public sealed partial class Mind
     /// <summary>It is dazed because it can't act, and only for as long. Each step finds that out anew, so a save doesn't have it.</summary>
     private bool _held;
     private Move _move;
+    /// <summary>An ambusher gives a longer sign before the first blow of a fight. A save doesn't have it: after loading, the next blow gets the longer sign again, so nobody loses it.</summary>
+    private bool _springs;
+    /// <summary>How long the mark of the blow it is making lies there.</summary>
+    private float _windUp;
     private IPet? _prey;
     private IRival? _one;
     private Action<Foe>? _serves;
@@ -52,7 +56,7 @@ public sealed partial class Mind
     public int Herd { get; init; } = -1;
     /// <summary>Where it lives, and goes back to.</summary>
     public Vector3 Home => _home;
-    public Mood Mood { get; private set; }
+    public Mood Mood { get; private set { field = value; if (Foe is not null) Foe.Open = value == Mood.Open; } }
     /// <summary>The player it goes for, once it goes for one.</summary>
     public IRival? Target { get; private set; }
     public Vector3 At { get => _body.At; private set => _body.At = value; }
@@ -140,7 +144,7 @@ public sealed partial class Mind
     private void Calm()
     {
         foreach (var r in _around.Rivals) r.Fight.Forgets(Foe);
-        Target = null; _noticed.Clear(); _hurtBy.Clear(); Wary = false; Mood = Mood.Rest; _angered = false; _hidden = Kind.Hides; _timer = Luck.Between(3f, 8f); Marked = false; _body.Show(Kind.Rests[Luck.Between(0, Kind.Rests.Length - 1)], 0.3f);
+        Target = null; _noticed.Clear(); _hurtBy.Clear(); Wary = false; Mood = Mood.Rest; _angered = false; _springs = Foe.Def.Behavior == "ambusher"; _hidden = Kind.Hides; _timer = Luck.Between(3f, 8f); Marked = false; _body.Show(Kind.Rests[Luck.Between(0, Kind.Rests.Length - 1)], 0.3f);
     }
 
     /// <summary>Everything about it that moves, so it goes on from the middle of whatever it was doing.</summary>
@@ -153,7 +157,7 @@ public sealed partial class Mind
         if (k.Since(12)) { var prey = -1; for (var i = 0; i < Pets.Count && prey < 0; i++) if (Pets[i] == _prey) prey = i; prey = k.It(prey); if (k.Loading) _prey = prey < 0 ? null : Pets[prey]; }
         if (!k.Loading) return;
         _move = Kind.Moves[move]; if (_move.Seconds != seconds) _move = _move with { Seconds = seconds };
-        Marked = marked; if (marked) Lay(at, yaw);
+        _springs = Foe.Def.Behavior == "ambusher" && Mood is not (Mood.WindUp or Mood.Strike); _windUp = Mood == Mood.WindUp ? Math.Max(_move.WindUp, _timer) : _move.WindUp; Marked = marked; if (marked) Lay(at, yaw);
         _body.Sink(_sink); _body.Arm(!(Foe.GaveUp && Foe.Def.Surrenders)); _body.Fresh(false); _body.Settle(0); _body.Ghost(0);
     }
 
@@ -230,8 +234,8 @@ public sealed partial class Mind
             case Mood.WindUp:
                 if (Lost) { Hunt(); break; }
                 // For the first half it still turns with the player. After that the mark is a promise.
-                if (_timer > _move.WindUp * 0.45f) { TurnToward(to, 4, dt); Lay(); }
-                _body.Fill(1 - (_timer + _impact) / (_move.WindUp + _impact));
+                if (_timer > _windUp * 0.45f) { TurnToward(to, 4, dt); Lay(); }
+                _body.Fill(1 - (_timer + _impact) / (_windUp + _impact));
                 if (_timer <= 0) { StartStrike(); if (_around.Exact) goto case Mood.Strike; }
                 break;
             case Mood.Strike:
@@ -414,7 +418,7 @@ public sealed partial class Mind
         if (ready)
         {
             Move? pick = null; var fits = 0; var wait = _around.NextBlow(this) - _around.Time;
-            foreach (var m in Kind.Moves) if (gap <= m.From && gap >= m.TooNear && wait <= m.WindUp + m.Impact && Luck.Between(0, fits++) == 0) pick = m;
+            foreach (var m in Kind.Moves) if (gap <= m.From && gap >= m.TooNear && wait <= Winds(m) + m.Impact && Luck.Between(0, fits++) == 0) pick = m;
             if (pick is not null) { WindUp(pick); return 0; }
         }
         var near = Kind.Moves[0].From * 0.85f;
@@ -426,10 +430,14 @@ public sealed partial class Mind
 
     // ---- attacking -------------------------------------------------------------------------------
 
+    /// <summary>How long this blow is shown before it lands. The first blow of an ambusher keeps the time the rules promise, and longer for somebody with Danger Sense.</summary>
+    private float Winds(Move move) => _springs ? Math.Max(move.WindUp, (float)Stealth.AmbushSignSeconds(_one!.Fight.Life) - move.Impact) : move.WindUp;
+
     private void WindUp(Move move)
     {
-        _move = move; Mood = Mood.WindUp; _timer = move.WindUp; _impact = move.Impact; _struck = false;
-        _body.Begins(move); Lay(); _body.Fill(0); Marked = true;
+        _move = move; Mood = Mood.WindUp; _timer = _windUp = Winds(move); _impact = move.Impact; _struck = false; 
+        if (_springs && _prey is null) { _springs = false; _body.Springs(_one!); }
+        _body.Begins(move with { WindUp = _windUp }); Lay(); _body.Fill(0); Marked = true;
     }
 
     private void Lay() => Lay(_move.Under ? Prey : At, Yaw);

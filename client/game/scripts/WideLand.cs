@@ -32,6 +32,7 @@ public sealed class WideLand
         Seed = seed; World = WorldGenerator.Build(content.Lands, seed); Earth = WorldGround.Of(content.Lands, World); Life = new WorldLife(content, Earth); var patch = content.Lands.Rules.Ground.Patch;
         _x = Earth.Patch.X - Land.Middle.X; _z = Earth.Patch.Z - Land.Middle.Y; _y = PatchLevel - Earth.Patch.Height; RiverOut = 233;
         if (Math.Abs(patch.Radius - 440) > 8) throw new InvalidOperationException("The patch's rim in Land.cs belongs to a radius of about 440.");
+        if (new Vector2((float)patch.Town[0], (float)patch.Town[1]).DistanceTo(Land.Town - Land.Middle) > 0.1f || patch.Town[2] != Land.TownRadius) throw new InvalidOperationException("lands.json has the town somewhere else than Land.cs.");
     }
 
     public Vector2 Here(double x, double z) => new((float)(x - _x), (float)(z - _z));

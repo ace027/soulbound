@@ -15,6 +15,10 @@ public sealed class Foe
     internal void ShakesOff() => Ailing = null;
     /// <summary>It lost its nerve to a Battle Cry and hits everybody softer until then, by the same clock as <see cref="Ailing"/>.</summary>
     public double ShakenUntil { get; internal set; }
+    /// <summary>It stands open after a blow of its own, and nothing holds it up. Whoever runs its mind says so.</summary>
+    public bool Open { get; set; }
+    /// <summary>How many finishing blows a bruiser has stood firm against since it last staggered. Everybody who fights it adds to it.</summary>
+    internal int Withstood { get; set; }
     /// <summary>How much of a spirit is in the material world, 0 to 100. It decides what share of a physical blow lands. Bodies are always whole. The simulator leaves it at 100.</summary>
     public double Manifestation { get; set; } = 100;
     /// <summary>It was nearly beaten and strikes no more. What happens to it is up to the player.</summary>
@@ -53,6 +57,8 @@ public sealed class FightOptions
     /// <summary>How likely the player lets a foe go that has given up.</summary>
     public double LetsGoChance { get; init; }
     public bool Ambush { get; init; }
+    /// <summary>Whether an ambusher's first blow was aimed at the player, where a fight is played out and knows it. Null: whoever fights an ambusher was ambushed.</summary>
+    public bool? Ambushed { get; init; }
     public bool RangedOpener { get; init; }
     public bool Daytime { get; init; } = true;
     /// <summary>The player plus allies. Allies split the foes' attention and add their own damage.</summary>
