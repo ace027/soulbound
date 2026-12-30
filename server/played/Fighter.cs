@@ -138,6 +138,27 @@ public sealed class Fighter : IRival
     bool IRival.Fights(Foe foe) => Fight.Foes.Contains(foe);
     void IRival.Engage(Foe foe) => Do(() => Fight.Engage(foe));
     void IRival.Provoked(Foe foe) => Do(() => Fight.Engage(foe));
+    void IRival.Does(Action what) => Do(what);
+    /// <summary>Their own game moves the body, so it is told, and the way there is allowed.</summary>
+    void IRival.Thrown(Vector3 by) { if (Evolution.StandsFast(Life) || Fight.Fallen) return; var far = by.Down().Length(); Loose(far + Slack, far + MostSlack); _leaps = Math.Max(_leaps, Known + 1); _region.Tell(this, new Event(EventKind.Thrown, 0, by.X, by.Z)); }
+    void IRival.Drawn(Vector3 by) => Loose(by.Down().Length());
+    void IRival.Put(Vector3 at) => Led(_region.Map.Within(at.Down()), Yaw, ByBoss);
+    /// <summary>A boss put them there, or something in its lair.</summary>
+    public const string ByBoss = "put";
+
+    /// <summary>What a boss does to this player at a moment. It is settled when everything is known that they did until then.</summary>
+    internal void Await(double at, Action what) { if (Here && !Becomes && !Fight.Fallen) _judged.Add((at, what)); }
+    private readonly List<(double At, Action What)> _judged = [];
+
+    /// <summary>A boss's blow, which came down where this player stood.</summary>
+    internal Blow? Struck(Beast boss, BossBlow blow)
+    {
+        if (Fight.Fallen) return null; Blow? came = null; Do(() => came = Fight.BossStrikes(boss.Foe, blow)); if (came is not { } b) return null; _region.Struck(this, boss, b, Known);
+        if (b.Outcome == BlowOutcome.Parried && blow.Melee) { boss.Parried(b.Staggers, Known); boss.Hesitates(b.HoldsBack); }
+        After(b); return b;
+    }
+    /// <summary>Ground that a boss made bad.</summary>
+    internal void Burnt(Beast boss, double power) { if (Fight.Fallen) return; Do(() => Fight.BossGround(boss.Foe, power)); Drops(); }
 
     private LiveCombatAssumed Live => Life.Content.Config.Assumed.LiveCombat;
 
@@ -196,7 +217,7 @@ public sealed class Fighter : IRival
     }
     /// <summary>When the player last pressed something, in the region's time.</summary>
     public double UsedAt { get; private set; }
-    internal void Leave() { _region.Snares.Leaves(this); Here = false; _goneSince = _region.Now; _coming.Clear(); _swing = null; _strike = null; _flying.Clear(); _helping = null; }
+    internal void Leave() { _region.Snares.Leaves(this); Here = false; _goneSince = _region.Now; _coming.Clear(); _judged.Clear(); _swing = null; _strike = null; _flying.Clear(); _helping = null; }
 
     /// <summary>For the tests: they have done what the first open form asks for.</summary>
     public void Ripen()
@@ -242,6 +263,7 @@ public sealed class Fighter : IRival
         if (_strike is { } k) Or(k.HitAt, StrikeHits);
         foreach (var f in _flying) Or(f.Next, () => Fly(f));
         foreach (var b in _coming) Or(b.At, () => { _coming.Remove(b); Meet(b); });
+        foreach (var j in _judged) Or(j.At, () => { _judged.Remove(j); if (!Fight.Fallen) j.What(); });
         if (_helping is { } h) Or(h.Until, HelpUp);
         return first;
         void NextPress() { var p = _presses[0].Press; _presses.RemoveAt(0); Begin(p); }
@@ -585,6 +607,12 @@ public sealed class Fighter : IRival
         if (came is not { } b) return;
         _region.Struck(this, blow, b);
         if (b.Outcome == BlowOutcome.Parried && blow.Move.Melee) { blow.By.Parried(b.Staggers, blow.At); blow.By.Hesitates(b.HoldsBack); }
+        After(b);
+    }
+
+    /// <summary>What a blow leaves behind, whoever dealt it.</summary>
+    private void After(Blow b)
+    {
         if (b.Outcome is BlowOutcome.Parried or BlowOutcome.Blocked or BlowOutcome.Hit) Loose(1.3f);
         if (b.Outcome is BlowOutcome.Hit or BlowOutcome.Blocked) _helping = null;
         if (Fight.Helpless) { _swing = null; _strike = null; Loose((float)(_region.Map.Player.Sprint * Fight.SprintMultiplier * Patience)); }   // asleep, afraid or stunned: the player's own game runs on until it hears of it
@@ -595,7 +623,7 @@ public sealed class Fighter : IRival
     private bool Drops() { if (!Fight.Fallen || Doing is Doing.Down) return false; Falls(); return true; }
 
     /// <summary>No health is left: the body goes down where it is. If it can still crawl, its own game may have run on for a moment before it hears of the fall.</summary>
-    private void Falls() { _swing = null; _strike = null; _flying.Clear(); _presses.Clear(); _coming.Clear(); if (Fight.CrawlSpeed > 0) Loose(Velocity.Length() * (float)Patience); Velocity = Vector2.Zero; _legs.Stand(At); _been.Add(Stands(At, Yaw)); Shows(Doing.Down); _region.Tell(this, Fallen); }
+    private void Falls() { _swing = null; _strike = null; _flying.Clear(); _presses.Clear(); _coming.Clear(); _judged.Clear(); if (Fight.CrawlSpeed > 0) Loose(Velocity.Length() * (float)Patience); Velocity = Vector2.Zero; _legs.Stand(At); _been.Add(Stands(At, Yaw)); Shows(Doing.Down); _region.Tell(this, Fallen); }
     /// <summary>How the body went down, and how much is left of its hour.</summary>
     internal Event Fallen => new(EventKind.Fell, 0, (float)Fight.RevivalSecondsLeft, Text: $"{Fight.KilledBy}|{Fight.EndedBy}");
 }

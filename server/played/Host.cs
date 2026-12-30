@@ -200,6 +200,7 @@ public sealed class Host<TAddress> where TAddress : notnull
             if (g.Fighter.Adrift) continue; var sight = g.Eyes.Look(e => Tell(g, e)); Showed?.Invoke(g.Fighter, sight);
             var due = g.Waiting.Where(e => e.SentIn < 0 || _region.Steps - e.SentIn >= (e.Bytes.Length > Large ? Patience : 1)).ToList(); var own = Own.Of(_region, g.Fighter);
             Send(g, Packets.State(g.Key, sight, own, due.Select(e => e.Bytes), out var sent)); Sent();
+            foreach (var (boss, how) in _region.Lairs.Look(g.Fighter)) Send(g, Packets.Lair(g.Key, _region.Steps, boss, _region.Content.Bosses.ById[boss.Kind.Id], how));
             for (var more = 1; more < MostAtOnce && due.Count > 0; more++) { Send(g, Packets.Told(g.Key, due.Select(e => e.Bytes), out sent)); Sent(); }
             void Sent() { foreach (var i in sent.OrderDescending()) { var at = g.Waiting.FindIndex(e => e.Number == due[i].Number); g.Waiting[at] = g.Waiting[at] with { SentIn = _region.Steps }; due.RemoveAt(i); } }
         }

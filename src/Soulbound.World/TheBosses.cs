@@ -120,7 +120,7 @@ public sealed class HollowTitan(Mind mind, BossDef def, ILair lair) : BossFight(
     protected override void Always(float dt)
     {
         if (_burst is not null && !Marks.Contains(_burst)) _burst = null; if (Part < 2) return;
-        foreach (var r in Standing) { var now = Far(r.At, At) <= Of("drainMeters") ? _near.GetValueOrDefault(r) + dt : 0; _near[r] = now; if (now > 3) r.Fight.BossDrains(Of("drainPerSecond") * dt); }
+        foreach (var r in Standing) { var now = Far(r.At, At) <= Of("drainMeters") ? _near.GetValueOrDefault(r) + dt : 0; _near[r] = now; if (now > 3) r.Does(() => r.Fight.BossDrains(Of("drainPerSecond") * dt)); }
     }
     protected override bool Special() { if (Part < 3 || !Due("core", Of("coreEvery"))) return false; _taken = 0; _burst = Mark("burst", At); Mind.Looks("core"); Lair.Happens("core", At); return true; }
     /// <summary>Its core lies open while it draws everybody in.</summary>
@@ -225,7 +225,7 @@ public sealed class Cloudbreaker(Mind mind, BossDef def, ILair lair) : BossFight
 {
     private float _up, _open, _next; private int _left; private Vector3 _blows; private float _wind; private readonly Dictionary<IRival, float> _below = [];
     /// <summary>The way out over the edge. Everywhere else there is a wall, or a net.</summary>
-    public float EdgeYaw => _open;
+    public override float? OpenEdge => _open;
     protected override void Begins() { _open = Mind.Home == Middle ? 0 : Space.YawTo(Space.Flat(Mind.Home - Middle)); _wind = 0; _below.Clear(); }
     protected override void PartBegins() { if (Part == 2) Later(4); else NotBefore("wind", 6); }
     private void Later(float seconds) { NotBefore("dives", seconds); _next = Time + seconds; }
@@ -236,13 +236,12 @@ public sealed class Cloudbreaker(Mind mind, BossDef def, ILair lair) : BossFight
         if (Part == 3 && Due("wind", Of("windEvery"))) { _wind = Of("windSeconds"); _blows = Space.Facing(Luck.Between(0, Space.Tau)); Lair.Happens("wind", At + _blows); }
         if (_wind <= 0) return; _wind -= dt; foreach (var r in Standing) if (Far(r.At + _blows * Of("windSpeed") * dt, Middle) < Radius - 1) r.Drawn(_blows * Of("windSpeed") * dt);
     }
-    /// <summary>Where the wind blows to, or nowhere.</summary>
-    public Vector3 Wind => _wind > 0 ? _blows : Vector3.Zero;
+    public override Vector3 Wind => _wind > 0 ? _blows * Of("windSpeed") : Vector3.Zero;
     protected override void Throws(IRival r, Vector3 way, float meters)
     {
         var to = r.At + way * meters; if (Far(to, Middle) <= Radius - 0.5f) { r.Thrown(way * meters); return; } var out_ = Space.Unit(Space.Flat(to - Middle));
         if (Space.Off(_open, out_) > Of("ledgeDegrees") / 2) { r.Thrown(OnGround(Middle + out_ * (Radius - 0.7f)) - r.At); return; }
-        r.Fight.BossThrowsDown(Foe, Of("fallShare")); _below[r] = Time; r.Put(Middle + out_ * (Radius + 5)); Lair.Happens("falls", r.At);
+        r.Does(() => r.Fight.BossThrowsDown(Foe, Of("fallShare"))); _below[r] = Time; r.Put(Middle + out_ * (Radius + 5)); Lair.Happens("falls", r.At);
     }
     protected override bool Special() { if (Part < 2 || !Due("dives", Of("diveEvery"))) return false; _next = Time + Of("diveEvery"); Foe.OutOfReach = true; _up = Of("upSeconds"); _left = Part == 3 ? 2 : 1; Mind.Looks("up"); Lair.Happens("up", At); return true; }
     protected override void Away(float dt) { if (_up <= 0) return; _up -= dt; if (_up > 0) return; if ((Target ?? Nearest(Middle)) is { } r) Mark("dive", r.At); else _up = 0.5f; }
@@ -273,14 +272,14 @@ public sealed class Lamplighter(Mind mind, BossDef def, ILair lair) : BossFight(
         {
             var by = l.Of is { } o && Standing.Contains(o) ? o : l.Of = Nearest(l.At); _lights[l] = left - dt; if (by is null || left <= dt) { _lights.Remove(l); Things.Remove(l); continue; }
             var way = Space.Flat(by.At - l.At); l.At += Space.Unit(way) * Math.Min(Of("lightSpeed") * dt, Space.Length(way)); l.At = OnGround(l.At); if (Space.Length(way) > l.Radius) continue;
-            _lights.Remove(l); Things.Remove(l); Lair.Happens("light", l.At); Lair.Around.Strikes(Mind, by, new(Of("lightPower"), false, false));
+            _lights.Remove(l); Things.Remove(l); Lair.Happens("light", l.At); Lair.Around.Judges(by, () => Lair.Around.Strikes(Mind, by, new(Of("lightPower"), false, false)));
         }
         if (Part >= 2 && Free && Standing.Count > 0 && Calls <= 0 && Due("calls", Of("callEvery")))
         {
             var free = Lanterns.ToList(); var far = 0f; foreach (var r in Standing) { if (free.Count == 0) break; var mine = free.MinBy(t => Far(t.At, r.At))!; free.Remove(mine); mine.Of = r; mine.Glows = true; far = Math.Max(far, Far(mine.At, r.At)); }
             Calls = Math.Max(3, far / (float)Rules.WalkSpeed + (float)Rules.SeesAfter + 0.5f); Lair.Happens("calls", At);
         }
-        else if (Calls > 0 && (Calls -= dt) <= 0) { Calls = 0; foreach (var t in Lanterns) { if (t.Of is { } r && Standing.Contains(r) && Far(r.At, t.At) > Of("lanternMeters")) r.Fight.Suffer("stun", by: Foe, seconds: Of("daze")); t.Of = null; t.Glows = Part == 3; } }
+        else if (Calls > 0 && (Calls -= dt) <= 0) { Calls = 0; foreach (var t in Lanterns) { if (t.Of is { } r && Standing.Contains(r) && Far(r.At, t.At) > Of("lanternMeters")) r.Does(() => r.Fight.Suffer("stun", by: Foe, seconds: Of("daze"))); t.Of = null; t.Glows = Part == 3; } }
         foreach (var t in Lanterns) foreach (var r in Standing)
         {
             var on = Far(r.At, t.At) <= t.Radius + 0.8f; if (!on) { if (Far(r.At, t.At) > t.Radius + 2) _on.Remove((t, r)); continue; } if (!_on.Add((t, r))) continue; _touched.Add((t, r, Time)); Lair.Happens("touch", t.At);

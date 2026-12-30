@@ -17,14 +17,28 @@ public sealed class Falling
 }
 
 /// <summary>What brings somebody here for a while.</summary>
-public enum Errand : byte { Raid = 1, Patrol, Person, Wild, Dwells }
+/// <remarks>Helps: called by a boss. Thing: not somebody but something in its lair that can be broken.</remarks>
+public enum Errand : byte { Raid = 1, Patrol, Person, Wild, Dwells, Helps, Thing }
 
-/// <param name="Mark">Who it is, for those who are somebody, or the faction that sent them. For those who live in a dungeon the aspect of its core.</param>
+/// <param name="Mark">Who it is, for those who are somebody, or the faction that sent them. For those who live in a dungeon the aspect of its core. For what belongs to a boss, what it is and how much it bears.</param>
 /// <param name="From">The faction somebody of the town belongs to. Their game knows that by itself.</param>
 public sealed record Visit(Errand What, int Level = 1, string Mark = "", string From = "")
 {
     /// <summary>What the rules have to know of it.</summary>
     public void Put(Foe foe) { if (What == Errand.Raid) foe.Raids = true; else if (What == Errand.Patrol) (foe.Side, foe.Patrol) = (Mark, true); else if (What == Errand.Person) (foe.Person, foe.Side, foe.Empty) = (Mark, From, true); }
+
+    /// <summary>Those a boss calls never lose sight of whom they came for.</summary>
+    public static Kind Called(string kind) => Kind.Of(kind) with { GiveUp = 300, Warns = 0, Notice = 60 };
+    public static string Of(Foe called) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{called.MaxHp:0.##}");
+    public static string Of(string thing, float radius, Foe bears) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{bears.MaxHp:0.##} {bears.Armor:0.##} {radius:0.##} {thing}");
+    /// <summary>The same foe for the game of a player, which only shows it.</summary>
+    /// <param name="by">The boss, if this game sees it.</param>
+    public (Kind Kind, Foe Foe)? Belongs(ContentSet c, string id, Foe? by)
+    {
+        double Number(string said) => double.Parse(said, System.Globalization.CultureInfo.InvariantCulture) is >= 0 and < 1e9 and var n ? n : throw new FormatException(); if (What == Errand.Helps && c.Creatures.TryGetValue(id, out var def)) { var foe = Combat.MakeFoe(c, def, Level, by: by, health: Number(Mark) / Combat.MakeFoe(c, def, Level).MaxHp); foe.Empty = true; return (Called(id), foe); }
+        if (What != Errand.Thing || Mark.Split(' ') is not [var health, var armor, var radius, var thing]) return null; var hp = Number(health);
+        return (Kind.Thing((float)Number(radius)), new Foe { Def = new CreatureDef { Id = thing, Tier = "common", Family = "construct", Behavior = "still", Tags = [] }, Level = Level, Lf = Formulas.LevelFactor(c.Config.Spec.Levels, Level), Hp = hp, MaxHp = hp, Armor = Number(armor), CalledBy = by, Empty = true });
+    }
 }
 
 /// <summary>
@@ -92,7 +106,7 @@ public sealed class Beast : IBody
     /// <param name="turn">How many have had this place before.</param>
     internal Beast(PlayedRegion region, int number, int turn, Kind kind, Vector2 at, float yaw, ulong seed, Visit came, int group = -1, (DenGround Ground, DenGround.Dweller Home)? den = null)
     {
-        Came = came; Turn = turn; LastThere = region.Now; var home = region.Map.Land.On(kind.Anywhere || kind.Swims ? at : region.Map.Clear(at, group < 0 ? 1 : kind.Bulk)); if (kind.Anywhere) home.Y = region.Map.Land.Under(home); if (den is { } own) home = own.Home.At;
+        Came = came; Turn = turn; LastThere = region.Now; var home = region.Map.Land.On(kind.Anywhere || kind.Swims || came.What == Errand.Thing ? at : region.Map.Clear(at, group < 0 ? 1 : kind.Bulk)); if (kind.Anywhere) home.Y = region.Map.Land.Under(home); if (den is { } own) home = own.Home.At;
         _region = region; Number = number; Mind = new Mind(kind, region.Ground, this, home, yaw, seed, den?.Ground, den?.Home.Room ?? -1) { Level = came.Level, Herd = group };
     }
 
@@ -201,5 +215,8 @@ internal sealed class Ground(PlayedRegion region) : Around
     public override void GotAway(Mind mind) => region.Release(Of(mind), null);
     public override void Healed(Mind mind) => region.Healed(Of(mind));
     public override void Lands(Mind mind, float ago) => Of(mind).LetGo();
+    public override void Judges(IRival on, Action what) { if (on is Fighter f) f.Await(region.Now, what); }
+    public override Blow? Strikes(Mind boss, IRival on, BossBlow blow) => on is Fighter f ? f.Struck(Of(boss), blow) : null;
+    public override void Burns(Mind boss, IRival on, double power) { if (on is Fighter f) f.Burnt(Of(boss), power); }
     private Beast Of(Mind mind) => region.Whose(mind);
 }
