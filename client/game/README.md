@@ -382,7 +382,10 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Magic and Will together** (rank 2 in both) pull the soul two ways until rank 3 in both. A notice says so when it begins, and both pages say what it does.
 - **In a shared world** the region decides all of it. Others see a stance, a Surge, an imbued weapon and a projection.
 - `src/Soulbound.Rules/WillArts.cs` and `Techniques.cs` hold the rules, `LiveWill.cs` connects them to a fight, `data/will.json` has the numbers. In the client, `WillScreen` is the page and `Wielding` shows what happens. **A new technique with a name of its own** needs a line in `LiveCombat.FormOf`: its plan, its reach and whether it hits all around.
-- **Not yet:** Clash (needs fights between players), Will for shielding an ally, Spellblade, Unison and Twin Soul.
+- **Spellblade** (rank 3 in both, rank 2 for Humans, and 100 hits with Will in the weapon on foes of at least your level minus 5). On the Skills page, in peace, a technique with a blow of its own can carry a spell for one foe. It costs the Will of the one and the motes of the other, and both land together, up to 36 power. Without the motes the technique lands alone, and so it does when the cast goes wrong. The place on the bar shows the spell's sign, dim while the motes are missing.
+- **Unison** (Mythic; both at rank 5, and a fight won in which both meters were full at once). What a technique carries counts half as much again, up to 54 power together.
+- `LiveBlade.cs` connects both skills to the fight. To try them: `--spells --knows=spellblade,magic-rank:3,will-rank:3,carry:power_strike=ember_bolt`.
+- **Not yet:** Clash (needs fights between players) Will for shielding an ally, and Twin Soul: the soul already counts the lives that earned Spellblade, its reward comes with the other Soul skills.
 
 ## Birthrights and titles
 
