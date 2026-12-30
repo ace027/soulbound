@@ -73,6 +73,7 @@ public sealed partial class Gifts : Node3D
         if (marked is not null) { _grudge.Position = marked.Middle + Vector3.Up * (marked.Bulk + 0.75f + Mathf.Sin(_age * 3) * 0.05f); _grudge.Rotation = new Vector3(0, _age * 2, 0); }
         _anchorMark.Visible = _fight.AnchorSecondsLeft > 0; _anchorMark.Position = _anchor + Vector3.Up * (0.9f + Mathf.Sin(_age * 2) * 0.08f); _anchorMark.Rotation = new Vector3(0, _age, 0);
         if (_fight.Holds("read_the_blade")) Warn();
+        if (_fight.Holds("echo_hearing")) _fight.Hears(_creatures.Where(c => c.Solid && c.Position.DistanceTo(_player.Position) < 30).Select(c => (c.Foe, (double)c.Position.DistanceTo(_player.Position), c.Moves, !c.Hidden && LiveCombat.InView(Mathf.RadToDeg(Mathf.AngleDifference(_player.Yaw, Mathf.Atan2(c.Position.X - _player.Position.X, c.Position.Z - _player.Position.Z)))) && c.InSight(_player.Position))));
         if (_scent is not null) { Smell(dt); _fight.Sniffs(_creatures.Where(c => c.Solid && c.Visible && !c.Hidden).Select(c => (c.Foe, (double)c.Position.X, (double)c.Position.Z)), _player.Position.X, _player.Position.Z); Fear(dt); }
         if (_fight.Holds("grudgebearer")) if (marked is not null && _fight.TracksGrudge) Point(_hud.Word("gift.grudge", _fight.Life.Content.Name("creature", marked.Foe.Def.Id)), marked.Position); else _hud.PointAway();
         if (_fight.Holds("wayfinder")) { var (name, at) = NearestSanctuary(); Point(name, at); }

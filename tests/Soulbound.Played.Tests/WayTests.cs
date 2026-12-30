@@ -47,6 +47,17 @@ public class WayTests
     }
 
     [Fact]
+    public void WhatGlintsCountsForWhoeverTakesItWithATreasureNose()
+    {
+        var place = Array.FindIndex(Given.Map.Growing, g => C.Materials[g.Material].Grade is "rare" or "epic"); Assert.True(place >= 0); var spot = Given.Map.Growing[place];
+        foreach (var gift in new[] { "treasure_nose", "momentum" })
+        {
+            var t = new Land(Empty with { Start = Beside(spot.At.Down(), 1) }, 1); var life = t.Who[0].Life; life.Birthright = new BirthrightState { Id = gift }; life.Belongings!.Goods.Clear(); t.Pass(1); Assert.Equal(ItemUse.Done, t.Says(0, Press.Gather, place)); t.Pass(20);
+            Assert.True(t.Goods(0, spot.Material) > 0); Assert.Equal(gift == "treasure_nose" ? 1 : 0, t.Who[0].Fight.Awakening.Done);
+        }
+    }
+
+    [Fact]
     public void ReadingCountsOnlyWhatIsReallyThere()
     {
         var t = Field(2); t.Who[0].Life.Belongings!.Goods.Clear(); t.Who[0].Life.Belongings!.Goods["iron"] = 2; t.Heard.Clear();
