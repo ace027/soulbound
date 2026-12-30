@@ -115,6 +115,8 @@ public sealed class PlayedRegion
     private const string WillRank = "will-rank:";
     /// <summary>"ready:power_strike" gives that skill at its full mastery and used, ready to become another one.</summary>
     public const string Ripe = "ready:";
+    /// <summary>"only:blade_dance" gives that skill and takes every other one from the bar.</summary>
+    public const string Only = "only:";
     public LifeState NewLife(string race)
     {
         var life = LifeEngine.Create(Content, Content.Races[race], 0);
@@ -131,7 +133,8 @@ public sealed class PlayedRegion
             else if (id.StartsWith(Held) && Content.WeaveOf(id[Held.Length..]) is not null) { Imbued.Give(life.Belongings.Main!, id[Held.Length..], "crystal", Content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
             else if (id.StartsWith(TookForm) && Content.Imbuing.Runes.Forms.Contains(id[TookForm.Length..])) life.FormsTaken.Add(id[TookForm.Length..]);
             else if (id.StartsWith(Ripe) && Content.Skills.ContainsKey(id[Ripe.Length..])) { life.Skills[id[Ripe.Length..]] = new SkillState { Id = id[Ripe.Length..], Level = 10, Points = 1e6, UsesGroup = 1, LastUsedMinute = life.ClockMinutes }; life.Growth.Finishers[id[Ripe.Length..]] = 2; }
-            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use, first weapon, \"held:\" with a spell, \"ready:\" with a skill, \"took:\" with a form that carves runes or \"will-rank:\" with a number");
+            else if (id.StartsWith(Only) && Content.Skills.ContainsKey(id[Only.Length..])) { foreach (var other in life.Skills.Keys.Where(x => Content.Skills[x].Category == "active" && x != "parry").ToList()) life.Skills.Remove(other); life.Skills[id[Only.Length..]] = new SkillState { Id = id[Only.Length..], LastUsedMinute = life.ClockMinutes }; }
+            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use, first weapon, \"held:\" with a spell, \"ready:\" or \"only:\" with a skill, \"took:\" with a form that carves runes or \"will-rank:\" with a number");
         return life;
     }
 
