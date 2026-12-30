@@ -604,6 +604,7 @@ public static class RaceSkills
         var set = c.RaceSkills; var spec = c.Config.Spec; var forms = c.Races.Values.SelectMany(r => r.Forms.Select(f => (Race: r, Form: f))).ToDictionary(x => x.Form.Id); string[] categories = [.. c.Races.Values.Select(r => r.Category).Distinct()];
         foreach (var twice in set.Skills.GroupBy(s => s.Id).Concat(set.Skills.GroupBy(s => s.Form ?? s.Race)).Concat(set.Skills.GroupBy(s => $"number {s.Number}")).Where(g => g.Count() > 1)) errs.Add($"race skills: '{twice.Key}' is there twice");
         if (errs.Count > 0) return;
+        if (set.Spirit.CastGivesBack is < 0 or >= 1) errs.Add("race skills: a spirit's cast can't give back all that it cost");
         foreach (var id in set.Categories.Keys.Where(id => !categories.Contains(id))) errs.Add($"race skills: unknown category '{id}'"); foreach (var id in set.Races.Keys.Where(id => !c.Races.ContainsKey(id))) errs.Add($"race skills: unknown race '{id}'");
         // A race is done as a whole: whoever starts one has to name all of its skills.
         foreach (var race in set.Skills.Select(s => s.Race).Distinct().ToList())
