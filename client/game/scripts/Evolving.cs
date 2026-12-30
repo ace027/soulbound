@@ -16,14 +16,14 @@ public partial class Main
     {
         if (_tree is not null || _bag is not null || _change is not null || _player.Down) return;
         if (!MayEvolve) { _hud.Notice("evolve.not_now"); return; }
-        Pause(true);
+        if (_link is null) Pause(true); else _hud.Visible = false;
         AddChild(_tree = new EvolutionScreen()); _tree.Setup(_content, _fight.Life, _fight.CanEvolve);
-        _tree.Closed += () => { CloseTree(); Pause(false); };
-        _tree.Chosen += form => { CloseTree(); Change(form); };
+        _tree.Closed += () => { CloseTree(); if (_link is null) Pause(false); };
+        _tree.Chosen += form => { CloseTree(); if (_link is null) Change(form); else AskToChange(form); };
         if (_bot is null) Hold(false);
     }
 
-    private void CloseTree() { _tree?.QueueFree(); _tree = null; if (_bot is null && !_tryGifts) Hold(true); }
+    private void CloseTree() { _tree?.QueueFree(); _tree = null; if (_link is not null) _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
 
     /// <summary>The world stands still: its hour and weather, its creatures and the fight's clock.</summary>
     private void Pause(bool still)
@@ -32,13 +32,17 @@ public partial class Main
         foreach (var c in _creatures) c.ProcessMode = still ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
     }
 
-    private void Change(FormDef form)
+    private void Change(FormDef form) => Change(form, Evolution.Reason(_fight.Life, form));
+
+    /// <param name="why">Read from the life before it changed.</param>
+    private void Change(FormDef form, FormNeed why)
     {
-        var why = Evolution.Reason(_fight.Life, form); var affinity = why.AnyOf.Length > 0;
+        var affinity = why.AnyOf.Length > 0;
         var line = affinity ? Ui.Word(_content, "evolve.why.affinity", _content.Name("tag", why.AnyOf[0])) : Ui.Word(_content, "evolve.why.count", _content.Text("form", form.Id, "condition"));
         AddChild(_change = new Transformation());
         _change.Setup(_content, _world, _player, _camera, _effects, form, line, Transformation.Tint(affinity ? why.AnyOf[0] : why.What == Counters.Absorbs ? "absorb" : ""), () =>
         {
+            if (_link is not null) { GD.Print($"Became {form.Id} at level {_fight.Life.LifeLevel}."); return; }   // the server has done it already
             var had = Evolution.Name(_fight.Life); _fight.Evolve(form.Id); GD.Print($"Evolved from {had} into {form.Id} at level {_fight.Life.LifeLevel}, after {_fight.Life.PlayMinutes:0} minutes.");
         });
     }
@@ -47,7 +51,7 @@ public partial class Main
     {
         if (_tree is { } tree) { tree.Step(dt); if (_bot is not null && tree.Open.Values.FirstOrDefault() is { } first) { first.EmitSignal(BaseButton.SignalName.Pressed); if (_tree is not null) first.EmitSignal(BaseButton.SignalName.Pressed); } return; }
         var change = _change!; change.Step(dt); if (!change.Done) return;
-        change.QueueFree(); _change = null; Pause(false); _hud.Became(_fight.Life.FormId); _hud.Refresh(0, _fight, null);
+        change.QueueFree(); _change = null; if (_link is null) Pause(false); else _hud.Visible = true; _hud.Became(_fight.Life.FormId); _hud.Refresh(0, _fight, null);
     }
 
     /// <summary>The page and the sequence take their own keys, so nothing pressed there reaches the game.</summary>

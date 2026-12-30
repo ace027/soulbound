@@ -26,7 +26,7 @@ public sealed class Host<TAddress> where TAddress : notnull
 
     private sealed class Guest
     {
-        public required Fighter Fighter { get; init; }
+        public required Fighter Fighter { get; set; }
         public required ulong Ticket { get; init; }
         public required Guid Account { get; init; }
         public TAddress Address = default!;
@@ -40,9 +40,13 @@ public sealed class Host<TAddress> where TAddress : notnull
         public Proud Proud;
         /// <summary>What happened to the life in this update, and what may only be told when so much has been written.</summary>
         public readonly List<Event> Fresh = [];
-        public readonly Queue<(int Needs, Event What, byte[]? Life)> Held = [];
+        public readonly Queue<(int Needs, Action Tell)> Held = [];
         public int Needs;
         public bool Left;
+        /// <summary>The life is over, and the soul is on its way to the next one.</summary>
+        public Drifting? Drift;
+        /// <summary>What had been drawn already when the soul was fetched.</summary>
+        public byte[]? Draw;
     }
 
     // ---- souls that are kept ----
@@ -132,15 +136,24 @@ public sealed class Host<TAddress> where TAddress : notnull
             if (_guests.Count + _arrivals.Count(a => a.Key != who?.Account) >= MostPlayers) return false;
             if (who is not null && _souls is not null) { if ((guest = Arrive(from, who, wish)) is null) return true; }
             else if (name.Length is 0 or > MostName || !_region.Content.Config.Assumed.Slice.Races.Contains(race)) return false;
-            else _guests.Add(guest = new Guest { Ticket = ticket, Account = who?.Account ?? default, Fighter = _region.Join(name, _born(race)) });
+            else _guests.Add(guest = new Guest { Ticket = ticket, Account = who?.Account ?? default, Fighter = _region.Join(name, _born(race)), Soul = SavedSoul.Write(_region.Content, new SoulRecord()) });
         }
         // Whoever brings the same ticket takes over the same body, hurt as it is. Their game starts empty, so it hears everything again from the beginning.
-        guest.Address = from; guest.Key = (uint)_keys.NextInt64(1, uint.MaxValue); guest.LastPacket = 0; guest.HeardAt = at; guest.LastEvent = 0; guest.Waiting.Clear(); guest.Fighter.Hold(anew: true);
-        guest.Left = false;
-        Send(guest, Packets.Welcome(guest.Key, (byte)guest.Fighter.Number)); if (guest.Book is null) TellLife(guest, LifeBytes(guest.Fighter.Life)); else { guest.Held.Clear(); guest.Fresh.Clear(); guest.Fresh.Add(new Event(EventKind.Life, 0)); }
-        Tell(guest, new Event(EventKind.Moved, guest.Fighter.Moved, guest.Fighter.At.X, guest.Fighter.At.Y, guest.Fighter.Height)); foreach (var e in _region.Snares.Told()) Tell(guest, e); _region.Grounds.Tell(guest.Fighter);
+        guest.Address = from; guest.HeardAt = at; if (guest.Drift is not null) guest.Drift = guest.Drift.Anew(Luck()); Begin(guest);
         return true;
     }
+
+    /// <summary>A game that knows nothing yet: a key, and then everything from the beginning.</summary>
+    private void Begin(Guest g)
+    {
+        g.Key = (uint)_keys.NextInt64(1, uint.MaxValue); g.LastPacket = 0; g.LastEvent = 0; g.Waiting.Clear(); g.Held.Clear(); g.Fresh.Clear(); g.Left = false; var f = g.Fighter; f.Hold(anew: true); Send(g, Packets.Welcome(g.Key, (byte)f.Number));
+        if (g.Drift is { } drift) { foreach (var e in drift.Tells()) Hold(g, () => Tell(g, e)); return; }
+        foreach (var e in new Event(EventKind.Soul, 0).InParts(g.Soul)) Tell(g, e); if (g.Book is null) TellLife(g, LifeBytes(f.Life)); else g.Fresh.Add(new Event(EventKind.Life, 0));
+        Tell(g, new Event(EventKind.Moved, f.Moved, f.At.X, f.At.Y, f.Height)); if (f.Doing is Doing.Down) Tell(g, f.Fallen); foreach (var e in _region.Snares.Told()) Tell(g, e); _region.Grounds.Tell(f);
+    }
+
+    /// <summary>Tell it when everything handed over so far is safe.</summary>
+    private static void Hold(Guest g, Action tell) => g.Held.Enqueue((g.Needs, tell));
 
     private static bool Lose(Guest g) { g.Fighter.LetGo(); g.HeardAt = double.NegativeInfinity; return true; }
 
@@ -164,7 +177,7 @@ public sealed class Host<TAddress> where TAddress : notnull
     public void Step()
     {
         foreach (var g in _guests) if (!g.Fighter.Adrift && g.HeardAt < _region.Now - SilentSeconds) g.Fighter.LetGo();
-        _region.Step(); Last = Sight.Of(_region); Keep();
+        _region.Step(); foreach (var g in _guests) Drift(g); Last = Sight.Of(_region); Keep();
         foreach (var g in _guests)
         {
             if (g.Fighter.Adrift) continue;
@@ -172,6 +185,32 @@ public sealed class Host<TAddress> where TAddress : notnull
             Send(g, Packets.State(g.Key, Last, own, due.Select(e => e.Bytes), out var sent));
             foreach (var i in sent) { var at = g.Waiting.FindIndex(e => e.Number == due[i].Number); g.Waiting[at] = g.Waiting[at] with { SentIn = _region.Steps }; }
         }
+    }
+
+    // ---- between two lives ---------------------------------------------------------------------
+
+    private void Drift(Guest g)
+    {
+        if (!g.Fighter.Over) return;
+        if (g.Drift is not { } drift)
+        {
+            // The life is over since this update, or was when the soul was fetched.
+            var f = g.Fighter; g.Fresh.Clear(); g.Drift = drift = new(_region.Content, Now(g) with { Draw = g.Draw }, f.Fight.KilledBy, f.Fight.EndedBy, Luck()); g.Draw = null; Write(g); foreach (var e in drift.Tells()) Hold(g, () => Tell(g, e));
+        }
+        foreach (var p in g.Fighter.Asks())
+        {
+            if (p.What == Press.Carry) drift.Carry(p);
+            else if (p.What == Press.Reborn) { if (!drift.Draw()) continue; Write(g); foreach (var e in drift.Shows()) Hold(g, () => Tell(g, e)); }
+            else if (p.What == Press.Born && g.Held.Count == 0 && drift.BeBorn(p) is var (soul, life)) { Reborn(g, soul, life); return; }   // nobody chooses from what they haven't been shown
+            else { Tell(g, new Event(EventKind.Refused, p.Number)); _region.Count(g.Fighter, p.What); }
+        }
+        if (g.Book is null) while (g.Held.TryDequeue(out var next)) next.Tell();
+    }
+
+    /// <summary>Another body, somewhere else, for the same player. Their game starts anew with it.</summary>
+    private void Reborn(Guest g, SoulRecord soul, LifeState life)
+    {
+        _region.Settle(life); var name = g.Fighter.Name; _region.Free(g.Fighter); g.Drift = null; g.Soul = SavedSoul.Write(_region.Content, soul); g.Fighter = _region.Join(name, life, luck: Luck()); Write(g); Begin(g);
     }
 
     // ---- souls ------------------------------------------------------------------------------
@@ -208,15 +247,17 @@ public sealed class Host<TAddress> where TAddress : notnull
         var c = _region.Content; var soul = kept.Soul is null ? new SoulRecord() : SavedSoul.Read(c, kept.Soul);
         if (kept.Life is null) { a.Birth = new(c, soul, Luck(), kept.Draw); return null; }
         var life = SavedGame.LifeFrom(c, kept.Life); SavedGame.Known(c, soul, life);
-        return Enter(a, soul, kept.Stay is null ? _region.Join(a.Who.Name, life, luck: Luck()) : _region.Return(a.Who.Name, life, Stay.Read(kept.Stay), _time.GetUtcNow().UtcDateTime));
+        return Enter(a, soul, kept.Stay is null ? _region.Join(a.Who.Name, life, luck: Luck()) : _region.Return(a.Who.Name, life, Stay.Read(kept.Stay), _time.GetUtcNow().UtcDateTime), kept.Draw);
     }
 
-    private Guest Enter(Arrival a, SoulRecord soul, Fighter f)
+    /// <param name="draw">What was drawn for the next life of a soul in the Drift.</param>
+    private Guest Enter(Arrival a, SoulRecord soul, Fighter f, byte[]? draw = null)
     {
-        _arrivals.Remove(a.Who.Account); var g = new Guest { Ticket = a.Who.Soul, Account = a.Who.Account, Fighter = f, Book = a.Book, Soul = SavedSoul.Write(_region.Content, soul) }; _guests.Add(g); return g;
+        _arrivals.Remove(a.Who.Account); var g = new Guest { Ticket = a.Who.Soul, Account = a.Who.Account, Fighter = f, Book = a.Book, Draw = draw, Soul = SavedSoul.Write(_region.Content, soul) }; _guests.Add(g); return g;
     }
 
-    private void Write(Guest g, byte[]? life = null) { g.Proud = Proud.Of(g.Fighter.Life); g.Needs = g.Book!.Write(new(g.Soul, life ?? LifeBytes(g.Fighter.Life), _region.Stays(g.Fighter, _time.GetUtcNow().UtcDateTime))); }
+    private KeptSoul Now(Guest g, byte[]? life = null) => new(g.Soul, life ?? LifeBytes(g.Fighter.Life), _region.Stays(g.Fighter, _time.GetUtcNow().UtcDateTime));
+    private void Write(Guest g, byte[]? life = null) { if (g.Book is null) return; g.Proud = Proud.Of(g.Fighter.Life); g.Needs = g.Book.Write(g.Drift?.Kept ?? Now(g, life)); }
 
     /// <summary>After every update: write down what has to be, and tell players what is safe by now.</summary>
     private void Keep()
@@ -227,11 +268,11 @@ public sealed class Host<TAddress> where TAddress : notnull
             if (g.Fresh.Count > 0)
             {
                 var life = LifeBytes(f.Life); if (Proud.Of(f.Life) != g.Proud) Write(g, life);
-                var last = g.Fresh.FindLastIndex(e => e.Kind == EventKind.Life); for (var i = 0; i < g.Fresh.Count; i++) if (g.Fresh[i].Kind != EventKind.Life) g.Held.Enqueue((g.Needs, g.Fresh[i], null)); else if (i == last) g.Held.Enqueue((g.Needs, g.Fresh[i], life));
+                var last = g.Fresh.FindLastIndex(e => e.Kind == EventKind.Life); for (var i = 0; i < g.Fresh.Count; i++) if (g.Fresh[i] is { Kind: not EventKind.Life } e) Hold(g, () => Tell(g, e)); else if (i == last) Hold(g, () => TellLife(g, life));
                 g.Fresh.Clear();
             }
-            if (!f.Here && !g.Left) { g.Left = true; Write(g); } else if (f.Here && (_region.Steps + f.Number * 7) % KeepEvery == 0) Write(g);
-            book.Tend(); while (g.Held.TryPeek(out var next) && next.Needs <= book.Written) { g.Held.Dequeue(); if (next.Life is not null) TellLife(g, next.Life); else Tell(g, next.What); }
+            if (g.Drift is not null) g.Left = g.HeardAt < _region.Now - ForgetAfter; else if (!f.Here && !g.Left) { g.Left = true; Write(g); } else if (f.Here && (_region.Steps + f.Number * 7) % KeepEvery == 0) Write(g);
+            book.Tend(); while (g.Held.TryPeek(out var next) && next.Needs <= book.Written) { g.Held.Dequeue(); next.Tell(); }
             // Somebody else has the soul, or everything of a body that has left is safe. Either way this one is no more.
             if (book.Lost && f.Here) f.Leave(); if (book.Lost || g.Left && book.Done) { _guests.Remove(g); _region.Free(f); }
         }

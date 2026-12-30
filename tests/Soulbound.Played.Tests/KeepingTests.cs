@@ -10,36 +10,11 @@ namespace Soulbound.Played.Tests;
 /// <summary>Souls that outlive the server, at a table where the database is made up and can be slow or away.</summary>
 public class KeepingTests
 {
-    /// <summary>The souls of a database, on the table's own time. A write counts once it has taken its seconds. A server that is gone by then has written it all the same, as with a real one.</summary>
-    private sealed class Souls : ISouls
-    {
-        public Table Table = null!;
-        public double Takes = 0.02;
-        public bool Away;
-        public int Writes;
-        public readonly Dictionary<Guid, (long Hold, KeptSoul Kept, double At)> All = [];
-        private readonly List<(double At, Action Done)> _due = [];
-        private long _hold;
-
-        private Task<T> Later<T>(Func<T> what)
-        {
-            if (Away) return Task.FromException<T>(new IOException("the database is away"));
-            var t = new TaskCompletionSource<T>(); _due.Add((Table.Now + Takes, () => t.SetResult(what()))); return t.Task;
-        }
-        public bool Pass() { foreach (var d in _due.Where(d => d.At <= Table.Now).ToList()) { _due.Remove(d); d.Done(); } return false; }
-        public Task<Entered?> Look(ulong entry) => throw new NotSupportedException();
-        public Task<HeldSoul?> Take(Entered who) => Later<HeldSoul?>(() => { var (_, kept, at) = All.GetValueOrDefault(who.Account, (0, new KeptSoul(), 0)); All[who.Account] = (++_hold, kept, at); return new(who.Account, _hold, kept); });
-        public Task<bool> Keep(HeldSoul held, KeptSoul now) => Later(() => { if (All[held.Account].Hold != held.Hold) return false; Writes++; All[held.Account] = (held.Hold, now, Table.Now); return true; });
-
-        public SoulRecord Soul(Entered who) => SavedSoul.Read(Given.Content, All[who.Account].Kept.Soul!);
-        public LifeState? Life(Entered who) => All.GetValueOrDefault(who.Account).Kept?.Life is { } bytes ? SavedGame.LifeFrom(Given.Content, bytes) : null;
-    }
-
     private static readonly Entered Ada = new(1, new Guid(1, 0, 0, new byte[8]), "Ada", new byte[32], 1), Eve = new(2, new Guid(2, 0, 0, new byte[8]), "Eve", new byte[32], 2), Bob = new(3, new Guid(3, 0, 0, new byte[8]), "Bob", new byte[32], 3);
 
-    private static (Table Table, Souls Souls) Set(Bout? bout = null, ulong seed = 1, Vector2? start = null) { var souls = new Souls(); var t = new Table(Given.Content, bout is null ? Given.Map with { Creatures = [], Camps = [], Start = start ?? Given.Map.Start } : bout.On(Given.Map), Network.Usual, seed, souls); souls.Table = t; return (t, souls); }
-    private static bool Run(Table t, Souls s, double seconds, Func<bool>? until = null) { var met = t.Run(seconds, () => { s.Pass(); return until?.Invoke() == true; }); return met; }
-    private static Seat Enter(Table t, Souls s, Entered who, string race = "human", ulong seed = 5) { var seat = t.Sit("Liar", race, seed, true, who); Assert.True(Run(t, s, 5, () => seat.Link.Ready)); return seat; }
+    private static (Table Table, KeptSouls Souls) Set(Bout? bout = null, ulong seed = 1, Vector2? start = null) { var souls = new KeptSouls(); var t = new Table(Given.Content, bout is null ? Given.Map with { Creatures = [], Camps = [], Start = start ?? Given.Map.Start } : bout.On(Given.Map), Network.Usual, seed, souls); souls.Table = t; return (t, souls); }
+    private static bool Run(Table t, KeptSouls s, double seconds, Func<bool>? until = null) { var met = t.Run(seconds, () => { s.Pass(); return until?.Invoke() == true; }); return met; }
+    private static Seat Enter(Table t, KeptSouls s, Entered who, string race = "human", ulong seed = 5) { var seat = t.Sit("Liar", race, seed, true, who); Assert.True(Run(t, s, 5, () => seat.Link.Ready)); return seat; }
 
     [Fact]
     public void ASoulIsBornOnceAndComesBackAsItLeft()
