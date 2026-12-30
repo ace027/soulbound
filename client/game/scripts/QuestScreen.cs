@@ -20,10 +20,14 @@ public partial class QuestScreen : CanvasLayer
     private bool _sure;
 
     public event Action? Closed;
+    /// <summary>The soul of this life. The page of the quests it holds leads to the page of the soul, once there is something on that.</summary>
+    public SoulRecord? Soul { get; init; }
+    internal SoulPage? Page { get; private set; }
     /// <summary>A quest was taken or given up. It is saved before it is shown.</summary>
     public event Action? Changed;
     /// <summary>What can be pressed now, for the tests.</summary>
     internal Dictionary<string, Button> Choices { get; } = [];
+    internal Button? ToSoul { get; private set; }
     internal string Reads => string.Join(" | ", _card.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text));
     private LifeState Life => _fight.Life;
 
@@ -34,6 +38,8 @@ public partial class QuestScreen : CanvasLayer
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; _names = Hud.Stack<VBoxContainer>(8); _names.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; scroll.AddChild(_names); _left = scroll; Ui.Pin(_all, scroll, 0.5f, 0, new Vector2(-520, 130), new Vector2(400, 500));
         _card = Hud.Stack<VBoxContainer>(10); var panel = Ui.Panel(_card); _right = panel; Ui.Pin(_all, panel, 0.5f, 0, new Vector2(-100, 130), new Vector2(620, 420));
         Ui.Pin(_all, _shut = Ui.Button(Say("close"), false, () => Closed?.Invoke()), 0.5f, 0, new Vector2(340, 44), new Vector2(180, 42)); Lay();
+        if (_shows != Shows.Held || Soul is null || !SoulPage.Any(content, Soul)) return;
+        Button to = null!; to = Ui.Button(Ui.Word(content, "soul.open"), true, () => { if (Page is not null) return; AddChild(Page = new SoulPage()); Page.Setup(content, Soul, Life); Page.Closed += () => { Page?.QueueFree(); Page = null; to.GrabFocus(); }; }); ToSoul = to; Ui.Pin(_all, to, 0.5f, 0, new Vector2(140, 44), new Vector2(180, 42));
     }
 
     /// <summary>For an upright film, as wide as a phone: the names on top, and the one that is picked below them.</summary>

@@ -10,6 +10,8 @@ internal static class Ui
 {
     private static readonly Color Night = new Color("0e1322") with { A = 0.92f }, Edge = new("26304c");
 
+    /// <summary>Behind a rank that a life hasn't earned itself: which skill of its soul gave it.</summary>
+    public static string FromTheSoul(ContentSet c, LifeState life, string system) => LifeEngine.Rank(life, system) > Formulas.Rank(c.Config.Spec.Ranks, LifeEngine.RankPoints(life, system)) ? Word(c, "rank_of_the_soul", c.Name("skill", "twin_soul")) : "";
     public static string Word(ContentSet c, string key, params object[] with) => c.Strings.TryGetValue($"ui.{key}", out var s) ? with.Length > 0 ? string.Format(s, with) : s : key;
 
     public static T Fill<T>(Node parent, T child, float margin = 0) where T : Control
@@ -78,5 +80,16 @@ internal static class Ui
     public static StyleBoxFlat Ring(int radius)
     {
         var s = Box(Colors.Transparent, new Color("fff2cf"), radius + 3, 0, 0, 2); s.DrawCenter = false; s.SetExpandMarginAll(3); return s;
+    }
+
+    /// <summary>One thing to choose on a page: its name and a line below it.</summary>
+    public static Button Choice(string name, string line, Color tint, bool picked, float wide = 280)
+    {
+        var calm = new Color("121828");
+        // A tick says which one is chosen, not only the color.
+        var top = Hud.Text(Hud.Title, 17, tint); top.Text = picked ? $"✓ {name}" : name; top.ClipText = true; top.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; var sub = Hud.Text(Hud.Strong, 12, Hud.Dim); sub.Text = line;
+        var words = Hud.Stack<VBoxContainer>(0, top, sub); words.Alignment = BoxContainer.AlignmentMode.Center; var b = new Button { CustomMinimumSize = new Vector2(wide, 52), MouseDefaultCursorShape = Control.CursorShape.PointingHand };
+        b.AddThemeStyleboxOverride("normal", Box(picked ? new Color("2c2612") : calm, picked ? Hud.Gold : new Color("26304c"), 10, 14, 6, picked ? 2 : 1)); b.AddThemeStyleboxOverride("hover", Box(calm.Lightened(0.08f), Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("pressed", Box(calm, Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("focus", Ring(10));
+        Fill(b, words, 8); return b;
     }
 }

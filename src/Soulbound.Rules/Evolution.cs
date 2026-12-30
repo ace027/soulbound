@@ -73,12 +73,13 @@ public sealed partial class LiveCombat
     public FormDef? Evolve(string form)
     {
         if (!AtPeace || LifeEngine.EvolutionCandidates(Life).Find(f => f.Id == form) is not { } chosen) return null;
-        return LifeEngine.Evolve(Life, _ => chosen);
+        var became = LifeEngine.Evolve(Life, _ => chosen); if (became is not null && Life.Soul is { } soul) SoulQuests.Evolved(soul, soul.Story, Life);
+        return became;
     }
 
     /// <summary>How much faster than usual the player moves right now: Hunt Frenzy, what skills add, and what is worn and carried.</summary>
     /// <remarks>What skills, forms and potions add together never comes to more than half again.</remarks>
-    public double MoveMultiplier => Powers.Moves((Time < _frenzyUntil ? _c.Config.Assumed.Slice.HuntFrenzySpeed : 1) * (1 + BoostOf("speed")), Woken, Here, own: SkillSpeed - 1) * Outfit.Speed(Life) * Freedom;
+    public double MoveMultiplier => Powers.Moves((Time < _frenzyUntil ? _c.Config.Assumed.Slice.HuntFrenzySpeed : 1) * (1 + BoostOf("speed") + Imbuing.Adds(Life, Imbuing.Speed)), Woken, Here, own: SkillSpeed - 1) * Outfit.Speed(Life) * Freedom;
     private void FrenzyAfterKill() { if (Life.FormsTaken.Contains("wildblood")) _frenzyUntil = Time + _c.Config.Assumed.Slice.HuntFrenzySeconds; }
 
     /// <summary>Whether this life has found a place already.</summary>

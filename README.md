@@ -178,12 +178,12 @@ Compounds and reactions work in the played game (`client/game/README.md`, "Marks
 
 ## Enchanting and runes
 
-Enchanting is in the played game, see `client/game/README.md`. Runes are rules only. The simulator uses neither. The numbers are first values that nobody has played, in `data/imbuing.json`.
+Both are in the played game, see `client/game/README.md`. The simulator uses neither. The numbers are first values that nobody has played, in `data/imbuing.json`.
 
 - `Imbuing.cs`: one `Imbuing` for a life. `CanEnchant` and `Enchant` set a spell into an item, `CanTrigger` and `Trigger` use a charge, `Rest` and `Refill` fill it again, `CanCarve` and `Carve` put runes in. `Bucket` and `ArmorValue` add worn runes to what gear does.
 - A new rune is a line in `imbuing.json` and two texts. A new spell needs nothing: whatever has a `weave` can be set.
 - **In the played game** `LiveImbuing.cs` does it: `StartEnchanting` for the work, `RefillCharge` for the motes. What is in an item is in `Gear.In`, so it is saved with it and goes where it goes. In a shared world both are chores (`LiveChores.cs`), and the server says when the work is done.
-- **For whoever connects runes:** the skill Runecraft still needs its entry in a skills file.
+- **Runes** are carved with `StartCarving`, practiced with `StartPractice`. Only a Runesmith can yet: the skill Runecraft is learned from books, which are not in the game, and still needs its entry in a skills file.
 
 ## Golems (rules only)
 
@@ -349,13 +349,15 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **`WorldDeeds`:** a deed that counts kinds, lands or places asks for a number or all that this world has. Some worlds have fewer than the six kinds of beasts that Monster Hunter asks for. Bosses are left out of what a world has, but they count when beaten.
 - **What waits:** seven titles name in `waits` the system they need. A test lists them.
 
-## Soul quests and Soul skills (rules only)
+## Soul quests and Soul skills
 
-`SoulQuests.cs` counts the 17 quests that a soul works on over many lives, and `SoulSkills.cs` does what the 11 Soul skills say. In the played game each life that ends is counted (`SoulQuests.Count`, from `SoulInTheDrift`), but no quest is finished or shown yet, and no Soul skill works. The simulator uses none of it. The numbers are first values that nobody has played, in `data/soul.json`.
+`SoulQuests.cs` counts the 17 quests that a soul works on over many lives, and `SoulSkills.cs` does what the 11 Soul skills say. The played game uses both, alone and on the shared server. The simulator uses none of it: its lives belong to no soul. The numbers are first values that nobody has played, in `data/soul.json`.
 
 - **`SoulStory` is saved with the soul** (`SoulRecord.Story`, soul format 5). A soul from before keeps the skills of its Codex, and everything else begins at nothing, because nobody wrote down how long its lives were. It holds what was counted, what is done, and what the soul has and keeps. Its last four parts are about the life being lived.
-- **For whoever connects this, in this order:** `SoulEngine.EndLife`, then `SoulQuests.End` with what the life itself doesn't know (`EndedLife`), then in the Drift `AgainFrom`, `Races`, `Offers` and `Check`, then `LifeEngine.Create`, then `SoulSkills.Begin`. What a quest gives already helps the birth that follows. The Drift must refuse to sell an echo of a tier that a free one has taken.
-- **During a life:** `SoulQuests.Evolved` after each evolution, `Learned` for each new skill, `Rank` wherever a rank is asked, `Touch` and `Affinity` for world echoes, `Titles` with the soul's skills. Hand `SoulSkills.Kept` to `RacePowers.FromTheSoul`: those are the two skills of races that a soul keeps. Hand `SoulStory.Races` to every draw and to the odds on the Drift screen.
+- **Between two lives** `SoulInTheDrift` does it all, in this order: `SoulEngine.EndLife`, `SoulQuests.End`, what a death leaves (`AgainFrom`), the free echoes among the imprints, the draw, `LifeEngine.Create` and `SoulSkills.Begin`. What a quest gives already helps the birth that follows. An echo of a tier that is taken can't be chosen, bought or free.
+- **Choosing a body** (Wanderer's Soul) makes the draw two steps: `Draw` returns null and there are `Bodies`, then `Draw` again with one of them. `SavedDraw` keeps both, so neither is rolled twice.
+- **During a life:** `LifeState.Soul` and `LifeState.SoulSkills` are the soul that lives it. They aren't saved with the life, so whoever reads both back calls `BelongTo` before a fight is made. Titles, ranks, new skills, evolutions and the skills of races that a soul keeps ask there by themselves. Whatever gives a life a new skill has to call `Learned`. `Touch` and `Affinity` wait for world echoes, and `Recipes` for the page of fusions.
+- **What is shown:** `SoulQuests.Page` has what a player may know. A quest that is still hidden is on no page, and the Drift and the menu lead to the page of the soul only once there is something on it.
 - **A life counts after 3 in-game days of its own play**, for quests about lives and deaths. Fusions, forms, echoes and the Codex always count.
 - **A new quest is data** as long as something in `SoulTally` counts it. What another system sees comes in through `SoulQuests.Note`, with an id that tells apart what must not count twice.
 - **What waits:** five quests name in `waits` what they need, and a test lists them. Their counting works. The way back to the world of the last life (Wanderer's Soul) isn't built, because nobody has decided it.

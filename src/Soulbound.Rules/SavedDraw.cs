@@ -6,17 +6,20 @@ namespace Soulbound.Rules;
 /// </summary>
 public static class SavedDraw
 {
-    public const byte Format = 1;
+    public const byte Format = 2;   // 2 added the body chosen with Wanderer's Soul
 
     /// <summary>A rebirth in the Drift: the imprints chosen, and the luck just before the draw.</summary>
-    public static byte[] Rebirth(ContentSet c, SoulInTheDrift drift, SavedLuck luck) => Keeper.Save(c, Format, k => { k.It(luck.State); k.All(drift.Chosen.ToList(), i => Keep(k, i)); });
+    public static byte[] Rebirth(ContentSet c, SoulInTheDrift drift, SavedLuck luck) => Keeper.Save(c, Format, k => { k.It(luck.State); k.All(drift.Chosen.ToList(), i => Keep(k, i)); k.Text(""); });
+    /// <summary>The same draw, once one of the <see cref="SoulInTheDrift.Bodies"/> was chosen. The luck stays the one from before all of it.</summary>
+    public static byte[] Chosen(ContentSet c, byte[] rebirth, string body) { var (luck, chosen, _) = Read(c, rebirth); return Keeper.Save(c, Format, k => { k.It(luck); k.All(chosen, i => Keep(k, i)); k.Text(body); }); }
+    private static (ulong Luck, List<Imprint> Chosen, string Body) Read(ContentSet c, byte[] saved) { List<Imprint> chosen = []; ulong luck = 0; var body = ""; Keeper.Load(c, saved, Format, k => { luck = k.It(luck); k.All(chosen, i => Keep(k, i)); if (k.Since(2)) body = k.Text(body); }); return (luck, chosen, body); }
 
-    /// <summary>Draw again what was drawn. <paramref name="luck"/> is set to where it stood, so it also goes on from the same place.</summary>
-    public static LifeState Again(ContentSet c, byte[] saved, SoulInTheDrift drift, SavedLuck luck, double clockMinutes)
+    /// <summary>Draw again what was drawn. <paramref name="luck"/> is set to where it stood, so it also goes on from the same place. Null while a body still has to be chosen: see <see cref="SoulInTheDrift.Draw"/>.</summary>
+    public static LifeState? Again(ContentSet c, byte[] saved, SoulInTheDrift drift, SavedLuck luck, double clockMinutes)
     {
-        List<Imprint> chosen = []; Keeper.Load(c, saved, Format, k => { luck.State = k.It(luck.State); k.All(chosen, i => Keep(k, i)); });
+        var (stood, chosen, body) = Read(c, saved); luck.State = stood;
         foreach (var imprint in chosen) if (!drift.Toggle(imprint)) throw new InvalidDataException($"the imprint {imprint} can't be chosen again");
-        return drift.BeReborn(luck, clockMinutes);
+        return drift.Draw(luck, clockMinutes) ?? (body == "" ? null : drift.Draw(luck, clockMinutes, body));
     }
 
     /// <summary>The first birth: the answers, the race chosen, and the luck just before the birthrights are dealt.</summary>

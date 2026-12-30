@@ -103,7 +103,7 @@ public partial class Main : Node3D
             if (arg == "--growth") _tryGifts = _tryGrowth = true;
             if (arg.StartsWith("--growth-shots=")) { _growthShots = arg[15..]; _tryGifts = _tryGrowth = true; }
             if (arg.StartsWith("--mending-shots=")) { _mendingShots = arg[16..]; _tryGifts = _tryMending = true; }
-            if (arg == "--enchanting") _tryGifts = _tryEnchanting = true; if (arg.StartsWith("--enchanting-shots=")) { _enchantingShots = arg[19..]; _tryGifts = _tryEnchanting = true; }
+            if (arg == "--enchanting") _tryGifts = _tryEnchanting = true; if (arg == "--runes") _tryGifts = _tryRunes = true; if (arg.StartsWith("--runes-shots=")) { _runeShots = arg[14..]; _tryGifts = _tryRunes = true; } if (arg.StartsWith("--enchanting-shots=")) { _enchantingShots = arg[19..]; _tryGifts = _tryEnchanting = true; }
             if (arg == "--items") _tryGifts = _tryItems = true;
             if (arg == "--traps") _tryGifts = _tryTraps = true;
             if (arg.StartsWith("--trap-shots=")) { _trapShots = arg[13..]; _tryGifts = _tryTraps = true; }
@@ -162,7 +162,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryGrowth) TryGrowth(); else if (_tryEnchanting) TryEnchanting(); else if (_trySenses) TrySenses(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_journey > 0) TryJourney(); else if (_tryWild) TryWild(); else if (_tryPlaces) TryPlaces(); else if (_tryTowns) TryTowns(); else if (_tryFolk) TryFolk(); else if (_tryDens) TryDens(); else if (_tryDeep) TryDeep(); else if (_tryBoats) TryBoats(); else if (_tryBosses is not null) TryBosses(); else if (_duels is not null) TryDuels(); else if (_tryLives) TryLives(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryGrowth) TryGrowth(); else if (_tryEnchanting) TryEnchanting(); else if (_tryRunes) TryRunes(); else if (_trySenses) TrySenses(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_journey > 0) TryJourney(); else if (_tryWild) TryWild(); else if (_tryPlaces) TryPlaces(); else if (_tryTowns) TryTowns(); else if (_tryFolk) TryFolk(); else if (_tryDens) TryDens(); else if (_tryDeep) TryDeep(); else if (_tryBoats) TryBoats(); else if (_tryBosses is not null) TryBosses(); else if (_duels is not null) TryDuels(); else if (_tryLives) TryLives(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -274,6 +274,7 @@ public partial class Main : Node3D
         if (Sails(dt)) return;
         if (want.Ride) CallMount();
         if (_enchant is not null) { _enchant.Step(dt); want = new Intent { Aim = want.Aim }; }
+        if (_carve is not null) { _carve.Step(dt); want = new Intent { Aim = want.Aim }; }
         if (_craft is not null) { _craft.Step(dt); want = new Intent { Aim = want.Aim }; }   // the world goes on, but the keys belong to the page
         if (want.Evolve) { OpenTree(); if (_tree is not null) return; }
         if (_bot is not null && _fight.Gift is { Active: true } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
@@ -459,6 +460,7 @@ public partial class Main : Node3D
         GetViewport().Disable3D = true;   // the Drift covers everything
         AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy, _fight.EndedBy), _chance, () => _world.Sky.Part, _soulLight); LookAhead();
         if (_store is not null) _drift.Drawing += soul => { _beforeDrift!.SavedAtUtc = DateTime.UtcNow; _beforeDrift.Parts["draw"] = SavedDraw.Rebirth(_content, soul, (SavedLuck)_chance); Save(_beforeDrift, wait: true); };
+        if (_store is not null) _drift.Embodied += race => { _beforeDrift!.SavedAtUtc = DateTime.UtcNow; _beforeDrift.Parts["draw"] = SavedDraw.Chosen(_content, _beforeDrift.Parts["draw"], race); Save(_beforeDrift, wait: true); };
         if (drawn is not null) _drift.Again(drawn);
         _drift.Woken += life => { _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false; Arm(life, old: false, () => Wake(life)); };
         void Wake(LifeState life) { BeginLife(life); if (_store is not null) Save(Now(), wait: true); _botGiftAt = 2; GD.Print($"Life {_soul.Lives + 1}: {life.Race.Id}, born holding {life.Birthright?.Id}, carrying [{string.Join(", ", life.Skills.Keys)}], {_soul.EssenceBank:0} Essence left, {_world.Sky.Part} at {_world.Sky.Hour:0.0} h"); _hud.Notice("born", _soul.Lives + 1); if (_bot is null) Hold(true); }
@@ -470,6 +472,7 @@ public partial class Main : Node3D
     {
         _idle += dt; var drift = _drift!;
         if (drift.Reborn is not null) { drift.PickBirthright(); drift.Wake(); }
+        else if (drift.Bodies.Count > 0) drift.Embody(drift.Bodies.Keys.First());
         else if (_idle > 3) { drift.ChooseFirst(); drift.BeReborn(); }
     }
 
@@ -520,6 +523,7 @@ public partial class Main : Node3D
         if (_quests is not null) { QuestInput(e); return; }
         if (_map is not null) { MapInput(e); return; }
         if (_enchant is not null) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) CloseEnchanting(); return; }
+        if (_carve is not null) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) CloseCarving(); return; }
         if (_craft is not null) { CraftInput(e); return; }
         if (_chat is not null && ChatInput(e)) return;
         switch (e)
@@ -597,7 +601,7 @@ public partial class Main : Node3D
     {
         var life = _fight.Life; if (life.Titles.Count == 0) return;
         var next = life.Titles[(life.Titles.IndexOf(Titles.Shown(life) ?? "") + 1) % life.Titles.Count];
-        if (Titles.Show(life, next)) _hud.Notice("title.shown", _content.Name("title", next));
+        if (Titles.Show(life, next)) { _link?.Press(Soulbound.Played.Press.Title, skill: next); _hud.Notice("title.shown", _content.Name("title", next)); }
     }
 
     // ---- pictures and tests ---------------------------------------------------------

@@ -72,6 +72,8 @@ public sealed class Imbued
     public SetWeave? Weave { get; internal set; }
     /// <summary>An item that holds a spell with all its charges, without the work. For test starts.</summary>
     public static void Give(Gear g, string skill, string crystal, int most) => (g.In ??= new()).Weave = new() { Skill = skill, Crystal = crystal, Most = most, Charges = most };
+    /// <summary>A rune on an item without the work. For test starts.</summary>
+    public static void Carve(ContentSet c, Gear g, string rune) => (g.In ??= new()).Runes.Add(c.Imbuing.Runes.Kinds.ContainsKey(rune) ? rune : throw new UnknownContentException(rune));
     public List<string> Runes { get; } = [];
     /// <summary>For things that lie on the ground.</summary>
     internal static Imbued Keep(Keeper k, Imbued? i)
@@ -251,17 +253,27 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth)
     public IReadOnlySet<string> Worn => (life.Belongings?.Worn ?? []).Where(g => !g.Broken).SelectMany(g => g.In?.Runes ?? []).ToHashSet();
 
     /// <summary>What worn runes add to one of <see cref="Stats"/>.</summary>
-    public double Adds(string stat) => Worn.Select(id => Runes.Kinds[id]).Where(r => r.Stat == stat).Sum(r => r.Adds);
+    public double Adds(string stat) => Adds(life, stat);
+    /// <summary>The same for the rules of a fight, which ask many times a second. Each stat has one rune, and two of a kind are no better than one.</summary>
+    public static double Adds(LifeState life, string stat)
+    {
+        if (life.Belongings is not { } own || !(Has(own.Main) || Has(own.Off) || Has(own.Suit))) return 0;
+        foreach (var (id, rune) in life.Content.Imbuing.Runes.Kinds) if (rune.Stat == stat) return On(own.Main, id) || On(own.Off, id) || On(own.Suit, id) ? rune.Adds : 0;
+        return 0;
+        static bool Has(Gear? g) => g is { Broken: false, In.Runes.Count: > 0 };
+        static bool On(Gear? g, string id) => g is { Broken: false, In: { } set } && set.Runes.Contains(id);
+    }
 
     /// <summary>The gear bucket with runes in it: what gear multiplies a stat by, and the runes added to that. Potions are in the same bucket.</summary>
     public double Bucket(string stat, double gear = 1) => gear + Adds(stat);
 
     /// <summary>Armor with runes, before level and form lift it: the rune adds to the quality of what protects this body.</summary>
-    public double ArmorValue()
+    public double ArmorValue() => ArmorValue(life);
+    public static double ArmorValue(LifeState life)
     {
-        var all = Outfit.Armor(life); var plain = (life.Belongings?.Worn ?? []).Where(g => !g.Broken).ToList();
-        var worn = plain.Sum(g => _c.Gear[g.Kind].Armor * _c.Config.Spec.Items.Quality[g.Quality]);
-        return all + Adds(Armor) * (worn >= all - 1e-9 ? plain.Sum(g => _c.Gear[g.Kind].Armor) : life.Race.BaseArmor);
+        var all = Outfit.Armor(life); var adds = Adds(life, Armor); if (adds == 0) return all; var c = life.Content; var plain = (life.Belongings?.Worn ?? []).Where(g => !g.Broken).ToList();
+        var worn = plain.Sum(g => c.Gear[g.Kind].Armor * c.Config.Spec.Items.Quality[g.Quality]);
+        return all + adds * (worn >= all - 1e-9 ? plain.Sum(g => c.Gear[g.Kind].Armor) : life.Race.BaseArmor);
     }
 
     internal static void Check(ContentSet c, List<string> errs)
