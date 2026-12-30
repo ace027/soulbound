@@ -237,10 +237,13 @@ public static class Outfit
     {
         if (l.Belongings is not { } own) return 1;
         if (own.Main is not { } main) return OwnBody(l) ? Natural(l) : 1;
-        double Of(Gear g) => g.Broken ? Spec(l).BrokenWeaponDamage : Spec(l).Quality[g.Quality];
+        double Of(Gear g) => g.Broken ? Spec(l).BrokenWeaponDamage : Spec(l).Quality[g.Quality] * Better(l, g);
         var edge = Dual(l) ? (Of(main) + Of(own.Off!)) / 2 : Of(main);
         return OwnBody(l) ? Math.Max(edge, Natural(l)) : edge;
     }
+
+    /// <summary>How much better a piece does what it does for whoever made it and has carried it for days, with a Living Workshop: a weapon's damage, armor's protection.</summary>
+    public static double Better(LifeState l, Gear g) => l.Birthright?.Id == "living_workshop" && !g.Broken && l.GiftRecord.Pieces.Find(p => ReferenceEquals(p.Piece, g)) is { Level: > 0 and var level } ? 1 + l.Content.Birthrights["living_workshop"].Values["perLevel"] * level : 1;
 
     private static IEnumerable<Gear> Held(LifeState l) => l.Belongings is { } own ? new[] { own.Main, own.Off }.OfType<Gear>().Where(g => !g.Broken) : [];
     private static IEnumerable<Gear> Foci(LifeState l, string aspect) => Held(l).Where(g => l.Content.Gear[g.Kind].Focus && g.Aspect == aspect);
@@ -259,7 +262,7 @@ public static class Outfit
     public static double Armor(LifeState l)
     {
         if (l.Belongings is not { } own) return l.Race.BaseArmor;
-        double Of(Gear? g) => g is { Broken: false } ? l.Content.Gear[g.Kind].Armor * Spec(l).Quality[g.Quality] : 0;
+        double Of(Gear? g) => g is { Broken: false } ? l.Content.Gear[g.Kind].Armor * Spec(l).Quality[g.Quality] * Better(l, g) : 0;
         var worn = Of(own.Suit) + Of(own.Off);
         return OwnBody(l) || l.Race.OwnArmor ? Math.Max(worn, l.Race.BaseArmor * Natural(l)) : worn;
     }

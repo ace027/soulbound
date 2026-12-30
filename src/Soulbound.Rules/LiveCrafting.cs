@@ -116,12 +116,12 @@ public sealed partial class LiveCombat
 
     private void Finish(Recipe r)
     {
-        var quality = Crafting.Roll(Life, r, _rng); if (quality is null) quality = GiftWorksAgain(r); var got = new Find(); var sum = new EncounterSummary(); var s = Spec.Crafting;
-        if (quality is null) foreach (var (id, count) in Crafting.Scrap(_c, r)) got.Add(id, count);
+        var quality = Gifts.Rolls(r, _rng); if (quality is null) quality = GiftWorksAgain(r); var got = new Find(); var sum = new EncounterSummary(); var s = Spec.Crafting;
+        if (quality is null) foreach (var (id, count) in Gifts.Scrap(r)) got.Add(id, count);
         else if (r.Gear is { } like) got.Gear.Add(new Gear { Kind = like.Kind, Material = like.Material, Aspect = like.Aspect, Quality = quality, By = Maker.Self });
         else got.Add(Crafting.Variant(_c.Materials[r.Makes], quality), r.Count);
         // It was made of what the player carried, so it is never too heavy.
-        var own = Life.Belongings!; foreach (var (id, count) in got.Goods) own.Goods[id] = own.Goods.GetValueOrDefault(id) + count; own.Bag.AddRange(got.Gear);
+        var own = Life.Belongings!; foreach (var (id, count) in got.Goods) own.Goods[id] = own.Goods.GetValueOrDefault(id) + count; own.Bag.AddRange(got.Gear); GiftMakes(r, quality, got.Gear.FirstOrDefault());
 
         Life.Bump(Counters.Crafts);
         if (quality is not null)

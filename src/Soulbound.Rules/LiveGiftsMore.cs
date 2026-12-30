@@ -65,7 +65,7 @@ public sealed partial class LiveCombat
     // ---- Iron Gut ----------------------------------------------------------------------------------------------
 
     /// <summary>How something can be used. With an Iron Gut raw meat is a plain meal.</summary>
-    public UseDef? UseOf(string id) => _c.Materials[id] is var m && m.Use is { } use ? use : Gifts.EatsRaw(m) ? new UseDef { Meal = Spec.Food.Helps[m.Kind], Strength = Spec.Food.Share, OnlyInPeace = true } : null;
+    public UseDef? UseOf(string id) => _c.Materials[id] is var m && m.Use is { } use ? Gifts.Drinks(use) : Gifts.EatsRaw(m) ? new UseDef { Meal = Spec.Food.Helps[m.Kind], Strength = Spec.Food.Share, OnlyInPeace = true } : null;
     private void EatsRaw(string meat) { Gifts.Eats(_c.Materials[meat]); if (Mirrors) return; PracticeGift(); GiftDid("iron_gut", meat); GiftStirred?.Invoke("iron_gut"); }
     /// <summary>What is left of a hit of this nature for whoever ate a monster that hurts the same way.</summary>
     private double GiftResists(IReadOnlyCollection<string> tags) => Life.Birthright is null ? 1 : 1 - Gifts.Resists(Birthrights.DamageType(tags));

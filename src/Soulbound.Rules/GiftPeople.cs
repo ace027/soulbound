@@ -118,7 +118,7 @@ public sealed partial class GiftPowers
     public const string Masterwork = "masterwork";
     /// <summary>Throw the dice for one piece of work.</summary>
     /// <returns>Its quality, or null if it is ruined.</returns>
-    public string? Rolls(Recipe work, Random rng) { var ways = Chances(work); if (ways.Count == 1) return ways[0].Quality; var at = rng.NextDouble(); foreach (var (quality, chance) in ways) if ((at -= chance) < 0) return quality; return ways[^1].Quality; }
+    public string? Rolls(Recipe work, Random rng) { if (!Is("steady_forge") && !Is("masterwork_spark")) return Crafting.Roll(life, work, rng); var ways = Chances(work); if (ways.Count == 1) return ways[0].Quality; var at = rng.NextDouble(); foreach (var (quality, chance) in ways) if ((at -= chance) < 0) return quality; return ways[^1].Quality; }
     /// <summary>What ruined work leaves. With a Steady Forge all that went into it, crystals too.</summary>
     public IEnumerable<(string Id, int Count)> Scrap(Recipe work) => Is("steady_forge") ? work.Takes.Select(t => (t.Id, t.Count)) : Crafting.Scrap(_c, work);
 
@@ -168,9 +168,11 @@ public sealed partial class GiftPowers
         foreach (var p in gift.Record.Pieces) if ((int)Math.Min(V("levels"), Math.Floor((life.PlayMinutes - p.Since) / (V("days") * SoulQuests.DayMinutes(_c)) + 1e-9)) is var level && level > p.Level) { p.Level = level; grown.Add(p.Piece); }
         return grown;
     }
+    /// <summary>A name without anything that isn't a letter, a digit or one of the few signs that names have.</summary>
+    public static string Clean(string name) => string.Join(' ', new string([.. name.Where(ch => char.IsLetterOrDigit(ch) || ch is ' ' or '\'' or '-' or ',' or '.' or '!')]).Split(' ', StringSplitOptions.RemoveEmptyEntries));
     /// <summary>Its bearer names a piece that has a level. The caller has checked the words, as those of the chat.</summary>
     public bool Names(Gear g, string name) { name = name.Trim(); if (!Is("living_workshop") || Piece(g) is not { Level: > 0 } p || name.Length == 0 || name.Length > V("letters")) return false; p.Name = name; return true; }
     public (int Level, string? Name) Known(Gear g) => Is("living_workshop") && Piece(g) is { } p ? (p.Level, p.Name) : (0, null);
     /// <summary>How much better the piece does what it does, for its maker: a weapon's damage, armor's protection.</summary>
-    public double Better(Gear g) => Is("living_workshop") && !g.Broken ? 1 + V("perLevel") * Known(g).Level : 1;
+    public double Better(Gear g) => Outfit.Better(life, g);
 }
