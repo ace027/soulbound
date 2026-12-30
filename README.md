@@ -269,6 +269,16 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **Living Forge:** `Minutes` is 0 for forged things of Epic and Legendary materials, and as always for all others. `Anywhere` works in peace.
 - **For the rules of bosses:** ice does nothing at all to a Frost Heart, so no boss may rely on ice alone.
 
+## Titles (rules only)
+
+`data/titles.json` holds all 23 titles and `Titles.cs` what they do. The played game knows Giant Slayer and Monster Hunter with their damage. The rest is rules with tests, first values that nobody has played.
+
+- **Every bonus is the 5% that a title may give** (`passiveBonusCap`), and only the title on show gives it. Ask `DamageMultiplier`, `DamageTaken`, `LootChance`, `Speed`, `WillGain`, `StandingGain`, `HintsFrom` and `OathMore` where the number is worked out.
+- **For whoever connects this:** call `Fought` for everybody who was in a fight, whoever struck last, with what was killed and not what was let go. `InStanding` after a standing has changed, `For` when another system sees a `TitleDeed`, and `Marks` whenever a bounty may have come or gone. `AfterFight` stays as it is, but it doesn't know whether others helped, and Giant Slayer is for a foe beaten alone.
+- **Marks of shame:** Oathbreaker stays for the life, also after a broken Peaceful Vow. Wanted ends with the last bounty. Neither can be hidden, inherited or counted for the soul, and `OnDisplay` names both if a life has both.
+- **`WorldDeeds`:** a deed that counts kinds, lands or places asks for a number or all that this world has. Some worlds have fewer than the six kinds of beasts that Monster Hunter asks for. Bosses are left out of what a world has, but they count when beaten.
+- **What waits:** seven titles name in `waits` the system they need. A test lists them.
+
 ## The calendar and the rifts (rules only)
 
 `Calendar.cs` and `Rifts.cs` in `src/Soulbound.Rules` hold the moon, the seasons, the weather of each land, the great events and the rifts of a world. The numbers are in `data/calendar.json` (spec: Numbers tab, World values). Nothing in the played game or the simulator uses them yet.
