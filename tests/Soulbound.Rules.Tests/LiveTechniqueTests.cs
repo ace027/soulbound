@@ -178,7 +178,7 @@ public class LiveTechniqueTests
     public void ARetreatBreaksOffASwingAndNothingHitsForAMoment()
     {
         var f = Start("tactical_retreat"); var boar = Endless(); Assert.Equal(SkillUse.NoTarget, f.StartSkill("tactical_retreat", []));   // only in a fight
-        f.Engage(boar); f.Advance(2); f.FillWill(); var will = f.Will; f.StartSwing(); Assert.Equal(SkillUse.Started, f.StartSkill("tactical_retreat", [])); Assert.Equal(will - 6, f.Will, 9); Assert.Null(f.CurrentSwing); Assert.Null(f.StartSwing());
+        f.Engage(boar); f.FillWill(); f.Advance(0.1); f.Advance(2); var will = f.Will; f.StartSwing(); Assert.Equal(SkillUse.Started, f.StartSkill("tactical_retreat", [])); Assert.Equal(will - 6, f.Will, 9); Assert.Null(f.CurrentSwing); Assert.Null(f.StartSwing());
         f.Advance(0.59); var hp = f.Life.Hp; Assert.Equal(BlowOutcome.Missed, f.FoeStrikes(boar, true)!.Value.Outcome); Assert.Equal(hp, f.Life.Hp); Assert.Equal(0, f.Life.Counter(LiveCounters.BlowsBaited));   // and it baits nothing
         will = f.Will; Assert.Equal(SkillUse.NotReady, f.StartSkill("tactical_retreat", [])); Assert.Equal(will, f.Will); Assert.Equal(BlowOutcome.Hit, Struck(f, boar).Outcome);
         while (f.RetreatReadyIn > 0) f.Advance(0.05); f.FillWill(); Assert.Equal(SkillUse.Started, f.StartSkill("tactical_retreat", []));
