@@ -4,7 +4,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole, Depths }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
@@ -68,6 +68,8 @@ public sealed class PlayedRegion
     /// <summary>People of the town who were struck, the guards who come for it, and the dead.</summary>
     public Assaults Assaults { get; }
     public Thefts Thefts { get; }
+    /// <summary>The dungeon under the old ruin. There is one for everybody.</summary>
+    public Depths Depths { get; }
     /// <summary>What the people here see of what players do.</summary>
     public Justice Justice { get; }
     private readonly WorldClock _clock;
@@ -86,7 +88,7 @@ public sealed class PlayedRegion
     /// <summary>Real minutes in a day of the world.</summary>
     internal double DayMinutes => Content.Config.Assumed.LiveWorld.DayMinutes;
     /// <summary>Whether it is dark there: at night, away from lamps and the shrine.</summary>
-    internal bool Dim(Vector3 at) => Night && Vector3.Distance(at, Map.Land.On(default)) >= 4 && !Array.Exists(Map.Lamps, l => Vector3.Distance(at, new(l.X, l.Y, l.Z)) < l.W);
+    internal bool Dim(Vector3 at) => Map.Under(at.Down()) ? Map.Ruin.Dim(at, Depths.Power) : Night && Vector3.Distance(at, Map.Land.On(default)) >= 4 && !Array.Exists(Map.Lamps, l => Vector3.Distance(at, new(l.X, l.Y, l.Z)) < l.W);
     public double Now => _steps * Seconds;
     public int Steps => _steps;
     public List<Beast> Beasts { get; } = [];
@@ -106,8 +108,9 @@ public sealed class PlayedRegion
         Ground = new Ground(this); _clock = new WorldClock(content.Config.Assumed.LiveWorld, WorldSeed);
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
         foreach (var q in map.QuestFoes) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(q.Kind), q.At, seed * 1009 + (ulong)Beasts.Count, q));
+        if (map.Door is not null) foreach (var d in Ruin.Dwellers) Beasts.Add(new Beast(this, Beasts.Count, d, seed * 1009 + (ulong)Beasts.Count));
         Companions = new(this); _minds.AddRange(Beasts.Select(b => b.Mind)); Companions.Begin(_minds); foreach (var m in _minds) { m.Others = _minds; m.Reset(); }
-        Snares = new(this); Grounds = new(this); Folk = new(this); Quests = new(this); Raids = new(this); Patrols = new(this); Justice = new(this); Assaults = new(this); Thefts = new(this);
+        Snares = new(this); Grounds = new(this); Folk = new(this); Quests = new(this); Raids = new(this); Patrols = new(this); Justice = new(this); Assaults = new(this); Thefts = new(this); Depths = new(this);
     }
 
     private readonly List<Mind> _minds = [];
@@ -176,7 +179,7 @@ public sealed class PlayedRegion
         // Whoever left the world for good has left their number too.
         var free = Fighters.FindIndex(o => o.Gone); var number = free < 0 ? Fighters.Count : free;
         var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + 1.5f * new Vector2(number % 4, -(number / 4)) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0) { Came = (byte)_came }; fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); stay?.Hold(Content, f.Holds, Now, now);
-        if (free < 0) Fighters.Add(f); else Fighters[free] = f; Grounds.Joined(f); Companions.Joined(f); Quests.Joined(f); Raids.Joined(f); Justice.Joined(f); Patrols.Joined(f); Assaults.Joined(f); Thefts.Joined(f); Joined?.Invoke(f); return f;
+        if (free < 0) Fighters.Add(f); else Fighters[free] = f; Grounds.Joined(f); Companions.Joined(f); Quests.Joined(f); Raids.Joined(f); Justice.Joined(f); Patrols.Joined(f); Assaults.Joined(f); Thefts.Joined(f); Depths.Joined(f); Joined?.Invoke(f); return f;
     }
 
     /// <summary>Somebody whose body has left the world won't be back with this one: everything of theirs is written down.</summary>
@@ -198,7 +201,7 @@ public sealed class PlayedRegion
         _steps++;
         foreach (var b in Beasts) b.Step(Now, (float)Seconds);
         foreach (var f in Fighters) f.Catch(Now);
-        Companions.Step(); Snares.Step(); Grounds.Step(); Quests.Step(); Raids.Step(); Patrols.Step(); Assaults.Step(); Folk.Step(); Thefts.Step(); Justice.Step();
+        Depths.Step(); Companions.Step(); Snares.Step(); Grounds.Step(); Quests.Step(); Raids.Step(); Patrols.Step(); Assaults.Step(); Folk.Step(); Thefts.Step(); Justice.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
         foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves()) f.Leave();
@@ -258,7 +261,7 @@ public sealed class PlayedRegion
     {
         var hurt = Hurt(b); var town = _byTown.GetValueOrDefault(b); var all = hurt.Sum(h => h.Damage) + town; if (b.Foe.Person is not null) hurt.Clear(); if (b.Foe.Patrol) hurt.RemoveAll(h => h.Who.Fight.Shared!.Meddled.Contains(b.Foe)); var share = Content.Config.Spec.DefeatCondition.MinDamageShare;
         var paid = hurt.Where(h => h.Damage >= share * all).ToList(); if (paid.Count == 0 && hurt.Count > 0 && !byTown) paid = [hurt.MaxBy(h => h.Damage)];
-        paid.RemoveAll(h => h.Who.Fight.LifeOver); if (b.Foe.Raids && !b.Foe.Alive) foreach (var (who, _) in paid) Raids.Kills(who);
+        paid.RemoveAll(h => h.Who.Fight.LifeOver); if (b.Dwells && !b.Foe.Alive) Depths.Beaten(b, paid.Select(h => h.Who)); if (b.Foe.Raids && !b.Foe.Alive) foreach (var (who, _) in paid) Raids.Kills(who);
         var parts = paid.Select(_ => new Find()).ToList();
         // One of a quest's foes gives nothing to somebody who has had everything from it before.
         var get = parts.Where((_, i) => !paid[i].Who.Fight.Emptied(b.Foe)).ToList();

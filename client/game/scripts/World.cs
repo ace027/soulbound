@@ -105,7 +105,7 @@ public partial class World : Node3D
 
     // ---- asking about a place ---------------------------------------------------
 
-    public float Height(float x, float z) => Wide is not null && !Land.Holds(x, z) ? Wide.Height(x, z) : Land.Height(x, z);
+    public float Height(float x, float z) => Dungeon.Floor(x, z) ?? (Wide is not null && !Land.Holds(x, z) ? Wide.Height(x, z) : Land.Height(x, z));
     public Vector3 On(float x, float z) => new(x, Height(x, z), z);
     public Vector3 Normal(float x, float z) => new Vector3(Height(x - 1, z) - Height(x + 1, z), 2, Height(x, z - 1) - Height(x, z + 1)).Normalized();
 
@@ -148,7 +148,7 @@ public partial class World : Node3D
     }
 
     /// <summary>The same with a world around the patch: its rim is the end of the map.</summary>
-    public Vector3 Inside(Vector3 p) => Wide?.Inside(p) ?? Within(p);
+    public Vector3 Inside(Vector3 p) => Dungeon.Floor(p.X, p.Z) is not null ? p : Wide?.Inside(p) ?? Within(p);
 
     /// <summary>Keep a creature out of trees, rocks, buildings, the river and safe ground.</summary>
     public Vector3 Clear(Vector3 p, float radius)

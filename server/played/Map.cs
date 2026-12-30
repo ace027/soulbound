@@ -81,6 +81,14 @@ public sealed record Map
     /// <summary>Where the guards stand when the town is raided, and where the raiders come from.</summary>
     public Vector2[] Posts { get; init; } = [];
     public Vector2 RaidFrom { get; init; }
+    /// <summary>In front of the ruin's door (x, height, z), and which way somebody looks who comes out of it, in radians. Null for a land without the dungeon.</summary>
+    public Vector4? Door { get; init; }
+    /// <summary>
+    /// The rooms under the old ruin. In the game played alone they lie deep below it. On a server they lie far to the side as well, so that whoever only looks at the map never takes somebody down there for somebody in the fields above.
+    /// </summary>
+    public static Ruin Ruin { get; } = new(new(-1200, -70, 0));
+    /// <summary>Whether a place is down there.</summary>
+    public static bool Under(Vector2 p) => Ruin.Spans(p.X, p.Y);
     /// <summary>x, z and radius of everything solid.</summary>
     public Vector3[] Solid { get; init; } = [];
 
@@ -88,7 +96,7 @@ public sealed record Map
     public Vector4[] Lamps { get; init; } = [];
     /// <summary>The ground, the walls and the water. Every map has the same ones, and nothing changes them.</summary>
     public Terrain Land => Known.Value;
-    private static readonly Lazy<Terrain> Known = new(() => { using var walls = typeof(Map).Assembly.GetManifestResourceStream("sunfields.solid")!; return new Terrain(new Patch(painted: false), null, Solids.Read(walls)); });
+    private static readonly Lazy<Terrain> Known = new(() => { using var walls = typeof(Map).Assembly.GetManifestResourceStream("sunfields.solid")!; return new Terrain(new Patch(painted: false), null, Solids.Read(walls), Ruin); });
 
     public static Map Load(string file) => Read(File.ReadAllText(file));
     public static Map Load() { using var r = new StreamReader(typeof(Map).Assembly.GetManifestResourceStream("sunfields.json")!); return Read(r.ReadToEnd()); }
@@ -114,23 +122,23 @@ public sealed record Map
     /// <param name="radius">At most 1 m.</param>
     public Vector2 Around(Vector2 at, float radius)
     {
-        if (_near.TryGetValue((Cell(at.X), Cell(at.Y)), out var here)) foreach (var s in here) at = Out(at, new(s.X, s.Y), s.Z + radius);
+        if (Under(at)) return Ruin.Fits(at, radius); if (_near.TryGetValue((Cell(at.X), Cell(at.Y)), out var here)) foreach (var s in here) at = Out(at, new(s.X, s.Y), s.Z + radius);
         return Within(at);
     }
 
     /// <summary>Whether somebody has this much room there on all sides.</summary>
     /// <param name="gap">At most 1 m.</param>
-    public bool Free(Vector2 at, float gap) { if (_near.TryGetValue((Cell(at.X), Cell(at.Y)), out var here)) foreach (var s in here) if (Vector2.DistanceSquared(at, new(s.X, s.Y)) < (s.Z + gap) * (s.Z + gap)) return false; return true; }
+    public bool Free(Vector2 at, float gap) { if (Under(at)) return Ruin.Fits(at, gap) == at; if (_near.TryGetValue((Cell(at.X), Cell(at.Y)), out var here)) foreach (var s in here) if (Vector2.DistanceSquared(at, new(s.X, s.Y)) < (s.Z + gap) * (s.Z + gap)) return false; return true; }
 
     /// <summary>Keep a creature out of what is solid, the deep water and safe ground.</summary>
     public Vector2 Clear(Vector2 at, float radius)
     {
-        at = Around(at, radius);
+        at = Around(at, radius); if (Under(at)) return at;
         if (Deep.Length > 0 && Vector2.Distance(at, Deep[Deep.Length / 2]) < 70) foreach (var p in Deep) at = Out(at, p, DeepRadius + radius);
         return Within(Out(Out(at, Town, TownRadius + 3 + radius), Vector2.Zero, ShrineRadius + radius));
     }
 
-    public Vector2 Within(Vector2 at) { var off = at - Middle; return off.Length() <= PlayRadius ? at : Middle + Vector2.Normalize(off) * PlayRadius; }
+    public Vector2 Within(Vector2 at) { if (Under(at)) return at; var off = at - Middle; return off.Length() <= PlayRadius ? at : Middle + Vector2.Normalize(off) * PlayRadius; }
 
     private static Vector2 Out(Vector2 at, Vector2 from, float min) { var off = at - from; return off.LengthSquared() >= min * min ? at : from + (off.LengthSquared() < 1e-6f ? Vector2.UnitX : Vector2.Normalize(off)) * min; }
 

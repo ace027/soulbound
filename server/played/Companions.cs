@@ -45,6 +45,8 @@ public sealed class Companion : IHeel, IPet
     float IBody.Yaw { get => Yaw; set => Yaw = value; }
     bool IBody.Shown { get; set; } = true;
     float IHeel.TamerYaw => Tamer.Yaw;
+    bool IHeel.Under(Vector3 at) => Map.Under(at.Down());
+    Vector3 IHeel.Next(Vector3 to) => Map.Ruin.Way(Feet, to);
     Vector3 IHeel.On(Vector3 at) => at with { Y = _region.Map.Land.Under(at) };
     bool IHeel.Go(Vector3 at)
     {
@@ -113,7 +115,7 @@ public sealed class Companions(PlayedRegion region)
     {
         foreach (var f in region.Fighters)
         {
-            if (!f.Here) continue;
+            if (!f.Here) continue; f.Fight.Pack.Within(Map.Under(f.At));
             if (f.Fight.Courting is { } courted && region.Beasts.Find(b => b.Foe == courted) is { } eats) f.Fight.Sit(PlayedRegion.Seconds, Gap(f, eats), eats.Mind.Calmly);
             if (f.Fight.Riding && !Open(f)) f.Fight.GetOff();
         }

@@ -76,6 +76,14 @@ public sealed class Beast : IBody
         _region = region; Number = number; Mind = new Mind(kind, region.Ground, this, region.Map.Land.On(region.Map.Clear(home, 1)), quest?.Yaw ?? 0, seed);
     }
 
+    /// <summary>One that lives in the dungeon, in its room.</summary>
+    internal Beast(PlayedRegion region, int number, (Kind Kind, int Room, Vector3 At, float Yaw) lives, ulong seed)
+    {
+        Dwells = true; _region = region; Number = number; Mind = new Mind(lives.Kind, region.Ground, this, Map.Ruin.At(lives.At.X, lives.At.Z, lives.At.Y), lives.Yaw * MathF.PI / 180, seed, Map.Ruin, lives.Room);
+    }
+    /// <summary>It lives in the dungeon, and comes back when its room fills again.</summary>
+    public bool Dwells { get; }
+
     /// <summary>One that comes for a while, into a place that nobody has now.</summary>
     /// <param name="turn">How many have had this place before.</param>
     internal Beast(PlayedRegion region, int number, int turn, Kind kind, Vector2 at, float yaw, ulong seed, Visit came)
@@ -86,7 +94,7 @@ public sealed class Beast : IBody
 
     // ---- those who live in the town go through its gate and around its houses ----
 
-    bool IBody.Feels => Kind.Anywhere;
+    bool IBody.Feels => Kind.Anywhere || Dwells;
     /// <summary>Around what is solid, and along a wall that is in the way.</summary>
     Vector3 IBody.Walk(Vector3 by)
     {
@@ -176,7 +184,7 @@ internal sealed class Ground(PlayedRegion region) : Around
     public override bool Exact => true;
     public override float Height(float x, float z) => region.Map.Land.Height(x, z);
     public override Vector3 Clear(Vector3 at, float radius) => region.Map.Clear(at.Down(), radius).Up() with { Y = at.Y };
-    public override bool Safe(Vector3 at) => region.Map.Safe(at.Down());
+    public override bool Safe(Vector3 at) => region.Map.Safe(at.Down()) || Map.Under(at.Down());   // nobody of the fields goes below
     public override bool InTown(Vector3 at) => Vector2.Distance(at.Down(), region.Map.Town) < region.Map.TownRadius - 3;
     public override double NextBlow(Mind mind) => Of(mind).NextAttack;
     public override void Made(Mind mind) => Of(mind).Made();

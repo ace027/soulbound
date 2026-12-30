@@ -4980,6 +4980,7 @@
     "ui.controls": "WASD to move, Shift to sprint, V to sneak or dive,\nwheel to zoom, Esc to free the mouse,\n1 to 8 for skills, B to arrange them,\nI for what you carry,\nX to use your belt, Z for the next thing on it,\nC to weave a spell, T to change title,\nF for an active birthright, R to evolve",
     "ui.controls.map": "{0},\nM for the map",
     "ui.core.dark": "The dungeon falls dark",
+    "ui.core.dark_by": "{0} has shattered the core. The dungeon falls dark",
     "ui.core.shatter": "Shatter the core",
     "ui.craft.all": "Make {0}",
     "ui.craft.anywhere": "Deep Forge: a Dwarf needs no forge. Stay where you are while you work, or the work stops.",
