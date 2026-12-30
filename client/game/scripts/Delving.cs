@@ -32,7 +32,7 @@ public partial class Main
 
     private void LeaveDen()
     {
-        if (_den is not { } den) return; _den = null; _denDoor = null; _growing.Shut(); foreach (var c in den.All.ToList()) { _creatures.Remove(c); c.QueueFree(); } den.QueueFree();
+        if (_den is not { } den) return; _den = null; _denDoor = null; if (_fight is not null) _fight.Wading = _fight.Stillness = 1; _growing.Shut(); foreach (var c in den.All.ToList()) { _creatures.Remove(c); c.QueueFree(); } den.QueueFree();
     }
 
     private void EnterDen(Doors.Door door)
@@ -55,9 +55,23 @@ public partial class Main
 
     private void StepDen(float dt)
     {
-        if (_den is not { } den) return; den.Step(dt, _world.Age, _player.Position); _world.Below = den.Power; if (_fallen is not null) return;
+        if (_den is not { } den) return; den.Step(dt, _world.Age, _player.Position, _fight.Powers.BlowsShowSooner()); _world.Below = den.Power; if (_fallen is not null) return; StepRooms(den, dt);
         var place = _denDoor!.Place; var (x, z) = (place.X, place.Z); _hud.Place(DenName); if (_where is not null) _fight.Enter(den.Inner(Lifted(_where.At(x, z))));
         if (den.Cave && !den.Plan.Tunnel && _fight.AtPeace && den.Holds(_player.Position) && _fight.Explore(new Findable(place.Id, place.Land), den.Room(_player.Position)) is { } gained) { OnGained(gained); _hud.Notice("cave.found"); GD.Print($"Chamber {den.Room(_player.Position)} of {place.Id} for {gained.Xp:0} XP."); }
+    }
+
+    private float _searedIn;
+    private (int, int, long)? _caught;
+    private long _gust = -1;
+
+    /// <summary>What the room does to the player: a gauntlet's line once for each burst, lava and spores for as long as one stands in them, water, stillness and gusts.</summary>
+    private void StepRooms(Den den, float dt)
+    {
+        var rules = _content.Areas.Rules.Dungeon; var counts = rules.Gauntlet.Counts.GetValueOrDefault(den.Plan.Aspect ?? "", []); var at = _player.Position; var sight = den.SightAt(at); var inIt = sight is DenSight.Lava or DenSight.Shallows or DenSight.Spores && den.InSpot(at);
+        _fight.Wading = inIt && sight == DenSight.Shallows ? rules.Theme.Wading : 1; _fight.Stillness = sight == DenSight.Still ? rules.Theme.StillFlow : 1; _searedIn = Mathf.Max(0, _searedIn - dt);
+        if (den.Caught(at) is { } line && line != _caught && _fight.Seared(rules.Gauntlet.Share, counts, sudden: true) > 0) { _caught = line; _effects.Shake = Mathf.Max(_effects.Shake, 0.5f); }
+        if (inIt && _searedIn <= 0 && sight != DenSight.Shallows) { var every = sight == DenSight.Lava ? 0.25f : 1; _searedIn = every; _fight.Seared((sight == DenSight.Lava ? _content.Config.Spec.Hazards.LavaPerSecond : rules.Theme.SporesPerSecond) * every, counts, sudden: false); }
+        if (den.GustAt(at) is { } gust) { if (gust.Round > _gust && _gust >= 0 && _player.Grounded) _player.Thrown(den.GustBefore(at) * (float)rules.Theme.GustMeters); _gust = gust.Round; } else _gust = -1;
     }
 
     private (string Word, System.Action Use)? OfferDen()

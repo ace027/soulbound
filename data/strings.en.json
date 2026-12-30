@@ -5556,6 +5556,8 @@
     "ui.nearly": "NEARLY YOURS",
     "ui.newcomer.came": "{0} is the new {1} in town.",
     "ui.open_chest": "Open the chest",
+    "ui.puzzle.shut": "The lid does not move",
+    "ui.puzzle.touch": "Touch the stone",
     "ui.parried": "Parried!",
     "ui.patrol.beaten": "Nobody is left who came for the bounty. No more of them come today.",
     "ui.patrol.comes": "{0} has sent {2} people for the bounty on you, from the {1}. Run or hide until they give up, or fight.",
