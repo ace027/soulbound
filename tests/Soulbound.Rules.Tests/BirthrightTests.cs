@@ -136,7 +136,7 @@ public class BirthrightTests
         var id = deal.Options[1].Birthright.Id; var life = birth.BeBorn(id, 5);
         Assert.Equal((id, 1, false), (life.Birthright!.Id, life.Birthright.Level, life.Birthright.Echo)); Assert.Equal(5, life.BornClockMinutes);
         Assert.Equal([id], soul.BirthrightsHeld); Assert.Equal(2, soul.BirthrightsGlimpsed.Count); Assert.Equal(0, soul.Lives);
-        Assert.True(birth.CanBeDealt("weaving")); Assert.False(birth.CanBeDealt("hearth")); Assert.True(birth.CanBeDealt("body"));
+        Assert.All(Content.Birthrights.Values.Select(b => b.Group).Distinct(), g => Assert.True(birth.CanBeDealt(g))); Assert.False(birth.CanBeDealt("no such group"));
     }
 
     // ---- between lives ----
