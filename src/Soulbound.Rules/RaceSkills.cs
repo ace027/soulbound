@@ -469,7 +469,8 @@ public sealed class RaceSeconds { public double Seconds { get; set; } }
 public sealed class RaceTaunt { public double Meters { get; set; } public double Seconds { get; set; } public string[] Tiers { get; set; } = []; }
 /// <summary>The first time it comes this near, a foe suffers it. Once for each foe and fight.</summary>
 public sealed class RaceClang { public double Meters { get; set; } public string Status { get; set; } = ""; public double Seconds { get; set; } public string[] Tiers { get; set; } = []; /// <summary>For a status that harms: the power of all of it.</summary>
-    public double Power { get; set; } }
+    public double Power { get; set; } /// <summary>For so long the same one can't suffer it again.</summary>
+    public double WaitSeconds { get; set; } }
 public sealed class RaceSiege { public double Deals { get; set; } public double Meters { get; set; } }
 public sealed class RaceCharges { public double PerMeter { get; set; } public double Most { get; set; } }
 /// <summary>It brews a potion of this grade at most out of itself: no table, no ingredients, but this share of its health. It can be drunk or given away. No trader buys it, no recipe takes it, and no quest counts it, or health that grows back would turn into coin.</summary>
