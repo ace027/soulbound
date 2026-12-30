@@ -108,6 +108,8 @@ public sealed class PlayedRegion
     public const string Held = "held:";
     /// <summary>"took:runesmith" lets that form lie behind it.</summary>
     public const string TookForm = "took:";
+    /// <summary>Before a number: enough mastered skills of Battle Will for that rank.</summary>
+    private const string WillRank = "will-rank:";
     /// <summary>"ready:power_strike" gives that skill at its full mastery and used, ready to become another one.</summary>
     public const string Ripe = "ready:";
     public LifeState NewLife(string race)
@@ -117,14 +119,16 @@ public sealed class PlayedRegion
         LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(Content.Config.Spec.Levels, Map.Player.TrainedLevel) - life.FormXp); life.Hp = LifeEngine.Derive(life).MaxHp;
         Settle(life); Outfit.Begin(life, null); life.Belongings!.Goods[Revival] = 1; life.Belongings.Coin += Coin;
         foreach (var id in Also)
-            if (Content.Skills.ContainsKey(id)) { if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; }
+            if (WillPlaces.All.Contains(id)) life.BarOrder.Add(id);
+            else if (id.StartsWith(WillRank)) WillArts.Train(life, int.Parse(id[WillRank.Length..]));
+            else if (Content.Skills.ContainsKey(id)) { if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; }
             else if (Content.Birthrights.TryGetValue(id, out var born) && born.Playable) life.Birthright = new BirthrightState { Id = id };
             else if (Content.Materials.TryGetValue(id, out _)) life.Belongings.Goods[id] = 5;
             else if (Outfit.FirstWeapons(Content).Find(g => g.Kind == id) is { } weapon) life.Belongings.Main = weapon;
             else if (id.StartsWith(Held) && Content.WeaveOf(id[Held.Length..]) is not null) { Imbued.Give(life.Belongings.Main!, id[Held.Length..], "crystal", Content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
             else if (id.StartsWith(TookForm) && Content.Imbuing.Runes.Forms.Contains(id[TookForm.Length..])) life.FormsTaken.Add(id[TookForm.Length..]);
             else if (id.StartsWith(Ripe) && Content.Skills.ContainsKey(id[Ripe.Length..])) { life.Skills[id[Ripe.Length..]] = new SkillState { Id = id[Ripe.Length..], Level = 10, Points = 1e6, UsesGroup = 1, LastUsedMinute = life.ClockMinutes }; life.Growth.Finishers[id[Ripe.Length..]] = 2; }
-            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use, first weapon, \"held:\" with a spell, \"ready:\" with a skill or \"took:\" with a form that carves runes");
+            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use, first weapon, \"held:\" with a spell, \"ready:\" with a skill, \"took:\" with a form that carves runes or \"will-rank:\" with a number");
         return life;
     }
 
