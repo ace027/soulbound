@@ -84,6 +84,7 @@ public partial class Main
                 Check($"they have eaten, and have {_fight.Life.Powers.Lent?.Skill}", await Until(() => _mealsEaten == 1 && _fight.Life.Meal is not null && _fight.Life.Powers.Lent?.Skill == skill && skill is not null, 5)); await Wait(1); Check("still after a second, and it is not their own", _fight.Life.Powers.Lent?.Skill == skill && !_fight.Life.Skills.ContainsKey(skill!)); await Once(new Intent { Bag = true }); await Wait(0.3); CloseBag();
             }
             await Wait(4);
+        }
         else if (asked == "runes")
         {
             var bench = _stations.All.Where(s => s.Id == Crafting.Workbench).MinBy(s => s.At.DistanceTo(_player.Position))!; Check("they walk to the workbench", await Walk(bench.At, 1.8f)); await Once(new Intent { Use = true }); Press(_craft?.Carve, "the way to the page"); Check("its page opens", _carve is not null && _craft is null); if (_carve is null) return;
