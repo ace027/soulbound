@@ -5046,6 +5046,7 @@
     "ui.belt.not_yet": "Another potion in {0} s",
     "ui.belt.peace": "Only while nothing is after you",
     "ui.belt.taking": "Drinking",
+    "ui.belt.lighting": "Lighting it",
     "ui.belt.wait": "{0}  ·  {1} s",
     "ui.birth.active": "Active · {0}",
     "ui.birth.and": "{0} + {1}",
