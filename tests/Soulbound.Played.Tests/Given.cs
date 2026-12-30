@@ -14,7 +14,9 @@ internal static class Given
     /// <summary>The same, but nobody gives up: for tests that need a long fight.</summary>
     public static readonly ContentSet Stubborn = Unbent();
     private static ContentSet Unbent() { var c = ContentSet.Load(Data); foreach (var d in c.Creatures.Values) d.GivesUp = null; return c; }
-    public static readonly Map Map = Map.Load();
+    /// <summary>With the dungeon.</summary>
+    public static readonly Map Whole = Map.Load();
+    public static readonly Map Map = Whole.Above;
     public static Bout Boar => Bout.All[0];
     public static Bout Knight => Bout.All[3];
 

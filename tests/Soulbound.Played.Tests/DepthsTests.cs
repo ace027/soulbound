@@ -20,7 +20,7 @@ public class DepthsTests
         public readonly List<string> PutBack = [];
         public Below(int players = 2, bool peaceful = false, Home[]? creatures = null)
         {
-            Region = new PlayedRegion(C, Given.Map with { Creatures = creatures ?? [], QuestFoes = [], Posts = [], Camps = peaceful ? [] : Given.Map.Camps }, 1) { Age = 5.2 * Day }; Region.Told += (f, e) => { Heard.Add((f, e)); if (e.Kind == EventKind.Moved && e.Text != Depths.Door) PutBack.Add($"{f.Name} at {f.Feet}: {e.Text}"); };
+            Region = new PlayedRegion(C, Given.Whole with { Creatures = creatures ?? [], QuestFoes = [], Posts = [], Camps = peaceful ? [] : Given.Whole.Camps }, 1) { Age = 5.2 * Day }; Region.Told += (f, e) => { Heard.Add((f, e)); if (e.Kind == EventKind.Moved && e.Text != Depths.Door) PutBack.Add($"{f.Name} at {f.Feet}: {e.Text}"); };
             for (var i = 0; i < players; i++) All.Add(Region.Join($"P{i}", Region.NewLife("human"), Region.Map.Door is { } d ? new Vector2(d.X, d.Z) + new Vector2(0.4f * i, 0) : default));
             if (peaceful) foreach (var b in Region.Depths.Dwellers) Slay(b, null);
         }
@@ -57,7 +57,7 @@ public class DepthsTests
     [Fact]
     public void NobodyFleesThroughTheDoorIntoTheDungeonButEverybodyMayFleeFromIt()
     {
-        var t = new Below(1, creatures: [new("goblin_raider", Given.Map.Door is { } d ? new Vector2(d.X, d.Z) + Flat.Facing(d.W) * 4 : default)]); t.Region.Beasts[0].Mind.Provoke(t.All[0]); t.Pass(4, () => t.All[0].Fight.InFight); Assert.True(t.All[0].Fight.InFight); t.Press(0, Delving.Through); Assert.False(Map.Under(t.All[0].At));
+        var t = new Below(1, creatures: [new("goblin_raider", Given.Whole.Door is { } d ? new Vector2(d.X, d.Z) + Flat.Facing(d.W) * 4 : default)]); t.Region.Beasts[0].Mind.Provoke(t.All[0]); t.Pass(4, () => t.All[0].Fight.InFight); Assert.True(t.All[0].Fight.InFight); t.Press(0, Delving.Through); Assert.False(Map.Under(t.All[0].At));
         t = new Below(1); t.Enter(); var r = t.Of(Kind.Raider); t.All[0].Do(() => t.All[0].Fight.Engage(r.Foe)); Assert.True(t.All[0].Fight.InFight); t.Press(0, Delving.Through); Assert.False(Map.Under(t.All[0].At));
     }
 
@@ -70,7 +70,7 @@ public class DepthsTests
     [Fact]
     public void WallsStandWhereTheGameHasThem()
     {
-        var land = Given.Map.Land; (float Left, float Near, float Right, float Far)[] rooms = [(-8, 0, 8, 14), (-10, 20, 10, 38), (-32, 20, -16, 38), (16, 22, 30, 36), (-12, 44, 12, 68)]; var on = -69.7f; Vector3 At(float x, float z) => Ruin.At(x, z) with { Y = on };
+        var land = Given.Whole.Land; (float Left, float Near, float Right, float Far)[] rooms = [(-8, 0, 8, 14), (-10, 20, 10, 38), (-32, 20, -16, 38), (16, 22, 30, 36), (-12, 44, 12, 68)]; var on = -69.7f; Vector3 At(float x, float z) => Ruin.At(x, z) with { Y = on };
         foreach (var (left, near, right, far) in rooms)
         {
             Assert.InRange(land.Under(At((left + right) / 2 + 3, near + 4)), -70.1f, -69.6f); var side = near + 3; var middle = left + 3;   // away from the halls, which open in the middle of a wall
@@ -120,7 +120,7 @@ public class DepthsTests
     public void WhatBecameOfItIsKeptWhileNoServerRuns()
     {
         var t = new Below(1); t.Enter(); var now = new DateTime(2026, 12, 30, 0, 0, 0, DateTimeKind.Utc); foreach (var b in t.Region.Depths.Dwellers.Where(b => b.Mind.Room is 0 or 4)) t.Slay(b, t.All[0]); t.Put(0, Ruin.Chest + new Vector3(-1.2f, 0, 0)); t.Pass(6, () => !t.All[0].Fight.InFight); var taken = new List<TakenThing>(); t.Region.Took += (_, place, back) => taken.Add(new(place, now.AddSeconds(back)));
-        var born = now.AddSeconds(-t.Region.Age - t.Region.Now); PlayedRegion Next(double later, IReadOnlyList<TakenThing> finds) { var r = new PlayedRegion(C, Given.Map with { Creatures = [], QuestFoes = [] }, 1); r.Wake(new("w", 2, born, t.Region.Kept(now), finds), now.AddSeconds(later)); return r; }
+        var born = now.AddSeconds(-t.Region.Age - t.Region.Now); PlayedRegion Next(double later, IReadOnlyList<TakenThing> finds) { var r = new PlayedRegion(C, Given.Whole with { Creatures = [], QuestFoes = [] }, 1); r.Wake(new("w", 2, born, t.Region.Kept(now), finds), now.AddSeconds(later)); return r; }
         var soon = Next(20, []); Assert.Equal(t.Region.Depths.Dwellers.Select(b => b.Foe.Alive), soon.Depths.Dwellers.Select(b => b.Foe.Alive)); soon.Step(); Assert.Equal(t.Region.Depths.Dwellers.Select(b => b.Foe.Alive), soon.Depths.Dwellers.Select(b => b.Foe.Alive));
         var late = Next(Day, []); late.Step(); Assert.All(late.Depths.Dwellers, b => Assert.True(b.Foe.Alive)); Assert.False(late.Depths.Dark);
         t.Put(0, Ruin.At(0, 53.2f)); t.Press(0, Delving.Core); Assert.True(t.Region.Depths.Dark); Assert.Equal(["ruin:core"], taken.Select(x => x.Place)); var dark = Next(Day, taken); dark.Step(); Assert.True(dark.Depths.Dark); Assert.Equal(0, dark.Depths.Power); Assert.Contains(dark.Depths.Dwellers, b => !b.Foe.Alive);

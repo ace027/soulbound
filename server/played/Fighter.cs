@@ -285,7 +285,7 @@ public sealed class Fighter : IRival
     /// <summary>Somebody of the town leads them there.</summary>
     internal void Led(Vector2 at, float yaw, string why = LedOut)
     {
-        _swing = null; _strike = null; _path.Clear(); Fight.StopHandling(); Fight.StopGathering(); _region.Thefts.Stops(this); At = at; Yaw = yaw; Velocity = Vector2.Zero; _legs.Stand(at); _steps.Clear(); _been.Clear(); _been.Add(Stands(at, yaw)); Moved++; _region.Tell(this, new Event(EventKind.Moved, Moved, at.X, at.Y, Height, why)); Around();
+        _swing = null; _strike = null; _path.Clear(); Fight.StopHandling(); Fight.StopGathering(); At = at; Yaw = yaw; Velocity = Vector2.Zero; _legs.Stand(at); _steps.Clear(); _been.Clear(); _been.Add(Stands(at, yaw)); Moved++; _region.Tell(this, new Event(EventKind.Moved, Moved, at.X, at.Y, Height, why)); Around();
     }
 
     /// <summary>The body came down this far.</summary>

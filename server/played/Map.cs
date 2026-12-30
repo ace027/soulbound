@@ -83,6 +83,8 @@ public sealed record Map
     public Vector2 RaidFrom { get; init; }
     /// <summary>In front of the ruin's door (x, height, z), and which way somebody looks who comes out of it, in radians. Null for a land without the dungeon.</summary>
     public Vector4? Door { get; init; }
+    /// <summary>The same land without the dungeon: for bouts and tests that are over when nothing stands any more.</summary>
+    public Map Above => this with { Door = null, Camps = [.. Camps.Where(c => !Under(c.At))] };
     /// <summary>
     /// The rooms under the old ruin. In the game played alone they lie deep below it. On a server they lie far to the side as well, so that whoever only looks at the map never takes somebody down there for somebody in the fields above.
     /// </summary>

@@ -6,7 +6,7 @@ using Soulbound.Rules;
 
 // dotnet run -c Release --project server/played-bots -- trials --seeds 1-20 --times 5 --out reports/two-players
 var mode = args.FirstOrDefault() ?? "trials"; var opts = Machine.Options(args.Skip(1)); var seeds = Machine.Numbers(opts.GetValueOrDefault("seeds", "1-20"));
-var content = ContentSet.Load(Machine.DataDir()); var map = Map.Load(); var watch = Stopwatch.StartNew();
+var content = ContentSet.Load(Machine.DataDir()); var map = Map.Load().Above; var watch = Stopwatch.StartNew();
 switch (mode)
 {
     case "trials":
