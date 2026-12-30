@@ -301,6 +301,16 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **At the end of a life:** `Complete` comes just before `SoulEngine.EndLife`, and what it returns goes into `EndedLife`. Unbroken Oath carries those boosts into the next life.
 - **What waits:** six oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. The six oath skills themselves (#482 to #487) aren't built: `Opened` only names them.
 
+## Awakening of birthrights (rules only)
+
+`GiftAwakening.cs` holds how a birthright awakens into its stronger form, and what that form does. Nothing in the played game or the simulator uses it yet. The deeds and numbers are first values that nobody has played, in `data/birthrights.json` (`deed`, `awakenedValues`, `awakening`).
+
+- **For whoever connects this:** save `GiftRecord` with the life. Call `Stirred` whenever the birthright does something and `Pass` with the time, so that each in-game day gives mastery. Won fights go to `FightWon`, everything else that a deed counts to `Did`. Ask `Awakens` afterwards: it is true once in a life.
+- **Different ones:** a deed names in `each` what has to be a different one, and in `of` what a world may have too little of. Then all that this world has is enough. A test goes through 400 worlds.
+- **Another player** who was beaten counts once in a life, and so do the people of deeds with others.
+- **The stronger forms** of the 21 birthrights that the game has are asked for one by one, such as `BreathsPerFight` or `Joins`. Before it awakens, each answers with what the birthright does already.
+- **What waits:** the other 43 have their deed in the data, but neither their normal nor their stronger form.
+
 ## The calendar and the rifts (rules only)
 
 `Calendar.cs` and `Rifts.cs` in `src/Soulbound.Rules` hold the moon, the seasons, the weather of each land, the great events and the rifts of a world. The numbers are in `data/calendar.json` (spec: Numbers tab, World values). Nothing in the played game or the simulator uses them yet.

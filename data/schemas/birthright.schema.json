@@ -3,6 +3,7 @@
   "required": [
     "schemaVersion",
     "questions",
+    "awakening",
     "birthrights"
   ],
   "properties": {
@@ -62,6 +63,16 @@
         }
       }
     },
+    "awakening": {
+      "type": "object",
+      "required": ["pointsPerDay", "levelsBelow", "roughLands"],
+      "additionalProperties": false,
+      "properties": {
+        "pointsPerDay": { "type": "number", "exclusiveMinimum": 0 },
+        "levelsBelow": { "type": "integer", "minimum": 0 },
+        "roughLands": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+      }
+    },
     "birthrights": {
       "type": "array",
       "items": {
@@ -70,7 +81,8 @@
           "id",
           "number",
           "group",
-          "rarity"
+          "rarity",
+          "deed"
         ],
         "additionalProperties": false,
         "properties": {
@@ -153,6 +165,27 @@
             }
           },
           "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "everyDay": {
+            "type": "boolean"
+          },
+          "deed": {
+            "type": "object",
+            "required": ["times"],
+            "additionalProperties": false,
+            "properties": {
+              "times": { "type": "integer", "minimum": 1 },
+              "each": { "enum": ["day", "land", "kind", "person"] },
+              "of": { "enum": ["lands", "weatherLands", "roughLands", "damageTypes", "beasts", "meats", "potions", "factions"] },
+              "foe": { "type": "boolean" },
+              "values": { "type": "object", "additionalProperties": { "type": "number" } }
+            }
+          },
+          "awakenedValues": {
             "type": "object",
             "additionalProperties": {
               "type": "number"
