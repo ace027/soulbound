@@ -694,6 +694,130 @@
       ],
       "source": "designer",
       "target": "single"
+    },
+    {
+      "id": "mana_sense",
+      "number": 43,
+      "tier": "basic",
+      "category": "sense",
+      "system": "none",
+      "tags": [
+        "magic"
+      ],
+      "unlock": [
+        {
+          "counter": "spells_witnessed",
+          "gte": 50
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "night_vision",
+      "number": 44,
+      "tier": "basic",
+      "category": "sense",
+      "system": "none",
+      "tags": [
+        "night"
+      ],
+      "unlock": [
+        {
+          "counter": "nights_without_light",
+          "gte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "keen_hearing",
+      "number": 45,
+      "tier": "basic",
+      "category": "sense",
+      "system": "none",
+      "tags": [
+        "stealth"
+      ],
+      "unlock": [
+        {
+          "counter": "hidden_foes_found",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "weak_point",
+      "number": 49,
+      "tier": "basic",
+      "category": "sense",
+      "system": "none",
+      "tags": [
+        "combat"
+      ],
+      "unlock": [
+        {
+          "counter": "critical_hits",
+          "gte": 50
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "minds_eye",
+      "number": 114,
+      "tier": "advanced",
+      "category": "sense",
+      "system": "none",
+      "tags": [
+        "magic"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "foresight",
+      "number": 115,
+      "tier": "advanced",
+      "category": "sense",
+      "system": "none",
+      "tags": [
+        "combat"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "analyze",
+      "number": 117,
+      "tier": "advanced",
+      "category": "sense",
+      "system": "none",
+      "tags": [
+        "scholarship"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "ranger",
+      "number": 131,
+      "tier": "advanced",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "exploration"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
     }
   ]
 }
