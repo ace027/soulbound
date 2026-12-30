@@ -3,7 +3,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Title, HeavyUp, HeavyGo, HeavyDown }
+public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Title, HeavyUp, HeavyGo, HeavyDown, Ask }
 
 /// <summary>Something a player began, at the moment they saw on their own screen.</summary>
 /// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; for a swing, which one of the chain it is; for <see cref="Press.HeavyGo"/>, 1 if the charge was full in the player's own game; the <see cref="ImprintKind"/> for <see cref="Press.Carry"/>; or which first weapon, for <see cref="Press.Born"/>.</param>
@@ -279,7 +279,7 @@ public sealed class Fighter : IRival
         if (Fight.Handling is not null && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopHandling();
         if ((Fight.Gathering is not null || Fight.Foraging) && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopGathering(); _region.Grounds.Moved(this);
         var ran = Velocity.Length(); var bound = Fight.Rooted; Do(() => _region.Snares.Trod(this)); if (!bound && Fight.Rooted) { _swing = null; _strike = null; Loose(ran * (float)Patience); }   // the player's own game runs on until it hears of it
-        if (Fight.GiftRemembers is > 0 and var back) _path.Add(s, back + 1); Nose();
+        if (Fight.GiftRemembers is > 0 and var back) _path.Add(s, back + 1); Nose(); Ears();
     }
 
     /// <summary>The body came down this far.</summary>
@@ -378,6 +378,7 @@ public sealed class Fighter : IRival
             case Press.Grow: worked = Calm; if (worked) { string? into = null; Do(() => into = Fight.Grow(p.Skill)); worked = into is not null; if (worked) _region.Grew(this, p.Skill, into!); } break;
             case Press.LetGo: Fight.LetGo(); break;
             case Press.Awake: break;
+            case Press.Ask: worked = Calm && Fight.Asks(p.Skill); if (worked) _region.Tell(this, new Event(EventKind.Life, 0)); break;
             case Press.Title: worked = Titles.Show(Life, p.Skill); break;
             case Press.Call: if (Fight.Fallen && Known >= _callsAgain) { _callsAgain = Known + CallSeconds; _region.Calls(this); } break;
             case Press.Help:
@@ -514,6 +515,13 @@ public sealed class Fighter : IRival
 
     /// <summary>A Keen Nose smells who came by here.</summary>
     private void Nose() { if (Fight.Holds("keen_nose")) Fight.Sniffs(_region.Beasts.Where(b => b.Solid && !b.Mind.Hidden).Select(b => { var at = b.Where(Known); return (b.Foe, (double)at.X, (double)at.Y); }), At.X, At.Y); }
+
+    /// <summary>Echo Hearing hears who is near before the eyes find them.</summary>
+    private void Ears()
+    {
+        if (Fight.Holds("echo_hearing")) Fight.Hears(_region.Beasts.Where(b => b.Solid).Select(b => (Beast: b, At: b.Where(Known))).Where(b => Vector2.Distance(b.At, At) < 30)
+            .Select(b => (b.Beast.Foe, (double)Vector2.Distance(b.At, At), b.Beast.Velocity.LengthSquared() > 0.09f, !b.Beast.Mind.Hidden && LiveCombat.InView(Flat.Off(Yaw, b.At - At)) && Sees(b.Beast))));
+    }
 
     /// <summary>Whether no wall stands between here and there.</summary>
     private bool Open(Vector2 to) { var land = _region.Map.Land; return land.Passes(Feet, new(to.X, land.Under(new(to.X, Height, to.Y)), to.Y), Tall); }
