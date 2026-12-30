@@ -13,13 +13,15 @@ public sealed record Ended(byte[] Soul, byte[] Life, string? KilledBy, string? E
     public SoulInTheDrift Enter(ContentSet c) { using var r = new BinaryReader(new MemoryStream(Life)); return new(c, SavedSoul.Read(c, Soul), SavedLife.Read(c, r), KilledBy, EndedBy); }
 }
 
-/// <summary>The next life as it was drawn, before anything is chosen for it.</summary>
+/// <summary>The next life as it was drawn, before anything is chosen for it. A soul with Wanderer's Soul is shown <see cref="Bodies"/> first, and there is no life yet.</summary>
 /// <param name="Dealt">The birthrights to choose from, or null when an echo keeps the last one.</param>
 /// <param name="LetGo">The birthright an echo kept that does nothing for the new body, or null: its Essence came back.</param>
-public sealed record Drawn(byte[] Life, Dealt? Dealt, string? LetGo)
+/// <param name="Bodies">The races to choose from. Empty once a life is drawn.</param>
+public sealed record Drawn(byte[] Life, Dealt? Dealt, string? LetGo, string[] Bodies)
 {
-    internal byte[] Bytes() { var room = new MemoryStream(); using var w = new BinaryWriter(room); w.Write(Life.Length); w.Write(Life); w.Write(Dealt is not null); Dealt?.Put(w); w.Write(LetGo ?? ""); w.Flush(); return room.ToArray(); }
-    internal static Drawn Read(byte[] bytes) { using var r = new BinaryReader(new MemoryStream(bytes)); return new(r.ReadBytes(r.ReadInt32()), r.ReadBoolean() ? Played.Dealt.Read(r) : null, r.ReadString() is { Length: > 0 } gone ? gone : null); }
+    internal byte[] Bytes() { var room = new MemoryStream(); using var w = new BinaryWriter(room); w.Write(Life.Length); w.Write(Life); w.Write(Dealt is not null); Dealt?.Put(w); w.Write(LetGo ?? ""); w.Write((byte)Bodies.Length); foreach (var b in Bodies) w.Write(b); w.Flush(); return room.ToArray(); }
+    internal static Drawn Read(byte[] bytes) { using var r = new BinaryReader(new MemoryStream(bytes)); return new(r.ReadBytes(r.ReadInt32()), r.ReadBoolean() ? Played.Dealt.Read(r) : null, r.ReadString() is { Length: > 0 } gone ? gone : null, Names(r)); }
+    private static string[] Names(BinaryReader r) { var names = new string[r.ReadByte()]; for (var i = 0; i < names.Length; i++) names[i] = r.ReadString(); return names; }
     public LifeState Next(ContentSet c) { using var r = new BinaryReader(new MemoryStream(Life)); return SavedLife.Read(c, r); }
 }
 
@@ -48,19 +50,22 @@ internal sealed class Drifting
     /// <summary>What a game that has just come has to be told.</summary>
     public IEnumerable<Event> Tells() => [.. new Event(EventKind.Over, 0).InParts(_ended.Bytes()), .. Shows()];
     /// <summary>The next life, once it is drawn. Only for a player when <see cref="Kept"/> is safe.</summary>
-    public IEnumerable<Event> Shows() => _next is null ? [] : new Event(EventKind.Drawn, 0).InParts(new Drawn(Host<int>.LifeBytes(_next), _drift.Deal is { } deal ? Dealt.Of(_next.Race, deal) : null, _drift.LetGo).Bytes());
+    public IEnumerable<Event> Shows() => _next is null && _drift.Bodies is null ? [] : new Event(EventKind.Drawn, 0).InParts((_next is null ? new Drawn([], null, null, [.. _drift.Bodies!.Select(b => b.Id)])
+        : new Drawn(Host<int>.LifeBytes(_next), _drift.Deal is { } deal ? Dealt.Of(_next.Race, deal) : null, _drift.LetGo, [])).Bytes());
 
     /// <summary>Start choosing again, for a game that has just come and knows of nothing that was chosen.</summary>
     public Drifting Anew(ulong luck) => new(_content, Kept, _ended.KilledBy, _ended.EndedBy, luck);
 
     /// <summary>Choose an imprint, or put it back.</summary>
-    public void Carry(Input p) { if (_next is null) _drift.Toggle(new((ImprintKind)p.Other, p.Skill)); }
+    public void Carry(Input p) { if (_next is null && _drift.Bodies is null) _drift.Toggle(new((ImprintKind)p.Other, p.Skill)); }
 
-    /// <summary>Draw the next body. Returns whether there is something new to write down.</summary>
-    public bool Draw()
+    /// <summary>Draw the next body, or take one of those that were drawn. Returns whether there is something new to write down.</summary>
+    public bool Draw(string body = "")
     {
-        if (_next is not null) return false;
-        Kept = Kept with { Draw = SavedDraw.Rebirth(_content, _drift, _luck) }; _next = _drift.BeReborn(_luck, _drift.Life.ClockMinutes); return true;
+        if (_next is not null || _drift.Bodies is { } bodies && !bodies.Any(b => b.Id == body)) return false;
+        if (_drift.Bodies is null) { Kept = Kept with { Draw = SavedDraw.Rebirth(_content, _drift, _luck) }; _next = _drift.Draw(_luck, _drift.Life.ClockMinutes); }
+        else { Kept = Kept with { Draw = SavedDraw.Chosen(_content, Kept.Draw!, body) }; _next = _drift.Draw(_luck, _drift.Life.ClockMinutes, body); }
+        return true;
     }
 
     /// <summary>The next life begins, or null if nothing is drawn yet, this birthright wasn't dealt or that is no first weapon.</summary>
