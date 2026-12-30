@@ -37,6 +37,8 @@ internal static class Things
         if (c.Strings.TryGetValue($"material.{g.Material}.now", out var made)) more.Add(made);
         if (def.Fizzle > 0) more.Add(Say(c, "strikes_back", $"{(1 - c.Magic.GoingWrong.Fizzle) * 100:0}"));
         if (g.In?.Weave is { } set) more.Add(Say(c, "weave", c.Name("skill", set.Skill), Math.Floor(set.Charges + 1e-9), set.Most));
+        if (g.In?.Runes is { Count: > 0 } runes) more.Add(Say(c, g.Broken ? "runes_asleep" : "runes", string.Join(", ", runes.Select(id => $"{c.Name("rune", id)} ({c.Strings[$"rune.{id}.now"]})"))));
+        if (c.Imbuing.Runes.Slots[g.Quality] - (g.In?.Runes.Count ?? 0) is > 0 and var free && !def.Natural) more.Add(Say(c, free == 1 ? "place" : "places", free));
         if (g.Starting) more.Add(Say(c, "starting"));
         return (string.Join(" ", new[] { c.Strings[$"gear.{g.Kind}.now"] }.Concat(more)), string.Join("   ·   ", facts));
     }

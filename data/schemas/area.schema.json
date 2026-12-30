@@ -269,10 +269,24 @@
             "returnsUnseen",
             "findSquare",
             "peacefulFind",
-            "seaFish"
+            "seaFish",
+            "snares"
           ],
           "additionalProperties": false,
           "properties": {
+            "snares": {
+              "type": "object",
+              "required": ["creature", "least", "count", "around", "apart", "fromWay"],
+              "additionalProperties": false,
+              "properties": {
+                "creature": {"type": "string"},
+                "least": {"type": "integer", "minimum": 1},
+                "count": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2, "maxItems": 2},
+                "around": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}, "minItems": 2, "maxItems": 2},
+                "apart": {"type": "number", "minimum": 0},
+                "fromWay": {"type": "number", "minimum": 0}
+              }
+            },
             "groupSquare": {
               "type": "number",
               "exclusiveMinimum": 0
