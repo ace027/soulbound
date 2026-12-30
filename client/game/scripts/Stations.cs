@@ -5,7 +5,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>The places to work at: a forge, a workbench, a brewing table and a cooking fire in Dawnwick, beside the people who use them, one more fire near the old wayshrine, and a second forge, workbench and brewing table outside the south gate for those whom the town keeps out. <see cref="Crafting"/> knows what can be made at each.</summary>
+/// <summary>The places to work at: a forge, a workbench, a brewing table and a cooking fire in Dawnwick, beside the people who use them, one more fire near the old wayshrine, and a second forge, workbench and brewing table outside the north gate for those whom the town keeps out. <see cref="Crafting"/> knows what can be made at each.</summary>
 public sealed partial class Stations : Node3D
 {
     private const float Reach = 2.4f;

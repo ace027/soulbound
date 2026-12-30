@@ -20,6 +20,8 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     public RaceMove? Move(string id) => Skills.FirstOrDefault(s => s.Id == id) is { } s ? RaceSkills.Plan(_c, s) : null;
     /// <summary>What a technique from the catalog does with this kind of weapon in hand. Null if this life doesn't have it, or it is none.</summary>
     public TechniquePlan? Technique(string id, string family) => Skills.FirstOrDefault(s => s.Id == id) is { } s ? GeneralSkills.Technique(_c, s, family) : null;
+    /// <summary>What a spell from the catalog does and costs. Its price for this life is <see cref="Motes"/>.</summary>
+    public SpellPlan? Spell(string id) => Skills.FirstOrDefault(s => s.Id == id) is { } s ? GeneralSkills.Spell(_c, s) : null;
     /// <summary>Whether it holds what a skill needs.</summary>
     public static bool Holds(GeneralSkillDef s, string family, bool shield) => s.Holding switch { null => true, "shield" => shield, var need => need == family };
 
@@ -111,4 +113,44 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     public double RangedMeters(double anyone) => Math.Max(anyone, Skills.Select(s => s.RangedMeters).DefaultIfEmpty(0).Max());
     public bool Zooms => Skills.Any(s => s.Zooms);
     public double UnarmedIgnoresArmor => Skills.Select(s => s.UnarmedIgnoresArmor).DefaultIfEmpty(0).Max();
+
+    // ---- magic ---------------------------------------------------------------------------------------------------
+
+    /// <summary>How long a spell takes. What a race adds to it comes on top.</summary>
+    public double CastSeconds(double anyone, IReadOnlyCollection<string> aspects) => anyone * (1 - Sum(s => s.CastsFaster)) + race.SpellsOf(aspects).Longer;
+    public bool WeavesMoving => Skills.Any(s => s.WeavesMoving);
+    /// <summary>What a spell costs it, or other magic. Never under 1, and never under half.</summary>
+    /// <param name="aspects">Those in its core, the strongest first.</param>
+    /// <param name="last">The strongest aspect of the spell before.</param>
+    /// <param name="since">Seconds since that one.</param>
+    public double Motes(double cost, IReadOnlyList<string> aspects, string? last = null, double since = 0)
+    {
+        if (cost <= 0) return 0; var combo = last is null || aspects.Count == 0 || aspects[0] == last ? 0 : Sum(s => s.Combo is { } x && since <= x.Seconds ? x.Motes : 0);
+        return _c.GeneralSkills.Caps.Price(cost, (race.MotesFor(cost, aspects) - combo) / cost);
+    }
+    /// <summary>A reaction that it has set off with a hit of this power. It deals more, but damage and status effects together stay under a limit.</summary>
+    public Reaction Reacts(Reaction what, double hit)
+    {
+        var harm = what.Damage + what.Statuses.Sum(s => s.Power); if (harm <= 0 || Skills.FirstOrDefault(s => s.Combo is not null)?.Combo is not { } x) return what;
+        var held = what.Statuses.Sum(s => _c.Magic.PriceOf(s.Status, s.Seconds)); var times = Math.Max(1, Math.Min(1 + x.Reactions, (x.MostOfHit * hit - held) / harm));
+        return what with { Damage = what.Damage * times, Statuses = [.. what.Statuses.Select(s => s with { Power = s.Power * times })] };
+    }
+    /// <summary>How fast its motes come back, and how many it holds, against a body without these skills.</summary>
+    public double Flow => 1 + Sum(s => s.MotesFaster);
+    public double Core => 1 + Sum(s => s.CoreMore);
+    /// <summary>How much faster resting out of a fight gives back health and motes.</summary>
+    public double Rests => 1 + Sum(s => s.RestsFaster);
+
+    // ---- senses --------------------------------------------------------------------------------------------------
+
+    /// <summary>Whether it sees the magic that someone or something carries this far off.</summary>
+    public bool SeesMagic(double meters) => race.Skills.Concat(Skills).Any(s => s.SeesMagic > 0 && meters <= s.SeesMagic);
+    public bool SeesDensity => Skills.Any(s => s.SeesDensity);
+    /// <summary>What it sees of somebody or something that a skill of this tier hides. Null: it is hidden by itself, without a skill.</summary>
+    public Glimpse Unveils(string? tier, double meters)
+    {
+        var best = All(s => s.Unveils).Where(u => meters <= u.Meters).Select(u => Array.IndexOf(GeneralSkills.Tiers, u.UpTo)).DefaultIfEmpty(-1).Max();
+        return best < 0 ? Glimpse.Nothing : tier is null || Array.IndexOf(GeneralSkills.Tiers, tier) <= best ? Glimpse.Seen : Glimpse.Shimmer;
+    }
+    public bool ReadsSpells => Skills.Any(s => s.ReadsSpells);
 }

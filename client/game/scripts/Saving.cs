@@ -203,7 +203,7 @@ public partial class Main
     private LiveCombat? Peek(SavedGame game)
     {
         if (game.Life is null || !game.Parts.TryGetValue("play", out var play)) return null;
-        var fight = new LiveCombat(_content, game.Life, _content.Regions[game.Life.CurrentRegion], _chance);
+        var fight = new LiveCombat(_content, game.Life, Areas.Region(_content, game.Life.CurrentRegion), _chance);
         try { Keeper.Load(_content, play, SavedGame.PlayFormat, k => { if (k.Since(13)) k.All(new List<string>()); k.Text(""); k.It(0UL); k.It(0.0); fight.Keep(k); k.Enough = true; }); } catch (Exception e) when (e is InvalidDataException or UnknownContentException or EndOfStreamException) { return null; }
         fight.PassedWhileAway(_away ?? (DateTime.UtcNow - game.SavedAtUtc).TotalSeconds);
         return fight;

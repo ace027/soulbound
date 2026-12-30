@@ -134,7 +134,7 @@ public partial class Main
 
         if (Part("gate"))
         {
-            // The Hunted can walk up to the trader from the south road, take one task, and leave again.
+            // The Hunted can walk up to the trader from the north road, take one task, and leave again.
             await Fresh(12, -65); var nan = Who("nan_sedge"); var road = _world.On(GateStall.X, GateStall.Y - 45); Stand(road, 0); await Run(0.2f); var full = _fight.Life.Hp; var guards = 0;
             async Task Go(Vector2 to, float near) => await Run(30, () => { guards = Math.Max(guards, Turned.Count()); var way = new Vector3(to.X - _player.Position.X, 0, to.Y - _player.Position.Z); return new Intent { Move = way.Normalized() }; }, () => Flat(_player.Position).DistanceTo(to) < near);
             var spot = nan.At(_world.Sky.Hour).At; await Go(spot, 1.6f); await Run(1); Check($"at the stall, {Flat(_player.Position).DistanceTo(spot):0.0} m from her: nobody attacked, {guards} guards came", guards == 0 && !_fight.InFight && Flat(_player.Position).DistanceTo(spot) < 2); await Once(new Intent { Use = true }); await Run(0.3f); Check($"she says: {_talk?.Says} ({Can()})", _talk?.Who == nan.Def && _talk.Says == _hud.Word("talk.refused.hunted") && !_talk.Choices.ContainsKey("trade") && _talk.Choices.ContainsKey("tasks")); await Shot("hunted-trader");

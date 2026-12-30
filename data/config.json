@@ -1394,6 +1394,7 @@
       ],
       "guardianLevel": 10,
       "tooStrongLevels": 8,
+      "bruiserStaggersEvery": { "common": 2, "elite": 3, "champion": 3 },
       "blowPower": {
         "rune_guardian": 2
       },
@@ -1519,7 +1520,8 @@
       "Spirits pay for their spells (run 36). A fault mended, not a value tuned: the simulator's spirits cast for free, while the design gives them Resonance in place of Core. A spell now costs a spirit as much Resonance as it costs anyone else motes, in fights with creatures and with players. ASSUMED: a bot spirit doesn't cast itself down to the health at which it would run, and it counts the cost when it judges a fight beforehand. assumed.trials.spiritsCastFree (--set spirits-free=1) brings the fault back for the before side.",
       "Creatures of all lands in the client (no existing value changed, the simulator reads none of it): added assumed.liveCreatures.tooStrongLevels 8, how many levels above the player a creature gives the warning that it is too strong. A first value, approved by the review.",
       "The Anchor in the simulator (run 37), on by default (--set anchor=0 leaves it out). A rule of the spec, nothing tuned: a spirit without Resonance disperses and is back at its Anchor with half its Resonance, a day has passed for its body alone, each time costs the Anchor half its health, and 3 days without make it whole. ASSUMED: the Anchor stands where the life began, the bot never moves it, nobody finds it, and what the spirit carries stays with it. No ally revives a spirit, and one that comes back was no kill.",
-      "The limit for Griefers' share of deaths (Dyllan, 2026-12-29): spec.pvp.maxGrieferDeathShare 0.25, was 0.15. A target of the design, not a rule: nothing in the simulated world reads it, reports only say whether it is met. Run 37 has 32.0%, so it is still missed."
+      "The limit for Griefers' share of deaths (Dyllan, 2026-12-29): spec.pvp.maxGrieferDeathShare 0.25, was 0.15. A target of the design, not a rule: nothing in the simulated world reads it, reports only say whether it is met. Run 37 has 32.0%, so it is still missed.",
+      "Bruisers in the client (the simulator reads none of it and has no staggers): added assumed.liveCreatures.bruiserStaggersEvery, common 2, elite 3, champion 3. The finishing blow of a weapon that staggers does so to a Common bruiser every second time and to an Elite or Champion every third. One that stands open after its own blow is always thrown. Skills and parries are as before. First values, approved by the review."
     ],
     "party": {
       "_comment": "ASSUMED simple party model: bots group up against these creature tiers, using the Numbers tab's time-to-kill party size for the tier. Allies deal allyDamageRatio of the player's damage each; foes pick their target at random among the party.",

@@ -89,7 +89,8 @@ public class SavedGameTests
     // ---- the fight ------------------------------------------------------------------
 
     /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair is saved by its place among the player's things: see CraftingTests.</summary>
-    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "Shared", "_me"];   // a fight shared with others belongs to a region, not to a save
+    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "Shared", "_me",   // a fight shared with others belongs to a region, not to a save
+        "_ambushed", "SwingThrew", "SwingWithstood"];   // the first is told from who fights (see below), the others are read the moment a swing lands
 
     [Fact]
     public void EveryRunningPartOfAFightComesBack()
@@ -101,6 +102,15 @@ public class SavedGameTests
         Assert.NotEqual(Told(f, GivenAgain), Told(back, GivenAgain));
         Keeper.Load(Content, Bytes(f), SavedGame.PlayFormat, back.Keep);
         Assert.Equal(Told(f, GivenAgain), Told(back, GivenAgain)); Assert.Equal(Bytes(f), Bytes(back));
+    }
+
+    [Theory]
+    [InlineData("mimic", 1)]
+    [InlineData("dire_boar", 0)]
+    public void WhoeverFightsAnAmbusherAfterLoadingWasAmbushed(string foe, double count)
+    {
+        var f = New(NewLife(), new Random(1)); f.Engage(Combat.MakeFoe(Content, Content.Creatures[foe], 1)); var back = New(NewLife(), new Random(1)); Keeper.Load(Content, Bytes(f), SavedGame.PlayFormat, back.Keep);
+        Assert.True(back.InFight); for (var i = 0; i < 200 && back.InFight; i++) back.Advance(0.1); Assert.Equal(count, back.Life.Counter(Counters.Ambushes));
     }
 
     /// <summary>Someone presses everything at random while two creatures strike. Whether the game was closed and opened along the way, or not, must make no difference.</summary>

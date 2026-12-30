@@ -27,6 +27,7 @@ public sealed class SeedLand
         Seed = seed; World = WorldGenerator.Build(content.Lands, seed); Earth = WorldGround.Of(content.Lands, World); var patch = content.Lands.Rules.Ground.Patch;
         _x = Earth.Patch.X - Patch.Middle.X; _z = Earth.Patch.Z - Patch.Middle.Y; _y = PatchLevel - Earth.Patch.Height; RiverOut = 233;
         if (Math.Abs(patch.Radius - 440) > 8) throw new InvalidOperationException("The patch's rim in Patch.cs belongs to a radius of about 440.");
+        if (new Vector2((float)patch.Town[0], (float)patch.Town[1]).DistanceTo(Patch.Town - Patch.Middle) > 0.1f || patch.Town[2] != Patch.TownRadius) throw new InvalidOperationException("lands.json has the town somewhere else than Patch.cs.");
     }
 
     public Vector2 Here(double x, double z) => new((float)(x - _x), (float)(z - _z));

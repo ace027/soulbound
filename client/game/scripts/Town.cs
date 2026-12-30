@@ -40,7 +40,7 @@ public sealed partial class Town : Node3D
     private void Streets()
     {
         void House(string model, float x, float z, float facing) => Put(model, Land.Town + new Vector2(x, z), facing + _rng.RandfRange(-2, 2));
-        // The main street from the south gate, and the cross street. Fronts face the paving.
+        // The main street from the north gate, and the cross street. Fronts face the paving.
         string[] west = ["house_a", "house_c", "house_b"], east = ["shop", "house_a", "house_c"];
         for (var i = 0; i < 3; i++) { House(west[i], -9.6f, -31 - i * 9.8f, 90); House(east[i], 9.6f, -31 - i * 9.8f, -90); }
         string[] a = ["house_c", "house_b", "house_a"], b = ["shop", "house_a", "house_c"];
@@ -67,7 +67,7 @@ public sealed partial class Town : Node3D
     /// <summary>A ring of wall with a gate on each road.</summary>
     private void Wall()
     {
-        const float r = Land.TownRadius - 1.5f; const int pieces = 51; float[] gates = [-90, 0, 180];   // degrees from +X toward +Z: south gate, east gate, west gate
+        const float r = Land.TownRadius - 1.5f; const int pieces = 51; float[] gates = [-90, 0, 180];   // degrees from +X toward +Z: north gate, east gate, west gate
         for (var i = 0; i < pieces; i++)
         {
             var a = 360f * i / pieces; var clear = true;

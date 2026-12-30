@@ -18,7 +18,7 @@ public partial class Main
         var bad = 0; var beats = 0; void Check(string what, bool good) { if (!good) bad++; GD.Print($"{(good ? "ok  " : "FAIL")} {what}"); }
         async Task Frame() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
         async Task<bool> Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null) { for (var t = 0f; t < seconds; t += Beat) { Tick(Beat, want?.Invoke() ?? new Intent()); if (until?.Invoke() == true) return true; if (++beats % 4 == 0) await Frame(); } return until is null; }
-        async Task To(WorldGroup g, float off) { var here = _world.Wide!.Here(g.X, g.Z) + new Vector2(off, 0); Stand(_world.On(here.X, here.Y), 1); for (var i = 0; i < 8 || !_world.Far!.Ready(_player.Position); i++) await Frame(); Stand(_world.On(here.X, here.Y), 1); await Run(0.6f); }
+        async Task To(WorldGroup g, float off) { var here = _world.Wide!.Here(g.X, g.Z) + new Vector2(off, 0); Stand(_world.On(here.X, here.Y), 1); for (var i = 0; i < 8 || !_world.Far!.Solid(_player.Position); i++) await Frame(); Stand(_world.On(here.X, here.Y), 1); await Run(0.6f); }
         async Task Back(SavedGame game) { PickUpFrom(game); for (var i = 0; i < 400 && _resuming is not null; i++) await Frame(); Hold(false); }
         SavedGame Copy() => SavedGame.Read(_content, Now().Write(_content)); void Whole() { _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp; }
         _chance = new SavedLuck(7); BeginLife(Holding(null)); await Frame(); await Run(0.6f); var groups = _world.Wide!.Life.Groups; GD.Print($"     {groups.Count} groups live in this world, {groups.Sum(g => g.Count)} creatures; {_herds!.Awake.Count} are awake around the wayshrine");

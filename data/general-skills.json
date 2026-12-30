@@ -36,6 +36,23 @@
     {"id": "storm_body", "number": 105, "tier": "advanced", "kind": "resistance", "catalogTags": ["lightning"], "resists": {"tags": ["lightning"], "takes": 0.75}, "after": {"tag": "lightning", "seconds": 8, "moves": 0.2}},
     {"id": "unshakable", "number": 106, "tier": "advanced", "kind": "resistance", "catalogTags": ["mind"], "shortens": {"fear": 0, "charm": 0.5}, "resolveMore": 0.1},
     {"id": "undead_bane", "number": 112, "tier": "advanced", "kind": "passive", "catalogTags": ["light", "undead"], "deed": "destroy_50_undead_of_10_types", "deals": {"against": "undead", "more": 0.2, "as": "light"}},
-    {"id": "iron_will", "number": 134, "tier": "advanced", "kind": "passive", "catalogTags": ["mind"], "deed": "resist_20_mind_effects", "shortens": {"charm": 0.5, "mind": 0.5}, "resolveMore": 0.2}
+    {"id": "iron_will", "number": 134, "tier": "advanced", "kind": "passive", "catalogTags": ["mind"], "deed": "resist_20_mind_effects", "shortens": {"charm": 0.5, "mind": 0.5}, "resolveMore": 0.2},
+    {"id": "spell_focus", "number": 33, "tier": "basic", "kind": "passive", "catalogTags": ["magic"], "deed": "cast_200_spells", "castsFaster": 0.1},
+    {"id": "mana_recovery", "number": 34, "tier": "basic", "kind": "passive", "catalogTags": ["magic"], "deed": "run_out_of_motes_20_times", "motesFaster": 0.1},
+    {"id": "mana_sense", "number": 43, "tier": "basic", "kind": "sense", "catalogTags": ["magic"], "deed": "witness_50_spells", "seesMagic": 15, "seesDensity": true},
+    {"id": "meditation", "number": 78, "tier": "basic", "kind": "passive", "catalogTags": ["magic"], "unlock": [{"counter": "meditations", "gte": 20}], "restsFaster": 0.5},
+    {"id": "flame_burst", "number": 81, "tier": "advanced", "kind": "active", "catalogTags": ["fire"], "power": 11, "tags": ["fire"], "weave": {"core": [{"aspect": "fire", "count": 3, "energy": 3}, {"aspect": "fire", "count": 1, "energy": 2}], "shape": "burst", "burn": 2.75}, "meters": 18, "areaMeters": 4, "everyone": true},
+    {"id": "searing_lance", "number": 82, "tier": "advanced", "kind": "active", "catalogTags": ["fire"], "power": 12, "tags": ["fire"], "weave": {"core": [{"aspect": "fire", "count": 4, "energy": 3}], "shape": "lance", "burn": 3}, "meters": 18, "through": true},
+    {"id": "ember_trail", "number": 83, "tier": "advanced", "kind": "active", "catalogTags": ["fire", "movement"], "power": 10, "tags": ["fire"], "weave": {"core": [{"aspect": "fire", "count": 5, "energy": 2}], "shape": "field", "burn": 10}, "everyone": true, "trail": {"seconds": 4}},
+    {"id": "glacial_prison", "number": 84, "tier": "advanced", "kind": "active", "catalogTags": ["water"], "power": 10, "tags": ["ice", "water"], "weave": {"core": [{"aspect": "water", "count": 3, "energy": 2}, {"aspect": "null", "count": 2, "energy": 2}], "shape": "ward"}, "meters": 10},
+    {"id": "chain_lightning", "number": 85, "tier": "advanced", "kind": "active", "catalogTags": ["lightning"], "power": 12, "tags": ["lightning"], "weave": {"core": [{"aspect": "fire", "count": 2, "energy": 3}, {"aspect": "wind", "count": 2, "energy": 3}], "shape": "bolt", "modifiers": [{"kind": "chain", "motes": 1}]}, "meters": 18},
+    {"id": "wind_walker", "number": 87, "tier": "advanced", "kind": "active", "catalogTags": ["wind"], "costs": 4, "dash": {"meters": 6, "glideSeconds": 3, "glides": {"forward": 8, "down": 2}}},
+    {"id": "shadow_step", "number": 88, "tier": "advanced", "kind": "active", "catalogTags": ["dark", "stealth"], "costs": 8, "steps": {"meters": 10}},
+    {"id": "radiant_burst", "number": 89, "tier": "advanced", "kind": "active", "catalogTags": ["light"], "power": 12, "tags": ["light"], "weave": {"core": [{"aspect": "light", "count": 4, "energy": 3}], "shape": "burst"}, "areaMeters": 6, "everyone": true, "effects": [{"does": "status", "status": "blind", "seconds": 2}, {"does": "smite", "tag": "undead", "times": 1.5}]},
+    {"id": "mana_barrier", "number": 107, "tier": "advanced", "kind": "active", "catalogTags": ["magic", "defense"], "power": 14, "weave": {"core": [{"aspect": "null", "count": 7, "energy": 2}], "shape": "ward"}, "areaMeters": 8, "everyone": true, "shield": true},
+    {"id": "quick_cast", "number": 108, "tier": "advanced", "kind": "passive", "catalogTags": ["magic"], "castsFaster": 0.2, "weavesMoving": true},
+    {"id": "mana_well", "number": 109, "tier": "advanced", "kind": "passive", "catalogTags": ["magic"], "coreMore": 0.2},
+    {"id": "minds_eye", "number": 114, "tier": "advanced", "kind": "sense", "catalogTags": ["magic"], "unveils": {"meters": 15, "upTo": "advanced"}, "readsSpells": true},
+    {"id": "elemental_affinity", "number": 135, "tier": "advanced", "kind": "passive", "catalogTags": ["magic"], "deed": "use_4_elements_50_times_each", "combo": {"seconds": 10, "motes": 1, "reactions": 0.2, "mostOfHit": 0.6}}
   ]
 }

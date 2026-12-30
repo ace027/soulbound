@@ -162,6 +162,17 @@ public class LiveMovingTests
         f = Start((string?)null, "danger_sense"); f.Engage(mimic); f.Advance(1.9); Assert.Null(f.FoeStrikes(mimic, true)); f.Advance(0.2); Assert.NotNull(f.FoeStrikes(mimic, true));
     }
 
+    /// <summary>What counts is that it was meant for the player, not that it hit.</summary>
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    public void AnAmbushCountsOnceTheBlowIsAimedAtThePlayer(bool? reaches, double count)
+    {
+        var f = Start(); var mimic = Endless("mimic"); f.Engage(mimic); f.Advance(1.1); if (reaches is { } hit) Assert.NotNull(f.FoeStrikes(mimic, hit)); for (var i = 0; i < 200 && f.InFight; i++) f.Advance(0.1);
+        Assert.False(f.InFight); Assert.Equal(count, f.Life.Counter(Counters.Ambushes));
+    }
+
     // ---- Shadow Meld ---------------------------------------------------------------------
 
     [Fact]
