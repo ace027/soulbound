@@ -66,6 +66,24 @@ public class PatrolTests
     }
 
     [Fact]
+    public void ASoldierIsKilledByEverybodyWhoStruckHim()
+    {
+        var t = new Field1(-65, 3); foreach (var f in t.Who) Assert.Equal(OathRefusal.None, f.Life.Vows.Swear("gentle_path", true)); t.Pass(1); t.Near(); t.Region.Patrols.Joins(t.Who[1], t.Hunt!); var b = t.Soldiers[0];
+        void Hit(int who) { var f = t.Who[who]; for (var hp = b.Foe.Hp; b.Foe.Hp >= hp;) { f.Do(() => { if (f.Fight.StartSwing() is not null) f.Fight.SwingLands(b.Foe); }); if (b.Foe.Hp < hp) b.Hurt(f, f.At, 0); t.Region.Step(); t.Heal(); } }
+        Hit(1); Hit(0); Assert.All(t.Who, f => Assert.False(f.Life.Oathbreaker)); b.Foe.Hp = 1; Hit(0); t.Region.Step(); Assert.False(b.Foe.Alive); Assert.Equal([true, true, false], t.Who.Select(f => f.Life.Oathbreaker));
+    }
+
+    [Fact]
+    public void WhoeverStandsInForTheHuntedIsNotHuntedThemselves()
+    {
+        var t = new Field1(-65); var (one, two) = (t.Who[0], t.Who[1]); two.Life.Skills["guardians_vow"] = new SkillState { Id = "guardians_vow" }; t.Pass(1); t.Near(); var crown = two.Life.Standings[Crown].Now;
+        two.Do(() => Assert.Equal(SkillUse.Started, two.Fight.StartSkill("guardians_vow", []))); t.Pass(60, () => { one.Life.Hp = 0.5; return !two.Fight.Vowing; }); Assert.False(one.Fight.Fallen); Assert.False(two.Fight.Fallen); Assert.True(two.Life.Hp < two.Most());
+        Assert.Empty(two.Fight.Shared!.After); Assert.True(two.Fight.AtPeace); Assert.Equal(crown, two.Life.Standings[Crown].Now); Assert.All(t.Soldiers, b => { Assert.False(b.Mind.HostileTo(two)); Assert.NotEqual(two, b.Target); });
+        // Once for each fight, and then again a while later.
+        two.Do(() => Assert.Equal(SkillUse.Busy, two.Fight.StartSkill("guardians_vow", []))); t.Pass(C.Config.Assumed.LiveCombat.LeaveFightSeconds + 0.5, () => { one.Life.Hp = one.Most(); return false; }); two.Do(() => Assert.Equal(SkillUse.Started, two.Fight.StartSkill("guardians_vow", [])));
+    }
+
+    [Fact]
     public void AHelperIsPaidNothingForThem()
     {
         var t = new Field1(-65); t.Pass(1); t.Near(); var (one, two) = (t.Who[0].Life, t.Who[1].Life); var had = (two.Belongings!.Coin, two.XpEarned, two.Belongings.Goods.Values.Sum()); t.Region.Patrols.Joins(t.Who[1], t.Hunt!); var xp = one.XpEarned;

@@ -4,6 +4,9 @@ using System.Linq;
 using Godot;
 using Soulbound.Rules;
 
+using System.Threading.Tasks;
+using Soulbound.World;
+
 namespace Soulbound.Game;
 
 /// <summary>The wild groups of the whole world, outside of the patch around Dawnwick. <see cref="Herds"/> knows where they live and which have lost someone; here the few near the player get bodies.</summary>
@@ -19,7 +22,21 @@ public partial class Main
 
     private IEnumerable<Creature> OfHerd(int number) => _creatures.Where(c => c.Mind.Herd == number);
 
-    private void BeginWild() { _paidAt.Clear(); _herds = _world.Wide is { } land && !_tryWide ? new Herds(_content, land.Life) : null; _lookIn = 0; if (_herds is { } herds) BeginCamps(_world.Wide!, herds); if (_herds is not null) foreach (var model in Kind.Wild.Select(k => k.Model).Distinct()) Actor.Scene(model); }
+    private static bool _learned;
+    /// <summary>The first boss of a session would hold the picture up while its code is compiled, by 10 ms here and up to 40 on a player's PC. So that is done beside the game, long before anybody gets there.</summary>
+    private static void LearnBosses()
+    {
+        if (_learned) return; _learned = true; Type[] all = [typeof(Lair), typeof(LairShapes), typeof(Creature), typeof(Mind), typeof(BossFight), .. typeof(BossFight).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(BossFight)))];
+        _ = Task.Run(() =>
+        {
+            foreach (var type in all.SelectMany(t => t.GetNestedTypes(Every).Prepend(t)).Where(t => !t.ContainsGenericParameters))
+                foreach (var m in type.GetMethods(Every).Cast<System.Reflection.MethodBase>().Concat(type.GetConstructors(Every)))
+                    if (m is { IsAbstract: false, ContainsGenericParameters: false } && m.GetMethodBody() is not null) System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(m.MethodHandle);
+        });
+    }
+    private const System.Reflection.BindingFlags Every = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly;
+
+    private void BeginWild() { LearnBosses(); _paidAt.Clear(); _herds = _world.Wide is { } land && !_tryWide ? new Herds(_content, land.Life) : null; _lookIn = 0; if (_herds is { } herds) BeginCamps(_world.Wide!, herds); if (_herds is not null) foreach (var model in Kind.Wild.Select(k => k.Model).Distinct()) Actor.Scene(model); }
 
     private void StepWild(float dt)
     {
@@ -49,7 +66,7 @@ public partial class Main
     private void PutHerd(WorldGroup g, int many)
     {
         LaySnares(g);
-        var middle = _world.Wide!.Here(g.X, g.Z); var kind = Kind.InTheWild(g.Creature);
+        var middle = _world.Wide!.Here(g.X, g.Z); var kind = Kind.InTheWild(g.Creature); if (g.Shore) kind = kind.ByTheSea(_content.Areas.Rules.Fill.Shore);
         for (var i = 0; i < many; i++) { var (off, yaw) = Herds.Stands(g, kind, i); var at = middle + off.Seen(); PutLair(Spawn(kind, kind.Swims ? _world.On(at.X, at.Y) : _world.Clear(_world.On(at.X, at.Y), kind.Bulk), yaw, of: g, nth: i)); }
     }
 

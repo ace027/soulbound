@@ -31,7 +31,7 @@ public sealed partial class WorldGround
     /// Raise this with every change that moves any seed's land: the generator, the ground, or their numbers in lands.json. Lives keep it beside their seed, and one that was saved on other land wakes at the wayshrine.
     /// <c>ASeedAlwaysGivesTheSameGround</c> fails when it is time.
     /// </summary>
-    public const int Version = 3;
+    public const int Version = 4;
 
     // How the picture looks. What is a rule stands in data/lands.json, under ground.
     private const double Rock = 260;   // around the caverns, far above their roof

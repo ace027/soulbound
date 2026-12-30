@@ -1,6 +1,6 @@
 namespace Soulbound.Rules;
 
-// Skill Catalog, "Oath skills" (482 to 487): what the six skills do that only an oath opens (Oaths.cs). Nothing in the played game or the simulator uses this yet.
+// Skill Catalog, "Oath skills" (482 to 487): what the six skills do that only an oath opens (Oaths.cs). The played game asks in LiveOaths.cs, and nothing in the simulator does.
 
 /// <summary>The blocks that only the skills of oaths have.</summary>
 public sealed partial class GeneralSkillDef
@@ -18,6 +18,8 @@ public sealed partial class GeneralSkillDef
     public GeneralReach? StandsIn { get; set; }
     /// <summary>So many energy levels more for each mote of a weave with a single aspect in its core, up to the most power of its tier.</summary>
     public int PureLevels { get; set; }
+    /// <summary>What these levels add to the power of a spell at most, as a share of it.</summary>
+    public double PureMost { get; set; }
 }
 public sealed class GeneralReach { public double Meters { get; set; } }
 /// <summary>While no ally is this near: more damage, and Will that builds faster.</summary>
@@ -37,12 +39,15 @@ public static class OathSkills
         return new Weave { Core = [.. motes.GroupBy(e => e).OrderByDescending(g => g.Key).Select(g => new WeavePart { Aspect = w.Core[0].Aspect, Count = g.Count(), Energy = g.Key })], Shape = w.Shape, Modifiers = w.Modifiers, Burn = w.Burn };
     }
 
+    /// <summary>How much stronger a spell is for free levels, 0.25 for a quarter. Never more than <paramref name="most"/>.</summary>
+    public static double PurerBy(ContentSet c, Weave w, string tier, int levels, double most) => Math.Min(most, (double)Purer(c, w, tier, levels).Power / w.Power - 1);
+
     /// <summary>Whether an oath opens this skill, under this number.</summary>
     public static bool Opens(ContentSet c, GeneralSkillDef s) => s.Oath is { } id && c.Oaths.ById.TryGetValue(id, out var o) && o.Opens is { } opens && opens.Skill == s.Id && opens.Number == s.Number;
 
     internal static void Check(ContentSet c, GeneralSkillDef s, Action<string> bad)
     {
-        if (s.Oath is not null && s.Tier != "unique") bad("a skill of an oath is Unique"); if (s.StabilityAtLeast is < 0 or > 1) bad("stability is between 0 and 1"); if (s.PureLevels < 0) bad("a free level can't be less than none");
+        if (s.Oath is not null && s.Tier != "unique") bad("a skill of an oath is Unique"); if (s.StabilityAtLeast is < 0 or > 1) bad("stability is between 0 and 1"); if (s.PureLevels < 0) bad("a free level can't be less than none"); if (s.PureLevels > 0 != s.PureMost > 0) bad("free levels come with the most they add");
         if (s.HandsFavorAll && !c.Will.Favored.ContainsKey(GeneralPowers.Hands)) bad("nobody fights with bare hands");
         if (s.Unravels is { } u && (u.Meters <= 0 || s.Technique is not { } t || !t.Intents.Any(i => c.Will.Intents.GetValueOrDefault(i)?.Cuts == true))) bad("it ends weaves without an intent that cuts, or nowhere");
         if (s.Alone is { } a && a.Drive > c.Config.Spec.PowerBudgets.PassiveBonusCap[s.Tier] + 1e-9) bad("its Drive is above the most of its tier");
@@ -71,12 +76,18 @@ public sealed partial class GeneralPowers
     /// <param name="tier">The tier of the spell, which sets the most power it may have.</param>
     public Weave Woven(Weave w, string tier) => OathSkills.Purer(_c, w, tier, Skills.Select(s => s.PureLevels).DefaultIfEmpty(0).Max());
 
+    private double PureMost => Skills.Select(s => s.PureMost).DefaultIfEmpty(0).Max();
+    /// <summary>How much stronger a weave is in its hands: 1.25 for a quarter more.</summary>
+    public double PurerTimes(Weave w, string tier) => 1 + OathSkills.PurerBy(_c, w, tier, Skills.Select(s => s.PureLevels).DefaultIfEmpty(0).Max(), PureMost);
+
     /// <summary>How fast Will builds for it, against the same body without these skills.</summary>
     /// <param name="allyMeters">How far off its nearest ally is now. Companions, golems and whoever it has called are allies. Infinite without any.</param>
     public double Drive(double allyMeters) => 1 + Sum(s => s.Alone is { } a && allyMeters > a.Meters ? a.Drive : 0);
 
     /// <summary>It vows to stand in for an ally, or takes that back. The vow holds until it has been kept or the fight is over. Returns whether it stands now, or null without the skill or once a death save has fired for it in this fight.</summary>
     public bool? Vows(bool saved) => saved || Skills.All(s => s.StandsIn is null) ? null : _vowed = !_vowed;
+    /// <summary>For whoever keeps a fight, or mirrors one.</summary>
+    internal bool VowStands { get => _vowed; set => _vowed = value; }
     public bool Vowed => _vowed && Skills.Any(s => s.StandsIn is not null);
 
     /// <summary>

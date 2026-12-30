@@ -111,7 +111,7 @@ public sealed class Hollows
     internal void Step()
     {
         if (_region.Steps % LookEvery == 0) Grows();
-        foreach (var f in _region.Fighters) if (f.Here && At(f.At) is >= 0 and var den) { Dig(den).Seen = _region.Now; if (!_told.TryGetValue(f, out var told) || told.Den != den) Tell(f, den); } else if (_told.Remove(f)) { _rooms.Remove(f); f.Fight.Wading = f.Fight.Stillness = 1; }
+        foreach (var f in _region.Fighters) if (f.Here && At(f.At) is >= 0 and var den) { Dig(den).Seen = _region.Now; if (!_told.TryGetValue(f, out var told) || told.Den != den) Tell(f, den); } else if (_told.Remove(f)) { _rooms.Remove(f); f.Fight.Wading = f.Fight.Stillness = 1; f.Fight.InGusts = false; }
         foreach (var h in _open.Values.ToList())
         {
             var inside = Inside(h.Number).ToList(); var dark = Dark(h.Number); h.Power = Flat.Toward(h.Power, dark ? 0 : 1, Fades * (float)PlayedRegion.Seconds);
@@ -128,8 +128,8 @@ public sealed class Hollows
     /// <summary>The land above decides about the aether down here, and a core makes more of it. Whoever walks into a chamber of a cave has found it.</summary>
     private void Looks(Fighter f, Hollow h)
     {
-        var place = _dens.Place(h.Number); var land = _region.Country!.Land(place.X, place.Z); var dark = Dark(h.Number); if (h.Inner is not { } known || known.Land != land || known.Dark != dark) h.Inner = known = (land, dark, h.Plan.Region(_region.Content, land, dark)); f.Fight.Enter(known.Inner);
-        if (h.Ground.Cave && !h.Plan.Tunnel && f.Fight.AtPeace && h.Ground.Holds(f.Feet) && f.Fight.Explore(new(place.Id, place.Land), h.Ground.Room(f.Feet)) is { } gained) { _region.Grounds.Taught(f, gained); _region.Tell(f, new Event(EventKind.Life, 0)); }
+        var place = _dens.Place(h.Number); var land = _region.Country!.Land(place.X, place.Z); var dark = Dark(h.Number); if (h.Inner is not { } known || known.Land != land || known.Dark != dark) h.Inner = known = (land, dark, h.Plan.Region(_region.Content, land, dark)); f.Fight.Enter(known.Inner); if (h.Ground.Holds(f.Feet)) f.Do(() => f.Fight.Reaches(h.Plan, h.Ground.Room(f.Feet)));
+        if (h.Ground.Cave && !h.Plan.Tunnel && f.Fight.AtPeace && h.Ground.Holds(f.Feet) && f.Fight.Explore(new(place.Id, place.Land), h.Ground.Room(f.Feet), h.Plan.Rooms.Count) is { } gained) { _region.Grounds.Taught(f, gained); _region.Tell(f, new Event(EventKind.Life, 0)); }
     }
 
     /// <summary>Somebody who lives there is beaten, and these are paid for it.</summary>
@@ -152,7 +152,7 @@ public sealed class Hollows
     {
         if (!_rooms.TryGetValue(f, out var on)) _rooms[f] = on = new(); var room = h.Ground.Room(f.Feet); if (room != on.Room) { on.Room = room; on.Since = f.Known; }
         var rules = _region.Content.Areas.Rules.Dungeon; var counts = rules.Gauntlet.Counts.GetValueOrDefault(h.Plan.Aspect ?? "", []); var time = _region.Age + f.Known; var sight = dark ? null : h.Ground.SightAt(f.Feet); var inIt = sight is DenSight.Lava or DenSight.Shallows or DenSight.Spores && h.Ground.InSpot(f.Feet);
-        f.Wades(inIt && sight == DenSight.Shallows ? rules.Theme.Wading : 1); f.Fight.Stillness = sight == DenSight.Still ? rules.Theme.StillFlow : 1; if (f.Fight.Fallen) return;
+        f.Wades(inIt && sight == DenSight.Shallows ? rules.Theme.Wading : 1); f.Fight.Stillness = sight == DenSight.Still ? rules.Theme.StillFlow : 1; f.Fight.InGusts = sight == DenSight.Gusts; if (f.Fight.Fallen) return;
         if (!dark && h.Ground.Caught(f.Feet, rules.Gauntlet, time) is { } line && line != on.Caught && f.Seared(rules.Gauntlet.Share, counts, sudden: true)) on.Caught = line;
         if (inIt && sight != DenSight.Shallows && f.Known >= on.Sears) { var every = sight == DenSight.Lava ? LavaEvery : SporesEvery; on.Sears = f.Known + every; f.Seared((sight == DenSight.Lava ? _region.Content.Config.Spec.Hazards.LavaPerSecond : rules.Theme.SporesPerSecond) * every, counts, sudden: false); }
         if (sight != DenSight.Gusts) { on.Gust = -1; return; } var (round, _) = DenGround.Gust(room, rules.Theme, time); if (round > on.Gust && on.Gust >= 0 && f.Lift < 0.1f) ((IRival)f).Thrown(DenGround.GustWay(room, round - 1) * (float)rules.Theme.GustMeters); on.Gust = round;

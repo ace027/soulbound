@@ -223,6 +223,7 @@ public sealed class AssumedConfig
     public LiveCombatAssumed LiveCombat { get; set; } = new();
     public LiveTechniquesAssumed LiveTechniques { get; set; } = new();
     public SliceAssumed Slice { get; set; } = new();
+    public FormDeedValues FormDeeds { get; set; } = new();
     public SoulLightAssumed SoulLight { get; set; } = new();
     public BirthrightsAssumed Birthrights { get; set; } = new();
     public LiveWorldAssumed LiveWorld { get; set; } = new();
@@ -361,6 +362,29 @@ public sealed class SliceAssumed
     /// <summary>What a life can do here, so the evolution page can say which branches are out of reach.</summary>
     public SliceDeeds Deeds { get; set; } = new();
     public BodySize BodyOf(RaceDef race) => Bodies.GetValueOrDefault(race.Id) ?? new BodySize();
+}
+
+/// <summary>What the words in the conditions of the playable races' forms mean. See <see cref="FormDeeds"/>.</summary>
+public sealed class FormDeedValues
+{
+    /// <summary>For how long after a strike from hiding a foe that hasn't struck back dies as the victim of an assassin, and how many of its group must be awake how near for it to have been guarded.</summary>
+    public double AssassinationSeconds { get; set; }
+    public double GuardMeters { get; set; }
+    public int Guards { get; set; }
+    /// <summary>What doesn't belong in a forest: kinds, families and tags.</summary>
+    public string[] ThreatKinds { get; set; } = [];
+    public string[] ThreatFamilies { get; set; } = [];
+    public string[] ThreatTags { get; set; } = [];
+    /// <summary>The kinds of foes that carry gear.</summary>
+    public string[] Geared { get; set; } = [];
+    /// <summary>To hold a gate alone: how far from it one may go, and how much of the harm to the Champion must be one's own.</summary>
+    public double GateMeters { get; set; }
+    public double GateShare { get; set; }
+    /// <summary>How many lives a saved town counts at most, and below which share of their health somebody must be for a bandage to save them.</summary>
+    public int LivesOfATown { get; set; }
+    public double HealedBelow { get; set; }
+    /// <summary>How much of a night must be spent under a sky without rain.</summary>
+    public double StarryShare { get; set; }
 }
 
 /// <summary>The affinities a deed here can feed, the counters something here raises, and how many different things of a set there are to meet.</summary>

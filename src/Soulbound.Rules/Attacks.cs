@@ -90,7 +90,7 @@ public sealed partial class LiveCombat
     public void DiedAmongOthers(PersonDef p, Death d, bool struck, bool came)
     {
         if (!Losses.Lives(Life, p.Id)) return; var seen = struck && d.Saw.Count > 0;
-        if (seen) Deed(p.Faction, Attacks.IsGuard(p) ? "guard_killed" : "member_killed", came); if (struck && !came) Karma.Cruel(Life, Spec.Karma.PeacefulKill);
+        if (seen) Deed(p.Faction, Attacks.IsGuard(p) ? "guard_killed" : "member_killed", came); if (struck && !came) Karma.Cruel(Life, Spec.Karma.PeacefulKill); if (struck) OathShares(Attacks.Fighter(_c, p));
         Dies(p, struck, d.Saw, d); if (seen) RaiseAlarm();
     }
 
