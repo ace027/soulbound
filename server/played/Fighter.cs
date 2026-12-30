@@ -3,7 +3,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Title, HeavyUp, HeavyGo, HeavyDown, Quest, Ask, Order, Doors, Door }
+public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Title, HeavyUp, HeavyGo, HeavyDown, Ask, Quest, Order, Doors, Door }
 
 /// <summary>Something a player began, at the moment they saw on their own screen.</summary>
 /// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; for a swing, which one of the chain it is; for <see cref="Press.HeavyGo"/>, 1 if the charge was full in the player's own game; the <see cref="ImprintKind"/> for <see cref="Press.Carry"/>; or which first weapon, for <see cref="Press.Born"/>.</param>
