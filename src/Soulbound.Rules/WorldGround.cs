@@ -303,13 +303,17 @@ public sealed partial class WorldGround
     {
         const double Radius = 22, Step = 26; const int Rings = 250; var meets = Radius * 2.4 + 30; List<WorldPlace> all = Patch.X > 0 ? [.. Places, Patch] : [.. Places]; var closed = new HashSet<(int, int)>();
         var wanted = _world.Lands.Where(l => !l.Below).SelectMany(l => Enumerable.Range(1, l.Dungeons.Count - 1).Select(n => (Land: l, Nth: n))).ToList(); var found = new WorldPlace?[wanted.Count]; var known = wanted.ConvertAll(_ => new Dictionary<(int, int), double>());   // how good each spot is, or at best could be
+        var paths = new List<(double X, double Z)>[wanted.Count]; var gone = new List<WorldPlace>();
         for (var open = Enumerable.Range(0, wanted.Count).ToList(); open.Count > 0;)
         {
             foreach (var i in open) { found[i] = Best(i); if (found[i] is { } p) all.Add(p); }
             _own = [.. _own, .. open.Select(i => found[i]).OfType<WorldPlace>()]; Sort();
             // Where one can't walk away from is no place for a dungeon, so those look again.
-            var shut = open.Where(i => found[i] is not null).AsParallel().AsOrdered().Select(i => (Which: i, Around: ClosedIn(found[i]!))).Where(s => s.Around is not null).ToList();
-            foreach (var (i, around) in shut) { closed.UnionWith(around!); all.Remove(found[i]!); _own = [.. _own.Where(p => !ReferenceEquals(p, found[i]))]; } open = shut.ConvertAll(s => s.Which);
+            // Leveling a spot can also cut the way to one that was fine before.
+            var changed = open.Select(i => found[i]).OfType<WorldPlace>().Concat(gone).ToList(); gone.Clear();
+            var look = Enumerable.Range(0, wanted.Count).Where(i => found[i] is not null && (open.Contains(i) || paths[i].Exists(at => changed.Exists(p => Off(p.X - at.X, p.Z - at.Z) < Meets(p) + Paces))));
+            var shut = look.ToList().AsParallel().AsOrdered().Select(i => { var around = ClosedIn(found[i]!, out var path); paths[i] = path; return (Which: i, Around: around); }).Where(s => s.Around is not null).ToList();
+            foreach (var (i, around) in shut) { closed.UnionWith(around!); gone.Add(found[i]!); all.Remove(found[i]!); _own = [.. _own.Where(p => !ReferenceEquals(p, found[i]))]; } open = shut.ConvertAll(s => s.Which);
         }
         Sort(); return [.. found.OfType<WorldPlace>()];
 
@@ -340,15 +344,25 @@ public sealed partial class WorldGround
     private static (int, int) Pace(double x, double z) => ((int)Math.Round(x / Paces), (int)Math.Round(z / Paces));
 
     /// <summary>All the ground one can walk to from here, if no road or trail is on it: a ledge between cliffs, or land that rivers cut off. Null if one is.</summary>
-    private HashSet<(int, int)>? ClosedIn(WorldPlace p)
+    /// <param name="path">The way there, if there is one.</param>
+    private HashSet<(int, int)>? ClosedIn(WorldPlace p, out List<(double X, double Z)> path)
     {
-        var goal = Ways.SelectMany(w => w.Line).MinBy(l => Off(l.X - p.X, l.Z - p.Z)); var start = Pace(p.X, p.Z); var seen = new HashSet<(int X, int Z)> { start }; var open = new PriorityQueue<(int X, int Z), (double, int)>(); open.Enqueue(start, (0, 0));
-        while (open.TryDequeue(out var at, out _)) foreach (var (dx, dz) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
-            {
-                var to = (X: at.X + dx, Z: at.Z + dz); if (!seen.Add(to)) continue; double x = to.X * Paces, z = to.Z * Paces; if (!Standable(x, z) || !Standable(x - dx * Paces / 4, z - dz * Paces / 4) || !Standable(x - dx * Paces / 2, z - dz * Paces / 2) || !Standable(x - dx * Paces * .75, z - dz * Paces * .75)) continue;   // near enough together that no stream slips between
-                if (WayGap(x, z) < 6) return null; open.Enqueue(to, (Off(goal.X - x, goal.Z - z), seen.Count));
-            }
-        return seen;
+        var goal = Ways.SelectMany(w => w.Line).MinBy(l => Off(l.X - p.X, l.Z - p.Z)); var start = Pace(p.X, p.Z); var barred = new HashSet<((int, int), (int, int))>();
+        while (true)
+        {
+            var seen = new Dictionary<(int X, int Z), (int X, int Z)> { [start] = start }; var open = new PriorityQueue<(int X, int Z), (double, int)>(); open.Enqueue(start, (0, 0)); (int X, int Z)? end = null;
+            while (end is null && open.TryDequeue(out var at, out _)) foreach (var (dx, dz) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
+                {
+                    var to = (X: at.X + dx, Z: at.Z + dz); if (seen.ContainsKey(to) || barred.Contains((at, to))) continue; if (!Open(at, to, 4)) { seen[to] = at; continue; }
+                    seen[to] = at; double x = to.X * Paces, z = to.Z * Paces; if (WayGap(x, z) < 6) { end = to; break; } open.Enqueue(to, (Off(goal.X - x, goal.Z - z), seen.Count));
+                }
+            path = []; if (end is not { } back) return [.. seen.Keys];
+            // Only the way that was found is worth a closer look, for a stream or a step in the rock that is narrower than a stride. If there is one, it goes on without it.
+            var clear = true; for (; back != start; back = seen[back]) { path.Add((back.X * Paces, back.Z * Paces)); if (!Open(seen[back], back, 8)) { clear = false; barred.Add((seen[back], back)); } }
+            if (clear) return null;
+        }
+
+        bool Open((int X, int Z) a, (int X, int Z) b, int parts) { for (var i = parts; i > 0; i--) if (!Standable((a.X + (b.X - a.X) * (double)i / parts) * Paces, (a.Z + (b.Z - a.Z) * (double)i / parts) * Paces)) return false; return true; }
     }
 
     // Which places shape the ground here. Height is asked so often that it doesn't go through all of them.
