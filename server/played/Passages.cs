@@ -53,6 +53,9 @@ public sealed class Passages(PlayedRegion region)
         if (region.Map.Wide is null || Map.Under(f.At)) return null; var near = (float)region.Content.Config.Spec.Leylines.VisitMeters + Leeway; return f.At.Length() < near ? LiveCombat.Wayshrine : Array.Find(region.Map.Towns, t => Vector2.Distance(t.Shrine, f.At) < near)?.Id;
     }
 
+    /// <summary>They stand at a wayshrine, where oaths are sworn. The hand-made ground by itself has one as well.</summary>
+    internal bool AtShrine(Fighter f) => region.Map.Wide is null ? f.At.Length() <= region.Content.Config.Spec.Leylines.VisitMeters : ShrineHere(f) is { Length: > 0 };
+
     internal void Do(Fighter f, Input p)
     {
         if (p.Skill == Stop) f.Fight.StopTravel();

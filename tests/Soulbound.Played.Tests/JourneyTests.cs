@@ -36,6 +36,13 @@ public class JourneyTests
     }
 
     [Fact]
+    public void OathsAreSwornAtEveryWayshrineAndNowhereElse()
+    {
+        var t = new Test(new Vector2(0, 40)); var n = 0; bool Swears(string oath) { t.Who.Stands(t.Region.Now, new Input(++n, Press.Swear, t.Region.Now, Input.Nobody, oath)); t.Run(0.2); return t.Who.Life.Vows.Kept.Any(o => o.Id == oath); }
+        Assert.False(Swears("gentle_path")); t.Who.Led(Town.Outside.At, 0); t.Run(0.2); Assert.True(Swears("gentle_path")); t.Who.Led(new(0, 3.3f), 0); t.Run(0.2); Assert.True(Swears("open_hand"));
+    }
+
+    [Fact]
     public void ABoatTakesACoinAndAMinute()
     {
         var t = new Test(default); t.Asks(Passages.Boat); Assert.Single(t.News(WayNews.Waits)); t.Goes(Jetty(Ferry.A)); Assert.InRange(MathF.Abs(t.Who.Height - Jetty(Ferry.A).Y), 0, 0.2f);
