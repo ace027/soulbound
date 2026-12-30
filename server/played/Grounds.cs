@@ -59,7 +59,7 @@ public sealed class Grounds(PlayedRegion region)
     internal bool IsThere(Growth g, Fighter f) => Back(g, f) <= region.Now;
 
     /// <summary>Said in place of a spot by somebody who looks for food where nothing grows.</summary>
-    public const int Food = -1;
+    public const int Food = Input.Nobody;
 
     internal ItemUse Gather(Fighter f, int place)
     {
