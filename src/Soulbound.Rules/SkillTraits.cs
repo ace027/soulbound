@@ -189,6 +189,8 @@ public static class Traits
         TraitMove Free(string pays, double seconds) => new(pays, pays == "will" ? Formulas.WillCost(c.Config.Spec.Will, 0) : Formulas.MoteCost(c.Config.Spec, a, 0), seconds);
         return s.Id switch
         {
+            // Spells and techniques that land together. What that is worth, will.json says.
+            "spellblade" or "unison" => new([Families.Trigger]),
             "backstab" => new([Families.Stealth], Moves: [Strike(N("critical", 1))]), "feint" => new([], Moves: [Strike()]),
             // How often a timed block works is up to the player, so it has no number here.
             "parry" => new([Families.Shield, Families.Control]),

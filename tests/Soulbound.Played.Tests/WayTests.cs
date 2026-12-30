@@ -77,12 +77,22 @@ public class WayTests
     [Fact]
     public void ABeastThatRanAwayIsFollowedByWhoeverWalksItsTracks()
     {
-        var map = Given.Boar.On(Given.Map); var t = new Land(map with { Start = map.Creatures[0].At + new Vector2(0, -2) }, 2); var boar = t.Region.Beasts[0]; var f = t.Who[0]; f.Do(() => { f.Fight.Engage(boar.Foe); boar.Foe.Hp = boar.Foe.MaxHp * 0.201; });
+        var map = Given.Boar.On(Given.Map); var t = new Land(map with { Start = map.Creatures[0].At + new Vector2(0, -2) }, 2); var boar = t.Region.Beasts[0]; boar.Foe.ForQuest = "fence:boar:0"; var f = t.Who[0]; f.Do(() => { f.Fight.Engage(boar.Foe); boar.Foe.Hp = boar.Foe.MaxHp * 0.201; });
         for (var i = 0; i < 20 && !boar.Foe.GaveUp; i++) f.Do(() => { f.Fight.Advance(2); if (f.Fight.StartSwing() is { } swing) f.Fight.SwingLands(boar.Foe); }); Assert.Equal(Mood.Flee, boar.Mood);
         for (var i = 0; i < 1200 && t.Region.Ways.Tracks.All.FirstOrDefault(x => x is { Fled: true, Ended: true }) is null; i++) t.Pass(0.1);
         var trail = Assert.Single(t.Region.Ways.Tracks.All, x => x is { Fled: true, Ended: true }); Assert.Same(boar.Foe, trail.Of); Assert.True(Space.Distance(trail.Marks[0].At, trail.Marks[^1].At) > Rules.FollowMeters);
         foreach (var m in trail.Marks.ToList()) t.Walks(1, m.At.Down()); t.Pass(0.5);
         Assert.Equal((0, 1), (t.Has(0, Counters.TrailsFollowed), t.Has(1, Counters.TrailsFollowed)));
+    }
+
+    [Fact]
+    public void ABeastThatGaveUpAChaseIsFollowedHome()
+    {
+        var map = Given.Boar.On(Given.Map); var t = new Land(map with { Start = map.Creatures[0].At + new Vector2(0, -2) }, 2); var boar = t.Region.Beasts[0]; var f = t.Who[0]; f.Do(() => f.Fight.Engage(boar.Foe)); var home = boar.At;
+        bool Ended() => t.Region.Ways.Tracks.All.Any(x => x is { Fled: true, Ended: true });
+        for (var i = 0; i < 900 && boar.Mood != Mood.Home; i++) { var away = home + new Vector2(60, 0); if (Vector2.Distance(f.At, boar.At) < 8) t.Walks(0, f.At + Flat.Unit(away - f.At) * 1); else t.Pass(0.1); }
+        Assert.Equal(Mood.Home, boar.Mood); for (var i = 0; i < 400 && !Ended(); i++) t.Pass(0.1); var trail = Assert.Single(t.Region.Ways.Tracks.All, x => x.Fled); Assert.True(trail is { Ended: true, Home: true }); Assert.InRange(Space.Distance(trail.Marks[0].At, trail.Marks[^1].At), Rules.FollowHomeMeters, 60); boar.Mind.Reset(); boar.NextAttack = 1e9;   // another one stands there now, and leaves them in peace
+        foreach (var m in trail.Marks.ToList()) t.Walks(1, m.At.Down()); t.Pass(0.5); Assert.Equal((0, 1), (t.Has(0, Counters.TrailsFollowed), t.Has(1, Counters.TrailsFollowed)));
     }
 
     /// <summary>Nobody has to take a step first: whoever comes, or comes back, is where they stand from the beginning.</summary>

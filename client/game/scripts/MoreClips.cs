@@ -78,7 +78,7 @@ public partial class Main
     /// <summary>A bandit who has had enough. The player waits a moment, and lets it go.</summary>
     private async Task Mercy(float seconds)
     {
-        Live("human", true); Light(16.8); var foe = Meadow(Kind.Bandit); foe.Toughen(3); Stand(_world.On(foe.Position.X, foe.Position.Z - 6), 0); foe.Provoke(); var bot = new Bot(7); var t = 0f; var gave = -1f; var gone = false;
+        _content.Config.Spec.Sparing.FightsOnChance = 0; Live("human", true); Light(16.8); var foe = Meadow(Kind.Bandit); foe.Toughen(3); Stand(_world.On(foe.Position.X, foe.Position.Z - 6), 0); foe.Provoke(); var bot = new Bot(7); var t = 0f; var gave = -1f; var gone = false;
         _camera.Distance = 3.8f; _camera.Pitch = -0.2f; _camera.Yaw = 0.6f; foe.Foe.Hp = foe.Foe.MaxHp;
         await Film(seconds, _ => Follow(YawOf(Toward(foe.Position)), 0.55f), () =>
         {
@@ -113,8 +113,8 @@ public partial class Main
     /// <summary>In an upright picture the pages get larger letters, and a talk two choices in a row.</summary>
     private void Fit()
     {
-        var window = GetWindow(); if (window.Size.X >= window.Size.Y) return; var across = _talk is not null ? 620 : _start is not null ? 760 : _weaving is not null ? 860 : _skills is not null || _quests is not null || _craft is not null || _bag is not null ? 660 : 1060; if (window.ContentScaleSize.X != across) window.ContentScaleSize = new Vector2I(across, across * 9 / 16);
-        if (_talk is { Upright: false }) _talk.MakeUpright(); if (_skills is { Upright: false }) _skills.MakeUpright(); if (_quests is { Upright: false }) _quests.MakeUpright(); if (_craft is { Upright: false }) _craft.MakeUpright(); if (_bag is { Upright: false }) _bag.MakeUpright();
+        var window = GetWindow(); if (window.Size.X >= window.Size.Y) return; var across = _talk is not null ? 620 : _start is not null ? 760 : _weaving is not null ? 860 : _skills is not null || _quests is not null || _craft is not null || _enchant is not null || _techniques is not null || _bag is not null ? 660 : 1060; if (window.ContentScaleSize.X != across) window.ContentScaleSize = new Vector2I(across, across * 9 / 16);
+        if (_talk is { Upright: false }) _talk.MakeUpright(); if (_skills is { Upright: false }) _skills.MakeUpright(); if (_quests is { Upright: false }) _quests.MakeUpright(); if (_craft is { Upright: false }) _craft.MakeUpright(); if (_enchant is { Upright: false }) _enchant.MakeUpright(); if (_techniques is { Upright: false }) _techniques.MakeUpright(); if (_bag is { Upright: false }) _bag.MakeUpright();
     }
 
     /// <summary>Nobody hostile in the town.</summary>
@@ -206,7 +206,7 @@ public partial class Main
     /// <summary>A bandit on its knees already, with nobody else around.</summary>
     private async Task<Creature> Kneeling(double hour)
     {
-        Live("human", true); Light(hour); var foe = Alone(Kind.Bandit); Stand(_world.On(foe.Position.X, foe.Position.Z - 2.1f), 0); await Prepare(0.2f); foe.Provoke(); await Prepare(0.3f); foe.Foe.Hp = foe.Foe.MaxHp * 0.201; _fight.Inflict(foe.Foe, "bleed", 1);
+        _content.Config.Spec.Sparing.FightsOnChance = 0; Live("human", true); Light(hour); var foe = Alone(Kind.Bandit); Stand(_world.On(foe.Position.X, foe.Position.Z - 2.1f), 0); await Prepare(0.2f); foe.Provoke(); await Prepare(0.3f); foe.Foe.Hp = foe.Foe.MaxHp * 0.201; _fight.Inflict(foe.Foe, "bleed", 1);
         for (var i = 0; i < 30 && !foe.Yields; i++) await Prepare(0.2f); if (!foe.Yields) throw new InvalidOperationException("The bandit never gave up."); await Prepare(0.6f); return foe;
     }
 
