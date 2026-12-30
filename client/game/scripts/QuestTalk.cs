@@ -38,7 +38,23 @@ public partial class TalkScreen
     private bool IsHere(string person) => person == _who.Id;
 
     /// <summary>Everything this person has to do with quests now, the most pressing first.</summary>
-    private IEnumerable<(string, string, string?, bool, Action)> QuestLines() => Alone ? TaskLines().Concat(LessonLines()) : LessonLines();
+    private IEnumerable<(string, string, string?, bool, Action)> QuestLines() => TaskLines().Concat(LessonLines());
+
+    /// <summary>In a shared world the server decides what comes of it too. Null in the game played alone.</summary>
+    public Action<QuestAsk>? QuestsElsewhere { get; init; }
+    private Action<QuestReply, QuestResult?>? _thenQuest;
+    private QuestResult? _ended;
+
+    /// <summary>Do it, and go on when there is an answer. Nothing else can be done meanwhile.</summary>
+    private void Does(QuestAsk what, Action<QuestReply, QuestResult?> then)
+    {
+        if (QuestsElsewhere is null) { QuestResult? end = null; void Ends(QuestResult r) => end = r; _fight.QuestOver += Ends; var came = _fight.Do(what); _fight.QuestOver -= Ends; then(came, end); return; }
+        if (_thenQuest is not null) return; _ended = null; _thenQuest = then; foreach (var b in Choices.Values) b.Disabled = true; QuestsElsewhere(what);
+    }
+
+    /// <summary>The server's answer. The life already is as it was afterwards, and how a quest ended was told before.</summary>
+    internal void Answered(QuestReply a) { if (_thenQuest is not { } then) return; _thenQuest = null; then(a, _ended); }
+    internal void Ended(QuestResult end) => _ended = end;
 
     private IEnumerable<(string, string, string?, bool, Action)> TaskLines()
     {
@@ -79,7 +95,10 @@ public partial class TalkScreen
         Offer(("accept", Say("quest.accept"), null, true, () => Accept(def, false)), ("promise", Say("quest.promise"), Say("quest.promise.means"), true, () => Accept(def, true)), ("back", Say("quest.not_now"), null, true, Main));
     }
 
-    private void Accept(QuestDef def, bool promise) { if (_fight.Take(def, promise) != QuestUse.Done) { Main(); return; } Decided?.Invoke(); Tell(Say(promise ? "quest.promised" : "quest.taken")); QuestTouched?.Invoke(); Main(); _note.Text = Say("quest.where", Quest(def.Id, "name")); }
+    private void Accept(QuestDef def, bool promise) => Does(new(promise ? QuestAct.Promise : QuestAct.Take, def.Id), (a, _) =>
+    {
+        if (!a.Done) { Main(); return; } Decided?.Invoke(); Tell(Say(promise ? "quest.promised" : "quest.taken")); QuestTouched?.Invoke(); Main(); _note.Text = Say("quest.where", Quest(def.Id, "name"));
+    });
 
     /// <summary>What it pays, in one line. The faction's purse is open for one quest a day.</summary>
     internal static string Pay(ContentSet c, LifeState l, QuestDef def)
@@ -90,14 +109,13 @@ public partial class TalkScreen
 
     private void Hand(HeldQuest q, WayDef w)
     {
-        var before = Then(); var says = Quest(q.Id, $"says.{_who.Id}"); if (_fight.Hand(q, w, _who.Id) != QuestUse.Done) { Main(); return; }
-        Decided?.Invoke(); Tell(says); QuestTouched?.Invoke(); After(before); Main();
+        var before = Then(); var says = Quest(q.Id, $"says.{_who.Id}");
+        Does(new(QuestAct.Hand, q.Id, w.Id, _who.Id), (a, _) => { if (!a.Done) { Main(); return; } Decided?.Invoke(); Tell(says); QuestTouched?.Invoke(); After(before); Main(); });
     }
 
     private void Question(HeldQuest q, WayDef w)
     {
-        var says = Quest(q.Id, $"says.{_who.Id}"); if (_fight.AskAbout(q, w, _who.Id) != QuestUse.Done) { Main(); return; }
-        Decided?.Invoke(); Tell(says); QuestTouched?.Invoke(); Main();
+        var says = Quest(q.Id, $"says.{_who.Id}"); Does(new(QuestAct.Ask, q.Id, w.Id, _who.Id), (a, _) => { if (!a.Done) { Main(); return; } Decided?.Invoke(); Tell(says); QuestTouched?.Invoke(); Main(); });
     }
 
     /// <summary>The ways to put it, with the chance of each. One try a day.</summary>
@@ -115,9 +133,12 @@ public partial class TalkScreen
 
     private void Put(HeldQuest q, WayDef w, MannerDef m)
     {
-        var (use, works, earned) = _fight.Say(q, w, m); if (use != QuestUse.Done) { Manners(q, w); return; }
-        Decided?.Invoke(); Tell(Quest(q.Id, $"{(works ? "yes" : "no")}.{w.Id}")); if (earned is not null) Gained?.Invoke(earned); QuestTouched?.Invoke(); Refreshed(); _head.Text = "";
-        if (_backTo is not null) Main(); else Offer(("leave", Say("leave"), null, true, () => Closed?.Invoke()));
+        Does(new(QuestAct.Say, q.Id, w.Id, How: m.Id), (a, _) =>
+        {
+            if (!a.Done) { if (Quests.Holds(Life, q.Id) is { } still && Quests.Open(Life, still).Contains(w)) { Manners(still, w); if (a.Use != QuestUse.TriedToday) _note.Text = Say($"quest.{Word(a.Use)}"); } else Closed?.Invoke(); return; }
+            Decided?.Invoke(); Tell(Quest(q.Id, $"{(a.Works ? "yes" : "no")}.{w.Id}")); if (a.Earned is { } earned) Gained?.Invoke(earned); QuestTouched?.Invoke(); Refreshed(); _head.Text = "";
+            if (_backTo is not null) Main(); else Offer(("leave", Say("leave"), null, true, () => Closed?.Invoke()));
+        });
     }
 
     /// <summary>The choice near the end. Nothing is lost by walking away from it first.</summary>
@@ -137,10 +158,13 @@ public partial class TalkScreen
 
     private void End(HeldQuest q, EndingDef e)
     {
-        if (_fight.Choose(q, e) is not { } end) { Closed?.Invoke(); return; }
-        Decided?.Invoke(); if (end.Earned is { } earned) Gained?.Invoke(earned); Tell(Quest(q.Id, $"end.{e.Id}")); _head.Text = ""; QuestTouched?.Invoke(); Refreshed();
-        if (_backTo is not null) Main(); else Offer(("leave", Say("quest.go_on"), null, true, () => Closed?.Invoke()));
-        _note.Text = end.PaidToday ? Say("quest.done_unpaid", Quest(q.Id, "name")) : Say("quest.done", Quest(q.Id, "name"), end.Coin);
+        Does(new(QuestAct.Choose, q.Id, e.Id), (a, over) =>
+        {
+            if (!a.Done || over is not { } end) { Closed?.Invoke(); return; }
+            Decided?.Invoke(); if (end.Earned is { } earned) Gained?.Invoke(earned); Tell(Quest(q.Id, $"end.{e.Id}")); _head.Text = ""; QuestTouched?.Invoke(); Refreshed();
+            if (_backTo is not null) Main(); else Offer(("leave", Say("quest.go_on"), null, true, () => Closed?.Invoke()));
+            _note.Text = end.PaidToday ? Say("quest.done_unpaid", Quest(q.Id, "name")) : Say("quest.done", Quest(q.Id, "name"), end.Coin);
+        });
     }
 
     private void Refreshed() { if (!_onlyQuest) Refresh(); }

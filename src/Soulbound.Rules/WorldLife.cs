@@ -191,10 +191,11 @@ public sealed class WorldLife
 
     private bool Free((double X, double Z) s, CreatureDef who, string? area) => AreaOn(s.X, s.Z) is { } a && (area is null || a.Id == area) && Room(s.X, s.Z, who, a) && !_groups.Exists(g => Off(g.X - s.X, g.Z - s.Z) < 50);
     /// <summary>The free spot by the sea that is nearest, in its own area if there is one.</summary>
-    private (double X, double Z)? Nearest(CreatureDef who, string area, double x, double z)
+    /// <param name="abroad">Where its land has no free shore at all, the next land's will do. Five of 228 worlds with a Saltmarch need that.</param>
+    private (double X, double Z)? Nearest(CreatureDef who, string area, double x, double z, bool abroad = false)
     {
         var land = _g.World.Lands.First(l => l.Areas.Any(a => a.Id == area)).Id; foreach (var own in (string?[])[area, null]) foreach (var s in Shore().OrderBy(s => Off(s.X - x, s.Z - z))) if (_g.LandAt(s.X, s.Z) == land && Free(s, who, own)) return s;
-        return null;
+        return !abroad ? null : Shore().OrderBy(s => Off(s.X - x, s.Z - z)).Where(s => Free(s, who, null)).Select(s => ((double, double)?)s).FirstOrDefault();
     }
     private List<(double X, double Z)>? _shore;
     /// <summary>Dry spots just above the water of the sea, about one for each stretch of the coast as long as a cell of the map.</summary>
@@ -237,7 +238,7 @@ public sealed class WorldLife
     {
         var number = _extra++; bool Good(double x, double z, MapArea a) => Room(x, z, who.Creature, a) && !_groups.Exists(g => Off(g.X - x, g.Z - z) < 50);
         (double, double, MapArea)? at = null; if (lair > 0) foreach (var most in (double[])[7, 14, 28]) at ??= Somewhere(number, area, (x, z, a) => Good(x, z, a) && Level(x, z, lair, most));
-        if (_r.Shore.Always.Contains(who.Creature.Id)) { var home = _g.Places.First(p => p.Id == area); if (Nearest(who.Creature, area, home.X, home.Z) is var (sx, sz) && AreaOn(sx, sz) is { } on) Stand(number, who, area, _g.LandAt(sx, sz), on.Id == area ? Out(on, sx, sz) : 1, sx, sz, true); return; }
+        if (_r.Shore.Always.Contains(who.Creature.Id)) { var home = _g.Places.First(p => p.Id == area); if (Nearest(who.Creature, area, home.X, home.Z, true) is var (sx, sz) && AreaOn(sx, sz) is { } on) Stand(number, who, area, _g.LandAt(sx, sz), on.Id == area ? Out(on, sx, sz) : 1, sx, sz, true); return; }
         if ((at ?? Somewhere(number, area, Good)) is var (x, z, a)) Stand(number, who, area, _g.LandAt(x, z), a.Id == area ? Out(a, x, z) : 1, x, z);
     }
 

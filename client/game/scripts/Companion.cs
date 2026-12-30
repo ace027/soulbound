@@ -32,7 +32,7 @@ public sealed partial class Companion : Actor, IPet, IHeel
     public void Setup(Follower beast, int place, World world, LiveCombat fight, Player player, System.Func<Vector3, Vector3, Vector3> way, IReadOnlyList<Creature> creatures, Vector3 at, float yaw)
     {
         Beast = beast; Kind = Kind.Beside(fight.Life.Content, beast); _fight = fight; _player = player; _way = way; _mind = new Heel(beast, Kind, place, new Tamed(this), this, new Minds(creatures)) { Others = Others };
-        Load(world, Kind.Model, [.. new HashSet<string>([.. Kind.Rests, Kind.Stand, Kind.RunClip, "walk"])]); Model.Scale = Vector3.One * Kind.Scale * 0.92f;
+        Load(world, Kind.Model, [.. new HashSet<string>([.. Kind.Rests, Kind.Stand, Kind.RunClip, "walk"])]); Model.Scale = Vector3.One * Kind.Scale * 0.92f; if (Kind.StandIn is { } color) PaintPlain(new Color(color));
         AddChild(_feet = new Feet().Setup(Math.Min(Kind.Bulk * 0.75f, 0.55f), Math.Max(1.2f, 1.7f * Kind.Scale))); Stand(at, yaw); Show(Stands ? Kind.Stand : "down", 0);
     }
 
@@ -41,7 +41,7 @@ public sealed partial class Companion : Actor, IPet, IHeel
     public void Stand(Vector3 at, float yaw) { _mind.Stand(at.Plain(), yaw); Settle(0); }
 
     /// <summary>On a deck that moves under it.</summary>
-    public void Ride(Vector3 at, float yaw, float dt) { Position = at; Yaw = yaw; _mind.Carried(); Show(Stands ? Kind.Stand : "down", 0.2f); Settle(dt); }
+    public void Ride(Vector3 at, float yaw, float dt) { Position = at; Yaw = yaw; _mind.Halt(); Show(Stands ? Kind.Stand : "down", 0.2f); Settle(dt); }
 
     public void Keep(Keeper k)
     {
@@ -67,8 +67,7 @@ public sealed partial class Companion : Actor, IPet, IHeel
     bool IHeel.Go(V3 at)
     {
         var to = _feet.Walk(Position, World.Inside(at.Seen()) - Position, true); to.Y = _feet.Floor;
-        var water = World.Water(to); if (water > to.Y - 4 && water - World.Floor(to) is var deep && deep > Wades && deep > World.Water(Position) - Position.Y) return false;   // it doesn't swim, and waits on the bank, or on a jetty's planks
-        Position = to; return true;
+        var water = World.Water(to); if (water > to.Y - 4 && water - World.Floor(to) is var deep && deep > Wades && deep > World.Water(Position) - Position.Y) return false; Position = to; return true;   // on a jetty it goes by the water under the planks
     }
     void IBody.Show(string clip, float blend, float pace) => Show(clip, blend, pace);
     void IBody.Fresh(bool whole) => Thaw();
@@ -111,7 +110,7 @@ public sealed partial class Steed : Actor
     public float Back => Kind.Middle * Kind.Scale + 0.12f;
     public bool Over => _gone > 2.2f;
 
-    public void Setup(Kind kind, World world, Vector3 at) { Kind = kind; Load(world, kind.Model, [.. new HashSet<string>([.. kind.Rests, kind.Stand, kind.RunClip, "walk"])]); Model.Scale = Vector3.One * kind.Scale; Position = _from = at; Show(kind.RunClip, 0); }
+    public void Setup(Kind kind, World world, Vector3 at) { Kind = kind; Load(world, kind.Model, [.. new HashSet<string>([.. kind.Rests, kind.Stand, kind.RunClip, "walk"])]); Model.Scale = Vector3.One * kind.Scale; if (kind.StandIn is { } color) PaintPlain(new Color(color)); Position = _from = at; Show(kind.RunClip, 0); }
 
     /// <param name="share">How far along its way to the player it is, from 0 to 1.</param>
     public void Comes(Vector3 to, float share) { var at = _from.Lerp(to, share); var y = World.Floor(at + Vector3.Up * 2); if (share < 0.98f) Yaw = YawTo(to - _from); Position = at with { Y = y }; Show(Kind.RunClip, 0.1f, 1); Settle(0); }
