@@ -94,7 +94,7 @@ public sealed class Table
     private readonly SavedLuck _way;
     private readonly PriorityQueue<(bool ToServer, int Address, byte[] Bytes), (double At, long Order)> _air = new();
     private readonly List<(int Address, byte[] Bytes, double At)> _arrived = [];
-    private readonly Dictionary<int, Sight> _truth = [];
+    private readonly Dictionary<(int Update, int Who), Sight> _truth = [];
     private readonly ContentSet _content;
     private readonly Map _map;
     private long _order;
@@ -127,6 +127,7 @@ public sealed class Table
     {
         var number = _servers++; Region = new PlayedRegion(_content, _map, _seed + (ulong)number * 1000) { Also = _also }; _began = Now; _truth.Clear(); _arrived.Clear();
         Host = new Host<int>(Region, (to, bytes) => { if (number == _servers - 1) Post(false, to, bytes); }, new SavedLuck((_seed + (ulong)number * 1000) * 17 + 3), souls: _souls, time: Time, world: _souls?.TakeWorld("sunfields").Result);
+        Host.Showed += (f, sight) => { if (number == _servers - 1) _truth[(sight.Update, f.Number)] = sight; };
     }
     private double _began;
 
@@ -150,7 +151,7 @@ public sealed class Table
     public void Start(Seat seat, string race)
     {
         seat.Address = ++_addresses; seat.Content = _content; seat.Map = _map; seat.Race = race; seat.Link = new Link(_content, _map, seat.Ticket, seat.Name, race); seat.Body = new Body(seat.Link, _map); seat.Playing = true; seat.NextFrame = Math.Max(seat.NextFrame, Now);
-        seat.Link.Looked += s => { Compared++; if (!_truth.TryGetValue(s.Update, out var t) || !t.Same(s)) Different++; };
+        seat.Link.Looked += s => { Compared++; if (!_truth.TryGetValue((s.Update, seat.Link.You), out var t) || !t.Same(s)) Different++; };
     }
 
     /// <summary>The game says goodbye and closes.</summary>
@@ -180,7 +181,7 @@ public sealed class Table
             {
                 foreach (var (address, bytes, at) in _arrived) Host.Receive(address, bytes, at - _began, Seats.Find(s => s.Address == address)?.Entry is { } entry ? new(entry) : null); _arrived.Clear();
                 // Whoever looks a second later compares with this.
-                Host.Step(); _truth[Region.Steps] = Host.Last!; _truth.Remove(Region.Steps - 40); if (until?.Invoke() == true) return true;
+                Host.Step(); for (var i = 0; i < Region.Room; i++) _truth.Remove((Region.Steps - 40, i)); if (until?.Invoke() == true) return true;
             }
             else
             {
