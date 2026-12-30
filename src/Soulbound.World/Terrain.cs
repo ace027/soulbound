@@ -15,6 +15,8 @@ public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? rui
     /// <summary>What a foot climbs without a jump.</summary>
     public const float StepUp = 0.42f;
     private const float Stride = 0.5f;
+    /// <summary>In meters. Nobody sees, strikes or walks this far at once. To look along such a way in a whole world would take minutes, and a player's game may ask for one.</summary>
+    public const float Farthest = 1000;
 
     public Patch Patch => patch;
     public SeedLand? Wide => wide;
@@ -36,6 +38,7 @@ public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? rui
     /// <summary>The first solid thing in the way, near Dawnwick or anywhere in the world. The ground isn't one.</summary>
     private bool Meets(Vector3 from, Vector3 to, out float share, out Vector3 normal)
     {
+        if (Beyond is not null && !(Vector3.DistanceSquared(from, to) < Farthest * Farthest)) { share = 0; normal = Vector3.UnitY; return true; }
         var any = solid.Hit(from, to, out share, out normal); if (Beyond is null || !Beyond.Hit(from, to, out var farther, out var other) || farther >= share) return any;
         share = farther; normal = other; return true;
     }
