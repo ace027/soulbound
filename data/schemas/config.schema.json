@@ -307,11 +307,12 @@
         },
         "sparing": {
           "type": "object",
-          "required": [ "belowHp", "coinShare", "staysAwayDays", "choiceSeconds" ],
+          "required": [ "belowHp", "fightsOnChance", "coinShare", "staysAwayDays", "choiceSeconds" ],
           "additionalProperties": false,
           "properties": {
             "_comment": { "type": "string" },
             "belowHp": { "type": "number", "minimum": 0, "maximum": 1 },
+            "fightsOnChance": { "type": "number", "minimum": 0, "maximum": 1 },
             "coinShare": { "type": "number", "minimum": 0, "maximum": 1 },
             "staysAwayDays": { "type": "number", "minimum": 0 },
             "choiceSeconds": { "type": "number", "exclusiveMinimum": 0 }
