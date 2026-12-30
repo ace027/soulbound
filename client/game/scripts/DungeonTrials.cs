@@ -35,12 +35,13 @@ public partial class Main
 
         _chance = new SavedLuck(7); BeginLife(Holding(null)); await Frame(); await Run(0.6f); var land = _world.Wide!; var life = _fight.Life; var dungeons = _doors.All.Where(d => d.Place.Kind == PlaceKind.Dungeon).ToList(); var caves = _doors.All.Where(d => d.Place.Kind == PlaceKind.Caves).ToList();
         Check($"{dungeons.Count} dungeons and {caves.Count} caves have a door", dungeons.Count == land.Earth.Places.Count(p => p.Kind == PlaceKind.Dungeon) && caves.Count >= 5); var slowest = 0.0;
+        bool Wild(Doors.Door d) => _content.Lands[d.Place.Land].Dens.Contains(d.Place.Id); var most = _content.Lands.Rules.DungeonsAtStart; Check($"{most} in each land, all with a name of their own: {string.Join(", ", dungeons.Where(Wild).Select(d => $"{Areas.PlaceName(_content, d.Place.Id)} ({_doors.Plan(d.Place).Core})"))}", land.Earth.World.Lands.All(l => dungeons.Count(d => d.Place.Land == l.Id) == most) && dungeons.Select(d => Areas.PlaceName(_content, d.Place.Id)).Distinct().Count() == dungeons.Count);
 
         // The smallest of each kind, on foot through every room.
-        var tried = dungeons.GroupBy(d => _doors.Plan(d.Place).Core).Select(g => g.First()).Concat(caves.Take(2)).ToList();
+        var tried = dungeons.GroupBy(d => _doors.Plan(d.Place).Core).Select(g => g.First()).Concat(dungeons.Where(d => Wild(d) && _doors.Plan(d.Place).Core == "shard").Take(1)).Concat(caves.Take(2)).ToList();
         foreach (var door in tried)
         {
-            var id = door.Place.Id; var plan = _doors.Plan(door.Place); await Out(door); Quiet(); await Run(0.1f); var word = _hud.Offered; Check($"{id}: \"{word}\"", word?.Contains("level") == true && word.Contains("too strong") == (plan.Core is not (null or "shard") || plan.Levels.Most >= life.LifeLevel + _content.Config.Assumed.LiveCreatures.TooStrongLevels)); await Shoot(id + "-door"); await Through();
+            var id = door.Place.Id; var plan = _doors.Plan(door.Place); await Out(door); Quiet(); await Run(0.1f); var word = _hud.Offered; Check($"{id}: \"{word}\"", (plan.Core is null || word?.Contains(Areas.PlaceName(_content, id)) == true) && word?.Contains("level") == true && word.Contains("too strong") == (plan.Core is not (null or "shard") || plan.Levels.Most >= life.LifeLevel + _content.Config.Assumed.LiveCreatures.TooStrongLevels)); await Shoot(id + "-door"); await Through();
             if (_den is not { } den) { Check($"{id}: went in", false); continue; } await Run(0.2f); Check($"{id}: inside, {_hud.PlaceName}, {_fight.Region.Id}, {_player.Position.Y - den.Landing.Y:0.00} above its floor", _player.Grounded && Math.Abs(_player.Position.Y - den.Landing.Y) < 0.3f && _fight.Region.Id == door.Place.Land && _creatures.Count(c => c.Deep) == plan.Groups.Sum(g => g.Spots.Count)); await Shoot(id + "-inside");
             if (plan.Aspect is { } aspect) Check($"{id}: {aspect} is {_fight.Region.Aether[aspect]:0.00} inside", _fight.Region.Aether[aspect] >= 1.5);
             // Everybody comes into the hall after the player, except those who keep their room.

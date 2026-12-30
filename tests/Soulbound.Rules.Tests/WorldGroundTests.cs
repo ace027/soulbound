@@ -35,7 +35,7 @@ public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
             foreach (var b in life.Groups) text.Append(b.Number).Append(b.Creature).Append(b.Level).Append(b.Count).Append((long)b.X).Append((long)b.Z); foreach (var f in life.Finds) text.Append(f.Number).Append(f.Material).Append((long)f.X).Append((long)f.Z);
             foreach (var b in g.Boats) text.Append(b.Id).Append((long)b.A.X).Append((long)b.A.Z).Append((long)b.B.X).Append((long)b.B.Z).Append((long)b.Meters);
         }
-        Assert.Equal((2, "1FE2DE3B2D6590DE"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
+        Assert.Equal((3, "268FFC822EA9E898"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
         foreach (var (seed, world, g, _) in All.Value)
         {
             var above = g.Places.Where(p => !g.IsDeep(p.Z)).ToList();   // UnderdeepTests has the others
-            foreach (var p in above) if (p.Kind is not (PlaceKind.Haven or PlaceKind.Wellspring) && world.LandOf[g.SpotAt(p.X, p.Z).Y * world.Width + g.SpotAt(p.X, p.Z).X] != SeededWorld.NoLand) Assert.True(g.Ways.Any(w => w.To == p.Id && Off(w.Line[^1].X - p.X, w.Line[^1].Z - p.Z) < 1), $"{seed}: no way to {p.Id}");
+            foreach (var p in above) if (p.Kind is not (PlaceKind.Haven or PlaceKind.Wellspring) && !Content.Lands[p.Land].Dens.Contains(p.Id) && world.LandOf[g.SpotAt(p.X, p.Z).Y * world.Width + g.SpotAt(p.X, p.Z).X] != SeededWorld.NoLand) Assert.True(g.Ways.Any(w => w.To == p.Id && Off(w.Line[^1].X - p.X, w.Line[^1].Z - p.Z) < 1), $"{seed}: no way to {p.Id}");
             foreach (var p in above.Where(p => p.Kind != PlaceKind.Boss)) Assert.NotEqual(SeededWorld.NoLand, world.LandOf[g.SpotAt(p.X, p.Z).Y * world.Width + g.SpotAt(p.X, p.Z).X]);
             Assert.True(g.Ways.Count(w => w.Road) >= world.Lands.Count(l => !l.Below) - 1 - world.Roads.Count(r => r.Ferry));
         }

@@ -50,7 +50,7 @@ public partial class Main
         _camera.Yaw = 0; await Run(0.1f); var south = _hud.Compass.Ahead; _camera.Yaw = Mathf.Pi / 2; await Run(0.1f); Check($"the compass: along +Z is {south}, along +X is {_hud.Compass.Ahead}", south == "s" && _hud.Compass.Ahead == "e");
 
         // A town, a dungeon and an outpost from a little way off; and in a fight only the name shows.
-        foreach (var kind in new[] { PlaceKind.Haven, PlaceKind.Dungeon, PlaceKind.Outpost }) foreach (var p in earth.Places.Where(p => p.Kind == kind && p.Land != "sunfields").Take(1))
+        foreach (var kind in new[] { PlaceKind.Haven, PlaceKind.Dungeon, PlaceKind.Outpost }) foreach (var p in earth.Places.Where(p => p.Kind == kind && p.Land != "sunfields").Take(1).Concat(earth.Places.Where(p => p.Kind == kind && _content.Lands[p.Land].Dens.Contains(p.Id)).Take(1)))
             {
                 await To(p.X + p.Radius + 75, p.Z); Quiet(); await Run(0.6f); var before = _fight.Found(new Findable(p.Id, p.Land)); await To(p.X + p.Radius + 45, p.Z); Quiet(); await Run(0.6f); Check($"{p.Id} is found from 45 m off its edge, not from 75", !before && _fight.Found(new Findable(p.Id, p.Land)));
             }

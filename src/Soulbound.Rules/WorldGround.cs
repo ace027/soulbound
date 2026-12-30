@@ -1,6 +1,8 @@
 namespace Soulbound.Rules;
 
-public enum PlaceKind { Haven, Works, Wilds, Dungeon, Boss, Wellspring, Outpost, CaveMouth, Caves, Jetty }
+public enum PlaceKind { Haven, Works, Wilds, Dungeon, Boss, Wellspring, Outpost, CaveMouth, Caves, Jetty,
+    /// <summary>Leylines knot here, so a dungeon can grow later. Until then there is only level ground.</summary>
+    Knot }
 
 /// <summary>Somewhere to go, on level ground of its own. X runs east and Z south, in meters from the northwest corner of the map.</summary>
 /// <param name="Land">The land it lies in, or "the_wellspring".</param>
@@ -29,7 +31,7 @@ public sealed partial class WorldGround
     /// Raise this with every change that moves any seed's land: the generator, the ground, or their numbers in lands.json. Lives keep it beside their seed, and one that was saved on other land wakes at the wayshrine.
     /// <c>ASeedAlwaysGivesTheSameGround</c> fails when it is time.
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     // How the picture looks. What is a rule stands in data/lands.json, under ground.
     private const double Rock = 260;   // around the caverns, far above their roof
@@ -143,7 +145,7 @@ public sealed partial class WorldGround
         if (places.Find(p => p.Kind == PlaceKind.Boss && !world.IsDepths && !_land[Index(SpotAt(p.X, p.Z))]) is { } sea && places.First(p => p.Kind == PlaceKind.Haven && p.Land == sea.Land) is var port) RingLair(sea, port.X, port.Z);
         PlanBoats(places); Places = places; _own = [.. places];
 
-        Ways = LayWays(); Settle(); Fords = FindFords(); Moor(); LongestWalk = Farthest();
+        Ways = LayWays(); Settle(); Fords = FindFords(); Moor(); Sort(); Places = [.. places, .. FindKnots(set)]; LongestWalk = Farthest();
     }
 
     // ---- asking about a spot --------------------------------------------------
@@ -162,7 +164,7 @@ public sealed partial class WorldGround
         if (_world.IsDepths) h = Mix(h, Rock, Pillar(x, z));
         // the patch's own hills stand on this; it only has to meet the land around it
         if (Off(Patch.X - x, Patch.Z - z) is var gap && gap < _rules.Patch.Fades) h = Mix(Patch.Height + 3 * Bumps(x, z), h, Ease(Patch.Radius, _rules.Patch.Fades, gap));
-        foreach (var p in _own) if (Off(p.X - x, p.Z - z) is var d && d < p.Radius * 2.4 + 30) h = ReferenceEquals(p, _lair) ? Ring(x, z, d, h) : Mix(p.Height, h, Ease(p.Radius, p.Radius * 2.4 + 30, d));
+        foreach (var p in Around(x, z)) if (Off(p.X - x, p.Z - z) is var d && d < Meets(p)) h = ReferenceEquals(p, _lair) ? Ring(x, z, d, h) : Mix(p.Height, h, Ease(p.Radius, Meets(p), d));
         foreach (var (p, sx, sz) in _seaward) if (Off(p.X - x, p.Z - z) is < 90 and var d) h = Beach((x - p.X) * sx + (z - p.Z) * sz, d, h, p.Height);
         var here = Near(Square(x, z)); if (here.Length == 0) return h;
         double most = 0, sum = 0, weight = 0, river = double.MaxValue, level = 0, half = 0, banks = 0, near = 0;   // land first, then the valley, the way through it, and last the water that cuts the way
@@ -187,9 +189,13 @@ public sealed partial class WorldGround
     /// <summary>How high the water stands here: a river's own level, 0 at sea, and nothing on dry ground.</summary>
     public double? Water(double x, double z)
     {
-        if (IsDeep(z)) return Deep!.Water(x, z - DeepFrom); double? found = null; var best = 2.0;
+        return IsDeep(z) ? Deep!.Water(x, z - DeepFrom) : Water(x, z, Height(x, z));
+    }
+    private double? Water(double x, double z, double ground)
+    {
+        double? found = null; var best = 2.0;
         foreach (var s in Near(Square(x, z))) if (s.Water) { var (d, t) = From(s, x, z); d -= s.Wa + (s.Wb - s.Wa) * t; if (d < best) { best = d; found = s.Ha + (s.Hb - s.Ha) * t; } }
-        var ground = Height(x, z); return found > ground ? found : ground < 0 ? 0 : null;
+        return found > ground ? found : ground < 0 ? 0 : null;
     }
 
     /// <summary>The land here, "the_wellspring", or the nearest land when this is water. Borders wander a little, so they don't follow the squares of the map.</summary>
@@ -228,7 +234,7 @@ public sealed partial class WorldGround
     /// <summary>Whether a body can stand here: on dry ground that isn't too steep, and under the open sky or a roof that is high enough.</summary>
     public bool Standable(double x, double z, double width = 1)
     {
-        var h = Height(x, z); return h > .3 && !(Roof(x, z) - h < Headroom) && Water(x, z) is null && Math.Abs(Height(x + width, z) - Height(x - width, z)) < 1.4 * width && Math.Abs(Height(x, z + width) - Height(x, z - width)) < 1.4 * width;
+        if (IsDeep(z)) return Deep!.Standable(x, z - DeepFrom, width); var h = Height(x, z); return h > .3 && !(Roof(x, z) - h < Headroom) && Water(x, z, h) is null && Math.Abs(Height(x + width, z) - Height(x - width, z)) < 1.4 * width && Math.Abs(Height(x, z + width) - Height(x, z - width)) < 1.4 * width;
     }
 
     // ---- water ----------------------------------------------------------------
@@ -285,6 +291,75 @@ public sealed partial class WorldGround
             }
         return new(id, kind, land, tier, best.X, best.Z, radius) { Height = _land[Index(at)] ? Math.Max(3, Lies(best.X, best.Z)) : 1.5 };
     }
+
+    /// <summary>How far from its middle the level ground of a place goes over into the land around it.</summary>
+    private static double Meets(WorldPlace p) => p.Radius * 2.4 + 30;
+
+    /// <summary>
+    /// The land's own dungeon is one of its areas. The other spots where a core can grow get level ground here, after everything else, and so far from all of it that nothing else moves.
+    /// The first ones have a core when the world opens, the rest wait. No way leads there.
+    /// </summary>
+    private List<WorldPlace> FindKnots(LandSet set)
+    {
+        const double Radius = 22, Step = 26; const int Rings = 250; var meets = Radius * 2.4 + 30; List<WorldPlace> all = Patch.X > 0 ? [.. Places, Patch] : [.. Places]; var closed = new HashSet<(int, int)>();
+        var wanted = _world.Lands.Where(l => !l.Below).SelectMany(l => Enumerable.Range(1, l.Dungeons.Count - 1).Select(n => (Land: l, Nth: n))).ToList(); var found = new WorldPlace?[wanted.Count]; var known = wanted.ConvertAll(_ => new Dictionary<(int, int), double>());   // how good each spot is, or at best could be
+        for (var open = Enumerable.Range(0, wanted.Count).ToList(); open.Count > 0;)
+        {
+            foreach (var i in open) { found[i] = Best(i); if (found[i] is { } p) all.Add(p); }
+            _own = [.. _own, .. open.Select(i => found[i]).OfType<WorldPlace>()]; Sort();
+            // Where one can't walk away from is no place for a dungeon, so those look again.
+            var shut = open.Where(i => found[i] is not null).AsParallel().AsOrdered().Select(i => (Which: i, Around: ClosedIn(found[i]!))).Where(s => s.Around is not null).ToList();
+            foreach (var (i, around) in shut) { closed.UnionWith(around!); all.Remove(found[i]!); _own = [.. _own.Where(p => !ReferenceEquals(p, found[i]))]; } open = shut.ConvertAll(s => s.Which);
+        }
+        Sort(); return [.. found.OfType<WorldPlace>()];
+
+        WorldPlace? Best(int which)
+        {
+            var (land, n) = wanted[which]; var (x, z) = Middle(land.Dungeons[n].At); (double X, double Z)? best = null; var least = double.MaxValue;
+            for (var ring = 0; ring <= Rings && ring * Step < least; ring++) for (var i = -ring; i <= ring; i++) for (var j = -ring; j <= ring; j++)
+                    {
+                        if (Math.Max(Math.Abs(i), Math.Abs(j)) != ring) continue; double px = x + i * Step, pz = z + j * Step, off = Off(px - x, pz - z); if (off >= least || known[which].TryGetValue((i, j), out var before) && before >= least || Shut(px, pz)) continue;
+                        if (LandAt(px, pz) != land.Id || WayGap(px, pz, 2 * Reach) is not null || RiverGap(px, pz) is not null) { known[which][(i, j)] = double.MaxValue; continue; }
+                        if (all.Exists(p => Off(p.X - px, p.Z - pz) < meets + (ReferenceEquals(p, Patch) ? _rules.Patch.Fades : Meets(p)))) continue;
+                        // the flatter it is already, the less the ruin looks as if it had been put there
+                        double low = Height(px, pz), high = low;
+                        foreach (var far in (double[])[2.4 * Radius, Radius]) foreach (var (dx, dz) in ((double, double)[])[(1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7)])
+                            {
+                                if (low < 2 || off + 8 * (high - low) >= least) break; var h = Height(px + dx * far, pz + dz * far); low = Math.Min(low, h); high = Math.Max(high, h); if (RiverGap(px + dx * far, pz + dz * far) is not null || Roof(px + dx * far, pz + dz * far) - h < Headroom) low = 0;
+                            }
+                        var worth = known[which][(i, j)] = low < 2 ? double.MaxValue : off + 8 * (high - low); if (worth < least) { least = worth; best = (px, pz); }
+                    }
+            if (best is not { } at) return null; var names = set[land.Id].Dens; var name = Enumerable.Range(0, names.Length).OrderBy(i => SeedDraw.Share(_seed, "den.name." + land.Id, i)).ElementAt(n - 1);
+            return new(names[name], n < set.Rules.DungeonsAtStart ? PlaceKind.Dungeon : PlaceKind.Knot, land.Id, AreaAt(at.X, at.Z)!.Tier, at.X, at.Z, Radius) { Height = Height(at.X, at.Z) };
+        }
+        // leveling a spot joins it to the ground beside it
+        bool Shut(double px, double pz) { for (var i = -2; i <= 2; i++) for (var j = -2; j <= 2; j++) if (closed.Contains(Pace(px + i * Paces, pz + j * Paces))) return true; return false; }
+    }
+
+    private const double Paces = 16;
+    private static (int, int) Pace(double x, double z) => ((int)Math.Round(x / Paces), (int)Math.Round(z / Paces));
+
+    /// <summary>All the ground one can walk to from here, if no road or trail is on it: a ledge between cliffs, or land that rivers cut off. Null if one is.</summary>
+    private HashSet<(int, int)>? ClosedIn(WorldPlace p)
+    {
+        var goal = Ways.SelectMany(w => w.Line).MinBy(l => Off(l.X - p.X, l.Z - p.Z)); var start = Pace(p.X, p.Z); var seen = new HashSet<(int X, int Z)> { start }; var open = new PriorityQueue<(int X, int Z), (double, int)>(); open.Enqueue(start, (0, 0));
+        while (open.TryDequeue(out var at, out _)) foreach (var (dx, dz) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
+            {
+                var to = (X: at.X + dx, Z: at.Z + dz); if (!seen.Add(to)) continue; double x = to.X * Paces, z = to.Z * Paces; if (!Standable(x, z) || !Standable(x - dx * Paces / 3, z - dz * Paces / 3) || !Standable(x - dx * Paces / 1.5, z - dz * Paces / 1.5)) continue;   // near enough together that no stream slips between
+                if (WayGap(x, z) < 6) return null; open.Enqueue(to, (Off(goal.X - x, goal.Z - z), seen.Count));
+            }
+        return seen;
+    }
+
+    // Which places shape the ground here. Height is asked so often that it doesn't go through all of them.
+    private const double Coarse = 256; private WorldPlace[][]? _around; private int _columns;
+    private void Sort()
+    {
+        _columns = (int)(Width / Coarse) + 1; var rows = (int)(Depth / Coarse) + 1; var all = new WorldPlace[_columns * rows][];
+        for (var i = 0; i < all.Length; i++) { double x = (i % _columns + .5) * Coarse, z = (i / _columns + .5) * Coarse; all[i] = [.. _own.Where(p => Off(Math.Max(0, Math.Abs(p.X - x) - Coarse / 2), Math.Max(0, Math.Abs(p.Z - z) - Coarse / 2)) < Meets(p))]; }
+        _around = all;
+    }
+    private WorldPlace[] Around(double x, double z) => _around is null || x < 0 || z < 0 || x >= _columns * Coarse || z >= _around.Length / _columns * Coarse ? _own : _around[(int)(z / Coarse) * _columns + (int)(x / Coarse)];
 
     /// <summary>How many meters too close to a river a spot lies. The deeper the river runs below, the wider its valley.</summary>
     private double Washed(double x, double z, double height)
@@ -509,3 +584,4 @@ public sealed partial class WorldGround
     }
     private static readonly (double, double)[] Leans = [(1, 0), (-1, 0), (0, 1), (0, -1), (.6, .8), (-.6, .8), (.6, -.8), (-.6, -.8), (.8, .6), (-.8, .6), (.8, -.6), (-.8, -.6), (.28, .96), (-.28, .96), (.96, -.28), (-.96, -.28)];
 }
+
