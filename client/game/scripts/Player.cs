@@ -23,6 +23,8 @@ public struct Intent
     public bool Sneak;
     /// <summary>Go under water, for as long as it is held.</summary>
     public bool Dive;
+    /// <summary>The jump key is held down. An awakened Featherstep glides for as long as it is, and an awakened Fleetfoot runs along a wall.</summary>
+    public bool Holds;
     /// <summary>Use what is at hand on the belt, or put the next thing there.</summary>
     public bool Take, Other;
     /// <summary>Where the view points, flat. A spell goes to the foe nearest to it. Zero means the foe nearest to the player.</summary>
@@ -172,7 +174,7 @@ public partial class Player : Actor
         _dodgeWay = k.It(_dodgeWay); _shoveWay = k.It(_shoveWay); _dodge = k.It(_dodge); _jumps = k.It(_jumps); _leap = k.It(_leap); _leapSpeed = k.It(_leapSpeed); _leapWay = k.It(_leapWay); _grounded = k.It(_grounded); _swingDone = k.It(_swingDone); _guardShown = k.It(_guardShown);
         _swing = _fight.Shown(k, _swing); _strike = _fight.Shown(k, _strike); _cast = _fight.Shown(k, _cast); _target = k.One(Creatures, _target); _strikeAge = k.It(_strikeAge); _wantSkill = k.It(_wantSkill); _castAge = k.It(_castAge); _slot = k.It(_slot); Down = k.It(Down); _top = k.Since(4) ? k.It(_top) : Position.Y;
         if (!k.Loading) return;
-        if (_strike is { } strike) { _look = StrikeLook.Of(strike.Id); _glow = _fight.IsSpell(strike.Id) ? Aspects.Tint(_fight.Life.Content.Skills[strike.Id].Aspect) : Gold; }
+        if (_strike is { } strike) { _look = Quick(StrikeLook.Of(strike.Id)); _glow = _fight.IsSpell(strike.Id) ? Aspects.Tint(_fight.Life.Content.Skills[strike.Id].Aspect) : Gold; }
         Settle(0); Thaw();
     }
 
@@ -205,7 +207,7 @@ public partial class Player : Actor
         if (_held.Show(_fight.Life, armed)) _effects.Glint(HandPosition());
         if (_fight.InFight) _drawn = 2.5f;
 
-        var move = Down ? Vector3.Zero : want.Move.LimitLength(1); var dive = want.Dive; var firm = _grounded || _fight.Afloat;
+        var crawls = Down ? (float)_fight.CrawlSpeed : 0; var move = Down && crawls <= 0 ? Vector3.Zero : want.Move.LimitLength(1); var dive = want.Dive; var firm = _grounded || _fight.Afloat;
         if (_fight.Helpless && !Down) { LetGo(); want = default; move = Flight(); }   // stunned, asleep or afraid: the body does what it does
         if (!Down)
         {
@@ -229,8 +231,11 @@ public partial class Player : Actor
             }
         }
 
+        else if (crawls > 0 && want.Take && _fight.AtHand is { } last) { var came = _fight.Use(last, Near); if (came == ItemUse.Done) Tell(Press.Take, skill: last); Reached?.Invoke(last, came); }
+
         var speed = Vector3.Zero;
-        if (_leap > 0) { var step = Mathf.Min(_leap, _leapSpeed * dt); _leap -= step; speed = _leapWay * step / dt; _velocity = speed; }
+        if (Down) { speed = move * crawls * (float)_fight.MoveMultiplier; if (move.LengthSquared() > 0.01f) TurnToward(YawTo(move), 4, dt); }
+        else if (_leap > 0) { var step = Mathf.Min(_leap, _leapSpeed * dt); _leap -= step; speed = _leapWay * step / dt; _velocity = speed; }
         else if (_dodge > 0) speed = _dodgeWay * Mathf.Lerp(DodgeSlow, DodgeFast, Mathf.Clamp(_dodge / DodgeSeconds, 0, 1));
         else if (_swing is not null) speed = StepSwing(dt, move);
         else if (_strike is not null) speed = StepStrike(dt);
@@ -243,22 +248,22 @@ public partial class Player : Actor
 
         if (_leap <= 0 && _dodge <= 0 && (Attacking || _fight.Guarding || Tends)) speed *= (float)_fight.Freedom;   // running counts it already
 
-        var ease = _dodge > 0 || Attacking ? 40 : _grounded ? 14 : 3.5f;
+        var ease = Down ? 20 : _dodge > 0 || Attacking ? 40 : _grounded ? 14 : 3.5f;
         _velocity = _velocity.Lerp(speed, 1 - Mathf.Exp(-ease * dt));
         var by = (_velocity + _shoveWay * _shove) * dt; var at = Position + by;
         foreach (var b in Creatures) if (b.Solid) at = b.KeepOut(at, 0.32f);
         at = _feet.Walk(Position, World.Inside(at) - Position, _grounded);
 
         var floor = _feet.Floor; at = InWater(at, floor, dive, dt);
-        if (!_fight.Afloat && _leap <= 0 && _dodge <= 0) _fight.Walked(((at - Position) with { Y = 0 }).Length(), dt);
+        if (!_fight.Afloat && _leap <= 0 && _dodge <= 0 && !Down) _fight.Walked(((at - Position) with { Y = 0 }).Length(), dt);
         if (_fight.Afloat) _fight.Swam(((at - Position) with { Y = 0 }).Length());
         else if (_grounded && floor < _floor - 0.45f) _grounded = false;
         if (_fight.Afloat) { }
-        else if (_grounded) { _top = floor; _floor = Mathf.Lerp(_floor, floor, 1 - Mathf.Exp(-22 * dt)); at.Y = _floor; }
+        else if (_grounded) { _clung = 0; OnWall = Glides = false; _top = floor; _floor = Mathf.Lerp(_floor, floor, 1 - Mathf.Exp(-22 * dt)); at.Y = _floor; }
         else
         {
             _air -= Gravity * dt; if (_air > 0 && Rays.Hit(this, at + Vector3.Up * 0.55f, at + Vector3.Up * (1.75f * Tall + _air * dt), out _, out _)) _air = 0;   // its head meets a bridge or a floor above
-            at.Y = Position.Y + _air * dt; _top = Mathf.Max(_top, at.Y);
+            HoldsUp(at, move, want, dt); at.Y = Position.Y + _air * dt; _top = OnWall || Glides ? at.Y : Mathf.Max(_top, at.Y);
             if (at.Y <= floor && _air < 0)
             {
                 at.Y = _floor = floor; var hurt = Down ? 0 : _fight.Land(_top - Math.Max(floor, World.Water(at)), Math.Max(0, Depth)); if (hurt > 0) { LetGo(); Fell?.Invoke(hurt); }
@@ -274,12 +279,39 @@ public partial class Player : Actor
     /// <summary>The hands are at a draught, a bandage or a wound.</summary>
     private bool Tends => _fight.Taking is not null || _fight.Treating is not null;
 
+    // ---- awakened birthrights that hold a body up ------------------------------------
+
+    private const float ToWall = 0.78f, GlideBrakes = 40;
+    private float _clung;
+    /// <summary>It comes down as slowly as an awakened Featherstep lets it.</summary>
+    internal bool Glides { get; private set; }
+    /// <summary>It runs along a wall.</summary>
+    internal bool OnWall { get; private set; }
+
+    /// <summary>In the air with the jump key held: a glide brakes the fall, and a wall beside the way carries a runner level for a moment. Either way the fall that counts begins anew.</summary>
+    private void HoldsUp(Vector3 at, Vector3 move, Intent want, float dt)
+    {
+        var was = OnWall; OnWall = Glides = false; if (!want.Holds || Down || _air > 0 || _dodge > 0 || _leap > 0 || Attacking || _fight.Helpless) return;
+        if (_fight.GlideFalls is { } falls) { if (_air < -falls) _air = Mathf.Min((float)-falls, _air + (GlideBrakes + Gravity) * dt); Glides = _air >= -falls * 1.2; return; }
+        if (_clung >= _fight.WallSeconds || move.LengthSquared() < 0.25f || WallBeside(at, move.Normalized()) is not { } wall) return;
+        if (!was) _effects.Dust(at + wall * -0.3f, 5); _clung += dt; _air = 0; OnWall = true;
+    }
+
+    /// <summary>Which way a steep wall beside the player faces, if there is one near enough to run on.</summary>
+    private Vector3? WallBeside(Vector3 at, Vector3 way)
+    {
+        var middle = at + Vector3.Up * 0.9f * Tall; var side = new Vector3(way.Z, 0, -way.X);
+        for (var i = -1; i <= 1; i += 2) if (Rays.Hit(this, middle, middle + side * i * ToWall, out _, out var faces) && Mathf.Abs(faces.Y) < 0.35f) return faces;
+        return null;
+    }
+
     private void Pose(Vector3 move)
     {
         if (Down) return;
         if (Attacking || _dodge > 0 || _leap > 0 || _busy > 0) return;
         if (_fight.Riding) { _guardShown = false; Show("idle", 0.25f); return; }   // there is no clip for riding yet
         if (_fight.Afloat) { _guardShown = false; if (Speed > 0.35f) Show("walk", 0.2f, 0.8f); else Show("idle", 0.3f); return; }
+        if (OnWall) { Show("sprint", 0.1f, 1.1f); return; }
         if (!_grounded) { if (_air < 1.5f) Show("fall", 0.2f); return; }
         if (Tends) { if (!_guardShown) Show("guard", 0.12f, 0.6f); _guardShown = true; return; }
         if (_fight.Guarding) { if (!_guardShown) Show("guard", 0.05f); _guardShown = true; return; }
@@ -366,7 +398,7 @@ public partial class Player : Actor
         if (woven) { _cast = _fight.CurrentTechnique; _castAge = 0; _strike = null; _busy = 0; _target = _fight.Mends(id) ? null : Aimed(BoltMeters); if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero && !_fight.Mends(id)) Yaw = YawTo(_aim); Show("guard", 0.12f); return true; }
         _strike = _fight.CurrentTechnique; _strikeAge = 0; _target = target; _busy = 0; Yaw = YawTo(target!.Position - Position);
         var tint = _fight.IsSpell(id) ? Aspects.Tint(_fight.Life.Content.Skills[id].Aspect) : Gold; _glow = tint;
-        _look = StrikeLook.Of(id); if (_look.False is { } trick) Show(trick.Clip, 0.05f, 0.10f / trick.Seconds); else Show(_look.Clip, 0.06f, _look.TopOfClip / _look.Wind); Flash(tint, 0.45f);
+        _look = Quick(StrikeLook.Of(id)); if (_look.False is { } trick) Show(trick.Clip, 0.05f, 0.10f / trick.Seconds); else Show(_look.Clip, 0.06f, _look.TopOfClip / _look.Wind); Flash(tint, 0.45f);
         return true;
     }
 
@@ -378,6 +410,9 @@ public partial class Player : Actor
         _strike = null; _cast = null; _leap = (float)_fight.LeapMeters(id); var seconds = (float)_fight.LeapSeconds(id); _leapSpeed = _leap / seconds; _leapWay = way; _busy = seconds;
         Yaw = YawTo(back ? -way : way); Show(back ? "dodge" : "sprint", 0.04f, back ? 0.45f / seconds : 1.6f); Leapt?.Invoke(id); _effects.Dust(Position, 14);
     }
+
+    /// <summary>A strike that is Swift for nothing arrives sooner, and all of it is shorter.</summary>
+    private StrikeLook Quick(StrikeLook look) => _strike is { Sooner: < 1 and var by } ? look with { Wind = look.Wind * (float)by, Fall = look.Fall * (float)by, False = look.False is { } trick ? trick with { Seconds = trick.Seconds * (float)by } : null } : look;
 
     private static readonly Color Gold = new("ffc24a");
     private Color _glow = Gold;

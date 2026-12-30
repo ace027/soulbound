@@ -71,7 +71,7 @@ public sealed partial class LiveCombat
         var now = wait.Step(seconds, meters, calm && AtPeace && foe.Alive && CurrentSwing is null && CurrentTechnique is null && !Riding, SinceHurt(foe)); if (now == Patience.Waiting) return;
         _courting = null; _courted = null; if (now == Patience.Broken) { CourtEnded?.Invoke(foe, Courted.Broken, null); return; }
         // A friend it is in any case. Whether it follows is up to it.
-        var tries = MayTame(foe) == TamingBar.None; var first = Pack.Befriend(foe.Who!, foe.Def); var tamed = tries ? Pack.Tame(foe.Who!, foe.Def, foe.Level, _rng) : null; if (first) Life.Bump(LiveCounters.BeastsBefriended);
+        var tries = MayTame(foe) == TamingBar.None; var first = Pack.Befriend(foe.Who!, foe.Def); var tamed = tries ? Pack.Tame(foe.Who!, foe.Def, foe.Level, _rng) : null; if (first) { Life.Bump(LiveCounters.BeastsBefriended); GiftDid("beast_friend", foe.Def.Id); }
         // A beast teaches once as a friend and once when it is first asked to follow. Asking again, or letting it go and starting over, teaches nothing.
         var asked = tries && Pack.Teaches(foe.Who!); if (!first && !asked) { CourtEnded?.Invoke(foe, tamed is not null ? Courted.Tamed : tries ? Courted.WouldNot : Courted.Befriended, new EncounterSummary()); return; }
         var outcome = tries && tamed is null ? Spec.Affinity.Outcome.Failure : Spec.Affinity.Outcome.Success;
@@ -123,7 +123,7 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>Let it go. It stays a friend.</summary>
-    public bool Release(TamedBeast beast) { if (!AtPeace) return false; if (Pack.Mount == beast) GetOff(); return Pack.Release(beast); }
+    public bool Release(TamedBeast beast) { if (!AtPeace) return false; if (Pack.Mount == beast) GetOff(); if (Pack.Bound(beast)) _way.CompanionFell(); return Pack.Release(beast); }
     /// <summary>Let a companion carry, or the one that carries go along instead.</summary>
     public bool Saddle(TamedBeast beast) { if (!AtPeace) return false; GetOff(); return Pack.Saddle(beast); }
 
@@ -165,7 +165,7 @@ public sealed partial class LiveCombat
     public double Bitten(Foe foe, TamedBeast beast)
     {
         if (!foe.Fights || HelplessFor(foe) > 0 || beast.FellAt is not null || Pack.MaxHp <= 0) return 0; var ails = foe.Ailing; if (GoesWide(ails)) return 0;
-        var damage = BlowOf(foe, LifeEngine.Derive(Life)) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1); _lastBlow = _beastHurtAt = Time; Pack.Hurt(beast, damage); BeastHurt(beast, foe); if (beast.FellAt is not null) BeastFell?.Invoke(beast);
+        var damage = BlowOf(foe, LifeEngine.Derive(Life)) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1); _lastBlow = _beastHurtAt = Time; Pack.Hurt(beast, damage); BeastHurt(beast, foe); if (beast.FellAt is not null) { if (Pack.Bound(beast)) _way.CompanionFell(); BeastFell?.Invoke(beast); }
         return damage;
     }
 

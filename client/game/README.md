@@ -362,6 +362,8 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **The first birth.** The Chronicle asks three questions. Each answer leans the deal toward one or two groups of birthrights. Then the player picks a body among the Humanoids with rules data, and one of three birthrights from three different groups. A first life is dealt Common and Rare ones only.
 - **What ends a life is remembered**, also when no creature did it: a fall, drowning, or the hazard. The Drift says so, and it draws the birthright that would have helped: Cat's Fall, Deep Lungs, or Weatherborn after heat, cold or a storm. A life that a revival saved keeps nothing of it.
 - **Later births.** Once the Drift has drawn the race, three more are dealt. How the last life was lived and ended leans them, and so does never having held one. A Birthright echo keeps the last one instead, but not two lives in a row.
+- **A birthright grows and awakens.** Each in-game day of play on which it does something gives 25 points of mastery, each use 0.4. At mastery 10, and with its deed done, it takes its stronger form for the rest of the life, by itself. Its card and the Skills page (B) say what the deed is and how far it is. A foe that is let go counts as beaten.
+- **Two stronger forms are moves of their own:** holding the jump key glides with Featherstep, and runs along a wall with Fleetfoot, once in a flight for 1.5 s. Stubborn Heart lets a fallen body crawl and use what doesn't heal.
 - **All 64 are in the data, 21 work here** (`playable` in `data/birthrights.json`), and only those are dealt. Where only part of one works, its card tells just that part (`birthright.*.now` in the strings).
 - Moving ones never pass a wall or a sealed door. Swap won't bring a creature onto safe ground. Anchor Point and Rewind go back the way the player came, so never through the dungeon's door.
 - **Titles** are earned by deeds and shown after the name; only the one on show gives its bonus. Of the 23, five work in the game: Giant Slayer, Monster Hunter, Wyrm Hunter (three dragonkin slain), Beloved (Honored by three factions at once) and Wanted, a mark that stays on show while a faction pays for you. Those for bosses follow with the bosses (`README.md`, Titles). Around Dawnwick only Wanted can be earned: the land there has too few kinds of beasts and no dragonkin, and every creature is level 1.
@@ -468,7 +470,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--gate=127.0.0.1:7700`: signs in to an account first, and then plays on that gate's server. See [accounts](../../server/accounts/README.md). `--sign-in-trial=NAME` lets the game type for itself, and `--sign-in-shots=FOLDER` saves a picture of every page.
 - `--join=127.0.0.1:7777`: plays the Sunfields with one other player on the server of the [two-player test](../../server/played/README.md), which explains `--name=`, `--delay=`, `--together-shots=` and `--at=` too. Nothing is saved.
 - `--map=FILE`: writes down what a server has to know of the Sunfields (and beside it, in a `.solid` file, every solid shape), for the [two-player test](../../server/played/README.md), and ends.
-- `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
+- `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, then the awakened forms, and prints what worked. Add `--only=blink,swap` for some of them.
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
 - `--people`: checks a whole day of everyone's walks, and talks, asks, lies, threatens and gives, trades at the gate, reads the standing page, and lets foes go or doesn't. `--people-shots=FOLDER` saves pictures of it; add `--fixed-fps 60` before the `--`, and `--only=street,talk` for some of them.
 - `--amends`: threatens and lies, pays a guard, goes outside for a day, makes it right in coin and by a job, and loses somebody. `--amend-shots=FOLDER` saves pictures of it.
@@ -569,6 +571,6 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
 - No sound or other players yet, so nobody can answer a call for help.
 - There is one soul on a computer. Old souls that were set aside can only be brought back by hand (see "Your soul is kept").
 - The world waits while the game is closed. That is a rule for playing alone, and ends when worlds run on a server.
-- A birthright gains mastery with use, but awakening isn't built, because the spec doesn't say which deeds awaken one. Cooldowns and the price of a Birthright echo are test values.
+- Awakened Anchor Point doesn't bring allies yet, and Swap doesn't trade places with one. The birthright cooldowns and the price of a Birthright echo are test values.
 - Choosing a turning isn't built. Neither is passing into the Drift at a shrine.
 - Some numbers here are feel, not rules: movement speeds, reach, each creature's warning time and reach. Fight timings that affect the rules are in `data/config.json` under `assumed.liveCombat`.

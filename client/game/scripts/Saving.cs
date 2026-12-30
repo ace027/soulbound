@@ -111,7 +111,7 @@ public partial class Main
     /// <summary>A number that changes whenever something is finished for good: a level, a skill, a title, a form, a place, a core, a fall, a thing found, bought or laid down.</summary>
     private int Milestones()
     {
-        var l = _fight.Life; var h = new HashCode(); h.Add(l); h.Add(l.LifeLevel); h.Add(l.FormLevel); h.Add(l.FormId); h.Add(l.Titles.Count); h.Add(l.TitlesEarned.Count); h.Add(l.ChosenTitle); h.Add(l.Learning); h.Add(l.Birthright?.Level); h.Add(l.Birthright?.Spent);
+        var l = _fight.Life; var h = new HashCode(); h.Add(l); h.Add(l.LifeLevel); h.Add(l.FormLevel); h.Add(l.FormId); h.Add(l.Titles.Count); h.Add(l.TitlesEarned.Count); h.Add(l.ChosenTitle); h.Add(l.Learning); h.Add(l.Birthright?.Level); h.Add(l.GiftRecord.Awakened); h.Add(l.GiftRecord.Done); h.Add(l.GiftRecord.Different.Count); h.Add(l.Birthright?.Spent);
         foreach (var s in l.Skills.Values) { h.Add(s.Id); h.Add(s.Level); } foreach (var id in l.BarOrder) h.Add(id); foreach (var (region, sites) in l.SitesFound) { h.Add(region); h.Add(sites); }
         if (l.Belongings is { } own) { h.Add(own.Coin); foreach (var (id, n) in own.Goods) { h.Add(id); h.Add(n); } foreach (var g in own.All) h.Add(g); h.Add(own.Main); h.Add(own.Off); h.Add(own.Suit); foreach (var g in own.All) h.Add(g.Broken); }
         foreach (var (_, what) in _piles.All) { h.Add(what.Gear.Count); foreach (var (id, n) in what.Goods) { h.Add(id); h.Add(n); } }

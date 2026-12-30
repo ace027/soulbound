@@ -1,6 +1,6 @@
 namespace Soulbound.Rules;
 
-// Birthrights tab, "Awakening": at the highest mastery, and after a deed that fits it, a birthright awakens into its stronger form. Nothing in the played game or the simulator uses this yet.
+// Birthrights tab, "Awakening": at the highest mastery, and after a deed that fits it, a birthright awakens into its stronger form. LiveGifts.cs connects it to the played game. The simulator doesn't use it.
 
 /// <summary>What all birthrights share on their way to the stronger form.</summary>
 public sealed class AwakeningRules
@@ -188,6 +188,9 @@ public sealed class GiftAwakening(LifeState life, GiftRecord record)
         if (record.Awakened || life.Birthright is not { } b || b.Level <= _c.Config.Spec.Mastery.CumulativePointsForLevel2To10.Length || !DeedDone) return false;
         return record.Awakened = true;
     }
+
+    /// <summary>What isn't written down with the life, because it is over in a moment.</summary>
+    internal void Keep(Keeper k) { _swift = k.It(_swift); _stacks = k.It(_stacks); _wavedAt = k.It(_wavedAt); }
 
     // ---- the highest place of a land -----------------------------------------------------------------------
 
