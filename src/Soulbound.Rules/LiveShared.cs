@@ -31,6 +31,8 @@ public sealed class SharedFight
     public HashSet<Foe> Meddled { get; } = [];
     /// <summary>What this player did for the guards in a raid, in health: blows stopped and wounds dressed.</summary>
     public double ForTheTown { get; set; }
+    /// <summary>When this player last took a blow for somebody else, by the fight's time.</summary>
+    internal double StoodIn { get; set; } = double.PositiveInfinity;
     /// <summary>This player's fight ends right now. Whoever still kneels before them alone is let go first.</summary>
     public Action? Ending { get; set; }
     internal void Clear() { Players = 1; Helped.Clear(); Parts.Clear(); Settled.Clear(); Answers.Clear(); Kneeling.Clear(); OthersWord.Clear(); }
