@@ -46,7 +46,7 @@ public sealed partial class Mind
     // ---- blows ------------------------------------------------------------------------
 
     /// <summary>What a player did to it. It remembers that for a while, to choose whom it goes for.</summary>
-    public void Dealt(IRival by, double damage) => _hurtBy.Add((_around.Time, by, damage));
+    public void Dealt(IRival by, double damage) { _hurtBy.Add((_around.Time, by, damage)); if (Boss is { Fighting: true } b && damage > 0) b.Hurt(by, damage); }
 
     /// <summary>A blow landed on it.</summary>
     /// <param name="push">Meters it is thrown back. 0 is only the jolt of the blow.</param>
@@ -54,6 +54,7 @@ public sealed partial class Mind
     {
         _shoveWay = Space.Unit(Flat(At - from)); _shove = push > 0 ? MathF.Sqrt(2 * Slowing * push) : (step == 2 ? 4.5f : 1.8f) * (Bulk < 0.5f ? 1.2f : 1);
         _body.Flinch(0.45f);
+        if (Boss is { Fighting: true } && Foe.Alive) return;   // nothing it does stops for a blow
         if (!Foe.Alive) { Dies(false); _body.Falls(); if (Foe.GaveUp && Foe.Def.Surrenders) _body.Betrayed(); return; }
         if (Foe.GaveUp) return;   // it only flinches
         if (!Angry || Mood == Mood.Warn) { _hidden = false; _angered = true; Target = by; by.Provoked(Foe); Hunt(); }
@@ -71,7 +72,7 @@ public sealed partial class Mind
     }
 
     /// <summary>It lies down for good. A body that is struck again still goes on lying as long as it would have.</summary>
-    public void Dies(bool anew = true) { Mood = Mood.Dead; if (anew) _dead = 0; _timer = 0; Marked = false; Target = null; }
+    public void Dies(bool anew = true) { Boss?.Ends(); Mood = Mood.Dead; if (anew) _dead = 0; _timer = 0; Marked = false; Target = null; }
 
     /// <summary>A guard at the right moment throws its blade back.</summary>
     public void ThrownBack(bool far) { _shove = far ? 6 : 3; _shoveWay = -Facing; }
@@ -81,6 +82,7 @@ public sealed partial class Mind
     /// <param name="seconds">For how long in all. A skill's gets shorter the more often it is used, any other always holds the whole time.</param>
     public void Stagger(float ago = 0, float? seconds = null)
     {
+        if (Boss is { Fighting: true } b) { b.Hold((seconds ?? (float)_around.Content.Config.Assumed.LiveCombat.StaggerSeconds) * (float)Status.ControlOnTier.GetValueOrDefault(Foe.Def.Tier, 1)); return; }
         if (!Solid || Foe.GaveUp || Mood == Mood.Strike && !_struck && !_move.Melee) return;
         var left = Math.Max(0.05f, (seconds ?? (float)_around.Content.Config.Assumed.LiveCombat.StaggerSeconds) - ago); if (Mood == Mood.Stagger && !_held) left = Math.Max(left, _timer);   // a short one never ends a longer one early
         _held = false; Mood = Mood.Stagger; _timer = left; Marked = false; _body.Show(Kind.Daze, 0.03f, Kind.DazeSeconds / _timer);
