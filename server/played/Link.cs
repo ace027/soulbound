@@ -227,7 +227,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         if (e.Kind == EventKind.Found && (Finding)e.Who is Finding.Made or Finding.Ruined) Fight?.ShowMade();
         if (e.Kind == EventKind.Answer && e.B == (float)Played.Press.Work && (WorkUse)e.A != WorkUse.Ready) Fight?.StopWork();
         if (e.Kind == EventKind.Answer && e.B == (float)Played.Press.Gather && (ItemUse)e.A != ItemUse.Done) Fight?.StopGathering();
-        if (e.Kind == EventKind.Stopped) { if (e.Who == 0) Fight?.StopGathering(); else if (e.Who == 4) Fight?.StopStealing(); else Fight?.StopWork(); }
+        if (e.Kind == EventKind.Stopped) { if (e.Who == (int)Halt.Gathering) Fight?.StopGathering(); else if (e.Who == (int)Halt.Theft) Fight?.StopStealing(); else Fight?.StopWork(); }
         if (e.Kind == EventKind.Answer && e.B == (float)Played.Press.Steal && (TheftUse)e.A != TheftUse.Done) Fight?.StopStealing();
         if (e.Kind != EventKind.Life) { Happened.Enqueue(e); return; }   // what comes of these is for whoever shows the fight
         if (e.A == 0) _life = new byte[(int)e.B][];

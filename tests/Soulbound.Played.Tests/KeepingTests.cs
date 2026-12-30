@@ -182,4 +182,13 @@ public class KeepingTests
         Assert.Equal(ImbueUse.Ready, mine.StartEnchanting(blade, "ember_bolt", "shard")); ada.Link.Press(Chore.Enchant(mine.Life, blade, "ember_bolt", "shard")); Run(t, s, 1); Assert.NotNull(f.Fight.Enchanting); Assert.NotNull(ada.Link.Fight.Enchanting);
         Run(t, s, Given.Content.Imbuing.Enchanting.Minutes * 60 + 1); Assert.Null(f.Fight.Enchanting); Assert.Null(ada.Link.Fight.Enchanting); Assert.Equal("ember_bolt", ada.Link.Fight.Life.Belongings!.Main!.In!.Weave!.Skill);
     }
+
+    /// <summary>Theft and a finished rune once came with the same number, so the work never ended on the player's screen.</summary>
+    [Fact]
+    public void ThePlayersGameSeesWhenAPracticeRuneIsDone()
+    {
+        var wood = Given.Content.Materials.Values.First(m => m.Kind == "wood").Id; var bench = Given.Map.Stations.First(x => x.Id == Crafting.Workbench); var (t, s) = Set(start: bench.At + new Vector2(-1.6f, -1)); var ada = Enter(t, s, Ada); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; f.Life.FormsTaken.Add("runesmith"); f.Life.Belongings!.Goods["shard"] = 1; f.Life.Belongings.Goods[wood] = 1; Run(t, s, 6);
+        t.Region.Tell(f, new Event(EventKind.Life, 0)); Run(t, s, 0.5); Assert.Equal(ImbueUse.Ready, ada.Link.Fight!.StartPractice(wood)); ada.Link.Press(new Chore(ChoreKind.Practice, wood)); Run(t, s, 1); Assert.NotNull(f.Fight.Practicing); Assert.NotNull(ada.Link.Fight.Practicing);
+        Run(t, s, Given.Content.Imbuing.Runes.Minutes * 60 + 1); Assert.Null(f.Fight.Practicing); Assert.Null(ada.Link.Fight.Practicing); Assert.Equal(1, ada.Link.Fight.Life.Counter(LiveCounters.RunesPracticed));
+    }
 }

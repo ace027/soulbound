@@ -59,11 +59,15 @@ public partial class Main
     /// <summary>Gathering, work or a repair has come to its end. Whoever walked away knows it already.</summary>
     private void OnStopped(Event e)
     {
-        if (e.Who == 0) { _growth = null; return; } if (e.Who == 4) { _robbed = null; _purse = null; _mark = null; return; }
-        if (e.Who == 2) { if (_fight.Life.Belongings!.All.FirstOrDefault(g => Chore.Like(g) == e.Text) is { } whole) _hud.Found([Ui.Word(_content, "craft.repaired", Things.Name(_content, whole))]); return; }
-        if (e.Who == 3) { if (_fight.Life.Belongings!.All.ElementAtOrDefault((int)e.A) is { } held) Enchanted(held, e.Text); return; }
-        if (e.Who == 4) { Carved(e.A < 0 ? null : _fight.Life.Belongings!.All.ElementAtOrDefault((int)e.A), e.Text); return; }
-        if (e.Who == 5) { if (_creatures.ElementAtOrDefault((int)e.A) is { } deaf) WordsFail(deaf); return; }
+        switch ((Halt)e.Who)
+        {
+            case Halt.Gathering: _growth = null; return;
+            case Halt.Theft: _robbed = null; _purse = null; _mark = null; return;
+            case Halt.Repair: if (_fight.Life.Belongings!.All.FirstOrDefault(g => Chore.Like(g) == e.Text) is { } whole) _hud.Found([Ui.Word(_content, "craft.repaired", Things.Name(_content, whole))]); return;
+            case Halt.Spell: if (_fight.Life.Belongings!.All.ElementAtOrDefault((int)e.A) is { } held) Enchanted(held, e.Text); return;
+            case Halt.Rune: Carved(e.A < 0 ? null : _fight.Life.Belongings!.All.ElementAtOrDefault((int)e.A), e.Text); return;
+            case Halt.Talk: if (_creatures.ElementAtOrDefault((int)e.A) is { } deaf) WordsFail(deaf); return;
+        }
         var why = (WorkUse)(int)e.A; if (why == WorkUse.NotHere) return; _craft?.Stopped(why); if (_craft is null && why is not WorkUse.NotNow) _hud.Found([Ui.Word(_content, why is WorkUse.Ready ? "craft.done" : "craft.lacking")]);
     }
 }
