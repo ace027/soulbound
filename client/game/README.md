@@ -356,6 +356,21 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Sleep.** On the Skills page, in peace, a skill can be put to sleep and woken with the button below it, by mouse, keyboard or gamepad. It leaves the bar, does nothing, and is in no other skill's way. The page lists sleeping skills under a heading of their own.
 - `src/Soulbound.Rules/Weave.cs` counts a weave's cost, power and stability, and `LiveMagic.cs` decides the rest. The bolts are in `data/skills.magic.game.json`, which the simulator doesn't read. In the client, `Weaving` ties it together, `WeavingScreen` is the page, `Bolts` flies them and `Aspects` holds each aspect's color and sign. Cast times, range, speed, burn time and push are test values under `assumed.liveCombat`.
 
+## Battle Will
+
+- **Techniques** are built from a form and one to three intents, on the Techniques page beside the Weaving page (C, then T; D-pad left and a bumper on a gamepad; only in peace). The page says the price with the weapon in hand, what the technique does and which Will rank it takes. What three intents do together shows only once they were used. One technique at a time can be tried out, on the last place of the bar. After 5 uses that land it is a skill.
+- **Forms.** *Strike*: one blow. *Flurry*: three hits, 0.2 s apart. *Sweep*: all in half a circle in front, 60% each. *Lunge*: from 5 m farther. *Counter*: only in the 0.6 s after a blow was stopped, 25% stronger; its place on the bar then says NOW. *Stance*: press to begin and to end. Each intent takes Will every second (Ward and Steel 2, the others 0.5), blows still give Will, and it ends with the fight. *Projection* (rank 3): flies 10 m and hits everybody on its way.
+- **Intents.** Sever bleeds and can cut spells, Crush staggers, Pierce goes through armor and reaches farther, Ward softens the next blow, Swift lets you act sooner, Steel keeps you steady. In a stance they change your ordinary blows or what you take. A weapon makes the intents it favors cheaper.
+- **Will rank** adds up the mastery of all Will skills. Of the techniques a player built, only the three best count.
+- **Will in the weapon** (rank 2) and the **Surge** (rank 3) are places on the bar. They are offered once and never push a skill off a full bar; the Skills page can put them there later. A Surge takes a full meter: for 6 seconds blows are stronger and faster, and techniques are free. From rank 4 half a meter gives half a Surge.
+- **Cutting a spell:** a severing technique with Will in the weapon, landed while a creature is casting. Begun while the spell is being cast, it lands after 0.3 seconds instead of 0.58, so there is time to see the spell first. The spell is gone. It counts on the shared control timer, so no creature can be kept from casting for good.
+- **Pressure.** With the meter above the mark at three quarters, lesser and common foes within 5 m hesitate once in a fight for a second, and badly hurt ones run for two.
+- **Drive** differs by race: beasts gain Will faster, dragonkin more slowly. The undead never lose it in peace.
+- **Magic and Will together** (rank 2 in both) pull the soul two ways until rank 3 in both. A notice says so when it begins, and both pages say what it does.
+- **In a shared world** the region decides all of it. Others see a stance, a Surge, an imbued weapon and a projection.
+- `src/Soulbound.Rules/WillArts.cs` and `Techniques.cs` hold the rules, `LiveWill.cs` connects them to a fight, `data/will.json` has the numbers. In the client, `WillScreen` is the page and `Wielding` shows what happens. **A new technique with a name of its own** needs a line in `LiveCombat.FormOf`: its plan, its reach and whether it hits all around.
+- **Not yet:** Clash (needs fights between players), Will for shielding an ally, Spellblade, Unison and Twin Soul.
+
 ## Birthrights and titles
 
 - **The first birth.** The Chronicle asks three questions. Each answer leans the deal toward one or two groups of birthrights. Then the player picks a body among the Humanoids with rules data, and one of three birthrights from three different groups. A first life is dealt Common and Rare ones only.
@@ -494,6 +509,8 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--held=ember_bolt:3`: the first weapon holds this spell with 3 charges, on the first place of the skill bar. With `--delve` it is filled from the player's motes between fights.
 - `--enchanting`: sets a spell into a sword at the forge, puts it on the bar, casts it until it is empty and fills it again. `--enchanting-shots=FOLDER` saves pictures; `--only=NAME,NAME` for some of them.
 - `--runes`: carves runes at the forge, checks what they do, replaces one and practices, and prints what worked. `--runes-shots=FOLDER` also saves pictures. `--outfit=masterwork` starts with a weapon, shield and jerkin of that quality, and `--carved=rune_of_life,rune_of_stone` with runes on them.
+- `--will`: builds techniques on the page, uses every form and intent, a Surge, Will in the weapon and a cut spell against real creatures, and prints what worked. `--will-shots=FOLDER` saves pictures; `--only=NAME,NAME` for some of them.
+- `--knows=will-rank:3,tech:sweep:crush,will:surge`: starts at a Will rank, with a built technique (`tech:`, the form, then the intents) and with a Surge or `will:imbue` on the bar. `--cuts` lets the test player keep a severing technique for spells that are being cast.
 - `--knows=feint,counterblow`: the first life also starts with these skills. Works with the others, for example `--trained --delve`.
 - `--techniques`: earns and uses each skill that `assumed.liveTechniques` lists, against real creatures, tries the Skills page, and prints what worked. `--only=feint` for some of them, `--only=bar` for the page.
 - `--technique-shots=FOLDER`: a picture of each of them. Add `--fixed-fps 60` before the `--`.
