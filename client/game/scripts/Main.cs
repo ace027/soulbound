@@ -139,6 +139,7 @@ public partial class Main : Node3D
         var wide = Asked("--world") is { } seeded ? new WideLand(_content, ulong.Parse(seeded, System.Globalization.CultureInfo.InvariantCulture)) : null;
         AddChild(_world = new World { Wide = wide, Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig()); if (wide is not null) _camera.Sight = 3600;
         if (Asked("--gate") is { } gate) { BeginSigningIn(gate); return; }
+        if (clip?.StartsWith("two-") == true) { TakePair(clip); return; }
         if (Asked("--join") is { } server) { BeginTogether(server); return; }
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects); BeginGround();
         // Only a played game begins with the first birth. The other test modes start as a Human who holds what "--gift" says, or nothing.
