@@ -20,13 +20,13 @@ public partial class Main
         foreach (var (number, partner) in _partners) partner.Saddle = Array.Exists(seen, p => p.Owner == number && p.Place == PetView.Mount) ? _pets.GetValueOrDefault(((byte)number, PetView.Mount))?.Back ?? 0 : 0;
         foreach (var p in seen)
         {
-            if (p.Named(_content) is not { } id) continue; if (!_pets.TryGetValue((p.Owner, p.Place), out var pet)) { AddChild(pet = _pets[(p.Owner, p.Place)] = new PetSeen()); pet.Setup(Kind.Tamed(id), _world, p); }
+            if (p.Looks(_content) is not { } looks) continue; if (!_pets.TryGetValue((p.Owner, p.Place), out var pet)) { AddChild(pet = _pets[(p.Owner, p.Place)] = new PetSeen()); pet.Setup(looks, _world, p); }
             if (p.Place != PetView.Mount) pet.Follow(p, _link.Sight.At, _link.Time, dt); else if (_partners.GetValueOrDefault(p.Owner) is { } rider) pet.Carries(rider, dt);
         }
         StepSteed(dt); _tending?.Step(dt);
     }
 
-    private PetSeen? Mine(TamedBeast beast) { var all = _fight.Pack.Companions; for (var i = 0; i < all.Count; i++) if (all[i] == beast) return _pets.GetValueOrDefault(((byte)_link!.You, (byte)i)); return null; }
+    private PetSeen? Mine(Follower beast) { var i = 0; foreach (var one in _fight.Pack.Followers) { if (one == beast) return _pets.GetValueOrDefault(((byte)_link!.You, (byte)i)); i++; } return null; }
 
     /// <summary>What the use key does beside a wild beast at peace, or beside one of the player's own.</summary>
     private (string Word, Action Use)? OfferFoodThere()
@@ -45,7 +45,7 @@ public partial class Main
         return !_fight.Riding && _player.Speed < 0.3f && _pets.Any(p => p.Key.Owner == _link!.You && p.Value.Position.DistanceTo(_player.Position) < TendReach + p.Value.Kind.Bulk) ? ("beast.tend", OpenBeasts) : null;
     }
 
-    private void AskFor(TendKind what, TamedBeast? beast = null) => _link!.Press(Press.Tend, (int)what, beast?.Who ?? "");
+    private void AskFor(TendKind what, Follower? beast = null) => _link!.Press(Press.Tend, (int)what, beast?.Who ?? "");
 
     private void OnOffered(FoodUse came) { if (came is FoodUse.WasHurt) _hud.Notice("beast.was_hurt", _offering); else if (came is FoodUse.TooFar) _hud.Notice("beast.closer"); else if (came is not FoodUse.Started) _hud.Notice("beast.broken", _offering); }
 
@@ -53,7 +53,7 @@ public partial class Main
     {
         switch (came)
         {
-            case MountUse.NoMount: _hud.Notice("beast.no_mount"); break; case MountUse.WontCarry when _fight.Pack.Mount is { } mount: _hud.Notice("beast.wont_carry", Named(mount.Kind)); break;
+            case MountUse.NoMount: _hud.Notice("beast.no_mount"); break; case MountUse.WontCarry when _fight.Pack.Steed is { } steed: if (steed is Golem) _hud.Notice("beast.golem_wont_carry"); else _hud.Notice("beast.wont_carry", Named(steed)); break;
             case MountUse.InFight: _hud.Notice("beast.not_in_fight"); break; case MountUse.NoRoom: _hud.Notice("beast.no_room"); break;
         }
     }
@@ -61,12 +61,12 @@ public partial class Main
     /// <summary>Something happened to the player's beasts.</summary>
     private void OnPack(Event e)
     {
-        var foe = e.Who is (int)PackNews.Bit or (int)PackNews.Mauled or (int)PackNews.Courted && e.B >= 0 && e.B < _creatures.Count ? _creatures[(int)e.B] : null; var mine = _fight.Pack.Companions.FirstOrDefault(b => b.Who == e.Text) is { } beast ? Mine(beast) : null;
+        var foe = e.Who is (int)PackNews.Bit or (int)PackNews.Mauled or (int)PackNews.Courted && e.B >= 0 && e.B < _creatures.Count ? _creatures[(int)e.B] : null; var mine = _fight.Pack.Followers.FirstOrDefault(b => b.Who == e.Text) is { } beast ? Mine(beast) : null;
         switch ((PackNews)e.Who)
         {
             case PackNews.Bit when foe is not null: _petBites++; if (e.A > 0) { _effects.Sparks(foe.Middle, mine?.Facing ?? Vector3.Up, Warm, 8, 4); _effects.Number(foe.Middle + Vector3.Up * 0.4f, $"{Math.Max(1, e.A):0}", Warm, 0.65f); } foe.Flash(Warm, 0.3f); break;
             case PackNews.Mauled when mine is not null: mine.Hurt(); _effects.Number(mine.Position + Vector3.Up * (mine.Kind.Middle + 0.6f), $"-{Math.Max(1, e.A):0}", new Color("ff9a7a"), 0.6f); break;
-            case PackNews.Fell: _hud.Notice("beast.fell", Named(e.Text)); break; case PackNews.Left: _hud.Notice("beast.left", Named(e.Text)); break;
+            case PackNews.Fell: _hud.Notice("beast.fell", Called(e.Text)); break; case PackNews.Stands: _made++; var stands = Ui.Word(_content, "craft.golem_stands", _content.Name("material", e.Text[6..])); _hud.Found([stands]); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.2f, Hud.Gold, 0.4f, 0); _craft?.Tell(stands); break; case PackNews.Left: _hud.Notice("beast.left", Named(e.Text)); break;
             case PackNews.Thrown: _hud.Notice("beast.thrown"); _effects.Dust(_player.Position, 12); break;
             case PackNews.Courted:
                 var end = (Courted)(int)e.A; _hud.Notice(end switch { Courted.Broken => "beast.broken", Courted.Tamed => "beast.tamed", Courted.WouldNot => "beast.would_not", _ => "beast.befriended" }, Named(e.Text));
@@ -74,6 +74,8 @@ public partial class Main
         }
     }
     private int _petBites;
+    /// <summary>A beast by its kind, or a golem by its material.</summary>
+    private string Called(string kind) => kind.StartsWith("golem:") ? Ui.Word(_content, "beasts.golem", _content.Name("material", kind[6..])) : Named(kind);
 }
 
 /// <summary>A tamed beast as the server speaks of it, whoever it follows.</summary>
