@@ -37,7 +37,7 @@ public class HomeGroundTests
         var here = Around(Life, Land); var river = new Patch().River; foreach (var (g, at) in here)
         {
             Assert.True(Patch.Roads.Min(r => r.Zip(r.Skip(1)).Min(s => Gap(at, s.First, s.Second))) >= Fill.FromWay, $"{g.Creature} at {at} is on a road"); Assert.True(river.Min(r => Vector2.Distance(r, at)) > 20, $"{at} is at the river");
-            Assert.True(Vector2.Distance(at, Patch.Town) > Patch.TownRadius + 50); Assert.True(at.Length() > 75); Assert.True(Vector2.Distance(at, Patch.Middle) < Patch.PlayRadius - 40); Assert.All(Made, o => Assert.True(Vector2.Distance(o, at) > 90, $"{g.Creature} at {at} is beside {o}")); Assert.All(here.Where(o => o.Group != g), o => Assert.True(Vector2.Distance(o.At, at) > 100));
+            Assert.True(Vector2.Distance(at, Patch.Town) > Patch.TownRadius + 50); Assert.True(at.Length() > 130, "in sight of the first shrine"); Assert.True(Vector2.Distance(at, Patch.Middle) < Patch.PlayRadius - 40); Assert.All(Made, o => Assert.True(Vector2.Distance(o, at) > 90, $"{g.Creature} at {at} is beside {o}")); Assert.All(here.Where(o => o.Group != g), o => Assert.True(Vector2.Distance(o.At, at) > 100));
         }
     }
 
