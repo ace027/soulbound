@@ -7,6 +7,9 @@ namespace Soulbound.Rules.Tests;
 public class GauntletTests
 {
     private static readonly Gauntlet Checks = new(Content);
+    /// <summary>The checks beside the catalog without its rarest skills. Those are spells of the dark too, and a proposal so close to one of them is that skill.</summary>
+    private static readonly Gauntlet Common = Without(s => s.Tier is not ("basic" or "advanced"));
+    private static Gauntlet Without(Predicate<GeneralSkillDef> which) { var c = ContentSet.Load(DataDir); c.GeneralSkills.Skills = [.. c.GeneralSkills.Skills.Where(s => !which(s))]; return new(c); }
 
     private static Dossier Life(string race, params (string Tag, double Affinity)[] known) => new()
     {
@@ -46,7 +49,7 @@ public class GauntletTests
     [Fact]
     public void AProposalIsNeverChangedItself()
     {
-        var p = Spell(Woven("field", ("fire", 4, 5), ("dark", 6, 5)), "unique"); var before = JsonSerializer.Serialize(p); Assert.NotNull(Checks.Check(p, Burner()).Skill); Assert.Equal(before, JsonSerializer.Serialize(p));
+        var p = Spell(Woven("field", ("fire", 4, 5), ("dark", 6, 5)), "unique"); var before = JsonSerializer.Serialize(p); Assert.NotNull(Common.Check(p, Burner()).Skill); Assert.Equal(before, JsonSerializer.Serialize(p));
         var h = Habit("advanced", Bonus("damage", 5)); before = JsonSerializer.Serialize(h); Checks.Check(h, Fighter()); Assert.Equal(before, JsonSerializer.Serialize(h));
     }
 
@@ -71,7 +74,7 @@ public class GauntletTests
     [Fact]
     public void MotesThatDoNothingAreTakenOut()
     {
-        var w = Woven("bolt", ("dark", 4, 3)); w.Modifiers = [new() { Kind = "chain", Motes = 2 }, new() { Kind = "homing", Motes = 1 }]; var v = Checks.Check(Spell(w), Burner()); Assert.Equal(How.Repaired, Said(v, 1).How); Assert.Empty(v.Skill!.Recipe.Weave!.Modifiers);
+        var w = Woven("bolt", ("dark", 4, 3)); w.Modifiers = [new() { Kind = "chain", Motes = 2 }, new() { Kind = "homing", Motes = 1 }]; var v = Common.Check(Spell(w), Burner()); Assert.Equal(How.Repaired, Said(v, 1).How); Assert.Empty(v.Skill!.Recipe.Weave!.Modifiers);
         var lightning = Woven("burst", ("fire", 2, 3), ("wind", 2, 3)); lightning.Modifiers = [new() { Kind = "chain", Motes = 1 }]; Assert.Single(Checks.Check(Spell(lightning), Life("human", ("lightning", 300))).Skill!.Recipe.Weave!.Modifiers);
     }
 
@@ -170,8 +173,8 @@ public class GauntletTests
     public void ASkillWithoutAnyRelativeWaitsForOne()
     {
         // The catalog grows, so the test takes out by itself what a bolt of the dark could grow into.
-        var c = ContentSet.Load(DataDir); c.GeneralSkills.Skills = [.. c.GeneralSkills.Skills.Where(s => !s.CatalogTags.Contains("dark"))]; var bolt = Spell(Woven("bolt", ("dark", 4, 2)), "basic");
-        var v = new Gauntlet(c).Check(bolt, Burner()); Assert.False(v.Accepted); Assert.Equal(7, v.Checks[^1].Number); Assert.Contains("one tier away", v.Reason); Assert.Contains("shadow_step", Checks.Check(bolt, Burner()).Skill!.Graph.EvolvesTo);
+        var bolt = Spell(Woven("bolt", ("dark", 4, 2)), "basic");
+        var v = Without(s => s.CatalogTags.Contains("dark")).Check(bolt, Burner()); Assert.False(v.Accepted); Assert.Equal(7, v.Checks[^1].Number); Assert.Contains("one tier away", v.Reason); Assert.Contains("shadow_step", Common.Check(bolt, Burner()).Skill!.Graph.EvolvesTo);
     }
 
     [Fact]
@@ -181,12 +184,22 @@ public class GauntletTests
         var chain = Woven("bolt", ("fire", 2, 3), ("wind", 2, 3)); chain.Modifiers = [new() { Kind = "chain", Motes = 1 }]; Assert.Equal("chain_lightning", Checks.Check(Spell(chain), Life("human", ("lightning", 300))).Existing);
     }
 
+    /// <summary>Radiant Burst blinds. A burst like it is the same skill all the same, but a plain cone differs in two parts.</summary>
+    [Theory]
+    [InlineData("burst", "radiant_burst")]
+    [InlineData("cone", null)]
+    public void WhetherASkillHoldsItsTargetIsAPartOfIt(string shape, string? same) => Assert.Equal(same, Checks.Check(Spell(Woven(shape, ("light", 4, 3))), Life("human", ("light", 400), ("combat", 200))).Existing);
+
+    /// <summary>Shadow Puppeteer binds whom it hits, so a plain bolt of the dark is another skill. The checks see the whole catalog here.</summary>
+    [Fact]
+    public void ABoltOfTheDarkIsNotShadowPuppeteer() { var v = Checks.Check(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), Burner()); Assert.Null(v.Existing); Assert.True(Checks.Check(Linked(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), to: "flame_burst"), Burner()).Accepted); }
+
     /// <summary>Ranger deals and moves more as well, but only in the wild.</summary>
     [Fact]
     public void WhenAPassiveWorksIsAPartOfIt() => Assert.True(Checks.Check(Habit("advanced", Bonus("damage"), Bonus("takes_less")), Fighter()).Accepted);
 
     [Fact]
-    public void TheSameShapeOfAnotherAspectIsAnotherSkill() => Assert.True(Checks.Check(Linked(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), to: "flame_burst"), Burner()).Accepted);
+    public void TheSameShapeOfAnotherAspectIsAnotherSkill() => Assert.True(Common.Check(Linked(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), to: "flame_burst"), Burner()).Accepted);
 
     // ---- 6 unlock rule --------------------------------------------------------------------------------------------------
 

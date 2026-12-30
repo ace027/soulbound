@@ -136,7 +136,7 @@ public sealed partial class Person : Actor
 
     private static void Dress(IReadOnlyList<MeshInstance3D> parts, PersonDef def, int turn)
     {
-        var tint = Tint(def.Faction).Lightened(turn * 3 % 5 * 0.05f); Material main = Look.Plain(tint), dark = Look.Plain(tint.Darkened(0.35f)), pale = Look.Plain(new Color("f0d9c8"));
+        var tint = Tint(def.Faction).Lightened(turn * 3 % 5 * 0.05f); Material main = Look.Alive(Look.Plain(tint)), dark = Look.Alive(Look.Plain(tint.Darkened(0.35f))), pale = Look.Alive(Look.Plain(new Color("f0d9c8")));
         foreach (var part in parts)
         {
             var name = part.Name.ToString(); if (name.StartsWith("sword") && !Armed(def)) { part.Visible = false; continue; }

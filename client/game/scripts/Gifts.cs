@@ -69,7 +69,7 @@ public sealed partial class Gifts : Node3D
         _anchorMark.Visible = _fight.AnchorSecondsLeft > 0; _anchorMark.Position = _anchor + Vector3.Up * (0.9f + Mathf.Sin(_age * 2) * 0.08f); _anchorMark.Rotation = new Vector3(0, _age, 0);
         if (_fight.Holds("read_the_blade")) Warn();
         if (_scent is not null) Smell(dt);
-        if (_fight.Holds("wayfinder")) { var (key, at) = NearestSanctuary(); var way = at - _player.Position; way.Y = 0; _hud.Point(key, way.Length(), Mathf.Atan2(way.Dot(_camera.Right), way.Dot(_camera.Forward))); }
+        if (_fight.Holds("wayfinder")) { var (name, at) = NearestSanctuary(); var way = at - _player.Position; way.Y = 0; _hud.Point(name, way.Length(), Mathf.Atan2(way.Dot(_camera.Right), way.Dot(_camera.Forward))); }
     }
 
     /// <summary>Where the player has been: the only way back a birthright may take.</summary>
@@ -115,12 +115,13 @@ public sealed partial class Gifts : Node3D
         marks.VisibleInstanceCount = i;
     }
 
-    /// <summary>The shrines and the town. The data calls all of the Sunfields a Sanctuary, but the spec means places like these.</summary>
-    /// <summary>A town that would attack the player is no Sanctuary to them.</summary>
-    private (string Key, Vector3 At) NearestSanctuary()
+    /// <summary>The nearest shrine or town. The data calls all of the Sunfields a Sanctuary, but the spec means places like these. A town that would attack the player is none to them.</summary>
+    private (string Name, Vector3 At) NearestSanctuary()
     {
         var town = new Vector3(Land.Town.X, 0, Land.Town.Y); var shrine = _world.Shrines[0]; float Gap(Vector3 p) => new Vector2(p.X - _player.Position.X, p.Z - _player.Position.Z).Length();
-        return !Reputation.TownOpen(_fight.Life) || Gap(shrine) <= Gap(town) - Land.TownRadius ? ("place.wayshrine", shrine) : ("place.sunfields_town", town);
+var best = !Reputation.TownOpen(_fight.Life) || Gap(shrine) <= Gap(town) - Land.TownRadius ? (_hud.Word("place.wayshrine"), shrine) : (_hud.Word("place.sunfields_town"), town); var near = Gap(best.Item2);
+        if (_world.Wide is { } land) for (var i = 0; i < land.Shrines.Count; i++) { var at = new Vector3(land.Shrines[i].X, 0, land.Shrines[i].Y); if (Gap(at) < near) { near = Gap(at); best = (Areas.PlaceName(_fight.Life.Content, land.Towns[i].Place.Id), at); } }   // each stands before its town
+        return best;
     }
 
     private void Stirred(string id)

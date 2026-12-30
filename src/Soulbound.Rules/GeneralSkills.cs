@@ -159,13 +159,61 @@ public sealed class GeneralSkillDef : RaceSkillDef
     /// <summary>Its traps take a bolt that their maker knows.</summary>
     public GeneralTraps? TrapsCast { get; set; }
 
+
+    // ---- the Unique tier -------------------------------------------------------------------------------------------
+    /// <summary>For so long it is smoke: nothing hits it, foes lose sight of it, and it can do nothing else. Not through walls. Its spell lands as it takes shape again, and the blow after that is no strike from hiding.</summary>
+    public RaceSeconds? Smoke { get; set; }
+    /// <summary>It stands over its spot for a while and strikes again and again. All strikes together have its power.</summary>
+    public GeneralFalls? Falls { get; set; }
+    /// <summary>A wave that runs from its caster.</summary>
+    public GeneralLine? Line { get; set; }
+    /// <summary>How much more it deals to whoever stands in or beside water.</summary>
+    public double NearWater { get; set; }
+    /// <summary>It draws whom it reaches to its middle, never over an edge or out of a boss's arena. Champions and bosses stay where they are.</summary>
+    public bool Draws { get; set; }
+    /// <summary>The only kind of foe that it hurts, and whether friends in it are healed with its power instead.</summary>
+    public string? HurtsOnly { get; set; }
+    public bool HealsFriends { get; set; }
+    /// <summary>What it deals comes when the hold is over: its time has run out, or somebody has hurt the foe.</summary>
+    public bool AfterHold { get; set; }
+    /// <summary>How much longer blows and spells take whoever stands on its ground. With what the ground does it is one control effect.</summary>
+    public double ActsSlower { get; set; }
+    /// <summary>The tiers of foes that it can hold at all.</summary>
+    public string[] HoldsOnly { get; set; } = [];
+    public GeneralBlood? BloodPact { get; set; }
+    /// <summary>Flames around it as it rises again.</summary>
+    public GeneralFlames? Flames { get; set; }
+    /// <summary>The first spell that would hit it in a fight goes back whole, up to what a hit of this power does.</summary>
+    public double Mirrors { get; set; }
+    /// <summary>Skills for weapons count as so many levels higher.</summary>
+    public int WeaponLevels { get; set; }
+    public GeneralGambles? Gambles { get; set; }
+    /// <summary>It has no solid body for a while.</summary>
+    public GeneralWraith? Wraith { get; set; }
+    public GeneralStone? WalksStone { get; set; }
+    public GeneralBeast? Beast { get; set; }
+    public GeneralMimic? Mimics { get; set; }
+    public GeneralLink? Links { get; set; }
+    public GeneralStandsDown? StandsDown { get; set; }
+    public GeneralBeastTalk? BeastTalk { get; set; }
+    public GeneralWord? KeepsWord { get; set; }
+    /// <summary>It sees spirits this far off, also those that aren't in the world.</summary>
+    public double SeesSpirits { get; set; }
+    public GeneralArmory? Armory { get; set; }
+    /// <summary>How much likelier it finds materials, shards and gear on creatures: a share of the chance, not points.</summary>
+    public double FindsMore { get; set; }
+    public GeneralChanges? Exchanges { get; set; }
+    /// <summary>How much faster health alone comes back while it rests out of a fight. Like <see cref="RestsFaster"/>, it may pass the most of its tier.</summary>
+    public double RestsHealthFaster { get; set; }
+    public GeneralAbsorbs? Absorbs { get; set; }
+
     /// <summary>
     /// Where its bonuses stand (Skill Interactions, stacking): "skill", or "battle_state" for a cry or a song, of which everybody has only the strongest, with those of the races. Bonuses in one bucket add together, and buckets multiply. Race skills are a bucket of their own.
     /// </summary>
     public string Bucket { get; set; } = "skill";
 
     /// <summary>The biggest of its bonuses, for the validator. More armor counts for the damage it takes off.</summary>
-    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, CastsFaster, MotesFaster, CoreMore, Combo?.Reactions ?? 0, InTheWild?.Deals ?? 0, InTheWild?.Moves ?? 0, SprintsFaster, BuysCheaper, TrustFaster, LoreMore, (Leads?.Followers ?? 0) + (Orders?.Target ?? 0), Leads?.Party ?? 0, WeakSpots * (c.Config.Spec.Critical.Multiplier - 1), (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
+    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, CastsFaster, MotesFaster, CoreMore, Combo?.Reactions ?? 0, InTheWild?.Deals ?? 0, InTheWild?.Moves ?? 0, SprintsFaster, NearWater, BloodPact?.Deals ?? 0, KeepsWord?.Deals ?? 0, Beast?.Moves ?? 0, FindsMore, BuysCheaper, TrustFaster, LoreMore, (Leads?.Followers ?? 0) + (Orders?.Target ?? 0), Leads?.Party ?? 0, WeakSpots * (c.Config.Spec.Critical.Multiplier - 1), (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
 }
 
 /// <summary>The most that all bonuses together may reach, whatever their buckets come to.</summary>
@@ -226,6 +274,35 @@ public sealed class GeneralOrders { public string[] Kinds { get; set; } = []; pu
 public sealed class GeneralPerforms { public double Seconds { get; set; } public int People { get; set; } public int Coin { get; set; } }
 /// <summary>Power: that of the bolt in the trap. Shards: what it costs besides.</summary>
 public sealed class GeneralTraps { public double Power { get; set; } public int Shards { get; set; } }
+/// <summary>So long, and a strike each time so many seconds have passed.</summary>
+public sealed class GeneralFalls { public double Seconds { get; set; } public double EverySeconds { get; set; } public int Strikes => (int)Math.Round(Seconds / EverySeconds); }
+public sealed class GeneralLine { public double Meters { get; set; } public double Width { get; set; } }
+/// <summary>While its bearer keeps it on, spells cost this share of health for each mote, and no motes. Deals: how much more they do. Keeps: the share of health that it never goes below. BackSeconds: for so long nothing that was turned into motes comes back as health.</summary>
+public sealed class GeneralBlood { public double PerMote { get; set; } public double Deals { get; set; } public double Keeps { get; set; } public double BackSeconds { get; set; } }
+public sealed class GeneralFlames { public double Power { get; set; } public double Meters { get; set; } }
+/// <summary>Crits: the share of critical hits that deal so many times the damage. Coins: the share of creatures that leave so many times the coin.</summary>
+public sealed class GeneralGambles { public double Crits { get; set; } public double CritTimes { get; set; } public double Coins { get; set; } public double CoinTimes { get; set; } }
+/// <summary>Blows and arrows do nothing to it, and magic hurts as always. Light: how many times as much light does. It passes through walls with the limits of <see cref="RacePhases"/>, and can't strike.</summary>
+public sealed class GeneralWraith { public double Seconds { get; set; } public double Light { get; set; } }
+/// <summary>Through so much earth and rock, at this share of its speed, in peace. Never through what somebody has built, and with the limits of <see cref="RacePhases"/>.</summary>
+public sealed class GeneralStone { public double Meters { get; set; } public double Speed { get; set; } }
+/// <summary>The time it takes to become a beast that it has befriended or copied, and to come back. Moves: how much faster it then is. Tracks: the skill whose nose it has. No gear in its hands, no talking and no spells. Health, level and armor stay, and players see that it is a shape.</summary>
+public sealed class GeneralBeast { public double Seconds { get; set; } public double Moves { get; set; } public string Tracks { get; set; } = ""; public string[] Tiers { get; set; } = []; }
+public sealed class GeneralMimic { public string UpTo { get; set; } = ""; }
+/// <summary>Every hit on one of the two is split. Share: what goes over to the other. It ends below this health of its caster, farther apart than this, or when one of the two falls.</summary>
+public sealed class GeneralLink { public double Seconds { get; set; } public double Meters { get; set; } public double Share { get; set; } public double EndsBelow { get; set; } }
+/// <summary>The share of foes that leave it alone until somebody hurts them.</summary>
+public sealed class GeneralStandsDown { public double Share { get; set; } public double Meters { get; set; } public string[] Tiers { get; set; } = []; }
+/// <summary>What a beast can tell of, and what it adds to the chance to tame one, in points.</summary>
+public sealed class GeneralBeastTalk { public double Meters { get; set; } public double Tames { get; set; } public string[] Tells { get; set; } = []; }
+/// <summary>Only while a promise is open and not broken, and not after a lie.</summary>
+public sealed class GeneralWord { public double Deals { get; set; } public int SleepsDays { get; set; } }
+/// <summary>Weapons that it has forged and chosen, and the time until one is in its hand, wherever it lies.</summary>
+public sealed class GeneralArmory { public int Most { get; set; } public double Seconds { get; set; } }
+/// <summary>So many of one material become one other of the same grade.</summary>
+public sealed class GeneralChanges { public int Takes { get; set; } public string Grade { get; set; } = ""; }
+/// <summary>So long beside one of the fallen, once for each body. Health: what it heals. Chance: that it learns what this kind teaches.</summary>
+public sealed class GeneralAbsorbs { public double Seconds { get; set; } public double Health { get; set; } public double Chance { get; set; } }
 public enum Glimpse { Nothing, Shimmer, Seen }
 
 /// <summary>One cast of a spell from the catalog. <see cref="Each"/> is the power that lands at once on every foe it reaches; what the hit does besides is in <see cref="Hit"/>.</summary>
@@ -235,7 +312,11 @@ public sealed record SpellPlan(GeneralSkillDef Skill, int Motes, double Stabilit
     public double Behind { get; init; }
     /// <summary>The power of the shield that everyone it covers gets.</summary>
     public double Gives { get; init; }
-    public double Against(IEnumerable<string> foeTags) => Each * Hit.Against(foeTags);
+    /// <summary>How often it strikes, each time with this part of <see cref="Each"/>.</summary>
+    public int Strikes { get; init; } = 1;
+    /// <summary>The power that heals each friend in it.</summary>
+    public double Heals { get; init; }
+    public double Against(IEnumerable<string> foeTags) => Skill.HurtsOnly is { } only && !foeTags.Contains(only) ? 0 : Each * Hit.Against(foeTags);
 }
 
 public static class GeneralSkills
@@ -266,7 +347,7 @@ public static class GeneralSkills
     {
         if (s.Weave is not { } w) return null; var area = s.Everyone ? c.RaceSkills.AreaShare : 1;
         var hit = SkillPlans.Of(c, new SkillDef { Id = s.Id, Tier = s.Tier, Power = s.Power, Weave = w, Effects = s.Effects.Count > 0 ? s.Effects : null })!;
-        return new(s, w.Cost, c.Magic.StabilityOf(w), s.Shield ? 0 : hit.AtOnce * area, s.Shield ? [] : [.. hit.Statuses.Select(x => x with { Power = x.Power * area })], hit) { Behind = s.Through ? c.RaceSkills.AreaShare : 0, Gives = s.Shield ? hit.Total * area : 0 };
+        return new(s, w.Cost, c.Magic.StabilityOf(w), s.Shield || s.CoversAll ? 0 : hit.AtOnce * area, s.Shield || s.CoversAll ? [] : [.. hit.Statuses.Select(x => x with { Power = x.Power * area })], hit) { Behind = s.Through ? c.RaceSkills.AreaShare : 0, Gives = s.Shield ? hit.Total * area : 0, Heals = s.HealsFriends ? hit.Total * area : 0, Strikes = s.Falls?.Strikes ?? 1 };
     }
 
     /// <summary>The damage that more armor takes off, at the wearer's own level in the best suit of the tier: heavy armor of the quality that its last stage has.</summary>
@@ -289,6 +370,23 @@ public static class GeneralSkills
 
     /// <summary>Whether a dish can lend this one: Basic, passive, and nothing that gives coin, items or experience.</summary>
     public static bool Lends(GeneralSkillDef s) => s is { Tier: "basic", Kind: "passive" or "resistance" or "sense", Waits: null, Forages: null, Performs: null, LoreMore: 0, BuysCheaper: 0 };
+
+    /// <summary>For how long nothing heals whoever this skill hits: no spell, no potion, no rest in the fight. The same for creatures and players. 0 for any other skill.</summary>
+    public static double StopsHealing(GeneralSkillDef s) => s.Effects.Where(e => e.Does == "no_healing").Select(e => e.Seconds ?? 0).DefaultIfEmpty(0).Max();
+    /// <summary>What the ground of a spell does to this one, and how much longer its blows and spells take there. Champions and bosses are only slowed.</summary>
+    public static (string Status, double ActsSlower)? Field(GeneralSkillDef s, Foe foe) => s.Ground is not { } g ? null : foe.Def.IsBoss || foe.Def.Tier is "champion" or "calamity" ? ("slow", 0) : (g.Status, s.ActsSlower);
+    /// <summary>Whether a spell that holds one foe can hold this one: by its tier, and a dream needs a mind that believes it.</summary>
+    /// <param name="seesThrough">It sees through illusions.</param>
+    public static bool CanHold(GeneralSkillDef s, Foe foe, bool seesThrough = false) =>
+        foe is { Fights: true } && (s.HoldsOnly.Length == 0 || s.HoldsOnly.Contains(foe.Def.Tier) && !foe.Def.IsBoss) && !(s.AfterHold && (seesThrough || foe.Def.Tags.Contains("construct") || foe.Def.Family == "undead" || foe.Def.Tags.Contains("undead")));
+    /// <summary>Whether one foe of many leaves its bearer alone. It is asked once for each foe, as that one notices the bearer, and never again in a fight that has begun.</summary>
+    /// <param name="dice">From 0 to 1.</param>
+    public static bool StandsDown(GeneralSkillDef s, Foe foe, double meters, double dice, bool fights) => s.StandsDown is { } x && !fights && meters <= x.Meters && dice < x.Share && foe is { Alive: true, Person: null } && !foe.Def.IsBoss && x.Tiers.Contains(foe.Def.Tier);
+    /// <summary>What a hit on one of two linked bodies takes from each, after the armor of whoever was hit. The other's armor doesn't count again.</summary>
+    public static (double Hit, double Other) Splits(GeneralLink link, double damage) => (damage * (1 - link.Share), damage * link.Share);
+    public static bool Linked(GeneralLink link, double seconds, double meters, double casterHealth, bool bothStand) => bothStand && seconds < link.Seconds && meters <= link.Meters && casterHealth >= link.EndsBelow;
+    /// <summary>Whether it can look like this one: any person but a player, and nobody whose name the world knows, or it would break quests.</summary>
+    public static bool MayLookLike(bool player, bool named) => !player && !named;
 
     internal static void Check(ContentSet c, List<string> errs)
     {
@@ -321,14 +419,18 @@ public static class GeneralSkills
             foreach (var x in (s.Tracks?.Never ?? []).Concat(new[] { s.Learns?.Category }.OfType<string>()).Where(x => !c.Races.Values.Any(r => r.Category == x))) Bad($"unknown category '{x}'");
             foreach (var x in new[] { s.TalksDown?.Tiers, s.Clang?.Tiers }.OfType<string[]>().SelectMany(x => x).Where(x => !tiers.Contains(x))) Bad($"unknown tier '{x}'"); if (s.Clang is { } f && !spec.Status.Effects.ContainsKey(f.Status)) Bad($"unknown status '{f.Status}'");
             if (s.TalksDown is { } talk && (!c.People.Rules.Request.Size.ContainsKey(talk.Size) || talk.Tiers.Contains("champion") || talk.Meters > 10)) Bad("it talks down more than Shared Peace would calm, or asks for a request of unknown size");
-            if (s.Masters is { } craft && !c.Growth.Evolutions.Exists(e => e.From == craft && e.To == s.Id)) Bad($"it didn't grow out of '{craft}'"); foreach (var x in s.Cures.Where(x => !spec.Status.Effects.ContainsKey(x))) Bad($"unknown status '{x}'");
+            if (s.Masters is { } craft && c.Skills.GetValueOrDefault(craft)?.Category != "craft") Bad($"'{craft}' is no craft"); foreach (var x in s.Cures.Where(x => !spec.Status.Effects.ContainsKey(x))) Bad($"unknown status '{x}'");
             if (s.TrapsCast is { } trap && trap.Power + c.Magic.PriceOf("bind", spec.Status.Effects["bind"].Seconds) > spec.PowerBudgets.ForTier(s.Tier)) Bad("the bolt in its trap and the hold are above the most of its tier"); if (s.Mixes is < 0 or > 1) Bad("a mixed potion can't be stronger than its parts");
             if (s.Holding is not (null or "shield" or "ranged")) Bad($"nobody holds '{s.Holding}'");
             foreach (var e in s.Effects) SkillPlans.Check(c, what, e, errs);
             foreach (var x in s.Tags.Concat(s.CatalogTags).Concat(s.Resists?.Tags ?? []).Concat(new[] { s.After?.Tag, s.SmallHeals?.Tag, s.Deals?.As }.OfType<string>()).Where(x => !c.Tags.Contains(x))) Bad($"unknown tag '{x}'");
             foreach (var x in s.Shortens.Keys.Append(s.Frightens?.Status).OfType<string>().Where(x => !spec.Status.Effects.ContainsKey(x) && !c.Tags.Contains(x))) Bad($"unknown status or tag '{x}'");
             foreach (var x in new[] { s.Ends?.Tiers, s.Resists?.Tiers, s.Frightens?.Tiers, s.Taunts?.Tiers }.OfType<string[]>().SelectMany(x => x).Where(x => !tiers.Contains(x))) Bad($"unknown tier '{x}'");
-            foreach (var h in s.FreeOf.Concat(s.PreparedFor).Where(h => !spec.Hazards.Kinds.ContainsKey(h))) Bad($"unknown hazard '{h}'");
+            foreach (var x in new[] { s.HoldsOnly, s.Beast?.Tiers, s.StandsDown?.Tiers, s.Answers?.Tiers }.OfType<string[]>().SelectMany(x => x).Where(x => !tiers.Contains(x))) Bad($"unknown tier '{x}'"); if (s.Mimics is { } copy && !Tiers.Contains(copy.UpTo)) Bad($"unknown tier '{copy.UpTo}'");
+            foreach (var x in new[] { s.Ground?.Status, s.Answers?.Status, s.Aura?.Status }.OfType<string>().Where(x => !spec.Status.Effects.ContainsKey(x))) Bad($"unknown status '{x}'"); if (s.Beast is { } b && !c.GeneralSkills.ById.ContainsKey(b.Tracks)) Bad($"unknown skill '{b.Tracks}'");
+            if (s.Flames?.Power > spec.PowerBudgets.ForTier(s.Tier) || s.Mirrors > spec.PowerBudgets.ForTier(s.Tier)) Bad("more power than its tier may have"); if (s.Falls is { } falls && (falls.EverySeconds <= 0 || falls.Strikes < 1)) Bad("it never strikes"); if (s.Links is { Share: < 0 or > 0.5 }) Bad("the other one can't take more than half of a hit");
+            if (s.HurtsOnly is { } only && !c.Tags.Contains(only)) Bad($"unknown tag '{only}'"); if (s.Exchanges is { } ex && (ex.Takes < 1 || !spec.Items.GradeAims.ContainsKey(ex.Grade))) Bad("it changes nothing, or for nothing");
+            foreach (var h in s.FreeOf.Concat(s.PreparedFor).Where(h => h is not ("lava" or "freezing_water") && !spec.Hazards.Kinds.ContainsKey(h))) Bad($"unknown hazard '{h}'");
         }
     }
 }

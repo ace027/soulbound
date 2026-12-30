@@ -6,7 +6,7 @@
   "foeWaitsSeconds": 8,
   "air": { "reachMeters": 3, "diveSeconds": 1, "fallShare": 0.5 },
   "spirit": {
-    "quietPerSecond": 1, "quietAtMost": 30, "echoShare": 0.15, "echoSeconds": 3, "echoesAtAPlace": 3, "echoDays": 1, "fightEchoMinutes": 60, "reformsWith": 0.5, "anchorHealth": 200, "anchorMinutes": 5, "anchorLosesEachTime": 0.5, "anchorMendsDays": 3,
+    "quietPerSecond": 1, "quietAtMost": 30, "echoShare": 0.15, "echoSeconds": 3, "echoesAtAPlace": 3, "echoDays": 1, "fightEchoMinutes": 60, "reformsWith": 0.5, "anchorHealth": 200, "anchorMinutes": 5, "anchorLosesEachTime": 0.5, "anchorMendsDays": 3, "castGivesBack": 0.5,
     "possessesFrom": 70, "scattersTo": 30, "scatterSeconds": 3, "woodMeters": 100, "farPerMinute": 0.005, "farLeaves": 0.7, "nearSeconds": 10,
     "echoes": { "fear": ["dark", "cruelty"], "grief": ["spirit", "sacrifice"], "joy": ["light", "social"], "devotion": ["light", "honesty"], "rage": ["fire", "cruelty"], "calm": ["mercy", "growth"] },
     "elementStatus": { "fire": "burn", "water": "chill", "earth": "heavy_slow", "wind": "slow" }

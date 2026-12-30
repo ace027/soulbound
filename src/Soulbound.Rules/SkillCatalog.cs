@@ -27,6 +27,8 @@ public sealed class CatalogNumbers
 /// <summary>What a life that is over did with a skill. Fights are those in which it was used, and wins those of them that were won.</summary>
 public sealed record CatalogUse(bool Earned, int Uses = 0, string Archetype = "", int Fights = 0, int Wins = 0);
 
+public sealed record CatalogCount(int Uses, int Fights);
+
 public sealed class CatalogSkill
 {
     public string Id { get; set; } = "";
@@ -38,9 +40,12 @@ public sealed class CatalogSkill
     public DateTimeOffset? EnteredAt { get; set; }
     /// <summary>When its probation began.</summary>
     public DateTimeOffset TriedSince { get; set; }
+    /// <summary>How often it was used on probation.</summary>
     public int Uses { get; set; }
     /// <summary>In how many different fights it was used. One long training fight is one.</summary>
     public int Fights { get; set; }
+    /// <summary>What of that came from lives that go on, by the life's id. Their end adds only the rest.</summary>
+    public Dictionary<string, CatalogCount> Counted { get; set; } = [];
     /// <summary>All names it ever had, its own first.</summary>
     public List<string> Names { get; set; } = [];
     public string? MergedInto { get; set; }
@@ -111,13 +116,25 @@ public sealed class SkillCatalog(ContentSet c, CatalogRecord record)
         return before.Count == _rules.FarmedLives - 1 && before.All(p => p.Context == now.Context && p.Share >= _rules.FarmedShare);
     }
 
+    /// <summary>A fight is over, and the life goes on. How often it used each skill in it counts for probation at once, so that nobody waits for the life to end. One fight is told once.</summary>
+    public void FightOver(string soul, string life, IReadOnlyDictionary<string, int> uses)
+    {
+        foreach (var (id, times) in uses)
+        {
+            if (times <= 0 || !record.Skills.TryGetValue(id, out var s) || s.Status != CatalogStatus.Probation || s.FoundBy != soul) continue;
+            var had = s.Counted.GetValueOrDefault(life, new(0, 0)); s.Counted[life] = new(had.Uses + times, had.Fights + 1); s.Uses += times; s.Fights++;
+        }
+    }
+
     /// <summary>A life is over. What it did with each skill that it could have earned counts, and the kind of life it was is kept.</summary>
     public void LifeOver(Dossier life, IReadOnlyDictionary<string, CatalogUse> skills)
     {
         var past = record.Souls.TryGetValue(life.SoulId, out var had) ? had : record.Souls[life.SoulId] = []; past.RemoveAll(p => p.LifeId == life.LifeId); past.Add(Narrow(life)); if (past.Count > _rules.FarmedLives) past.RemoveRange(0, past.Count - _rules.FarmedLives);
         foreach (var (id, use) in skills)
         {
-            if (!record.Skills.TryGetValue(id, out var s) || s.Ended) continue; s.Uses += use.Uses; s.Fights += use.Uses > 0 ? use.Fights : 0; if (s.Status != CatalogStatus.Shared) continue;   // what only its finder had says nothing about how easy it is to earn
+            if (!record.Skills.TryGetValue(id, out var s) || s.Ended) continue; 
+            if (s.Status == CatalogStatus.Probation) { s.Counted.Remove(life.LifeId, out var told); s.Uses += Math.Max(0, use.Uses - (told?.Uses ?? 0)); s.Fights += Math.Max(0, (use.Uses > 0 ? use.Fights : 0) - (told?.Fights ?? 0)); }
+            if (s.Status != CatalogStatus.Shared) continue;   // what only its finder had says nothing about how easy it is to earn
             var n = s.Numbers; n.Lives++; if (!use.Earned) continue; n.Owners++; if (use.Uses > 0) n.Users++; if (use.Fights <= 0) continue;
             n.Fights[use.Archetype] = n.Fights.GetValueOrDefault(use.Archetype) + use.Fights; n.Wins[use.Archetype] = n.Wins.GetValueOrDefault(use.Archetype) + use.Wins;
         }
@@ -147,7 +164,7 @@ public sealed class SkillCatalog(ContentSet c, CatalogRecord record)
         foreach (var s in InOrder.ToList())
         {
             if (s.Questions.Count > 0) continue;
-            if (s.Status == CatalogStatus.Probation && now >= s.TriedSince.AddDays(_rules.ProbationDays) && s.Uses >= _rules.ProbationUses && s.Fights >= _rules.ProbationFights) { s.Status = CatalogStatus.Shared; s.Numbers = new(); touched.Add(s.Id); }
+            if (s.Status == CatalogStatus.Probation && now >= s.TriedSince.AddDays(_rules.ProbationDays) && s.Uses >= _rules.ProbationUses && s.Fights >= _rules.ProbationFights) { s.Status = CatalogStatus.Shared; s.Numbers = new(); s.Counted.Clear(); touched.Add(s.Id); }
             else if (s.Status == CatalogStatus.Shared && Outlier(s) is { } why) { Rebalance(s, why.What, why.Way, now); touched.Add(s.Id); }
         }
         return touched;

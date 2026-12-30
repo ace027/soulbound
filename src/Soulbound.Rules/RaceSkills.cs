@@ -469,7 +469,8 @@ public sealed class RaceSeconds { public double Seconds { get; set; } }
 public sealed class RaceTaunt { public double Meters { get; set; } public double Seconds { get; set; } public string[] Tiers { get; set; } = []; }
 /// <summary>The first time it comes this near, a foe suffers it. Once for each foe and fight.</summary>
 public sealed class RaceClang { public double Meters { get; set; } public string Status { get; set; } = ""; public double Seconds { get; set; } public string[] Tiers { get; set; } = []; /// <summary>For a status that harms: the power of all of it.</summary>
-    public double Power { get; set; } }
+    public double Power { get; set; } /// <summary>For so long the same one can't suffer it again.</summary>
+    public double WaitSeconds { get; set; } }
 public sealed class RaceSiege { public double Deals { get; set; } public double Meters { get; set; } }
 public sealed class RaceCharges { public double PerMeter { get; set; } public double Most { get; set; } }
 /// <summary>It brews a potion of this grade at most out of itself: no table, no ingredients, but this share of its health. It can be drunk or given away. No trader buys it, no recipe takes it, and no quest counts it, or health that grows back would turn into coin.</summary>
@@ -604,6 +605,7 @@ public static class RaceSkills
         var set = c.RaceSkills; var spec = c.Config.Spec; var forms = c.Races.Values.SelectMany(r => r.Forms.Select(f => (Race: r, Form: f))).ToDictionary(x => x.Form.Id); string[] categories = [.. c.Races.Values.Select(r => r.Category).Distinct()];
         foreach (var twice in set.Skills.GroupBy(s => s.Id).Concat(set.Skills.GroupBy(s => s.Form ?? s.Race)).Concat(set.Skills.GroupBy(s => $"number {s.Number}")).Where(g => g.Count() > 1)) errs.Add($"race skills: '{twice.Key}' is there twice");
         if (errs.Count > 0) return;
+        if (set.Spirit.CastGivesBack is < 0 or >= 1) errs.Add("race skills: a spirit's cast can't give back all that it cost");
         foreach (var id in set.Categories.Keys.Where(id => !categories.Contains(id))) errs.Add($"race skills: unknown category '{id}'"); foreach (var id in set.Races.Keys.Where(id => !c.Races.ContainsKey(id))) errs.Add($"race skills: unknown race '{id}'");
         // A race is done as a whole: whoever starts one has to name all of its skills.
         foreach (var race in set.Skills.Select(s => s.Race).Distinct().ToList())

@@ -18,15 +18,41 @@ public class SpiritTests
     public void ABodyInTheWorldCostsResonance()
     {
         var (_, _, body) = Born("wisp"); Assert.Equal(90, body.Most, 9); body.Record.Target = 100; body.Tick(1, new(InFight: true)); Assert.Equal(20, body.Record.Manifestation, 9); Assert.Equal(90, body.Record.Resonance, 9);
-        At(body, 100); var seconds = 0; while (!body.Dispersed) { body.Tick(1, new(InFight: true)); seconds++; } Assert.Equal(45, seconds); Assert.False(body.Pays(1));
+        At(body, 100); var seconds = 0; while (!body.Dispersed) { body.Tick(1, new(InFight: true)); seconds++; } Assert.Equal(45, seconds); Assert.Null(body.Casts(1));
         Assert.True(body.Reform()); Assert.Equal((45, 0), (body.Record.Resonance, body.Record.Manifestation)); body.Tick(10, new()); Assert.Equal(55, body.Record.Resonance, 9); body.Tick(10, new(InFight: true)); Assert.Equal(55, body.Record.Resonance, 9);
         Assert.Equal(13.5, body.Echo(), 9); body.Give(1000); Assert.Equal(0, body.Echo(), 9);
+    }
+
+    /// <summary>A spirit pays with its health, so an art that healed it for more than it cost would never end.</summary>
+    [Fact]
+    public void ItsOwnHealingGivesBackHalfOfWhatItPaidAtMost()
+    {
+        Assert.Equal(0.5, Spec.CastGivesBack); var (_, _, body) = Born("dryad", "bloom_dryad"); At(body, 100); body.Record.Resonance = 40;
+        // All of its time and all it reaches share one limit, and a second cast has one of its own.
+        var cast = body.Casts(10)!; Assert.Equal(30, body.Record.Resonance, 9); Assert.Equal(3, cast.Heals(3), 9); Assert.Equal(2, cast.Heals(3), 9); Assert.Equal(0, cast.Heals(50)); Assert.Equal(35, body.Record.Resonance, 9);
+        Assert.Equal(5, body.Casts(10)!.Heals(50), 9); Assert.Equal(30, body.Record.Resonance, 9); Assert.Equal(0, body.Casts(0)!.Heals(50)); Assert.Equal(0, body.Casts(4)!.Heals(-9)); Assert.Equal(26, body.Record.Resonance, 9);
+        // Healing that finds no room isn't used up, somebody else's healing stays whole, and nothing brings back one that has dispersed.
+        var full = body.Casts(10)!; body.Give(1000); Assert.Equal(0, full.Heals(5)); Assert.Equal(5, full.Left, 9); body.Record.Resonance = 10; body.Give(20); Assert.Equal(30, body.Record.Resonance, 9); body.Record.Resonance = 0; Assert.Equal(0, full.Heals(5));
+    }
+
+    /// <summary>Every art and spell that heals its caster, cast again and again: a spirit always ends with less than it had.</summary>
+    [Fact]
+    public void NoArtOfASpiritFeedsItself()
+    {
+        var healing = C.RaceSkills.Skills.Where(s => s.Pays is "resonance" && (s.Heals || s.Patch is not null || s.Effects.Any(e => e.Does == "drain"))).ToList();
+        Assert.Superset(new HashSet<string> { "blossom", "soothing_spores", "wither", "lantern_ring", "glow_spores" }, healing.Select(s => s.Id).ToHashSet()); var spec = C.Config.Spec;
+        var costs = healing.Select(s => { var m = RaceSkills.Plan(C, s)!; return (s.Id, m.Cost, Back: Math.Max(m.Gives * spec.Healing.PerPower * 1.25, 5 * m.Drains * m.Each)); }).Append((Id: "mend", Cost: Formulas.MoteCost(spec, C.Config.Assumed, C.Skills["mend"].Power!.Value), Back: C.Skills["mend"].Power!.Value * spec.Healing.PerPower));
+        foreach (var (id, cost, back) in costs)
+        {
+            var (_, _, body) = Born("mycelium"); At(body, 100); body.Record.Resonance = body.Most / 2; var before = body.Record.Resonance; var cast = body.Casts(cost)!; for (var i = 0; i < 20; i++) cast.Heals(back / 4);
+            Assert.True(body.Record.Resonance <= before - cost / 2 + 1e-9, $"{id} costs {cost} and leaves {body.Record.Resonance} of {before}");
+        }
     }
 
     [Fact]
     public void ItPaysWithWhatItLivesOn()
     {
-        var (_, _, body) = Born("wisp"); Assert.False(body.Pays(5)); At(body, 45); Assert.True(body.Pays(5)); Assert.Equal(85, body.Record.Resonance, 9); body.Record.Resonance = 5; Assert.False(body.Pays(5));
+        var (_, _, body) = Born("wisp"); Assert.Null(body.Casts(5)); At(body, 45); Assert.NotNull(body.Casts(5)); Assert.Equal(85, body.Record.Resonance, 9); body.Record.Resonance = 5; Assert.Null(body.Casts(5));
         Assert.Equal("resonance", Born("wisp").Now.Move("possess_object")!.Pays); Assert.Equal(Formulas.MoteCost(C.Config.Spec, C.Config.Assumed, 8), Born("wisp").Now.Move("possess_object")!.Cost);
     }
 

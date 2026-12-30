@@ -53,7 +53,7 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
 
     /// <summary>Its armor, against what it wears.</summary>
     public double Armor => race.Armor * (1 + Sum(s => s.ArmorMore));
-    public double Resolve(RaceMoment at = default) => race.Resolve(at) * (1 + Sum(s => s.ResolveMore));
+    public double Resolve(RaceMoment at = default) => race.Resolve(at) * (1 + Sum(s => s.WhilePromised && !Honest(s, at) ? 0 : s.ResolveMore));
     /// <summary>Nothing pushes it back.</summary>
     public bool SureFooted => race.Skills.Any(s => s.SureFooted) || Skills.Any(s => s.SureFooted);
     public bool FreeOf(string hazard) => race.FreeOf(hazard) || Skills.Any(s => s.FreeOf.Contains(hazard));
@@ -66,10 +66,10 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     public (double Will, double Damage)? Parries(double blow, bool stoppable, string family, double will, double levelFactor) =>
         stoppable && Skills.FirstOrDefault(s => s.Returns) is { } s && GeneralSkills.Technique(_c, s, family) is { } plan && plan.Will <= will ? (plan.Will, Math.Min(blow, Formulas.Damage(_c.Config.Spec.Combat, s.Power, levelFactor, 0))) : null;
 
-    /// <summary>It would fall now. The seconds for which it keeps the last of its health and nothing hurts it, or null. A skill comes before a race's own, and only one death save fires in a fight.</summary>
+    /// <summary>It would fall now. The seconds for which it keeps the last of its health and nothing hurts it, or null. A skill comes before a race's own, one that works in every fight before one that works once a day, and only one death save fires in a fight.</summary>
     public double? Holds(bool saved)
     {
-        if (saved) return null; if (Skills.FirstOrDefault(s => s.Holds is not null && !(s.Daily && race.Record.UsedOn.GetValueOrDefault(s.Id, -1) == Today)) is not { } s) return race.Holds(false);
+        if (saved) return null; if (Skills.OrderBy(s => s.Daily).FirstOrDefault(s => s.Holds is not null && !(s.Daily && race.Record.UsedOn.GetValueOrDefault(s.Id, -1) == Today)) is not { } s) return race.Holds(false);
         if (s.Daily) race.Record.UsedOn[s.Id] = Today; return s.Holds!.Seconds;
     }
 
@@ -80,9 +80,11 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     /// <param name="woken">What hits have woken in it and still lasts (<see cref="Wakes"/>).</param>
     /// <param name="cries">What each cry or song that it hears adds, its own too. Only the strongest counts, in a bucket of its own.</param>
     /// <param name="smite">What the spell, the weapon or a title does more to the undead by itself. Of all bonuses against them only the strongest counts.</param>
-    public double Deals(string kind, bool physical, RaceMoment at = default, bool undead = false, double healthShare = 1, IEnumerable<GeneralAfter>? woken = null, IEnumerable<double>? cries = null, double smite = 1)
+    /// <param name="blood">It is a spell paid with blood (<see cref="BloodFor"/>).</param>
+    /// <param name="own">What the skill itself does more here, such as <see cref="GeneralSkillDef.NearWater"/>.</param>
+    public double Deals(string kind, bool physical, RaceMoment at = default, bool undead = false, double healthShare = 1, IEnumerable<GeneralAfter>? woken = null, IEnumerable<double>? cries = null, double smite = 1, bool blood = false, double own = 0)
     {
-        var body = race.Deals(kind, physical, at); var more = Sum(s => s.Deals is { Against: "wounded" } d && healthShare < d.Below ? d.More : 0) + (woken ?? []).Sum(w => w.Deals) + (at.InTheWild ? Sum(s => s.InTheWild?.Deals ?? 0) : 0);
+        var body = race.Deals(kind, physical, at); var more = Sum(s => s.Deals is { Against: "wounded" } d && healthShare < d.Below ? d.More : 0) + (woken ?? []).Sum(w => w.Deals) + (at.InTheWild ? Sum(s => s.InTheWild?.Deals ?? 0) : 0) + (blood ? Sum(s => s.BloodPact?.Deals ?? 0) : 0) + Sum(s => s.KeepsWord is { } word && Honest(s, at) ? word.Deals : 0) + own;
         var dead = undead ? new[] { race.Deals(kind, physical, at, undead: true) / body, 1 + Sum(s => s.Deals is { Against: "undead" } d ? d.More : 0), smite }.Max() : 1;
         return body * (1 + more) * (1 + (cries ?? []).DefaultIfEmpty(0).Max()) * dead;
     }
@@ -105,7 +107,7 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
 
     /// <summary>How fast it moves. <paramref name="others"/> is what its gear, its birthright and potions make of it. A mount sets its own speed and has nothing to do with this.</summary>
     public double Moves(double others = 1, IEnumerable<GeneralAfter>? woken = null, RaceMoment at = default, bool sprints = false) =>
-        race.Walks * _c.GeneralSkills.Caps.Moves(others * (1 + (woken ?? []).Sum(w => w.Moves) + (at.InTheWild ? Sum(s => s.InTheWild?.Moves ?? 0) : 0) + (sprints ? Sum(s => s.SprintsFaster) : 0)));
+        race.Walks * _c.GeneralSkills.Caps.Moves(others * (1 + (woken ?? []).Sum(w => w.Moves) + (at.InTheWild ? Sum(s => s.InTheWild?.Moves ?? 0) : 0) + (sprints ? Sum(s => s.SprintsFaster) : 0) + (AsBeast ? Sum(s => s.Beast?.Moves ?? 0) : 0)));
 
     /// <summary>What blows with a weapon in each hand deal, against what they deal for anyone.</summary>
     public double BothHands(double anyone) => Skills.Any(s => s.BothHands) ? 1 : anyone;
@@ -145,6 +147,8 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     public double Core => 1 + Sum(s => s.CoreMore);
     /// <summary>How much faster resting out of a fight gives back health and motes.</summary>
     public double Rests => 1 + Sum(s => s.RestsFaster);
+    /// <summary>The same for health alone.</summary>
+    public double RestsHealth => Rests + Sum(s => s.RestsHealthFaster);
 
     // ---- senses --------------------------------------------------------------------------------------------------
 
@@ -167,8 +171,9 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     /// <param name="ago">Seconds since it passed.</param>
     /// <param name="tier">That of a skill that hides it.</param>
     /// <param name="follows">It is on this trail already. Then it doesn't fade for it.</param>
-    public Glimpse Tracks(string category, double ago, string? tier = null, bool follows = false) => Sees(tier, All(s => s.Tracks).Where(t => (follows || ago <= t.Seconds) && !t.Never.Contains(category)).Select(t => t.UpTo));
-    public double TrackMeters => All(s => s.Tracks).Select(t => t.Meters).DefaultIfEmpty(0).Max();
+    public Glimpse Tracks(string category, double ago, string? tier = null, bool follows = false) => Sees(tier, Noses.Where(t => (follows || ago <= t.Seconds) && !t.Never.Contains(category)).Select(t => t.UpTo));
+    private IEnumerable<GeneralTracks> Noses => AsBeast ? [.. All(s => s.Tracks), .. All(s => s.Beast).Select(b => _c.GeneralSkills.ById[b.Tracks].Tracks!)] : All(s => s.Tracks);
+    public double TrackMeters => Noses.Select(t => t.Meters).DefaultIfEmpty(0).Max();
     public bool SeesThroughIllusions => Skills.Any(s => s.SeesThroughIllusions);
     public bool SeesInDark => Skills.Any(s => s.SeesInDark);
     public bool Appraises => Skills.Any(s => s.Appraises);
@@ -247,7 +252,7 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     // ---- crafts ----------------------------------------------------------------------------------------------------
 
     /// <summary>The tier of its skill in a craft, also when the skill has grown into another. Null without one. It says what quality the work aims for.</summary>
-    public string? Craft(string craft) => Skills.Where(s => s.Masters == craft).Select(s => s.Tier).FirstOrDefault() ?? (life.Skills.ContainsKey(craft) ? _c.Skills[craft].Tier : null);
+    public string? Craft(string craft) => Skills.Where(s => s.Masters == craft).Select(s => s.Tier).MaxBy(t => Array.IndexOf(GeneralSkills.Tiers, t)) ?? (life.Skills.ContainsKey(craft) ? _c.Skills[craft].Tier : null);
     /// <summary>The rank points of its crafts. What a skill had learned before it grew into another still counts.</summary>
     public int CraftPoints
     {
@@ -281,5 +286,98 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     {
         if (All(s => s.TrapsCast).FirstOrDefault() is not { } t || !life.Skills.ContainsKey(bolt) || !new SkillGrowth(life, growth).Works(bolt) || _c.Skills.GetValueOrDefault(bolt) is not { Weave.Shape: "bolt" } s) return null;
         var effects = SkillPlans.EffectsOf(_c, s); return SkillPlans.Of(_c, new SkillDef { Id = s.Id, Tier = s.Tier, Category = "active", Aspect = s.Aspect ?? s.Weave.Aspects[0], Tags = s.Tags, Effects = effects, Power = t.Power - effects.Sum(e => SkillPlans.PriceOf(_c, e, 0)) });
+    }
+
+    // ---- the Unique tier -------------------------------------------------------------------------------------------
+
+    /// <summary>A promise is open that it hasn't broken, and it hasn't lied since the day before.</summary>
+    private bool Honest(GeneralSkillDef s, RaceMoment at) => at.Promised && Today - race.Record.UsedOn.GetValueOrDefault(s.Id, int.MinValue / 2) > (s.KeepsWord?.SleepsDays ?? 0);
+    /// <summary>It has told a lie. Whatever rests on its word sleeps for the rest of the day and the next.</summary>
+    public void Lied() { foreach (var s in Skills.Where(s => s.KeepsWord is not null)) race.Record.UsedOn[s.Id] = Today; }
+
+    /// <summary>
+    /// The share of its health that a spell of so many motes costs it, or null if the spell doesn't start: without the skill, with too little health, or for a spirit, which pays with itself already. It never stops above <see cref="GeneralBlood.Keeps"/>.
+    /// The price in motes is worked out first. The caller turns the skill on and off, and lets nothing that became motes come back as health for <see cref="GeneralBlood.BackSeconds"/>.
+    /// </summary>
+    public double? BloodFor(double motes, double healthShare) => race.Body.Category != "spirit" && All(s => s.BloodPact).FirstOrDefault() is { } b && healthShare - b.PerMote * motes >= b.Keeps - 1e-9 ? b.PerMote * motes : null;
+
+    /// <summary>It has fallen. Which skill lets it rise again: one of its race comes first, because that one works again on another day.</summary>
+    /// <param name="saved">Another death save has fired in this fight.</param>
+    public RaceRise? Rise(IReadOnlyCollection<string> lastBlow, bool saved, RaceMoment at = default)
+    {
+        if (saved) return null; if (race.Rise(lastBlow, false, at) is { } own) return own;
+        if (Skills.FirstOrDefault(s => s.Rise is { } r && !r.NotAfter.Any(lastBlow.Contains) && !race.Record.Spent.Contains(s.Id)) is not { } s) return null;
+        race.Record.Spent.Add(s.Id); return s.Rise;
+    }
+    /// <summary>The flames around a body that has risen by its own skill and not by its race's.</summary>
+    public GeneralFlames? FlamesOf(RaceRise rise) => Skills.FirstOrDefault(s => s.Rise == rise)?.Flames;
+
+    /// <summary>What foes this near suffer each second, from its race and its skills. Of one status only the stronger counts.</summary>
+    public IEnumerable<(string Status, double Power)> Aura(double meters, RaceMoment at = default) =>
+        race.Aura(meters, at).Concat(All(s => s.Aura).Where(a => meters <= a.Meters).Select(a => (a.Status, a.Power))).GroupBy(a => a.Item1).Select(g => (g.Key, g.Max(a => a.Item2)));
+    /// <summary>What a foe suffers for striking it from this near. It is triggered damage, so it sets off nothing.</summary>
+    /// <param name="since">Seconds since this one last suffered it.</param>
+    public IEnumerable<RaceClang> Answers(CreatureDef foe, double meters, double since = double.PositiveInfinity) => race.Skills.Concat(Skills).Select(s => s.Answers).OfType<RaceClang>().Where(a => meters <= a.Meters && since >= a.WaitSeconds && a.Tiers.Contains(foe.Tier));
+
+    /// <summary>
+    /// What a spell that would hit it does to its caster instead, or null if it goes on. Then the spell does nothing to this body at all.
+    /// </summary>
+    /// <param name="first">No spell has hit it in this fight yet.</param>
+    /// <param name="returned">It has come back from somebody else, or is the big one that a boss announces. Neither turns around.</param>
+    public double? Mirrors(double damage, bool first, bool returned, double levelFactor) => first && !returned && Skills.Select(s => s.Mirrors).DefaultIfEmpty(0).Max() is > 0 and var power ? Math.Min(damage, Formulas.Damage(_c.Config.Spec.Combat, power, levelFactor, 0)) : null;
+
+    /// <summary>The level that a skill works at. It opens no growth and gives no rank points.</summary>
+    public int LevelOf(string id, int level)
+    {
+        var more = Skills.Select(s => s.WeaponLevels).DefaultIfEmpty(0).Max(); var general = _c.GeneralSkills.ById.GetValueOrDefault(id); var tags = _c.Skills.GetValueOrDefault(id)?.Tags ?? general?.CatalogTags ?? [];
+        return level + (general?.WeaponLevels > 0 || !(tags.Contains("melee") || tags.Contains("ranged") || general?.Technique is not null || _c.Will.Skills.ContainsKey(id)) ? 0 : more);
+    }
+
+    /// <summary>How many times its damage a critical hit deals, and how many times its coin a creature leaves. The dice go from 0 to 1. A roll that somebody chooses isn't touched.</summary>
+    public double CritTimes(double dice) => All(s => s.Gambles).FirstOrDefault() is { } g && dice < g.Crits ? g.CritTimes : _c.Config.Spec.Critical.Multiplier;
+    public double CoinTimes(double dice) => All(s => s.Gambles).FirstOrDefault() is { } g && dice < g.Coins ? g.CoinTimes : 1;
+    /// <summary>The chance to find something on a creature.</summary>
+    public double Finds(double chance) => Math.Min(1, chance * (1 + Sum(s => s.FindsMore)));
+    /// <summary>How many of one material become one of another, or null. Only plain materials for gear, and never at a gain: the new one sells for no more than what went in.</summary>
+    public int? Exchanges(MaterialDef from, MaterialDef to) => All(s => s.Exchanges).FirstOrDefault() is { } x && from.Id != to.Id && from.Grade == x.Grade && to.Grade == x.Grade && Crafting.IsMaterial(from) && Crafting.IsMaterial(to) && Outfit.Price(_c, to) <= x.Takes * Outfit.Price(_c, from) ? x.Takes : null;
+
+    /// <summary>What a hit does to a body without substance. Light burns it, and all other magic hurts as always.</summary>
+    public static double Wraith(GeneralWraith w, double damage, IReadOnlyCollection<string> tags, bool physical) => physical ? 0 : tags.Contains("light") ? damage * w.Light : damage;
+
+    /// <summary>It wears the body of a beast. The caller sets it when the change is over.</summary>
+    public bool AsBeast { get; set; }
+    /// <summary>The seconds it takes to become this beast, or null: not in a fight, not one it doesn't know, and never a boss.</summary>
+    /// <param name="known">It has befriended or copied one of this kind.</param>
+    public double? Becomes(CreatureDef beast, bool known, bool inFight) => !inFight && known && All(s => s.Beast).FirstOrDefault() is { } b && !beast.IsBoss && beast.Family == "beast" && b.Tiers.Contains(beast.Tier) ? b.Seconds : null;
+
+    /// <summary>The skill that it has copied, until the fight is over. One at a time.</summary>
+    public string? Copied { get; private set; }
+    /// <summary>Whether it can copy a skill that somebody has used in this fight: one to use, up to a tier. Never a birthright, a Soul or Mythic skill, an apex form's, or one that copies.</summary>
+    public bool MayCopy(string id)
+    {
+        if (All(s => s.Mimics).FirstOrDefault() is not { } m) return false; bool Fits(string tier) => Array.IndexOf(GeneralSkills.Tiers, tier) is >= 0 and var at && at <= Array.IndexOf(GeneralSkills.Tiers, m.UpTo);
+        if (_c.GeneralSkills.ById.TryGetValue(id, out var g)) return g is { Kind: "active", Waits: null, Mimics: null, Absorbs: null } && Fits(g.Tier);
+        if (_c.Skills.TryGetValue(id, out var s)) return s.Category == "active" && Fits(s.Tier);
+        return _c.RaceSkills.Skills.Find(x => x.Id == id) is { Kind: "active", Waits: null, Changes: null, SoulKeeps: null } r && Fits(_c.RaceSkills.TierOfStage[r.Form is null ? 1 : _c.Races[r.Race].Forms.First(f => f.Id == r.Form).Stage]);
+    }
+    /// <summary>It copies the skill, at its own level and with its own body. What it had copied before is gone.</summary>
+    public bool Copies(string id) { if (!MayCopy(id)) return false; Copied = id; return true; }
+    public void FightEnds() => Copied = null;
+
+    /// <summary>Whether it sees a spirit this far off, in the world or not.</summary>
+    public bool SeesSpirits(double meters) => Skills.Any(s => meters <= s.SeesSpirits);
+    /// <summary>What it feels through walls and rock. Whatever flies doesn't move the ground.</summary>
+    public bool Senses(string what, double meters, bool night = false, bool flies = false) => race.Senses(what, meters, night) || !flies && All(s => s.Senses).Any(x => x.What == what && meters <= x.Meters);
+    /// <summary>Its companions have every battle state that it has.</summary>
+    public bool HelpersShare => race.Skills.Concat(Skills).Any(s => s.HelpersShare);
+    /// <summary>The chance to tame a beast. It stays within the same limits.</summary>
+    public double Tames(CreatureDef beast, int level) => Math.Clamp(Taming.Chance(life, beast, level) + Sum(s => s.BeastTalk?.Tames ?? 0), _c.Config.Spec.Taming.LeastChance, _c.Config.Spec.Taming.MostChance);
+    /// <summary>It asks this one beast what is near. Null if it can't, or has asked it today. No secret, no rare spot and no lair is ever among the answers.</summary>
+    /// <param name="who">Names that one beast, not its kind.</param>
+    public GeneralBeastTalk? Asks(CreatureDef beast, string who)
+    {
+        if (beast.Family != "beast" || beast.IsBoss || All(s => s.BeastTalk).FirstOrDefault() is not { } t || race.Record.UsedOn.GetValueOrDefault("beast " + who, -1) == Today) return null;
+        foreach (var old in race.Record.UsedOn.Where(x => x.Key.StartsWith("beast ", StringComparison.Ordinal) && x.Value != Today).Select(x => x.Key).ToList()) race.Record.UsedOn.Remove(old);
+        race.Record.UsedOn["beast " + who] = Today; return t;
     }
 }

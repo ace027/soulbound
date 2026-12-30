@@ -29,7 +29,7 @@ public partial class Main
         if (!_worlds || _world.Wide?.Seed == life.World.Seed) return;
         var begun = Time.GetTicksUsec(); var land = _landAhead is { } known && known.Result.Wide!.Seed == life.World.Seed ? known.Result : new Land(new WideLand(_content, life.World.Seed)); var waited = (Time.GetTicksUsec() - begun) / 1e6; _landAhead = null;
         // The hour stays, but another world is on its own first day.
-        foreach (var old in (Node[])[_stations, _growing, _wares, _dungeon, _world]) { RemoveChild(old); old.QueueFree(); }
+        foreach (var old in (Node[])[_towns, _stations, _growing, _wares, _dungeon, _world]) { RemoveChild(old); old.QueueFree(); }
         AddChild(_world = new World { Wide = land.Wide, Land = land, Seed = life.World.Seed, Days = _world.Days, Age = _world.Age % (_world.Days.DayMinutes * 60), Hold = _world.Hold }); _camera.Sight = 3600;
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects); BeginGround(); Moving = ((Time.GetTicksUsec() - begun) / 1e6, waited);
     }

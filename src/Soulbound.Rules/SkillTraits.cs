@@ -35,7 +35,7 @@ public sealed class PassivePart
     /// <summary>Only with less health than this, and whether it grows evenly from there down to none.</summary>
     public double Below { get; set; }
     public bool Rises { get; set; }
-    /// <summary>Only against foes, or harm, with this tag. Of a skill that people wrote also another condition, such as "wounded" or "wild".</summary>
+    /// <summary>Only against foes, or harm, with this tag. Of a skill that people wrote also another condition, such as "wounded", "wild", "promised" (a promise is open) or "blood" (a spell paid with health).</summary>
     public string? Against { get; set; }
     /// <summary>What sets a trigger off: "hit", "cast", "hurt", "kill", "block" or "low_health".</summary>
     public string? On { get; set; }
@@ -173,7 +173,7 @@ public static class Traits
     /// <summary>One that harms is damage. Everything else that a foe suffers is control in this sense, whether or not it shares the control timer.</summary>
     private static string StatusFamily(ContentSet c, string status) => status != RaceElement.Own && c.Config.Spec.Status.Effects[status].Harms ? Families.Damage : Families.Control;
     private static IEnumerable<string> EffectFamilies(ContentSet c, IEnumerable<HitEffect> effects) => effects.SelectMany(e => e.Does switch
-    { "status" => [StatusFamily(c, e.Status!)], "chain" or "smite" => [Families.Damage], "push" => [Families.Movement], "heal" => [Families.Heal], "drain" => [Families.Damage, Families.Heal], "erase" => [Families.Control], _ => Array.Empty<string>() });
+    { "status" => [StatusFamily(c, e.Status!)], "chain" or "smite" => [Families.Damage], "push" => [Families.Movement], "heal" => [Families.Heal], "drain" => [Families.Damage, Families.Heal], "erase" or "no_healing" => [Families.Control], _ => Array.Empty<string>() });
 
     private sealed record CodedSkill(string[] Families, PassivePart[]? Parts = null, TraitMove[]? Moves = null, string? Bucket = null);
 
@@ -215,24 +215,24 @@ public static class Traits
     /// <summary>The family of every block that a race skill or a skill of the catalog can have. A test holds that each property of <see cref="GeneralSkillDef"/> is here or in <see cref="NoFamily"/>, so that a new one can't be forgotten.</summary>
     internal static readonly IReadOnlyDictionary<string, string[]> BlockFamilies = new Dictionary<string, string[]>
     {
-        [Families.Damage] = ["TrapsCast", "WeakSpots", "InTheWild", "CastsFaster", "Combo", "FirstShotCrits", "Aims", "BothHands", "HeavyFaster", "UnarmedIgnoresArmor", "After", "Ends", "Returns", "Raises", "Dooms", "DoubleBelow", "Blade", "Objects", "Deals", "BlowAdds", "BlowsIgnoreArmor", "AmbushTimes", "Spells", "BlowsMore", "Charges", "ChargeAdds", "Siege", "AlliesNextSpell", "SecondElement", "Stores", "Twice", "SetsPower", "IgnoresArmor", "KillReadies", "Cheaper", "StoresWeaves", "BodyWeaves"],
-        [Families.Heal] = ["HealsOver", "SmallHeals", "Repairs", "Heals", "Patch", "GivesAway", "Cures", "Feeds", "FeedsInFight", "FeedsMore", "Grows", "HealthMore", "Mends", "HealingTaken", "Frenzy", "Roots", "AlliesMend", "HealsAll", "Sleeps"],
-        [Families.Shield] = ["Resists", "Returns", "Shield", "Ward", "Stance", "BlocksAll", "Post", "ArmorMore", "Shelters", "Sheds", "Cover", "NoCrits", "Copies", "OppositeTaken"],
-        [Families.Control] = ["TalksDown", "Frightens", "FoesDealLess", "Shortens", "Calms", "Haunts", "Staggers", "BreaksGuard", "Taunts", "Lures", "Enthralls", "Ground", "Wall", "Snatches", "Downs", "Puppets", "Possesses", "OneOf", "Lengthens", "Silences", "EveryBlow", "Answers", "Clang", "HeavyStaggers", "Shrugs", "Unstoppable", "ResolveMore", "SlowedDontHeal", "SleepSpreads"],
+        [Families.Damage] = ["Falls", "NearWater", "BloodPact", "Flames", "Gambles", "WeaponLevels", "KeepsWord", "TrapsCast", "WeakSpots", "InTheWild", "CastsFaster", "Combo", "FirstShotCrits", "Aims", "BothHands", "HeavyFaster", "UnarmedIgnoresArmor", "After", "Ends", "Returns", "Raises", "Dooms", "DoubleBelow", "Blade", "Objects", "Deals", "BlowAdds", "BlowsIgnoreArmor", "AmbushTimes", "Spells", "BlowsMore", "Charges", "ChargeAdds", "Siege", "AlliesNextSpell", "SecondElement", "Stores", "Twice", "SetsPower", "IgnoresArmor", "KillReadies", "Cheaper", "StoresWeaves", "BodyWeaves"],
+        [Families.Heal] = ["HealsFriends", "Absorbs", "HealsOver", "SmallHeals", "Repairs", "Heals", "Patch", "GivesAway", "Cures", "Feeds", "FeedsInFight", "FeedsMore", "Grows", "HealthMore", "Mends", "HealingTaken", "Frenzy", "Roots", "AlliesMend", "HealsAll", "Sleeps"],
+        [Families.Shield] = ["Smoke", "Wraith", "Links", "Mirrors", "Resists", "Returns", "Shield", "Ward", "Stance", "BlocksAll", "Post", "ArmorMore", "Shelters", "Sheds", "Cover", "NoCrits", "Copies", "OppositeTaken"],
+        [Families.Control] = ["Draws", "AfterHold", "ActsSlower", "StandsDown", "TalksDown", "Frightens", "FoesDealLess", "Shortens", "Calms", "Haunts", "Staggers", "BreaksGuard", "Taunts", "Lures", "Enthralls", "Ground", "Wall", "Snatches", "Downs", "Puppets", "Possesses", "OneOf", "Lengthens", "Silences", "EveryBlow", "Answers", "Clang", "HeavyStaggers", "Shrugs", "Unstoppable", "ResolveMore", "SlowedDontHeal", "SleepSpreads"],
         [Families.DeathSave] = ["Rise", "Holds", "Saves", "UndoesHits", "Dirge"],
-        [Families.Stealth] = ["Vanishes", "HiddenIn", "Glamour", "SilentFlight", "HidesAfterAmbushKill"],
-        [Families.Reveal] = ["WeakSpots", "SeesThroughIllusions", "SeesInDark", "Tracks", "Appraises", "HazardSignSeconds", "WeatherAhead", "BlowsShowSooner", "Analyzes", "ReadsHearts", "MapMeters", "SeesDensity", "Unveils", "ReadsSpells", "Senses", "Sees", "Reveals", "Scouts", "Trails", "Marks", "SeesMagic", "SeesWeakness", "Unsurprised", "ForeseesDays"],
-        [Families.Copy] = ["MealsLend", "SoulKeeps"],
-        [Families.Movement] = ["InTheWild", "SprintsFaster", "ClimbsFaster", "Dash", "Steps", "Charge", "Dive", "Phases", "Blinks", "Burrows", "StepsBack", "Lifts", "Boost", "CarriesAllies", "SureFooted", "Mount", "RootsWalk"],
-        [Families.Conversion] = ["HealthPerMote", "Drinks", "MealsManifest", "Echoes", "Brews"],
-        [Families.Trigger] = ["Reflects", "Answers", "Clang", "EveryBlow", "KillReadies", "Stores", "Phases"],
+        [Families.Stealth] = ["Smoke", "Vanishes", "HiddenIn", "Glamour", "SilentFlight", "HidesAfterAmbushKill"],
+        [Families.Reveal] = ["SeesSpirits", "BeastTalk", "WeakSpots", "SeesThroughIllusions", "SeesInDark", "Tracks", "Appraises", "HazardSignSeconds", "WeatherAhead", "BlowsShowSooner", "Analyzes", "ReadsHearts", "MapMeters", "SeesDensity", "Unveils", "ReadsSpells", "Senses", "Sees", "Reveals", "Scouts", "Trails", "Marks", "SeesMagic", "SeesWeakness", "Unsurprised", "ForeseesDays"],
+        [Families.Copy] = ["Mimics", "Absorbs", "MealsLend", "SoulKeeps"],
+        [Families.Movement] = ["Draws", "WalksStone", "Beast", "InTheWild", "SprintsFaster", "ClimbsFaster", "Dash", "Steps", "Charge", "Dive", "Phases", "Blinks", "Burrows", "StepsBack", "Lifts", "Boost", "CarriesAllies", "SureFooted", "Mount", "RootsWalk"],
+        [Families.Conversion] = ["BloodPact", "HealthPerMote", "Drinks", "MealsManifest", "Echoes", "Brews"],
+        [Families.Trigger] = ["Flames", "Mirrors", "Reflects", "Answers", "Clang", "EveryBlow", "KillReadies", "Stores", "Phases"],
         [Families.Aura] = ["Leads", "Orders", "Aura", "Rallies", "AlliesMend", "Shelters", "HelpersShare", "CalmAirMeters", "Stance", "Post"],
     }.SelectMany(f => f.Value.Select(block => (block, f.Key))).GroupBy(x => x.block).ToDictionary(g => g.Key, g => g.Select(x => x.Key).ToArray());
 
     /// <summary>What says how a skill is used, or helps outside a fight. <see cref="RaceSkillDef.Effects"/> and <see cref="RaceSkillDef.Adds"/> are sorted by what they do.</summary>
     internal static readonly string[] NoFamily =
     [
-        "BuysCheaper", "Persuades", "TrustFaster", "OnlyTheWeaker", "Performs", "LoreMore", "Masters", "Mixes", "SteadyMotes", "PreparedFor", "Forages", "HungerLater", "LingersLater", "Learns", "Weave", "Costs", "AreaMeters", "Through", "Trail", "WeavesMoving", "MotesFaster", "CoreMore", "RestsFaster", "Tier", "CatalogTags", "Unlock", "Deed", "Technique", "Around", "Hits", "Holding", "Throws", "Immovable", "CarriesMore", "RangedMeters", "Zooms", "Daily", "Bucket",
+        "Line", "HurtsOnly", "HoldsOnly", "Armory", "FindsMore", "Exchanges", "RestsHealthFaster", "BuysCheaper", "Persuades", "TrustFaster", "OnlyTheWeaker", "Performs", "LoreMore", "Masters", "Mixes", "SteadyMotes", "PreparedFor", "Forages", "HungerLater", "LingersLater", "Learns", "Weave", "Costs", "AreaMeters", "Through", "Trail", "WeavesMoving", "MotesFaster", "CoreMore", "RestsFaster", "Tier", "CatalogTags", "Unlock", "Deed", "Technique", "Around", "Hits", "Holding", "Throws", "Immovable", "CarriesMore", "RangedMeters", "Zooms", "Daily", "Bucket",
         "Id", "Number", "Race", "Form", "Kind", "Waits", "Needs", "Note", "Pays", "Power", "Tags", "Effects", "Meters", "Degrees", "Everyone", "CoversAll", "Mounted", "Song", "ReleasesRunes", "InSiege", "OnlyIn", "Breath", "RestSeconds", "Behind", "DoseFrom", "Shifts", "AnchorsIn",
         "Changes", "Adds", "AddsTags", "AddsMeters", "SetsDegrees", "AnyElement", "Body", "WhilePromised", "DriveStays", "Reads", "MythicWaives", "WhileRooted", "FarFree", "Unscattered", "SeenByFriends", "SunHolds", "HoldsBelow", "ManyHands", "KeepsBodies", "SwapsElement", "TwoElements",
         "Compound", "ChangesCompound", "KnowsTheLands", "FreeOf", "SoulEssence", "SongsThroughWalls", "WindingTimes", "WindsPerBlock", "WindsItself", "Stations", "LeylineSeconds", "BrewsMore", "Transmutes",
@@ -257,7 +257,7 @@ public static class Traits
     {
         List<TraitMove> moves = GeneralSkills.Technique(c, s, "") is { } plan ? [OfTechnique(c, plan)] : GeneralSkills.Spell(c, s) is { } spell ? [OfSpell(c, spell)] : MovesOf(c, s, s.Pays is null ? null : RaceSkills.Plan(c, s)); var parts = PartsOf(c, s);
         void Bonus(string stat, double amount, string? against = null) { if (amount > 0) parts.Add(new() { Does = "bonus", Stat = stat, Amount = amount, Against = against }); }
-        Bonus("critical", s.Aims?.Chance ?? 0); Bonus("haste", s.HeavyFaster); Bonus("damage", s.After?.Deals ?? 0, s.After?.Tag); Bonus("speed", s.After?.Moves ?? 0); Bonus("critical", s.WeakSpots); Bonus("damage", s.InTheWild?.Deals ?? 0, "wild"); Bonus("speed", s.InTheWild?.Moves ?? 0, "wild"); Bonus("speed", s.SprintsFaster); Bonus("haste", s.CastsFaster); Bonus("motes", s.MotesFaster); Bonus("core", s.CoreMore); if (s.Combo is { } combo) parts.Add(new() { Does = "bonus", Stat = "cost", Flat = combo.Motes }); foreach (var tag in s.Resists?.Tags ?? []) Bonus("takes_less", 1 - s.Resists!.Takes, tag);
+        Bonus("critical", s.Aims?.Chance ?? 0); Bonus("haste", s.HeavyFaster); Bonus("damage", s.After?.Deals ?? 0, s.After?.Tag); Bonus("speed", s.After?.Moves ?? 0); Bonus("critical", s.WeakSpots); Bonus("damage", s.InTheWild?.Deals ?? 0, "wild"); Bonus("speed", s.InTheWild?.Moves ?? 0, "wild"); Bonus("speed", s.SprintsFaster); Bonus("haste", s.CastsFaster); Bonus("motes", s.MotesFaster); Bonus("core", s.CoreMore); if (s.Combo is { } combo) parts.Add(new() { Does = "bonus", Stat = "cost", Flat = combo.Motes }); Bonus("damage", s.KeepsWord?.Deals ?? 0, "promised"); if (s.BloodPact is { } blood) { Bonus("damage", blood.Deals, "blood"); parts.Add(new() { Does = "convert", From = "health", To = "motes", Amount = 1 / blood.PerMote / c.Config.Spec.StartStats.Average.Core }); } foreach (var tag in s.Resists?.Tags ?? []) Bonus("takes_less", 1 - s.Resists!.Takes, tag);
         if (s.FoesDealLess > 0) moves = [.. moves.Select(m => m with { While = [.. m.While, new() { Does = "bonus", Stat = "takes_less", Amount = s.FoesDealLess }], LastsSeconds = Math.Max(m.LastsSeconds, s.Rallies?.Seconds ?? 0) })];
         var families = BlocksOf(s).SelectMany(b => BlockFamilies.GetValueOrDefault(b) ?? []).Concat(EffectFamilies(c, s.Effects)).Concat(moves.SelectMany(m => FamiliesOf(c, m))).Concat(parts.SelectMany(p => FamiliesOf(c, p)));
         return new(s.Id, "skill", s.Tier, s.Technique is not null || s.Pays == "will" ? "will" : s.Pays == "motes" || s.Weave is not null || s.Costs > 0 ? "magic" : "none", [.. s.CatalogTags.Union(s.Tags)], Sorted(families), s.Bucket == "battle_state" ? Buckets.Battle : Buckets.Skill) { Moves = moves, Parts = parts };
@@ -265,7 +265,7 @@ public static class Traits
 
     private static TraitMove OfSpell(ContentSet c, SpellPlan p) => new("motes", p.Motes, c.Config.Assumed.Combat.PlayerAttackIntervalSeconds)
     {
-        Mark = p.Hit.Mark, Power = p.Hit.Total, AtOnce = p.Each, Statuses = p.Statuses, Everyone = p.Skill.Everyone, Shields = p.Gives, Drains = p.Hit.Drains,
+        Mark = p.Hit.Mark, Power = p.Hit.Total, AtOnce = p.Skill.HurtsOnly is null ? p.Each : 0, Statuses = p.Statuses, Everyone = p.Skill.Everyone, Shields = p.Gives, Heals = p.Heals, Drains = p.Hit.Drains,
         // What goes on through the first foe reaches all behind it.
         Jumps = p.Behind > 0 ? int.MaxValue : p.Hit.Jumps, JumpShare = p.Behind > 0 ? p.Behind : p.Hit.JumpShare,
     };
