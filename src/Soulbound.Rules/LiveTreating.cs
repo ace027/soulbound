@@ -97,6 +97,6 @@ public sealed partial class LiveCombat
     private void KeepTreating(Keeper k)
     {
         var self = k.It(_treats is null ? _treating : null); if (k.Loading) { _treating = self; _treats = null; } _treatedAt = k.It(_treatedAt); k.All(_treatAgainAt, k.Text, k.It); _wounded = k.It(_wounded); k.All(_treatedBy); k.All(_hurtBeasts); k.All(_treatedBeasts);   // a friend's wound isn't found again after a load, so that hand is let go of
-        _also = k.It(_also); _alsoUntil = k.It(_alsoUntil); _alsoBy = k.It(_alsoBy); foreach (var b in Pack.All) b.MendsInAFight = k.It(b.MendsInAFight);
+        _also = k.It(_also); _alsoUntil = k.It(_alsoUntil); _alsoBy = k.It(_alsoBy); if (!Mirrors) foreach (var b in Pack.All) b.MendsInAFight = k.It(b.MendsInAFight);   // a copy of the game that runs on a server hears of its beasts from there, see Pack.KeepRunning
     }
 }
