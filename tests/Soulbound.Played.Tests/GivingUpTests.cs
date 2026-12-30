@@ -17,7 +17,7 @@ public class GivingUpTests
         public readonly PlayedRegion Region; public readonly Beast Foe; public readonly Fighter[] Who; public readonly List<(Fighter To, Event Heard)> Heard = []; private readonly int[] _presses;
         public Fray(int players, Bout bout, string race = "human")
         {
-            Region = new PlayedRegion(Given.Content, bout.On(Given.Map), 1); Region.Told += (f, e) => Heard.Add((f, e)); Foe = Region.Beasts[0]; _presses = new int[players];
+            Region = new PlayedRegion(Given.Yielding, bout.On(Given.Map), 1); Region.Told += (f, e) => Heard.Add((f, e)); Foe = Region.Beasts[0]; _presses = new int[players];
             Who = [.. Enumerable.Range(0, players).Select(i => Region.Join($"P{i}", Region.NewLife(race), Foe.At + new Vector2(i * 1.2f - 1, -2)))]; Foe.NextAttack = 1e9; foreach (var f in Who) f.Do(() => f.Fight.Engage(Foe.Foe));
         }
         /// <summary>This player's blows bring it down to a share of its health.</summary>
@@ -118,9 +118,15 @@ public class GivingUpTests
     }
 
     [Fact]
-    public void ABeastRunsAndEverybodyMayStillStrikeIt()
+    public void ABeastThatAQuestIsAboutRunsAndEverybodyMayStillStrikeIt()
     {
-        var t = new Fray(2, Given.Boar); t.Hurts(0, 0.5); t.Hurts(1, 0.201); t.Strikes(1); Assert.Equal(Mood.Flee, t.Foe.Mood); t.Pass(0.6); Assert.True(t.Strikes(0) > 0); t.Pass(20); Assert.Equal(Mood.Gone, t.Foe.Mood); t.Pass(1); Assert.All(t.Who, f => Assert.Equal(1, f.Life.Counter(Counters.Spares)));
+        var t = new Fray(2, Given.Boar); t.Foe.Foe.ForQuest = "fence:boar:0"; t.Hurts(0, 0.5); t.Hurts(1, 0.201); t.Strikes(1); Assert.Equal(Mood.Flee, t.Foe.Mood); t.Pass(0.6); Assert.True(t.Strikes(0) > 0); t.Pass(20); Assert.Equal(Mood.Gone, t.Foe.Mood); t.Pass(1); Assert.All(t.Who, f => Assert.Equal(1, f.Life.Counter(Counters.Spares)));
+    }
+
+    [Fact]
+    public void ABeastFightsToTheEnd()
+    {
+        var t = new Fray(2, Given.Boar); t.Hurts(0, 0.5); t.Hurts(1, 0.201); t.Strikes(1); Assert.True(t.Foe.Foe.Alive); Assert.True(t.Foe.Foe.Hp < 0.2 * t.Foe.Foe.MaxHp); Assert.False(t.Foe.Foe.GaveUp); Assert.True(t.Foe.Foe.Fights); Assert.DoesNotContain(t.Heard, h => h.Heard.Kind == EventKind.GaveUp);
     }
 
     [Fact]

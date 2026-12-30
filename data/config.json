@@ -622,6 +622,7 @@
     "sparing": {
       "_comment": "Numbers tab, Sparing and promises (first values, not yet played). Which creatures surrender and which flee is in the creature files.",
       "belowHp": 0.2,
+      "fightsOnChance": 0.3,
       "coinShare": 0.5,
       "staysAwayDays": 1,
       "choiceSeconds": 10

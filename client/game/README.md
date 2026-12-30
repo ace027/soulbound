@@ -331,7 +331,7 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 
 ## Foes who give up
 
-- **Under a fifth of its health** a foe that can think kneels, drops its weapon and waits. One press of E lets it go: it leaves half its coin and runs. A beast runs at once, and has got away after 24 m. Wisps, constructs, mindless undead, guards at their post and leaders never give up.
+- **Under a fifth of its health** a foe that can think kneels, drops its weapon and waits. One press of E lets it go: it leaves half its coin and runs. Three in ten fight on instead (`fightsOnChance`): "Fights on" shows over them, and they don't give up any more in that fight. Named people and whoever a quest is about always give up. Beasts fight to the end. Only a beast that a quest is about runs, because letting it go is one of the ways, and it has got away after 24 m. Wisps, constructs, mindless undead, guards at their post and leaders never give up.
 - **Letting it go** counts as sparing it, gives the same experience as beating it, and no loot. It stays away for one day of the world. One that gets no answer until the fight ends slips away with its coin, and was spared too.
 - **Striking it down** is cruel. For the first second after it gives up, blows that were already on their way do nothing, and a swing that also reaches a foe who still fights spares it.
 - **Karma counts deeds:** one mercy a day for sparing a thinking foe, and once a day two points of cruelty for killing one that had surrendered. The soul light shows both.

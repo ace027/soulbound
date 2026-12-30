@@ -2,15 +2,21 @@ using static Soulbound.Rules.Tests.TestData;
 
 namespace Soulbound.Rules.Tests;
 
-/// <summary>Foes who give up: thinking ones surrender, beasts run, and the rest fight to the end (Numbers tab, Sparing and promises).</summary>
+/// <summary>Foes who give up: most thinking ones surrender, and the rest fight to the end (Numbers tab, Sparing and promises).</summary>
 public class SparingTests
 {
+    /// <summary>Here every thinking foe gives up, except where a test asks for the chance that it doesn't.</summary>
+    private static readonly ContentSet Content = Sure(0);
+    private static ContentSet Sure(double fightsOn) { var c = ContentSet.Load(DataDir); c.Config.Spec.Sparing.FightsOnChance = fightsOn; return c; }
+    private static LiveCombat With(ContentSet c, ulong luck) { var l = NewLife(); l.CurrentRegion = "sunfields"; l.Belongings = new Belongings(); return new LiveCombat(c, l, c.Regions["sunfields"], new SavedLuck(luck)); }
     private static Foe Some(string id, double hp = 100, double max = 100) => new() { Def = Content.Creatures[id], Level = 1, Lf = 1, Hp = hp, MaxHp = max };
     private static LiveCombat Play(LifeState? life = null) { var l = life ?? NewLife(); l.CurrentRegion = "sunfields"; l.Belongings ??= new Belongings(); return new LiveCombat(Content, l, Content.Regions["sunfields"], new SavedLuck(1)); }
     private static double Hit(LiveCombat f, Foe foe) { for (var i = 0; i < 100 && f.CurrentSwing is null && f.StartSwing() is null; i++) f.Advance(0.1); var damage = f.SwingLands(foe); f.Advance(1); return damage; }
     private static EncounterSummary? Peace(LiveCombat f) { EncounterSummary? end = null; for (var i = 0; i < 1000 && f.InFight; i++) end = f.Advance(0.1) ?? end; Assert.False(f.InFight); return end; }
     /// <summary>A foe with so much health that one blow brings it just below a fifth of it.</summary>
     private static Foe Nearly(string id) => Some(id, 200.5, 1000);
+    /// <summary>A boar that a quest is about: letting it run is one of the quest's ways.</summary>
+    private static Foe Asked() { var boar = Nearly("dire_boar"); boar.ForQuest = "fence:boar:0"; return boar; }
     private static FightResult Fight(string foe, double letsGo, LifeState l, int seed) { l.LifeLevel = 12; l.Hp = 1e6; return Combat.Fight(Content, l, [Combat.MakeFoe(Content, Content.Creatures[foe], 1)], new FightOptions { Region = Content.Regions["sunfields"], LetsGoChance = letsGo, FleeBelowHp = 0 }, new Random(seed)); }
 
     [Fact]
@@ -70,7 +76,7 @@ public class SparingTests
         var luck = new SavedLuck(5); Find left = new(); var coin = 0; var half = Content.Creatures[id].Surrenders ? Spec.Economy.CreatureCoin[Content.Creatures[id].Tier] / 2 : 0;
         for (var i = 0; i < 60; i++)
         {
-            var f = new LiveCombat(Content, NewLife(), Content.Regions["sunfields"], luck); f.Life.CurrentRegion = "sunfields"; f.Life.Belongings = new Belongings(); var foe = Nearly(id); f.Engage(foe); Hit(f, foe); Assert.True(foe.GaveUp); if (foe.Def.Surrenders) f.Spare(foe); else f.GotAway(foe);
+            var f = new LiveCombat(Content, NewLife(), Content.Regions["sunfields"], luck); f.Life.CurrentRegion = "sunfields"; f.Life.Belongings = new Belongings(); var foe = id == "dire_boar" ? Asked() : Nearly(id); f.Engage(foe); Hit(f, foe); Assert.True(foe.GaveUp); if (foe.Def.Surrenders) f.Spare(foe); else f.GotAway(foe);
             var end = Peace(f)!; Assert.Equal((0, 1), (end.Kills, end.Spared)); Assert.True(end.Loot.Empty && end.TooHeavy.Empty); Assert.Empty(f.Life.Belongings.Goods); Assert.Empty(f.Life.Belongings.Bag); Assert.InRange(f.Life.Belongings.Coin, Math.Floor(half), Math.Ceiling(half)); coin += f.Life.Belongings.Coin; left.Add(Loot.From(Content, foe.Def, luck));
         }
         Assert.InRange(coin, 60 * half - 15, 60 * half + 15); Assert.True(left.Goods.Count + left.Gear.Count > 0); if (id == "dire_boar") Assert.Contains(left.Goods.Keys, g => Content.Materials[g].Kind == "meat");   // struck down, they would have left something
@@ -87,9 +93,9 @@ public class SparingTests
     [Fact]
     public void ABeastThatRunsIsSparedButIsNoKindness()
     {
-        var f = Play(); var boar = Nearly("dire_boar"); f.Engage(boar); Hit(f, boar); Assert.True(boar.GaveUp); Assert.False(f.Surrendered(boar)); Assert.Null(f.Spare(boar)); f.GotAway(boar); var end = Peace(f)!;
+        var f = Play(); var boar = Asked(); f.Engage(boar); Hit(f, boar); Assert.True(boar.GaveUp); Assert.False(f.Surrendered(boar)); Assert.Null(f.Spare(boar)); f.GotAway(boar); var end = Peace(f)!;
         Assert.Equal((0, 1), (end.Kills, end.Spared)); Assert.Equal(1, f.Life.Counter(Counters.Spares)); Assert.Equal(0, f.Life.Mercy); Assert.True(f.Life.Lifetime["mercy"] > 0); Assert.Equal(0, f.Life.Belongings!.Coin);
-        f = Play(); boar = Nearly("dire_boar"); f.Engage(boar); Hit(f, boar); boar.Hp = 0.1; Hit(f, boar); Peace(f); Assert.Equal((1, 0), (f.Life.Counter(Counters.Kills), f.Life.Cruelty));   // a hunt is no cruelty
+        f = Play(); boar = Asked(); f.Engage(boar); Hit(f, boar); boar.Hp = 0.1; Hit(f, boar); Peace(f); Assert.Equal((1, 0), (f.Life.Counter(Counters.Kills), f.Life.Cruelty));   // a hunt is no cruelty
     }
 
     [Fact]
@@ -98,13 +104,41 @@ public class SparingTests
         var f = Play(); var bandit = Nearly("bandit"); f.Engage(bandit); Hit(f, bandit); var end = Peace(f)!; Assert.Equal(1, end.Spared); Assert.Equal((1, 0), (f.Life.Mercy, f.Life.Belongings!.Coin)); Assert.True(bandit.Spared);
     }
 
+    [Theory]
+    [InlineData("dire_boar")] [InlineData("forest_wolf")] [InlineData("shadow_panther")] [InlineData("fire_drake")]
+    public void BeastsFightToTheEnd(string id) { var f = Play(); var beast = Nearly(id); f.Engage(beast); for (var i = 0; i < 3; i++) Hit(f, beast); Assert.False(beast.GaveUp); beast.Hp = 0.1; Hit(f, beast); Peace(f); Assert.Equal((1, 0), (f.Life.Counter(Counters.Kills), f.Life.Counter(Counters.Spares))); }
+
+    [Fact]
+    public void SomeThinkingFoesFightOnAndDecideOnlyOnce()
+    {
+        var on = 0; var usual = Sure(TestData.Content.Config.Spec.Sparing.FightsOnChance); Assert.Equal(0.3, usual.Config.Spec.Sparing.FightsOnChance);
+        for (var n = 1UL; n <= 400; n++)
+        {
+            var f = With(usual, n); var told = 0; f.FightsOn += _ => told++; var bandit = Nearly("bandit"); f.Engage(bandit); Hit(f, bandit); Assert.Equal(bandit.GaveUp ? 0 : 1, told); if (bandit.GaveUp) continue;
+            on++; for (var i = 0; i < 5; i++) Hit(f, bandit); Assert.False(bandit.GaveUp); Assert.Equal(1, told); Assert.True(bandit.Fights);
+        }
+        Assert.InRange(on, 90, 150);
+        var again = With(usual, 7); var same = With(usual, 7); Foe a = Nearly("bandit"), b = Nearly("bandit"); again.Engage(a); same.Engage(b); Hit(again, a); Hit(same, b); Assert.Equal((a.GaveUp, a.Hp), (b.GaveUp, b.Hp));
+    }
+
+    [Fact]
+    public void WhoeverAQuestIsAboutAndNamedPeopleAlwaysGiveUp()
+    {
+        var never = Sure(1);
+        for (var n = 1UL; n <= 20; n++)
+        {
+            var asked = Nearly("goblin_raider"); asked.ForQuest = "third:raiders:0"; var named = Nearly("townsperson"); named.Person = "hollis_furrow"; var other = Nearly("goblin_raider");
+            foreach (var foe in new[] { asked, named, other }) { var f = With(never, n); f.Engage(foe); Hit(f, foe); Assert.Equal(foe != other, foe.GaveUp); }
+        }
+    }
+
     [Fact]
     public void AMimicFightsToTheEnd() { var f = Play(); var mimic = Nearly("mimic"); f.Engage(mimic); for (var i = 0; i < 5; i++) Hit(f, mimic); Assert.False(mimic.GaveUp); }
 
     [Fact]
     public void AFightWithSomeoneWhoGaveUpIsSavedAsItStands()
     {
-        var f = Play(); Foe bandit = Nearly("bandit"), boar = Nearly("dire_boar"), other = Some("bandit", 1e6, 1e6); f.Engage(bandit); f.Engage(boar); f.Engage(other); Hit(f, bandit); Hit(f, boar); f.GotAway(boar);
+        var f = Play(); Foe bandit = Nearly("bandit"), boar = Asked(), other = Some("bandit", 1e6, 1e6); f.Engage(bandit); f.Engage(boar); f.Engage(other); Hit(f, bandit); Hit(f, boar); f.GotAway(boar);
         var saved = Keeper.Save(Content, SavedGame.PlayFormat, f.Keep); var back = Play(f.Life); Keeper.Load(Content, saved, SavedGame.PlayFormat, back.Keep);
         var (one, two, three) = (back.Foes[0], back.Foes[1], back.Foes[2]); Assert.True(back.Surrendered(one)); Assert.True(two is { Spared: true, Alive: false }); Assert.True(three.Fights); Assert.Null(back.FoeStrikes(one, true)); Assert.NotNull(back.Spare(one));
     }

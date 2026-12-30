@@ -150,10 +150,10 @@ public sealed partial class LiveCombat
         if (JustGaveUp(foe) || OthersDecide(foe)) return 0;
         if (!lingers) { damage *= Critical(foe, critical, shot, physical ? offFace : null); CountCritical(foe, physical, offFace); FindsOut(foe, true); }
         if (!lingers) DoesHarm();
-        foe.Hp -= damage; Remembers(foe); Wake(foe);
+        var before = foe.Hp; foe.Hp -= damage; Remembers(foe); Wake(foe);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
         if (!foe.Alive) { _result.Killed.Add(foe); FrenzyAfterKill(); CountUndead(foe); }
-        NearlyBeaten(foe);
+        NearlyBeaten(foe, before);
         Wrong(foe, lingers);
         GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
         if (blow) GiftAfterHit(foe, offFace);

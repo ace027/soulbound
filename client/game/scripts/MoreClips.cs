@@ -78,7 +78,7 @@ public partial class Main
     /// <summary>A bandit who has had enough. The player waits a moment, and lets it go.</summary>
     private async Task Mercy(float seconds)
     {
-        Live("human", true); Light(16.8); var foe = Meadow(Kind.Bandit); foe.Toughen(3); Stand(_world.On(foe.Position.X, foe.Position.Z - 6), 0); foe.Provoke(); var bot = new Bot(7); var t = 0f; var gave = -1f; var gone = false;
+        _content.Config.Spec.Sparing.FightsOnChance = 0; Live("human", true); Light(16.8); var foe = Meadow(Kind.Bandit); foe.Toughen(3); Stand(_world.On(foe.Position.X, foe.Position.Z - 6), 0); foe.Provoke(); var bot = new Bot(7); var t = 0f; var gave = -1f; var gone = false;
         _camera.Distance = 3.8f; _camera.Pitch = -0.2f; _camera.Yaw = 0.6f; foe.Foe.Hp = foe.Foe.MaxHp;
         await Film(seconds, _ => Follow(YawOf(Toward(foe.Position)), 0.55f), () =>
         {
@@ -206,7 +206,7 @@ public partial class Main
     /// <summary>A bandit on its knees already, with nobody else around.</summary>
     private async Task<Creature> Kneeling(double hour)
     {
-        Live("human", true); Light(hour); var foe = Alone(Kind.Bandit); Stand(_world.On(foe.Position.X, foe.Position.Z - 2.1f), 0); await Prepare(0.2f); foe.Provoke(); await Prepare(0.3f); foe.Foe.Hp = foe.Foe.MaxHp * 0.201; _fight.Inflict(foe.Foe, "bleed", 1);
+        _content.Config.Spec.Sparing.FightsOnChance = 0; Live("human", true); Light(hour); var foe = Alone(Kind.Bandit); Stand(_world.On(foe.Position.X, foe.Position.Z - 2.1f), 0); await Prepare(0.2f); foe.Provoke(); await Prepare(0.3f); foe.Foe.Hp = foe.Foe.MaxHp * 0.201; _fight.Inflict(foe.Foe, "bleed", 1);
         for (var i = 0; i < 30 && !foe.Yields; i++) await Prepare(0.2f); if (!foe.Yields) throw new InvalidOperationException("The bandit never gave up."); await Prepare(0.6f); return foe;
     }
 

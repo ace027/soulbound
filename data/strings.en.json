@@ -5659,6 +5659,7 @@
     "ui.spare.coin": "The {0} leaves you {1} coin and goes.",
     "ui.spare.done": "The {0} goes in peace.",
     "ui.spare.done_by": "{1} let the {0} go.",
+    "ui.spare.fights_on": "Fights on",
     "ui.spare.gives_up": "Gives up",
     "ui.spare.key": "Let the {0} go",
     "ui.spare.runs": "Runs away",
