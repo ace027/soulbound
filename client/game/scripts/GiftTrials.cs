@@ -149,8 +149,34 @@ public partial class Main
                     await Run(Beat, () => press); var hit = _fight.DiceFor; await Run(0.2f); await Run(Beat, () => press); var drop = _fight.DiceFor; Check($"the key goes from a {hit} to a {drop}", (hit, drop) == (LuckFor.Hit, LuckFor.Drop));
                     var foe = await Beside(Kind.Boar, 1.5f); foe.Foe.Hp = 1; await Run(12, () => new Intent { Attack = true }, until: () => stirred == def.Id, heal: true); Check($"the boar left its hide: {_fight.Life.Belongings?.Goods.GetValueOrDefault("beast_hide")}", stirred == def.Id && _fight.DiceFor == LuckFor.Nothing && _fight.Life.Belongings?.Goods.GetValueOrDefault("beast_hide") == 1); break;
                 }
+                case "mote_sight":
+                {
+                    var foe = await Weaver(9); Check($"magic shows without any skill, and the land's: {_hud.AetherSays}", Shows(SenseKind.Magic) && _hud.AetherSays != ""); var seen = await Run(20, until: () => _fight.Awakening.Done >= 1, heal: true); Check($"a {foe.Kind.Id} was seen weaving: {_fight.Awakening.Done} of {_fight.Awakening.Needed}", seen); break;
+                }
+                case "thrifty_weave":
+                {
+                    Knows("ember_bolt"); var usual = _content.Skills["ember_bolt"].Weave!.Cost; Check($"an Ember Bolt costs {_fight.MoteCost("ember_bolt")} motes in place of {usual}", _fight.MoteCost("ember_bolt") == usual - 1); await Open(60, 40, 0); var had = _fight.Life.Motes = _fight.MaxMotes; await Casts("ember_bolt"); Check($"and that is what it takes: {had - _fight.Life.Motes:0.0}", had - _fight.Life.Motes is > 3 and < 4.01); break;
+                }
+                case "leyline_child":
+                    await Open(60, 40, 0); Stand(_world.Shrines[0] + new Vector3(1, 0, 3), 0); await Run(0.2f); var on = (_fight.OnLeyline, _fight.Flow); await Open(60, 40, 0); await Run(0.2f); Check($"{on.Flow:0.0} motes a second on a leyline, {_fight.Flow:0.0} away from it", on.OnLeyline && !_fight.OnLeyline && Math.Abs(on.Flow - 2 * _fight.Flow) < 1e-6); break;
+                case "backlash_ward":
+                {
+                    Knows("ember_bolt"); _fight.Life.Belongings!.Suit = new Gear { Kind = "plate", Material = "iron", Condition = 1 }; await Open(60, 40, 0); var hurt = 0; _fight.Backlashed += _ => hurt++; for (var i = 0; i < 40 && stirred == ""; i++) { _fight.Life.Motes = _fight.MaxMotes; await Casts("ember_bolt"); } Check("a cast in plate came to nothing, and nothing struck back", stirred == def.Id && hurt == 0); break;
+                }
+                case "spell_thief":
+                {
+                    Knows("ember_bolt"); var foe = await Weaver(8); await Run(30, until: () => _fight.StolenSpell is not null, heal: true); await Run(0.1f, heal: true); var says = _hud.GiftKey; Check($"a spell hit, and the key says \"{says}\"", stirred == def.Id && says.Contains(_content.Name("skill", "ember_bolt")));
+                    var whole = foe.Foe.Hp; await Run(3, () => _fight.NextGift(null) == GiftUse.GiveBack ? press : new Intent(), until: () => _fight.Casting, heal: true); await Run(4, until: () => foe.Foe.Hp < whole, heal: true); Check($"the bolt went back and took {whole - foe.Foe.Hp:0.0} health, and it is gone: \"{_hud.GiftKey}\"", foe.Foe.Hp < whole && _fight.CastsOf("ember_bolt") == 0); break;
+                }
                 default: Check("has no trial", false); break;
             }
+        }
+        void Knows(string spell) { _fight.Life.Skills[spell] = new SkillState { Id = spell, LastUsedMinute = _fight.Life.ClockMinutes }; }
+        bool Shows(SenseKind kind) => _sensed.Any(x => x.Kind == kind);
+        async System.Threading.Tasks.Task Casts(string spell) { var at = _fight.SkillBar.ToList().IndexOf(spell) + 1; await Run(1, () => new Intent { Skill = at }, until: () => _fight.Casting); await Run(3, until: () => !_fight.Casting); await Run(0.1f); }
+        async System.Threading.Tasks.Task<Creature> Weaver(float gap)
+        {
+            await Open(60, 40, 0); _fight.Life.Motes = _fight.MaxMotes; var kind = Kind.Of("spark_elemental"); var foe = Spawn(kind, _world.On(60, 40 + gap), Mathf.Pi, of: new WorldGroup(1, kind.Id, 5, 1, "", "", 0, 0)); await Run(0.3f); foe.Provoke(); await Run(0.1f); return foe;
         }
         // Awake: what needs a body in the world. The rest is in the tests of the rules.
         async System.Threading.Tasks.Task<bool> Awake(string id, bool already = true)

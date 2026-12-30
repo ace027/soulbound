@@ -89,6 +89,11 @@ public sealed partial class GiftPowers
     /// <summary>Awakened, it keeps the spell that has just hit it until the in-game day is over. One at a time: another one takes its place.</summary>
     public bool KeepsStolen(double now) { if (!Woke("spell_thief") || _struckBy is null || now >= _struckUntil) return false; (gift.Record.Stolen, gift.Record.StolenOn) = (_struckBy, gift.Today); _struckBy = null; return true; }
 
+    /// <summary>For how long the spell that has just hit it can still be given back.</summary>
+    public double StolenLeft(double now) => _struckBy is null ? 0 : Math.Max(0, _struckUntil - now);
+    /// <summary>What a saved fight keeps of these.</summary>
+    internal void KeepMagic(Keeper k) { _struckBy = k.It(_struckBy); _struckUntil = k.It(_struckUntil); k.All(_drawn, d => (k.It(d.X), k.It(d.Z), k.It(d.Motes), k.It(d.At))); }
+
     /// <summary>The aspects that it can weave: those of the spells it knows or is learning.</summary>
     public IReadOnlySet<string> Aspects => life.Skills.Keys.Append(life.Learning ?? "").Select(id => _c.Skills.GetValueOrDefault(id)?.Weave).Concat(skills.Skills.Select(s => s.Weave)).OfType<Weave>().SelectMany(w => w.Aspects).ToHashSet();
     /// <summary>
@@ -116,6 +121,8 @@ public sealed partial class GiftPowers
     /// <param name="density">That of the aspect it wants to cast.</param>
     public double Around(double x, double z, double core, double density, double now) => Hollow ? Math.Max(0, V("share") * core * density - Thinned(x, z, now).Sum(d => d.Motes)) : 0;
     private IEnumerable<(double X, double Z, double Motes, double At)> Thinned(double x, double z, double now) => _drawn.Where(d => now < d.At + V("backSeconds") && (d.X - x) * (d.X - x) + (d.Z - z) * (d.Z - z) <= V("meters") * V("meters"));
+    /// <summary>So many motes were drawn out of this place.</summary>
+    internal void Drew(double motes, double x, double z, double now) { _drawn.RemoveAll(d => now >= d.At + V("backSeconds")); _drawn.Add((x, z, motes, now)); }
     /// <summary>It draws the motes for a cast out of the place. Whether there were enough.</summary>
     public bool Draws(double motes, double x, double z, double core, double density, double now)
     {

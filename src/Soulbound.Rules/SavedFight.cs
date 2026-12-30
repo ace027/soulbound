@@ -114,6 +114,7 @@ public sealed partial class LiveCombat
         if (k.Since(20)) KeepSenses(k);
         if (k.Since(21)) KeepGifts(k);
         if (k.Since(24)) KeepMoreGifts(k);
+        if (k.Since(25)) KeepMagicGifts(k);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
@@ -145,8 +146,8 @@ public sealed partial class LiveCombat
 
     private static Technique Keep(Keeper k, Technique? t)
     {
-        var id = k.Text(t?.Id!); var seconds = k.It(t?.Seconds ?? 0); var ready = k.It(t?.ReadyAt ?? 0); var charge = k.Since(19) ? k.It(t?.Charge) : null; var sooner = k.Since(21) ? k.It(t?.Sooner ?? 1) : 1;
-        t ??= new Technique(id, seconds) { ReadyAt = ready, Charge = charge, Sooner = sooner }; t.Landed = k.It(t.Landed); t.Critical = k.It(t.Critical); if (k.Since(16)) t.Times = k.It(t.Times);
+        var id = k.Text(t?.Id!); var seconds = k.It(t?.Seconds ?? 0); var ready = k.It(t?.ReadyAt ?? 0); var charge = k.Since(19) ? k.It(t?.Charge) : null; var sooner = k.Since(21) ? k.It(t?.Sooner ?? 1) : 1; var stolen = k.Since(25) && k.It(t?.Stolen ?? false);
+        t ??= new Technique(id, seconds) { ReadyAt = ready, Charge = charge, Sooner = sooner, Stolen = stolen }; t.Landed = k.It(t.Landed); t.Critical = k.It(t.Critical); if (k.Since(16)) t.Times = k.It(t.Times);
         return t;
     }
 

@@ -89,7 +89,7 @@ public sealed partial class LiveCombat
     /// <param name="who">A caster counts once in a fight.</param>
     public void SpellGoesOff(object who, double meters)
     {
-        if (Mirrors || Fallen || meters > SenseRules.WitnessMeters) return; Practised(s => s.SeesMagic >= meters || s.ReadsSpells && s.Unveils is { } u && meters <= u.Meters);
+        if (!Mirrors && !Fallen) GiftSeesSpell(who, meters); if (Mirrors || Fallen || meters > SenseRules.WitnessMeters) return; Practised(s => s.SeesMagic >= meters || s.ReadsSpells && s.Unveils is { } u && meters <= u.Meters);
         if (_witnessDay != Today) { _witnessDay = Today; _witnessedToday = 0; if (!InFight) { _witnessed.Clear(); _witnessedPlayers.Clear(); } }
         if (_witnessedToday >= SenseRules.WitnessedPerDay || !(who is Foe foe ? _witnessed.Add(foe) : _witnessedPlayers.Add(who))) return; _witnessedToday++; Life.Bump(LiveCounters.SpellsWitnessed); Earns();
     }

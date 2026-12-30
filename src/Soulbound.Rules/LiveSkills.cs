@@ -15,6 +15,8 @@ public sealed record Technique(string Id, double Seconds)
     internal double Times { get; set; } = 1;
     /// <summary>How much of its usual time it takes. The Swift intent makes it land sooner.</summary>
     public double Sooner { get; init; } = 1;
+    /// <summary>Spell Thief gives it back.</summary>
+    public bool Stolen { get; init; }
     /// <summary>It landed as a critical hit.</summary>
     public bool Critical { get; internal set; }
 }

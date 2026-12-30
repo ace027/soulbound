@@ -30,15 +30,15 @@ public partial class Main
     private Creature? StepSenses(float dt, Creature? foe)
     {
         _sensed.Clear(); var powers = _fight.Powers; var me = _player.Position; var eye = GetViewport().GetCamera3D(); ShowWeakSpots(powers.SeesWeakSpots);
-        _world.DarkSight = powers.SeesInDark; _hud.Aether(powers.SeesDensity ? _fight.Region.Aether : null);
+        _world.DarkSight = powers.SeesInDark; _hud.Aether(_fight.Gifts.SeesDensity ? _fight.Region.Aether : null);
         if (!SignChoice.Hidden && !_player.Down && eye is not null) foreach (var c in _creatures)
         {
             if (!c.Solid || !c.Foe.Alive) { _heard.Remove(c); continue; } var far = (double)c.Position.DistanceTo(me); if (far > 40) { _heard.Remove(c); continue; }
             var over = c.Middle + Vector3.Up * (c.Kind.Middle + 0.9f); var moves = c.Moves; var seen = !eye.IsPositionBehind(c.Middle) && GetViewport().GetVisibleRect().HasPoint(eye.UnprojectPosition(c.Middle)) && c.InSight(eye.GlobalPosition - Vector3.Up);
             // What is in plain sight needs no sign. A sign stays until its creature is well in view again, so it doesn't flicker.
             if (c.Hidden ? powers.Unveils(null, far, body: true, moves: moves) != Glimpse.Nothing : !seen && powers.Unveils(null, far, body: true, moves: moves) != Glimpse.Nothing) _sensed.Add(new(c.Hidden ? SenseKind.Hidden : SenseKind.Moves, c.Hidden ? over : c.Middle, far, ""));
-            else if (seen && powers.SeesMagic(far) && LiveCombat.Casts(c.Foe)) _sensed.Add(new(SenseKind.Magic, over, far, ""));
-            if (c.Weaves && powers.ReadsSpells && powers.Unveils(null, far, body: true, moves: true) != Glimpse.Nothing) _sensed.Add(new(SenseKind.Spell, over + Vector3.Up * 0.5f, far, _fight.AspectOf(c.Foe) is { } a ? Ui.Word(_content, "sense.casts", _content.Name("aspect", a)) : Ui.Word(_content, "sense.casts_plain")));
+            else if (seen && _fight.Gifts.SeesMagic(far) && LiveCombat.Casts(c.Foe)) _sensed.Add(new(SenseKind.Magic, over, far, ""));
+            if (c.Weaves && (powers.ReadsSpells ? powers.Unveils(null, far, body: true, moves: true) != Glimpse.Nothing : _fight.Gifts.ReadsSpells(far))) _sensed.Add(new(SenseKind.Spell, over + Vector3.Up * 0.5f, far, _fight.AspectOf(c.Foe) is { } a ? Ui.Word(_content, "sense.casts", _content.Name("aspect", a)) : Ui.Word(_content, "sense.casts_plain")));
         }
         _sensed.Sort((a, b) => a.Far.CompareTo(b.Far)); var most = _content.Config.Assumed.Senses.Signs; if (_sensed.Count > most) _sensed.RemoveRange(most, _sensed.Count - most);
         if (eye is not null) _hud.Senses(eye, _sensed);

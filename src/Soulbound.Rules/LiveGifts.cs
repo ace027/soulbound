@@ -96,7 +96,7 @@ public sealed partial class LiveCombat
             if (_result.Died && KilledBy is { } killer) _way.Lost(killer); else if (_result.Fled) foreach (var foe in _foes.Where(f => f.Fights && f.Person is null && _result.HitBy.Contains(f.Def.Id))) _way.Lost(foe.Def.Id);
             if (_result.Fled && _ranInFight) foreach (var foe in _foes.Where(f => f.Fights && f.Person is null && _cameForMe.Contains(f))) GiftDid("fleetfoot", foe: foe);
         }
-        _giftInFight = _duelWon = _ranInFight = false; _row = _bestRow = _breaths = 0; _wentBackAt = 1; _gaveBack = 0; _through = _swappedWith = null; _way.Stacks(0); _shotDown.Clear(); _goodAtEnd = 0; Gifts.BeginFight();
+        _giftInFight = _duelWon = _ranInFight = false; _row = _bestRow = _breaths = 0; _wentBackAt = 1; _gaveBack = 0; _through = _swappedWith = null; _way.Stacks(0); _shotDown.Clear(); _goodAtEnd = 0; ForgetMagic(); Gifts.BeginFight();
     }
 
     // ---- moves ------------------------------------------------------------------------------------------------

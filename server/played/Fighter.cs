@@ -341,7 +341,7 @@ public sealed class Fighter : IRival
                 else busy = _legs.Aloft || _legs.Rises;   // it may have landed since the game last said where it is
                 break;
             case Press.Loose: worked = LetFly(p); break;
-            case Press.Gift: worked = UseGift(p); break;
+            case Press.Gift: worked = UseGift(p); busy = !worked && Fight.StolenSpell is not null; break;
             case Press.Take:
                 var took = ItemUse.NotHere; if (Life.Content.Materials.ContainsKey(p.Skill) && Fight.UseOf(p.Skill) is { Trap: false } does) { IReadOnlyList<Foe> reached = []; Do(() => took = Fight.Use(p.Skill, m => reached = Near(m))); if (took == ItemUse.Done && does.Boost == "smoke") _region.Smokes(this, reached, does.Lasts); } worked = took == ItemUse.Done; busy = took == ItemUse.NotNow;
                 if (worked && !Fight.Fallen) { _swing = null; _strike = null; Shows(Doing.Raise); }
@@ -465,7 +465,9 @@ public sealed class Fighter : IRival
             GiftUse.Rewind => _path.Passed(p.To, Known - Fight.Value("seconds")),
             _ => true,
         };
-        if (!may) return false; Do(() => Fight.UseGift(target?.Foe));
+        if (!may) return false; Do(() => use = Fight.UseGift(target?.Foe));
+        if (use == GiftUse.NotReady) return false;
+        if (use == GiftUse.GiveBack) { _swing = null; _strike = null; Loose(0.8f); Shows(Doing.Cast, Fight.CurrentTechnique!.Id); return true; }
         if (use == GiftUse.SetAnchor) _anchor = from;
         if (use == GiftUse.Duel) target!.Mind.Provoke(this);
         if (use is GiftUse.Mark or GiftUse.Duel or GiftUse.SetAnchor or GiftUse.Hands) return true;

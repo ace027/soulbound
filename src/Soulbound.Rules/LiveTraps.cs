@@ -92,7 +92,7 @@ public sealed partial class LiveCombat
         var held = Inflict(foe, "bind"); if (held && Life.Skills.ContainsKey(TrapMaking)) CountUse(TrapMaking);
         if (held && !_taughtByTrap.Contains(foe)) { _taughtByTrap.Add(foe); Life.Bump(LiveCounters.TargetsTrapped); _lessons.Add(foe); }
         // The trap strikes by itself, so the weapon in the player's hand, their techniques and their luck have no part in it.
-        var damage = 0.0; if (use.Power > 0) damage = Deal(foe, use.Power, 0, physical: false, blow: false, lingers: true); else Wrong(foe, false);
+        var damage = 0.0; GiftOtherwise(); if (use.Power > 0) damage = Deal(foe, use.Power, 0, physical: false, blow: false, lingers: true); else Wrong(foe, false);
         return damage;
     }
 

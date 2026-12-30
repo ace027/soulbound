@@ -150,7 +150,7 @@ public partial class Main : Node3D
         var played = _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !ready && !_tryGifts && _birthShots is null && Asked("--map") is null;
         if (Asked("--save") is not null || OwnSoul) BeginSaved(gift);
         else if (_birthShots is not null || played) EnterFirstBirth();
-        else { var life = Holding(gift); if (life.Birthright is { } born && OS.GetCmdlineUserArgs().Contains("--awake")) { born.Level = 10; born.Points = 1000; life.GiftRecord.Awakened = true; } BeginLife(life); if (ready) MakeReady(); }
+        else { BeginLife(Awake(Holding(gift))); if (ready) MakeReady(); }
         if (Asked("--map") is { } map) { SetProcess(false); WriteMap(map); return; }
         if (meet is not null) Meet(meet);
         else if (_delve is not null) Stand(_dungeon.Door + new Vector3(0, 0, 4).Rotated(Vector3.Up, _dungeon.DoorYaw), _dungeon.DoorYaw + Mathf.Pi);
@@ -203,6 +203,9 @@ public partial class Main : Node3D
     }
 
     private const int TrainedLevel = 6;
+
+    /// <summary>"--awake": its birthright has its stronger form from the start.</summary>
+    private static LifeState Awake(LifeState life) { if (life.Birthright is { } born && OS.GetCmdlineUserArgs().Contains("--awake")) { born.Level = 10; born.Points = 1000; life.GiftRecord.Awakened = true; } return life; }
 
     private LifeState Holding(string? birthright)
     {
