@@ -161,7 +161,7 @@ public sealed partial class LiveCombat
         _chargeAt = k.It(_chargeAt); _setAt = k.It(_setAt); _settingSpell = k.It(_settingSpell); _settingCrystal = k.It(_settingCrystal); OnLeyline = k.It(OnLeyline); _trailFromItem = k.It(_trailFromItem); _result.UsedCharge = k.It(_result.UsedCharge);
         var at = k.It(_setting is { } g && Life.Belongings is { } own ? own.All.ToList().IndexOf(g) : -1); if (k.Loading) _setting = at < 0 ? null : Life.Belongings?.All.ElementAtOrDefault(at);
         if (k.Loading && _settingSpell is { } spell && !k.Content.Skills.ContainsKey(spell)) throw new UnknownContentException(spell);
-        if (!k.Since(21)) return; _carving = k.It(_carving); _carvingInstead = k.It(_carvingInstead); _practicing = k.It(_practicing);
+        if (!k.Since(22)) return; _carving = k.It(_carving); _carvingInstead = k.It(_carvingInstead); _practicing = k.It(_practicing);
         if (k.Loading) { foreach (var rune in new[] { _carving, _carvingInstead }.OfType<string>()) if (!k.Content.Imbuing.Runes.Kinds.ContainsKey(rune)) throw new UnknownContentException(rune); if (_practicing is { } plain && !k.Content.Materials.ContainsKey(plain)) throw new UnknownContentException(plain); }
     }
 }
