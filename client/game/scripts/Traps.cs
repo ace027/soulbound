@@ -58,7 +58,7 @@ public partial class Main
     private ItemUse LayTrapHere(string id)
     {
         if (_fight.Riding) _fight.GetOff();
-        var ahead = _player.Position + _player.Facing * 0.9f; var under = Dungeon.Under(ahead); var good = under ? _dungeon.Holds(ahead) : _world.Free(new Vector2(ahead.X, ahead.Z), 0.3f); var at = good ? ahead : _player.Position; at.Y = _world.Floor(at + Vector3.Up * 0.3f);
+        var ahead = _player.Position + _player.Facing * 0.9f; var under = Dungeon.Under(ahead); var good = under ? _den?.Holds(ahead) ?? _dungeon.Holds(ahead) : _world.Free(new Vector2(ahead.X, ahead.Z), 0.3f); var at = good ? ahead : _player.Position; at.Y = _world.Floor(at + Vector3.Up * 0.3f);
         if (!_player.Grounded || _fight.Deep || Mathf.Abs(at.Y - _player.Position.Y) > 0.7f) return ItemUse.NotNow;
         var came = _fight.LayTrap(id, at.X, at.Y, at.Z); _trapAt = _player.Position; return came;
     }

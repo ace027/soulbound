@@ -26,6 +26,7 @@ public sealed class AreaRules
     /// <summary>Creatures that belong to no land's own list although the game has them, such as the Slayers, who go everywhere.</summary>
     public string[] Elsewhere { get; set; } = [];
     public FillRules Fill { get; set; } = new();
+    public DungeonRules Dungeon { get; set; } = new();
 }
 
 /// <summary>The Young Dragon: one in each world, in the wilds of a dangerous land that the seed picks.</summary>
@@ -123,6 +124,13 @@ public static class Areas
 
     /// <summary>Who lives in an outpost: every kind of the wilds it copies. The old dragon is only in its own nest.</summary>
     public static IReadOnlyList<Dweller> Living(ContentSet c, OutpostDef outpost) => [.. Living(c, Of(c, outpost.Copies, AreaKind.Wilds)).Where(d => d.Creature.Id != c.Areas.Rules.Sleeper.Creature || outpost.Id == c.Areas.Rules.Sleeper.Outpost)];
+
+    /// <summary>Who fills the rooms of the land's dungeon: its creatures up to what the core allows. The mimic by the treasure and those who guard doors and cores come on top.</summary>
+    public static IReadOnlyList<Dweller> Lairs(ContentSet c, AreaDef area)
+    {
+        var life = c.Areas[area.Land.Id]!; var r = c.Areas.Rules; var tiers = r.Inside[CoreOf(c, area.Land)]; var levels = life.Levels.GetValueOrDefault("dungeon") ?? r.Levels[area.Tier - 1];
+        return [.. life.Creatures.Select(id => c.Creatures[id]).Where(x => tiers.Contains(x.Tier)).OrderBy(x => Array.IndexOf(AllTiers, x.Tier)).Select(x => new Dweller(x, levels[0], levels[1]))];
+    }
 
     /// <summary>The land whose wilds are the home of this world's one Young Dragon.</summary>
     public static LandDef WandererLand(ContentSet c, WorldFacts world)

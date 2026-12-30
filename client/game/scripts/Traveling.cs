@@ -66,6 +66,7 @@ public partial class Main
 
     private void Arrive(string to)
     {
+        if (_den is not null) { LeaveDen(); _world.Below = null; }
         var at = Vector2.Zero; var way = Vector2.Down;
         if (_world.Wide!.Towns.FirstOrDefault(t => t.Place.Id == to) is { } town) { at = _world.Wide.Here(town.TheShrine.X, town.TheShrine.Z); way = new Vector2((float)town.TheShrine.FaceX, (float)town.TheShrine.FaceZ); }
         var spot = at + way * ShrineEdge; Stand(_world.On(spot.X, spot.Y), Mathf.Atan2(way.X, way.Y)); foreach (var b in _beasts) b.Stand(_player.Position + new Vector3(way.X, 0, way.Y) * 2, _player.Yaw);

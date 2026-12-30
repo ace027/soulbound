@@ -125,6 +125,14 @@ public sealed partial class Growing : Node3D
         return p.On == On.Water ? new Vector3(found.X, _world.Land.NearRiver(found).Level + 0.02f, found.Y) : _world.On(found.X, found.Y);
     }
 
+    // ---- in a den ----------------------------------------------------------------
+
+    private readonly List<Spot> _deep = [];
+    /// <summary>What was taken in the dens of the seed, by its key, and when it has grown back.</summary>
+    private readonly SortedDictionary<string, double> _picked = new(StringComparer.Ordinal);
+    public void Open(IEnumerable<(string Key, string Material, Vector3 At)> finds) { Shut(); foreach (var f in finds) { var s = Put(f.Key, f.Material, f.At, _deep.Count, -2); s.Settled = true; if (_picked.TryGetValue(f.Key, out var back)) s.Back = back; _deep.Add(s); } }
+    public void Shut() { foreach (var s in _deep) { _all.Remove(s); s.Look.QueueFree(); } _deep.Clear(); }
+
     public bool Here(Spot s) => _world.Age >= s.Back;
 
     /// <summary>The nearest one in reach that is there to be taken.</summary>
@@ -132,16 +140,16 @@ public sealed partial class Growing : Node3D
     public static float Gap(Spot s, Vector3 at) => Mathf.Abs(s.At.Y - at.Y) > 4 ? 999 : ((at - s.At) with { Y = 0 }).Length();
 
     /// <summary>It has been taken, and begins to grow back.</summary>
-    public void Take(Spot s) { s.Back = _world.Age + _growsBack; if (s.Find >= 0) _taken[s.Find] = s.Back; }
+    public void Take(Spot s) { s.Back = _world.Age + _growsBack; if (s.Find >= 0) _taken[s.Find] = s.Back; else if (s.Find == -2) _picked[s.Key] = s.Back; }
 
     public void Keep(Keeper k)
     {
-        List<(string Key, double Back)> gone = [.. _all.Where(s => s.Find < 0 && !Here(s)).Select(s => (s.Key, s.Back)), .. _taken.Where(t => t.Value > _world.Age).Select(t => ($"w{t.Key}", t.Value))]; var n = k.It(gone.Count);
-        if (k.Loading) { for (var i = _all.Count - 1; i >= 0; i--) if (_all[i].Find >= 0) PutAway(i); foreach (var s in _all) s.Back = 0; _taken.Clear(); _lookIn = 0; }
+        List<(string Key, double Back)> gone = [.. _all.Where(s => s.Find == -1 && !Here(s)).Select(s => (s.Key, s.Back)), .. _taken.Where(t => t.Value > _world.Age).Select(t => ($"w{t.Key}", t.Value)), .. _picked.Where(t => t.Value > _world.Age).Select(t => (t.Key, t.Value))]; var n = k.It(gone.Count);
+        if (k.Loading) { for (var i = _all.Count - 1; i >= 0; i--) if (_all[i].Find >= 0) PutAway(i); foreach (var s in _all) s.Back = 0; _taken.Clear(); _picked.Clear(); _lookIn = 0; }
         for (var i = 0; i < n; i++)
         {
             var key = k.Text(k.Loading ? "" : gone[i].Key); var back = k.It(k.Loading ? 0 : gone[i].Back); if (!k.Loading) continue;
-            if (_all.Find(s => s.Key == key) is { } spot) spot.Back = back; else if (key.StartsWith('w') && int.TryParse(key.AsSpan(1), out var find) && _finds.ContainsKey(find)) _taken[find] = back;
+            if (key.Contains('/')) { _picked[key] = back; if (_deep.Find(s => s.Key == key) is { } deep) deep.Back = back; } else if (_all.Find(s => s.Key == key) is { } spot) spot.Back = back; else if (key.StartsWith('w') && int.TryParse(key.AsSpan(1), out var find) && _finds.ContainsKey(find)) _taken[find] = back;
         }
     }
 

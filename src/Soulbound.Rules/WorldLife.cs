@@ -123,10 +123,16 @@ public sealed class WorldLife
         var sum = kinds.Sum(Weight) * draw; foreach (var k in kinds) if ((sum -= Weight(k)) < 0) return k; return kinds[^1];
     }
 
+    /// <summary>How many of a kind keep together. Swarms are more, and whoever is strong is alone. <paramref name="draw"/> is a share from 0 to 1.</summary>
+    public static int HowMany(ContentSet c, CreatureDef who, double draw)
+    {
+        var r = c.Areas.Rules.Fill; var many = who.Behavior == "swarm" ? r.Swarm : Strong(who) ? [1, 1] : r.Pack; return many[0] + (int)(draw * (many[1] - many[0] + 1));
+    }
+
     private void Stand(int number, Dweller who, string area, string land, double outside, double x, double z)
     {
-        var many = who.Creature.Behavior == "swarm" ? _r.Swarm : Strong(who.Creature) || who.Lowest == _c.Areas.Rules.LonelyLevels[0] && who.Creature.Tier == "common" ? [1, 1] : _r.Pack;
-        _groups.Add(new(number, who.Creature.Id, who.LevelAt(outside), many[0] + (int)(Draw("group.many", number, 0) * (many[1] - many[0] + 1)), land, area, x, z));
+        var alone = who.Lowest == _c.Areas.Rules.LonelyLevels[0] && who.Creature.Tier == "common";
+        _groups.Add(new(number, who.Creature.Id, who.LevelAt(outside), alone ? 1 : HowMany(_c, who.Creature, Draw("group.many", number, 0)), land, area, x, z));
     }
 
     private void Add(Dweller who, string area)
