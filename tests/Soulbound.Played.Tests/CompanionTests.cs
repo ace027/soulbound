@@ -54,6 +54,15 @@ public class CompanionTests
         t.Pass(700); Assert.True(t.Boar.Foe.Alive); Assert.NotEqual(turn, t.Boar.Turn); Assert.NotEqual(name, t.Boar.Foe.Who);
     }
 
+    /// <summary>The beast of awakened Beast Friend comes to its tamer's side here too, and both games are told.</summary>
+    [Fact]
+    public void ABoundBeastJoinsWhoeverIsItsFriend()
+    {
+        var t = new Field(away: 30); var f = t.Who[0]; f.Life.Birthright = new BirthrightState { Id = "beast_friend" }; f.Life.GiftRecord.Awakened = true; t.Pass(3);
+        var mine = Assert.Single(f.Fight.Pack.Companions); Assert.True(Pack.Bound(mine)); Assert.Same(f, Assert.Single(t.Region.Companions.All).Tamer); Assert.Single(t.Heard, h => h.To == f && h.Heard is { Kind: EventKind.Pack, Who: (int)PackNews.Joined } e && e.Text == mine.Kind);
+        foreach (var who in t.Who) Assert.Equal(mine.Kind, Assert.Single(t.Sees(who).Pets).Named(C)); t.Pass(5); Assert.Single(f.Fight.Pack.Companions);
+    }
+
     [Fact]
     public void OnlyOneCanFeedABeastAtATime()
     {
