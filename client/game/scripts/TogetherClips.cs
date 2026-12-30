@@ -41,7 +41,7 @@ public sealed class Pair : IDisposable
         Seat = seat; _link = link;
         if (seat == 1)
         {
-            var map = Map.Load(); if (at is { } start) map = map with { Start = start }; Region = new PlayedRegion(content, map, 1) { Also = also, Coin = at is null ? 0 : 60 }; _host = new Host<int>(Region, (to, bytes) => _sent[to].Add(bytes), new Random(5));
+            var map = Map.Load(); if (at is { } start) map = map with { Start = start }; Region = new PlayedRegion(content, map, 1) { Also = also, Coin = also.Contains("iron") ? 60 : 0 }; _host = new Host<int>(Region, (to, bytes) => _sent[to].Add(bytes), new Random(5));
             var door = new TcpListener(IPAddress.Loopback, port); door.Start(); _line = door.AcceptTcpClient(); door.Stop();
         }
         else for (var tries = 0; ; tries++) try { _line = new TcpClient(); _line.Connect(IPAddress.Loopback, port); break; } catch (SocketException) when (tries < 600) { System.Threading.Thread.Sleep(200); }
@@ -77,11 +77,11 @@ public partial class Main
         {
             var parts = what.Split(':'); float? seconds = parts.Length > 1 ? float.Parse(parts[1], CultureInfo.InvariantCulture) : null; var seat = int.Parse(Asked("--seat") ?? throw new ArgumentException("--seat=1 or --seat=2 says which of the two this is."));
             _tryGifts = true; _playFor = 1e9; _bot = new Bot((ulong)(seat == 1 ? 3 : 8), good: parts[0] == "two-guard"); await Frame(); BeginTogether("the server");
-            _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!, parts[0] switch { "two-steam" => ["ember_bolt", "tide_bolt"], "two-trade" => ["iron", "oak", "leather"], _ => [] }, parts[0] switch { "two-gather" => new(-72, 103), "two-trade" => new(27.5f, 181), _ => null });
+            _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!, parts[0] switch { "two-steam" => ["ember_bolt", "tide_bolt"], "two-trade" => ["iron", "oak", "leather"], _ => [] }, parts[0] switch { "two-gather" => new(-72, 103), "two-trade" => new(27.5f, 181), "two-turn" => new(-18, -22), _ => null });
             if (parts[0] == "two-gather") _errand = Picks(); if (parts[0] == "two-trade") _errand = seat == 1 ? Buys() : Forges(); _hurries = parts[0] != "two-reborn"; RenderingServer.RenderLoopEnabled = false;
             await (parts[0] switch
             {
-                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 15, Falls()), "two-coin" => Both(seconds ?? 12, Wins()), "two-steam" => Both(seconds ?? 20, Steams()), "two-gather" => Both(seconds ?? 8, Peaceful()), "two-trade" => Both(seconds ?? 11, Peaceful()), "two-reborn" => Both(seconds ?? 20, LetsGo()),
+                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 10, Falls()), "two-coin" => Both(seconds ?? 7, Wins()), "two-steam" => Both(seconds ?? 20, Steams()), "two-gather" => Both(seconds ?? 8, Peaceful()), "two-trade" => Both(seconds ?? 11, Peaceful()), "two-reborn" => Both(seconds ?? 20, LetsGo()),
                 "two-heroes" => Both(seconds ?? 12, SideBySide(), aside: true), "two-stand" => Both(seconds ?? 8, WhereTheyWere(), aside: true),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
@@ -102,7 +102,7 @@ public partial class Main
             {
                 var may = region.Fighters.Count == 2 && stage(region, n < 0 ? -1 : n * dt); if (!pair.Roll && may) pair.Roll = true; if (!pair.Roll && pair.Now > 120) throw new TimeoutException("What this shot waits for never came."); pair.End = n >= frames - 1;
             }
-            _filmed = pair.Rolls ? _filmed + dt : 0; StepTogether(dt); if (_hud is not null) { _hud.Visible = !aside; _camera.Fov = Lens(WideFov); }
+            _filmed = pair.Rolls ? _filmed + dt : 0; StepTogether(dt); if (_hud is not null) { if (!_hud.Upright && size.X < size.Y * 1.3f) _hud.MakeUpright(); _hud.Visible = !aside; _camera.Fov = Lens(WideFov); }
             if (aside && _knownFight is not null) LookAtBoth(Math.Max(0, n) / (float)frames);
             pair.Pass(dt); if (pair.Over) break;
             if (pair.Rolls) { n++; if (n == 0) { RenderingServer.RenderLoopEnabled = true; for (var i = 0; i < 4; i++) await Frame(); first = Engine.GetProcessFrames(); } if (every > 1) RenderingServer.RenderLoopEnabled = n % every == 0; }
