@@ -25,6 +25,11 @@ public sealed partial class Partner : Actor
     /// <summary>Tells them from whoever had their number before.</summary>
     public byte Came { get; private set; }
     public bool Down => _doing == Doing.Down;
+    public float Pace => _speed;
+    /// <summary>How high the beast that carries them does so, or 0.</summary>
+    public float Saddle { get; set; }
+    /// <summary>How high above the ground they are now.</summary>
+    public float Seat => Model.Position.Y;
     private List<string> _ails = [];
     public bool Suffers(string effect) => _ails.Contains(effect);
     /// <summary>What the plate says, for the tests.</summary>
@@ -46,7 +51,7 @@ public sealed partial class Partner : Actor
         // Many names in one place would cover each other. Far off only the name is left, unless they are hurt.
         var near = v.Health < v.MostHealth / 2 || (GetViewport().GetCamera3D() is { } eye ? eye.GlobalPosition.DistanceTo(Position) : 0) < Close;
         _plate.Text = v.Name + (!near ? "" : "\n" + Ui.Word(content, "together.plate", content.Name("race", v.Race), v.Level, $"{Math.Ceiling(v.Health):0}", $"{v.MostHealth:0}")) + (v.Health <= 0 ? "\n" + Ui.Word(content, "together.down") : v.Adrift ? "\n" + Ui.Word(content, "together.adrift") : "") + (v.Ails == 0 ? "" : "\n" + string.Join(" ", Suffering.Read(content, v.Ails).Ails.Select(a => $"{Marks.Sign(a)} {content.Name("effect", a)}")));
-        _plate.Modulate = v.Health <= 0 ? Hud.Foe : v.Adrift ? Hud.Dim : Hud.Ink; Settle(dt); Hang(dt);
+        _plate.Modulate = v.Health <= 0 ? Hud.Foe : v.Adrift ? Hud.Dim : Hud.Ink; Model.Position = Vector3.Up * Mathf.MoveToward(Model.Position.Y, Saddle, dt * 8); Settle(dt); Hang(dt);
     }
     private double _armed;
 
@@ -73,6 +78,7 @@ public sealed partial class Partner : Actor
         if (v.Doing == Doing.Strike && age >= StrikeLook.Of(v.Skill).Wind) Pace(1);
         if (v.Doing is Doing.Guard or Doing.Help) { Show("guard", 0.05f); return; }
         if (v.Doing != Doing.Nothing || _busy > 0) return;
+        if (Saddle > 0) { Show("idle", 0.25f); return; }   // there is no clip for riding yet
         if (_speed > 6.4f) Show("sprint", 0.15f, _speed / 8 / _body.Step); else if (_speed > 2.6f) Show("run", 0.12f, _speed / 5 / _body.Step); else if (_speed > 0.35f) Show("walk", 0.15f, _speed / 1.6f / _body.Step); else Show("idle", 0.22f);
     }
 }

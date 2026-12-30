@@ -285,7 +285,7 @@ public sealed partial class Mind
     private IPet? Nearest()
     {
         if (Pets.Count == 0 || Closest() is not { } one || one.Fight.Blinded(Foe)) return null; IPet? best = null; var near = one.Fight.Unseen ? Orders is { } other ? Space.Length(Flat(other - At)) : Kind.GiveUp : Space.Length(Flat(one.At - At)) - 0.3f;
-        for (var i = 0; i < Pets.Count; i++) if (Pets[i] is { InTheWay: true } b && MathF.Abs(b.At.Y - At.Y) < 3 && Space.Length(Flat(b.At - At)) - b.Bulk is var far && far < near) { near = far; best = b; }
+        for (var i = 0; i < Pets.Count; i++) if (Pets[i] is { InTheWay: true } b && b.Tamer.Fight == one.Fight && MathF.Abs(b.At.Y - At.Y) < 3 && Space.Length(Flat(b.At - At)) - b.Bulk is var far && far < near) { near = far; best = b; }
         return best;
     }
 
