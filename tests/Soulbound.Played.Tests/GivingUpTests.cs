@@ -15,9 +15,9 @@ public class GivingUpTests
     private sealed class Fray
     {
         public readonly PlayedRegion Region; public readonly Beast Foe; public readonly Fighter[] Who; public readonly List<(Fighter To, Event Heard)> Heard = []; private readonly int[] _presses;
-        public Fray(int players, Bout bout, string race = "human")
+        public Fray(int players, Bout bout, string race = "human", ContentSet? content = null, ulong seed = 1)
         {
-            Region = new PlayedRegion(Given.Yielding, bout.On(Given.Map), 1); Region.Told += (f, e) => Heard.Add((f, e)); Foe = Region.Beasts[0]; _presses = new int[players];
+            Region = new PlayedRegion(content ?? Given.Yielding, bout.On(Given.Map), seed); Region.Told += (f, e) => Heard.Add((f, e)); Foe = Region.Beasts[0]; _presses = new int[players];
             Who = [.. Enumerable.Range(0, players).Select(i => Region.Join($"P{i}", Region.NewLife(race), Foe.At + new Vector2(i * 1.2f - 1, -2)))]; Foe.NextAttack = 1e9; foreach (var f in Who) f.Do(() => f.Fight.Engage(Foe.Foe));
         }
         /// <summary>This player's blows bring it down to a share of its health.</summary>
@@ -127,6 +127,19 @@ public class GivingUpTests
     public void ABeastFightsToTheEnd()
     {
         var t = new Fray(2, Given.Boar); t.Hurts(0, 0.5); t.Hurts(1, 0.201); t.Strikes(1); Assert.True(t.Foe.Foe.Alive); Assert.True(t.Foe.Foe.Hp < 0.2 * t.Foe.Foe.MaxHp); Assert.False(t.Foe.Foe.GaveUp); Assert.True(t.Foe.Foe.Fights); Assert.DoesNotContain(t.Heard, h => h.Heard.Kind == EventKind.GaveUp);
+    }
+
+    /// <summary>It chooses once for everybody. If it chose for each player who strikes it, 3 in 10 would soon be nobody.</summary>
+    [Fact]
+    public void AFoeThatFightsOnDoesSoForEverybody()
+    {
+        var on = 0;
+        for (ulong luck = 1; luck <= 60; luck++)
+        {
+            var t = new Fray(3, Knight, content: Given.Content, seed: luck); t.Hurts(0, 0.201); t.Strikes(0); if (t.Foe.Foe.GaveUp) continue; on++;
+            for (var i = 0; i < 9 && t.Foe.Foe.Alive; i++) t.Strikes(i % 3); Assert.False(t.Foe.Foe.GaveUp); Assert.DoesNotContain(t.Heard, h => h.Heard.Kind == EventKind.GaveUp);
+        }
+        Assert.InRange(on, 8, 30);
     }
 
     [Fact]

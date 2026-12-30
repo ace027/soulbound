@@ -5182,6 +5182,7 @@
     "ui.enchant.untaught": "Whoever knows Enchanting gets twice the charges. You have set {0} of the {1} spells that teach it.",
     "ui.enchant.what": "{0} in: {1}",
     "ui.enter": "Enter the ruin (foes of level {0} to {1})",
+    "ui.enter.strong": "Enter the ruin (foes of level {0} to {1}, too strong for you now)",
     "ui.enter.cave": "Enter the cave (foes of level {1} to {2})",
     "ui.enter.cave.strong": "Enter the cave (foes of level {1} to {2}, too strong for you now)",
     "ui.enter.down": "Go down to the Underdeep",

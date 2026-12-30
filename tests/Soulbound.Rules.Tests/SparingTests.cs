@@ -122,6 +122,15 @@ public class SparingTests
     }
 
     [Fact]
+    public void WhoeverFightsOnStillDoesAfterSavingAndMayChooseAgainOnceHealed()
+    {
+        var never = Sure(1); var f = With(never, 3); var bandit = Nearly("bandit"); f.Engage(bandit); Hit(f, bandit); Assert.True(bandit.Fights);
+        // Now every foe that has to choose would give up, but this one has chosen.
+        var back = Play(f.Life); Keeper.Load(Content, Keeper.Save(never, SavedGame.PlayFormat, f.Keep), SavedGame.PlayFormat, back.Keep); var again = Assert.Single(back.Foes); Assert.NotSame(bandit, again); Assert.Equal(bandit.Hp, again.Hp);
+        for (var i = 0; i < 5; i++) Hit(back, again); Assert.False(again.GaveUp); Assert.True(again.Fights); again.Hp = 200.5; Hit(back, again); Assert.True(again.GaveUp);
+    }
+
+    [Fact]
     public void WhoeverAQuestIsAboutAndNamedPeopleAlwaysGiveUp()
     {
         var never = Sure(1);
