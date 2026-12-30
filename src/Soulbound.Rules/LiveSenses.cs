@@ -78,7 +78,9 @@ public sealed partial class LiveCombat
 
     // ---- the deeds that earn them --------------------------------------------------------------------
 
-    private readonly HashSet<object> _witnessed = [];
+    private readonly HashSet<Foe> _witnessed = [];
+    /// <summary>Other players whose spells were seen in this fight. They belong to a region, so no save holds them.</summary>
+    private readonly HashSet<object> _witnessedPlayers = [];
     private readonly HashSet<Foe> _foundOut = [];
     private int _witnessDay = -1, _witnessedToday;
     private bool _nightDark;
@@ -88,8 +90,8 @@ public sealed partial class LiveCombat
     public void SpellGoesOff(object who, double meters)
     {
         if (Mirrors || Fallen || meters > SenseRules.WitnessMeters) return; Practised(s => s.SeesMagic >= meters || s.ReadsSpells && s.Unveils is { } u && meters <= u.Meters);
-        if (_witnessDay != Today) { _witnessDay = Today; _witnessedToday = 0; if (!InFight) _witnessed.Clear(); }
-        if (_witnessedToday >= SenseRules.WitnessedPerDay || !_witnessed.Add(who)) return; _witnessedToday++; Life.Bump(LiveCounters.SpellsWitnessed); Earns();
+        if (_witnessDay != Today) { _witnessDay = Today; _witnessedToday = 0; if (!InFight) { _witnessed.Clear(); _witnessedPlayers.Clear(); } }
+        if (_witnessedToday >= SenseRules.WitnessedPerDay || !(who is Foe foe ? _witnessed.Add(foe) : _witnessedPlayers.Add(who))) return; _witnessedToday++; Life.Bump(LiveCounters.SpellsWitnessed); Earns();
     }
 
     /// <summary>What this creature lets go from afar is a spell, not an arrow.</summary>
@@ -105,6 +107,6 @@ public sealed partial class LiveCombat
         if (FindsWeakSpot(foe, offFace)) Practised(s => s.WeakSpots > 0);
     }
 
-    private void SensesAfterFight() { _witnessed.Clear(); _foundOut.Clear(); }
-    private void KeepSenses(Keeper k) { _witnessDay = k.It(_witnessDay); _witnessedToday = k.It(_witnessedToday); _nightDark = k.It(_nightDark); k.All(_foundOut, k.Who); }
+    private void SensesAfterFight() { _witnessed.Clear(); _witnessedPlayers.Clear(); _foundOut.Clear(); }
+    private void KeepSenses(Keeper k) { _witnessDay = k.It(_witnessDay); _witnessedToday = k.It(_witnessedToday); _nightDark = k.It(_nightDark); k.All(_foundOut, k.Who); k.All(_witnessed, k.Who); }
 }
