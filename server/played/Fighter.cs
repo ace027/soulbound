@@ -435,7 +435,7 @@ public sealed class Fighter : IRival
         if (hit is null) { if (way.Left > 0.01f) return; _flying.Remove(f); if (f.Bolt is { } ends) Do(() => Fight.BoltEnds(ends, (to.X, to.Y, to.Z))); return; }
         _flying.Remove(f); if (!hit.Mind.CanAnswer(this)) { _region.Tell(this, new Event(EventKind.Wasted, hit.Number)); return; }
         if (f.Bolt is { } bolt) { Goes(bolt, hit); return; }
-        var damage = 0.0; Do(() => damage = Fight.ArrowLands(f.Shot!, hit.Foe, Flat.Off(hit.Yaw, from.Down() - hit.At))); if (damage > 0) Struck(hit, damage, f.Shot!.Step, f.Skill, At, counter: f.Shot.Counter);
+        var damage = 0.0; Do(() => damage = Fight.ArrowLands(f.Shot!, hit.Foe, Flat.Around(hit.Yaw, from.Down() - hit.At))); if (damage > 0) Struck(hit, damage, f.Shot!.Step, f.Skill, At, counter: f.Shot.Counter);
 
         void Goes(Bolt spell, Beast on)
         {
@@ -496,7 +496,7 @@ public sealed class Fighter : IRival
         var reached = _region.Beasts.Where(b => Hits(b, place, yaw, _region.Map.Player.SwingReach + (float)Fight.Reach - 0.6f)).ToList(); if (reached.Exists(b => b.Mood != Mood.Yield)) reached.RemoveAll(b => b.Mood == Mood.Yield);   // a swing meant for someone else spares who kneels beside them
         foreach (var b in reached)
         {
-            var damage = 0.0; Do(() => damage = Fight.SwingLands(b.Foe, Flat.Off(b.Yaw, place - b.At))); if (damage <= 0) continue;
+            var damage = 0.0; Do(() => damage = Fight.SwingLands(b.Foe, Flat.Around(b.Yaw, place - b.At))); if (damage <= 0) continue;
             Struck(b, damage, swing.Step, "", place, Fight.SwingThrew ? _region.Content.Config.Assumed.LiveCombat.StaggerSeconds : 0, counter: swing.Counter);
         }
     }
@@ -504,7 +504,7 @@ public sealed class Fighter : IRival
     private void StrikeHits()
     {
         var (b, _, skill) = _strike!.Value; _strike = null; var (place, yaw) = Now(); if (!Hits(b, place, yaw, _region.Map.Player.SwingReach + (float)Fight.Reach)) return;
-        var damage = 0.0; Do(() => damage = Fight.TechniqueLands(b.Foe, Flat.Off(b.Yaw, place - b.At))); if (damage > 0) Struck(b, damage, 2, skill, place, Fight.StrikeThrew);
+        var damage = 0.0; Do(() => damage = Fight.TechniqueLands(b.Foe, Flat.Around(b.Yaw, place - b.At))); if (damage > 0) Struck(b, damage, 2, skill, place, Fight.StrikeThrew);
     }
 
     /// <summary>Something of theirs hurt a creature. It feels it, and the player hears of it.</summary>
