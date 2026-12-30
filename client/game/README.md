@@ -143,7 +143,7 @@ The rules are in `Taming.cs` and `LiveTaming.cs`, the numbers in `spec.taming`. 
 - **With everything else:** companions let a sleeping foe sleep. Smoke hides them too, but Unseen and an Iron-skin Tonic work only for whoever drinks them. Beasts of a quest or a raid can't be befriended. What a companion does in a quest's fight or a raid counts as the player's part.
 - **Riding:** let a companion carry you, and H calls it. It comes in 3 seconds and runs at twice the usual pace, on dry ground under the open sky. A blow of your own gets you off, any harm throws you off, and nobody can call it in a fight.
 - **Saved:** companions, the mount and friends belong to the life, so they survive a damaged place. Where they stand and what they were doing is saved with the place.
-- **What isn't there yet:** a riding pose, sounds, more tameable beasts, skills for companions, Calming Incense, and what Gentle Hands, Second Chance and Loaded Dice do for taming.
+- **What isn't there yet:** a riding pose, sounds, more tameable beasts, skills for companions, Calming Incense, and the extra skill that creatures tamed by awakened Gentle Hands will have.
 
 ## Golems
 
@@ -419,7 +419,7 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Later births.** Once the Drift has drawn the race, three more are dealt. How the last life was lived and ended leans them, and so does never having held one. A Birthright echo keeps the last one instead, but not two lives in a row.
 - **A birthright grows and awakens.** Each in-game day of play on which it does something gives 25 points of mastery, each use 0.4. At mastery 10, and with its deed done, it takes its stronger form for the rest of the life, by itself. Its card and the Skills page (B) say what the deed is and how far it is. A foe that is let go counts as beaten.
 - **Two stronger forms are moves of their own:** holding the jump key glides with Featherstep, and runs along a wall with Fleetfoot, once in a flight for 1.5 s. Stubborn Heart lets a fallen body crawl and use what doesn't heal.
-- **All 64 are in the data, 39 work here** (`playable` in `data/birthrights.json`), and only those are dealt. Where only part of one works, its card tells just that part (`birthright.*.now` in the strings).
+- **All 64 are in the data, 50 work here** (`playable` in `data/birthrights.json`), and only those are dealt. Four of them do something for other players (`needsOthers`), so they are only dealt on a shared server. Where only part of one works, its card tells just that part (`birthright.*.now` in the strings).
 - **Hundred Hands** (F): for 6 seconds every technique lands once more, at once and on the same foe. The gold number with a plus is the repeat. Ready again after 90 seconds.
 - **Loaded Dice** (F goes from a hit to a drop to a tame): the next roll of that kind comes out as chosen, once in an in-game day, twice awakened. Only one drop a day, and gear is Fine at most, so a Champion's stays luck. In a group the chosen thing goes to whoever loaded the dice.
 - **Spell Thief** (F): for 10 seconds after a creature's spell has hit, the key gives it back once, as a plain bolt of an aspect the player knows, for the usual motes. Awakened, one that wasn't given back is kept until the in-game day ends.
@@ -430,7 +430,15 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Appraiser's Eye** shows what everything is worth in the bag and on the ground, and awakened who made a piece of gear.
 - **Treasure Nose**: rare materials that grow within 20 m have a small gold star. Awakened, the chest of each dungeon holds one more thing, once in a life.
 - **Second Chance**: work that would be ruined, a beast that wouldn't follow or somebody who says no is tried again by itself with the same chance, once an in-game day and three times awakened.
-- **Crossroads** shows what each way out of a quest pays and whose regard it changes. Awakened, the last choice can be taken back once in a life and until the next in-game day, on the page of quests. It works in the game alone, and is only dealt once quests are on the shared server.
+- **Crossroads** shows what each way out of a quest pays and whose regard it changes. Awakened, the last choice can be taken back once in a life and until the next in-game day, on the page of quests. On a shared server the server does it, and nobody else's quest changes.
+- **Familiar Face**: factions that remember good deeds of this soul meet it one step higher, at most Trusted.
+- **Honeyed Words**: people start out with a better opinion, and a town that is wary asks no more than one that trusts. Awakened, it talks one foe a day out of a fight, as the skill Silver Tongue does.
+- **Steady Forge** keeps all that went into ruined work, and awakened nothing is ruined. With **Masterwork Spark** one piece in ten comes out one step better, awakened one in five.
+- **Living Workshop**: gear its bearer made gains a level for each three in-game days it is carried, up to three. Each is worth 3% more damage or protection to them. A piece with a level can be given a name in the bag.
+- **Kindred Spirit**: Will and motes of others within 15 m come back 10% faster.
+- **Commander's Voice**: a tap on F calls the others to strike the creature one looks at, and their next blow at it is worth 20% more. Held, 1 to 3 pick between that, "to me" and "get back", and whoever is called runs 20% faster for 5 seconds.
+- **Mender** repairs its own gear in 3 seconds anywhere in peace, and mends a player whose body is a construct with a repair kit. Awakened, whoever it helps up has half their health.
+- **Threshold** (F) opens two linked doors, one just ahead and one up to 30 m where the player looks. Everybody can walk through, foes too.
 - **Unbroken** isn't dealt yet, because nothing in the played game staggers a player. **Fault Line** isn't either, because no spell in the game mixes an opposed pair.
 - Moving ones never pass a wall or a sealed door. Swap won't bring a creature onto safe ground. Anchor Point and Rewind go back the way the player came, so never through the dungeon's door.
 - **Titles** are earned by deeds and shown after the name; only the one on show gives its bonus. Of the 23, five work in the game: Giant Slayer, Monster Hunter, Wyrm Hunter (three dragonkin slain), Beloved (Honored by three factions at once) and Wanted, a mark that stays on show while a faction pays for you. Those for bosses follow with the bosses (`README.md`, Titles). Around Dawnwick only Wanted can be earned: the land there has too few kinds of beasts and no dragonkin, and every creature is level 1.
