@@ -107,7 +107,7 @@ public static class Encounters
             {
                 l.Hp = Math.Min(st.MaxHp, l.Hp + fx.DevourerHealFraction * st.MaxHp);
                 if (foe.Def.Teaches is { } teach && !LifeEngine.Knows(l, teach) && l.CanLearn(teach) && rng.NextDouble() < fx.DevourerSkillChance)
-                { l.Skills[teach] = new SkillState { Id = teach, LastUsedMinute = l.ClockMinutes }; l.SkillsUnlocked++; l.EarnedThisLife.Add(teach); sum.NewSkills.Add(teach); }
+                { l.Skills[teach] = new SkillState { Id = teach, LastUsedMinute = l.ClockMinutes }; l.SkillsUnlocked++; l.EarnedThisLife.Add(teach); l.SoulSkills?.Learned(l, teach); sum.NewSkills.Add(teach); }
             }
 
             var tags = new List<string>(foe.Def.Tags) { "combat", res.UsedMagic ? "magic" : res.Ranged ? "ranged" : "melee" };
