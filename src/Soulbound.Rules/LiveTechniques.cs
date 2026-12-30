@@ -37,7 +37,7 @@ public sealed partial class LiveCombat
     /// <summary>How long a strike takes. Unless its numbers say otherwise, as long as the simulator's one attack.</summary>
     private double StrikeSeconds(string id) => Number(id, "seconds", Assumed.PlayerAttackIntervalSeconds);
     /// <summary>Whether a strike throws its foe off balance. A spell's touch never does.</summary>
-    public bool Staggers(string id) => !IsSpell(id) && Number(id, "staggers", 1) > 0;
+    public bool Staggers(string id) => !IsSpell(id) && (FormOf(id) is { } f ? f.Plan.Staggers : Number(id, "staggers", 1) > 0);
     private bool IgnoresArmor(string id) => Number(id, "ignoresArmor", 0) > 0;
 
     // ---- Counterblow -------------------------------------------------------------
@@ -104,9 +104,9 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>What skills add to a blow by hand. Bonuses from skills add together; everything else multiplies.</summary>
-    private double SkillDamage()
+    private double SkillDamage(double skilled = 0)
     {
-        var more = 0.0; var lost = 1 - HpShare / Number(Berserker, "startsAtHp");
+        var more = skilled; var lost = 1 - HpShare / Number(Berserker, "startsAtHp");
         if (Unarmed && Bonus(UnarmedMastery)) more += Number(UnarmedMastery, "damage");
         if (lost > 0 && Bonus(Berserker)) more += Number(Berserker, "damage") * Math.Min(1, lost);
         return 1 + more;
@@ -127,7 +127,7 @@ public sealed partial class LiveCombat
     // ---- Adrenaline ----------------------------------------------------------------
 
     /// <summary>How much faster skills make the player move and swing.</summary>
-    private double SkillSpeed => _rushing ? 1 + Number(Adrenaline, "faster") : 1;
+    private double SkillSpeed => (_rushing ? 1 + Number(Adrenaline, "faster") : 1) + _arts.Speed(Time) - 1;
 
     /// <summary>The rush begins when health drops low, and lasts until it doesn't.</summary>
     private void FeelAdrenaline()
@@ -141,7 +141,7 @@ public sealed partial class LiveCombat
     /// <summary>Nothing reaches the player for a moment after a retreat.</summary>
     public bool Untouchable => Time < _untouchableUntil;
     /// <summary>Whether a skill has to wait before it can be used again.</summary>
-    public bool Resting(string id) => id == TacticalRetreat && RetreatReadyIn > 0 || id == GustStep && Time < _gustReadyAt;
+    public bool Resting(string id) => id == TacticalRetreat && RetreatReadyIn > 0 || id == GustStep && Time < _gustReadyAt || id == WillPlaces.Surge && SurgeNow().Use == WillUse.Wait;
     /// <summary>Seconds until the player can retreat again.</summary>
     public double RetreatReadyIn => Math.Max(0, _retreatReadyAt - Time);
 

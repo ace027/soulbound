@@ -28,9 +28,9 @@ public sealed partial class LiveCombat
     /// <summary>For how many seconds techniques still repeat.</summary>
     public double HandsSecondsLeft => Gifts.HandsLeft(Time);
     /// <summary>A technique has landed. While Hundred Hands work it lands once more, at once and on the same foe. That costs nothing, gives no Will and teaches nothing, and it leaves nothing on the foe. Returns the damage.</summary>
-    private double GiftRepeats(Foe foe, double power, bool ignoresArmor)
+    private double GiftRepeats(Foe foe, double power, double pierces)
     {
-        var share = Gifts.RepeatShare(Time); if (share <= 0) return 0; var damage = foe.Alive ? Deal(foe, power * share, 0, blow: false, ignoresArmor: ignoresArmor, lingers: true) : 0;
+        var share = Gifts.RepeatShare(Time); if (share <= 0) return 0; var damage = foe.Alive ? Deal(foe, power * share, 0, blow: false, pierces: pierces, lingers: true, skilled: Skilled) : 0;
         if (damage <= 0) return 0;
         Repeated?.Invoke(foe, damage); if ((!foe.Alive || foe.GaveUp) && foe.Def.Tier == "champion") GiftDid("hundred_hands", foe: foe); return damage;
     }

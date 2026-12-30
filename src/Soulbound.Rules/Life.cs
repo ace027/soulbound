@@ -66,6 +66,8 @@ public sealed class LifeState
     public Dictionary<string, int> LearnedOn { get; } = [];
     private GeneralPowers? _powers;
     /// <summary>What its race's and general skills do for it.</summary>
+    /// <summary>What it has learned of Battle Will. <see cref="WillArts"/> has the rules.</summary>
+    public WillRecord Will { get; } = new();
     public GeneralPowers Powers => _powers ??= new(this, Growth, new RacePowers(this, SkillRecord) { FromTheSoul = SoulSkills?.Kept ?? [] });
     /// <summary>The soul that lives this life, and what its own skills do for it. It isn't saved with the life: whoever reads both back joins them again with <see cref="BelongTo"/>. Null in the simulator.</summary>
     public SoulRecord? Soul { get; private set; }
@@ -270,10 +272,10 @@ public static class LifeEngine
             core = Formulas.CoreAt(spec.Levels, s.Core * fm, l.LifeLevel) * l.Race.CoreMultiplier;
             resolve = Formulas.ResolveAt(spec.Levels, s.Resolve * fm, l.LifeLevel);
         }
-        if (l.Meal is not null) { maxHp *= 1 + Food.Adds(l, "health"); core *= 1 + Food.Adds(l, "core"); }
+        maxHp *= 1 + Food.Adds(l, "health") + Imbuing.Adds(l, Imbuing.Health); if (l.Meal is not null) { core *= 1 + Food.Adds(l, "core"); }
         if (IsActive(l, "endurance")) maxHp *= 1 + asm.SkillEffects.EnduranceHpBonus;
         if (IsDriftTouched(l)) maxHp *= asm.Revival.DriftTouchedHpMultiplier;
-        var armor = Outfit.Armor(l) * lf * fm * (1 + Math.Max(IsActive(l, "stone_skin") ? asm.SkillEffects.StoneSkinArmorBonus : 0, l.Powers.ArmorMore));
+        var armor = Imbuing.ArmorValue(l) * lf * fm * (1 + Math.Max(IsActive(l, "stone_skin") ? asm.SkillEffects.StoneSkinArmorBonus : 0, l.Powers.ArmorMore));
         return new Stats(maxHp, core, resolve * (1 + l.Powers.ResolveMore), lf * fm, armor, lf, spirit);
     }
 
@@ -449,9 +451,17 @@ public static class LifeEngine
         s.LastUsedMinute = l.ClockMinutes; l.Powers.Look(); if (s.Level >= 7) l.Mastery7AtMinutes ??= l.PlayMinutes; if (s.Level >= 10) l.Mastery10AtMinutes ??= l.PlayMinutes;
     }
 
+    /// <summary>What some skills add to a rank. Of the techniques that a player built only the three best count, so that collecting many easy ones is no way up.</summary>
+    internal static int Masteries(IEnumerable<SkillState> skills)
+    {
+        var sum = 0; int a = 0, b = 0, c = 0;
+        foreach (var s in skills) if (!WillTechnique.IsBuilt(s.Id)) sum += s.Level; else if (s.Level > a) (a, b, c) = (s.Level, a, b); else if (s.Level > b) (b, c) = (s.Level, b); else if (s.Level > c) c = s.Level;
+        return sum + a + b + c;
+    }
+
     /// <summary>Total mastery of every owned skill in a system; feeds ranks.</summary>
     public static int RankPoints(LifeState l, string system) =>
-        l.Skills.Values.Where(s => l.Content.Skills[s.Id].System == system).Sum(s => s.Level) + l.Growth.UsedUp.Where(u => l.Content.Skills[u.Key].System == system).Sum(u => u.Value.Mastery);
+        Masteries(l.Skills.Values.Where(s => l.Content.Skills[s.Id].System == system)) + l.Growth.UsedUp.Where(u => l.Content.Skills[u.Key].System == system).Sum(u => u.Value.Mastery);
     /// <summary>Whether a life has a skill, or one that it grew into. Whoever only asks whether something was learned asks this. Only a skill that is still held can be used.</summary>
     public static bool Knows(LifeState l, string id) => l.Skills.ContainsKey(id) || l.Growth.UsedUp.ContainsKey(id);
 

@@ -82,14 +82,7 @@ public partial class EnchantScreen : CanvasLayer
         }
     }
 
-    private Button Card(string key, string name, string line, Color tint, bool picked, Action pick)
-    {
-        // A tick says which one is chosen, not only the color.
-        var top = Hud.Text(Hud.Title, 17, tint); top.Text = picked ? $"✓ {name}" : name; top.ClipText = true; top.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; var sub = Hud.Text(Hud.Strong, 12, Hud.Dim); sub.Text = line;
-        var words = Hud.Stack<VBoxContainer>(0, top, sub); words.Alignment = BoxContainer.AlignmentMode.Center; var b = new Button { CustomMinimumSize = new Vector2(280, 52), MouseDefaultCursorShape = Control.CursorShape.PointingHand };
-        b.AddThemeStyleboxOverride("normal", Ui.Box(picked ? new Color("2c2612") : Panel, picked ? Hud.Gold : Edge, 10, 14, 6, picked ? 2 : 1)); b.AddThemeStyleboxOverride("hover", Ui.Box(Panel.Lightened(0.08f), Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("pressed", Ui.Box(Panel, Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(10));
-        Ui.Fill(b, words, 8); b.Pressed += () => { pick(); Lay(key); }; return Open[key] = b;
-    }
+    private Button Card(string key, string name, string line, Color tint, bool picked, Action pick) { var b = Ui.Choice(name, line, tint, picked); b.Pressed += () => { pick(); Lay(key); }; return Open[key] = b; }
 
     private void Tell()
     {

@@ -35,12 +35,13 @@ public sealed class Pair : IDisposable
     public int Seat { get; }
 
     /// <param name="also">Skills that both lives begin with.</param>
-    public Pair(int seat, int port, ContentSet content, Link link, params string[] also)
+    /// <param name="at">Where both begin. Null for the usual place.</param>
+    public Pair(int seat, int port, ContentSet content, Link link, string[] also, System.Numerics.Vector2? at = null)
     {
         Seat = seat; _link = link;
         if (seat == 1)
         {
-            Region = new PlayedRegion(content, Map.Load(), 1) { Also = also }; _host = new Host<int>(Region, (to, bytes) => _sent[to].Add(bytes), new Random(5));
+            var map = Map.Load(); if (at is { } start) map = map with { Start = start }; Region = new PlayedRegion(content, map, 1) { Also = also, Coin = also.Contains("iron") ? 60 : 0 }; _host = new Host<int>(Region, (to, bytes) => _sent[to].Add(bytes), new Random(5));
             var door = new TcpListener(IPAddress.Loopback, port); door.Start(); _line = door.AcceptTcpClient(); door.Stop();
         }
         else for (var tries = 0; ; tries++) try { _line = new TcpClient(); _line.Connect(IPAddress.Loopback, port); break; } catch (SocketException) when (tries < 600) { System.Threading.Thread.Sleep(200); }
@@ -76,10 +77,12 @@ public partial class Main
         {
             var parts = what.Split(':'); float? seconds = parts.Length > 1 ? float.Parse(parts[1], CultureInfo.InvariantCulture) : null; var seat = int.Parse(Asked("--seat") ?? throw new ArgumentException("--seat=1 or --seat=2 says which of the two this is."));
             _tryGifts = true; _playFor = 1e9; _bot = new Bot((ulong)(seat == 1 ? 3 : 8), good: parts[0] == "two-guard"); await Frame(); BeginTogether("the server");
-            _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!, parts[0] == "two-steam" ? ["ember_bolt", "tide_bolt"] : []); RenderingServer.RenderLoopEnabled = false;
+            _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!, parts[0] switch { "two-steam" => ["ember_bolt", "tide_bolt"], "two-trade" => ["iron", "oak", "leather"], _ => [] }, parts[0] switch { "two-gather" => new(-72, 103), "two-trade" => new(27.5f, 181), "two-turn" => new(-18, -22), _ => null });
+            if (parts[0] == "two-gather") _errand = Picks(); if (parts[0] == "two-trade") _errand = seat == 1 ? Buys() : Forges(); _hurries = parts[0] != "two-reborn"; RenderingServer.RenderLoopEnabled = false;
             await (parts[0] switch
             {
-                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 15, Falls()), "two-coin" => Both(seconds ?? 12, Wins()), "two-steam" => Both(seconds ?? 20, Steams()), "two-heroes" => Both(seconds ?? 12, SideBySide(), aside: true), "two-stand" => Both(seconds ?? 8, WhereTheyWere(), aside: true),
+                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 10, Falls()), "two-coin" => Both(seconds ?? 7, Wins()), "two-steam" => Both(seconds ?? 20, Steams()), "two-gather" => Both(seconds ?? 8, Peaceful()), "two-trade" => Both(seconds ?? 11, Peaceful()), "two-reborn" => Both(seconds ?? 20, LetsGo()),
+                "two-heroes" => Both(seconds ?? 12, SideBySide(), aside: true), "two-stand" => Both(seconds ?? 8, WhereTheyWere(), aside: true),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
             _pair.Dispose(); Closing.Quit(GetTree());
@@ -99,7 +102,7 @@ public partial class Main
             {
                 var may = region.Fighters.Count == 2 && stage(region, n < 0 ? -1 : n * dt); if (!pair.Roll && may) pair.Roll = true; if (!pair.Roll && pair.Now > 120) throw new TimeoutException("What this shot waits for never came."); pair.End = n >= frames - 1;
             }
-            StepTogether(dt); if (_hud is not null) { _hud.Visible = !aside; _camera.Fov = Lens(WideFov); }
+            _filmed = pair.Rolls ? _filmed + dt : 0; StepTogether(dt); if (_hud is not null) { if (!_hud.Upright && size.X < size.Y * 1.3f) _hud.MakeUpright(); _hud.Visible = !aside; _camera.Fov = Lens(WideFov); }
             if (aside && _knownFight is not null) LookAtBoth(Math.Max(0, n) / (float)frames);
             pair.Pass(dt); if (pair.Over) break;
             if (pair.Rolls) { n++; if (n == 0) { RenderingServer.RenderLoopEnabled = true; for (var i = 0; i < 4; i++) await Frame(); first = Engine.GetProcessFrames(); } if (every > 1) RenderingServer.RenderLoopEnabled = n % every == 0; }
@@ -170,6 +173,55 @@ public partial class Main
             Well(r); foreach (var f in r.Fighters) f.Life.Motes = f.Fight.MaxMotes; _pair!.Cues[1] = _pair.Cues[2] = Pair.Cue.Wait; it ??= r.Beasts.Where(b => b.Solid && b.Angry && r.Fighters.All(f => System.Numerics.Vector2.Distance(f.At, b.At) < 14)).MinBy(b => System.Numerics.Vector2.Distance(r.Fighters[0].At, b.At)); if (it is null) { _pair.Cues[1] = _pair.Cues[2] = Pair.Cue.Play; return false; }
             it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.7); var mark = r.Fighters[0].Fight.MarkOn(it.Foe); if (mark is null) { if (since >= 0 && steam < 0 && wet && t < since + 2.9) { steam = t; GD.Print($"Steam at {t:0.0}"); } since = -1; wet = false; } else if (since < 0) { since = t; GD.Print($"Marked with {mark} at {t:0.0}"); }
             if (steam >= 0) _pair.Cues[1] = _pair.Cues[2] = t < steam + 5 ? Pair.Cue.Into : Pair.Cue.Play; else if (mark is null && t > 0.8f) _pair.Cues[1] = Pair.Cue.Cast; else if (mark is not null && since > 3.5 && t > since + 1.2) { wet = true; _pair.Cues[2] = Pair.Cue.Cast; } return true;
+        };
+    }
+
+    // ---- work, trade and the next life --------------------------------------------------------------
+
+    /// <summary>How many seconds of film there are so far. 0 before it begins.</summary>
+    private float _filmed;
+    /// <summary>Whether the bot takes the first thing it is offered between two lives, or gives one time to read.</summary>
+    private bool _hurries = true;
+    private float _reads;
+
+    /// <summary>Nothing comes near them.</summary>
+    private static Staging Peaceful() => (r, t) => { Well(r); foreach (var b in r.Beasts) if (b.Angry) b.Foe.Hp = 0; return r.Now > 2; };
+
+    /// <summary>To the nearest plant, and to pick it. Both may have it, because everybody has their own.</summary>
+    private Func<Intent> Picks()
+    {
+        var asked = false; var hand = _pair!.Seat == 1 ? 1 : -1; Vector3? to = null; return () => { if (_filmed < 0.4f || _growing.All.MinBy(s => Growing.Gap(s, _player.Position)) is not { } spot || !_growing.Here(spot)) return new Intent(); var way = Toward(spot.At); to ??= spot.At + (new Vector3(way.Z, 0, -way.X) * hand - way * 0.4f) * 1.15f; if (((to.Value - _player.Position) with { Y = 0 }).Length() > 0.35f) return WalkTo(to.Value, 0.8f); if (asked) return new Intent(); asked = true; return new Intent { Use = true }; };
+    }
+
+    /// <summary>To the stall outside the gate, to buy something there.</summary>
+    private Func<Intent> Buys()
+    {
+        var opened = -1f; var step = 0; return () =>
+        {
+            if (_filmed < 0.4f) return new Intent(); if (_bag is null && opened < 0) { var at = _world.On(GateStall.X, GateStall.Y); return ((at - _player.Position) with { Y = 0 }).Length() > StallReach - 0.5f ? WalkTo(at, 0.7f) : new Intent { Use = true }; }
+            if (opened < 0) opened = _filmed; if (_bag is not { } bag) return new Intent(); if (!bag.Upright) bag.MakeUpright(); var t = _filmed - opened; if (step == 0 && t > 1.6f) { step = 1; Push(bag.Open.First(o => o.Name.Contains(_content.Name("material", "bandage"))).On); } else if (step is 1 or 2 && t > 1.6f + step * 1.5f) { step++; if (bag.Actions.GetValueOrDefault("buy") is { } buy) Push(buy); } return new Intent();
+        };
+    }
+
+    /// <summary>To the forge beside it, to make something small.</summary>
+    private Func<Intent> Forges()
+    {
+        var opened = -1f; var step = 0; var forge = -1; return () =>
+        {
+            if (_filmed < 0.4f) return new Intent(); if (forge < 0) forge = Enumerable.Range(0, _stations.All.Count).Where(i => _stations.All[i].Id == Crafting.Forge).MinBy(i => _stations.All[i].At.DistanceTo(_player.Position)); var it = _stations.All[forge]; var front = it.At + it.Look.GlobalBasis.Z.Normalized() * 1.7f;
+            if (_craft is null && opened < 0) return ((front - _player.Position) with { Y = 0 }).Length() > 0.5f ? WalkTo(front, 0.8f) : new Intent { Use = true, Aim = Toward(it.At) };
+            if (opened < 0) opened = _filmed; if (_craft is not { } page) return new Intent(); var t = _filmed - opened; if (step == 0 && t > 1.2f) { step = 1; Push(page.Open.Where(o => _fight.CanMake(o.What) is WorkUse.Ready).MinBy(o => o.What.Minutes).On); } else if (step == 1 && t > 2.4f) { step = 2; if (page.Actions.GetValueOrDefault("one") is { } one) Push(one); } return new Intent();
+        };
+    }
+
+    /// <summary>One of them falls and doesn't wait for help. The other one goes on alone.</summary>
+    private Staging LetsGo()
+    {
+        Beast? it = null; return (r, t) =>
+        {
+            it ??= Shared(r); if (it is null) return false; var (one, two) = (r.Fighters[0], r.Fighters[1]); two.Life.Hp = Math.Max(two.Life.Hp, LifeEngine.Derive(two.Life).MaxHp * 0.6);
+            if (t < 0.6f) { Well(r); it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.6); } else if (!_fell) { one.Life.Hp = Math.Min(one.Life.Hp, 1); it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.5); _pair!.Cues[1] = Pair.Cue.Stand; _pair.Cues[2] = Pair.Cue.Wait; _fell = one.Life.Hp <= 0; } else _pair!.Cues[2] = t < 9 ? Pair.Cue.Stand : Pair.Cue.Play;
+            return true;
         };
     }
 

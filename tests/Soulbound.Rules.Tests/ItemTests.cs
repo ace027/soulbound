@@ -35,7 +35,7 @@ public class ItemTests
     private static readonly Lazy<ContentSet> Quiet = new(() =>
     {
         var c = ContentSet.Load(DataDir); c.Gear["sword"].LastBlowBleeds = 0; c.Config.Spec.Healing.RestAfterSeconds = 0; c.Config.Assumed.LiveCreatures.Inflicts.Clear();
-        foreach (var s in c.Skills.Values) s.Inflicts = null; return c;
+        foreach (var s in c.Skills.Values) s.Inflicts = null; c.Will.Pressure.FromShare = 2; c.Will.Races.Drive.Clear(); c.Will.Races.WillPerKill.Clear(); c.Will.Gains.StrongerFoePerSecond = 0; return c;
     });
 
     /// <summary>Two minutes of a fight with everything a hand can do, told to the last digit.</summary>
@@ -59,7 +59,7 @@ public class ItemTests
         return FormattableString.Invariant($"{landed} {dodged} {dealt:F6} {taken:F6} {will:F6} {motes:F6} {life.Hp:F6} {f.MoveMultiplier:F6} {luck.State}");
     }
 
-    /// <summary>These lines were written down by the game as it was before there was any gear (dev 2663fd2). A Standard sword and Standard light armor must never change them, nor may a Slime's own blows, once bleeding, burning touches and the wait before resting are taken away.</summary>
+    /// <summary>These lines were written down by the game as it was before there was any gear (dev 2663fd2). A Standard sword and Standard light armor must never change them, nor may a Slime's own blows, once bleeding, burning touches the wait before resting, and what Battle Will adds by itself are taken away.</summary>
     [Theory]
     [InlineData("human", "338 29 2818.327818 672.272753 498175.212206 272010.000000 205.167247 1.000000 17882216588444012852")]
     [InlineData("elf", "337 29 2812.753897 678.824670 687745.043361 272010.000000 61.975330 1.000000 6481501769120814367")]
@@ -436,7 +436,7 @@ public class ItemTests
             }
             Assert.Equal(by, b.Do(wish, out lies)); Assert.Equal(laid is null, lies is null); Assert.Equal(Saved(a), Saved(b)); if (by == ItemUse.Done) done[what] = done.GetValueOrDefault(what) + 1; if (hands.Next(20) == 0) foreach (var f in new[] { a, b }) if (f.Life.Belongings!.All.FirstOrDefault() is { } worn) worn.Condition = 0.5;
         }
-        Assert.Equal([ChoreKind.Kit, ChoreKind.Fill, ChoreKind.Enchant], Enum.GetValues<ChoreKind>().Except(done.Keys));   // there is no repair kit in this bag, and no spell; for that see LiveImbuingTests
+        Assert.Equal([ChoreKind.Kit, ChoreKind.Fill, ChoreKind.Enchant, ChoreKind.Carve, ChoreKind.Practice], Enum.GetValues<ChoreKind>().Except(done.Keys));   // there is no repair kit in this bag, no spell and nobody who carves; for those see LiveImbuingTests and LiveRuneTests
         // A wish about a bag that has changed since does nothing.
         var c = Rich(); var bow = Chore.With(ChoreKind.Drop, c.Life, c.Life.Belongings!.Bag[0]); Assert.Equal(ItemUse.Done, c.Do(bow, out _)); Assert.Equal(ItemUse.NotHere, c.Do(bow, out lies)); Assert.Null(lies); Assert.Equal(ItemUse.NotHere, c.Do(new(ChoreKind.Drop, "iron", 7), out _)); Assert.Equal(ItemUse.NotHere, c.Do(new(ChoreKind.Drop, "iron", -7), out _)); Assert.Equal(ItemUse.NotForSale, c.Do(new(ChoreKind.Buy, "crown/gold"), out _));
         static string Saved(LiveCombat f) { var room = new MemoryStream(); SavedLife.Write(f.Life, new BinaryWriter(room)); return Convert.ToHexString(room.ToArray()); }
