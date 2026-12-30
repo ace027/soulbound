@@ -16,7 +16,18 @@ public sealed partial class LiveCombat
 
     private FactionRules Factions => _c.Factions.Rules;
 
-    private void Tell(List<(string Faction, double By)> changed) { if (changed.Count > 0) StandingChanged?.Invoke(changed); }
+    private void Tell(List<(string Faction, double By)> changed) { if (changed.Count == 0) return; StandingChanged?.Invoke(changed); LooksAtName(); }
+
+    /// <summary>The life has a new title: earned, or a mark of shame. The first one it earns is on show at once, and a mark always is.</summary>
+    public event Action<string>? Titled;
+    private bool _named;
+    private void Name(EncounterSummary summary, List<string> titles) { summary.NewTitles.AddRange(titles); foreach (var id in titles) Titled?.Invoke(id); }
+    /// <summary>What the factions think now may earn a title, or bring or end the mark of the hunted. A life that was saved before anybody looked is looked at once.</summary>
+    private void LooksAtName()
+    {
+        if (Mirrors) return; _named = true; var had = Life.Titles.ToHashSet(); Titles.Marks(Life); var earned = Titles.InStanding(Life);
+        foreach (var id in Life.Titles.Where(id => !had.Contains(id)).Concat(earned).Distinct().ToList()) Titled?.Invoke(id);
+    }
     private void Deed(string faction, string deed, bool held = false) => Tell(Reputation.Deed(Life, faction, Factions.Deeds[deed], held));
 
     /// <summary>It turned on the player, not the player on it. Striking back still costs, but alone it makes nobody Hunted.</summary>
