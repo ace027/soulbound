@@ -26,13 +26,15 @@ public partial class BagScreen : CanvasLayer
     private Control _card = null!, _middle = null!;
 
     public event Action? Closed;
+    /// <summary>Does what the player wants done with a thing, and says what came of it. In a shared world the answer comes later, through <see cref="Answered"/>, and until then it says nothing.</summary>
+    public Func<Chore, ItemUse?> Does { get; set; } = _ => ItemUse.NotNow;
+    /// <summary>Eats, drinks or uses one of these.</summary>
+    public Func<string, ItemUse> Uses { get; set; } = _ => ItemUse.NotNow;
     /// <summary>Lay a trap where the player stands.</summary>
     public Func<string, ItemUse>? Lays { get; set; }
     /// <summary>The player wants to see the quests they hold.</summary>
     public event Action? AsksQuests;
     internal Button? Quests { get; private set; }
-    /// <summary>Something was laid on the ground.</summary>
-    public event Action<Find>? Laid;
     /// <summary>The buttons of the things on the page, in order, by their names.</summary>
     internal List<(string Name, Button On)> Open { get; } = [];
     /// <summary>What can be done with the thing that was pressed, by the ids below.</summary>
@@ -155,38 +157,55 @@ public partial class BagScreen : CanvasLayer
         foreach (var old in _actions.GetChildren()) { _actions.RemoveChild(old); old.QueueFree(); }
         Actions.Clear(); if (_picked is not { } t) return;
         Tell(t); var gear = t.Gear;
-        void Add(string id, string words, Func<ItemUse> act) { var b = Ui.Button(words, Actions.Count == 0, () => Done(act())); Actions[id] = b; _actions.AddChild(b); }
-        ItemUse Down(Find? find) { if (find is null) return ItemUse.NotNow; Laid?.Invoke(find); return ItemUse.Done; }
+        void Add(string id, string words, Func<ItemUse?> act) { var b = Ui.Button(words, Actions.Count == 0, () => { if (!_waits) Done(act()); }); Actions[id] = b; _actions.AddChild(b); }
+        ItemUse? With(ChoreKind what) => Does(Chore.With(what, Life, gear!));
         if (_shop)
         {
-            if (t.Where == Lies.Stock) Add("buy", Shop("buy_one", Price(t)), () => gear is not null ? _fight.Buy(gear) : _fight.Buy(_content.Materials[t.Material!]));
+            if (t.Where == Lies.Stock) Add("buy", Shop("buy_one", Price(t)), () => Does(gear is not null ? Chore.Buy(gear) : new(ChoreKind.Buy, t.Material!)));
             else if (t.Material is { } id)
             {
-                Add("sell", Shop("sell_one", Price(t)), () => _fight.Sell(id, 1)); if (t.Count > 1) Add("sell_all", Shop("sell_all", Price(t) * t.Count), () => _fight.Sell(id, t.Count));
+                Add("sell", Shop("sell_one", Price(t)), () => Does(new(ChoreKind.Sell, id))); if (t.Count > 1) Add("sell_all", Shop("sell_all", Price(t) * t.Count), () => Does(new(ChoreKind.Sell, id, t.Count)));
             }
             else
             {
-                if (t.Where == Lies.Bag && !gear!.Starting) Add("sell", Shop("sell_one", Price(t)), () => _fight.Sell(gear));
-                if (gear!.Condition < 1) Add("repair", Shop("repair", Merchant.RepairCost(Life, gear)), () => _fight.Repair(gear));
+                if (t.Where == Lies.Bag && !gear!.Starting) Add("sell", Shop("sell_one", Price(t)), () => With(ChoreKind.Sell));
+                if (gear!.Condition < 1) Add("repair", Shop("repair", Merchant.RepairCost(Life, gear)), () => With(ChoreKind.Mend));
             }
         }
-        else if (t.Material is { } id) { if (_content.Materials[id].Use is { Trap: true }) Add("lay", Say("lay"), () => { Closed?.Invoke(); return Lays?.Invoke(id) ?? ItemUse.NotNow; }); else if (_content.Materials[id].Use is { Revives: 0 } use && _content.Materials[id].Kind != "kit") Add("use", Say(use.Meal is null ? "use" : "eat"), () => _fight.Use(id)); Add("drop", Say("drop"), () => Down(_fight.LayDown(id, 1))); if (t.Count > 1) Add("drop_all", Say("drop_all"), () => Down(_fight.LayDown(id, t.Count))); }
+        else if (t.Material is { } id) { if (_content.Materials[id].Use is { Trap: true }) Add("lay", Say("lay"), () => { Closed?.Invoke(); return Lays?.Invoke(id) ?? ItemUse.NotNow; }); else if (_content.Materials[id].Use is { Revives: 0 } use && _content.Materials[id].Kind != "kit") Add("use", Say(use.Meal is null ? "use" : "eat"), () => Uses(id)); Add("drop", Say("drop"), () => Does(new(ChoreKind.Drop, id))); if (t.Count > 1) Add("drop_all", Say("drop_all"), () => Does(new(ChoreKind.Drop, id, t.Count))); }
         else if (t.Where == Lies.Bag)
         {
-            var def = _content.Gear[gear!.Kind]; if (Outfit.CanHold(Life)) Add("wear", Say("wear"), () => _fight.Wear(gear));
-            if (Outfit.CanHold(Life) && def is { Slot: "weapon", Hands: 1 } && Own.Main is { } main && _content.Gear[main.Kind].Hands == 1) Add("second", Say("second"), () => _fight.Wear(gear, second: true));
-            Kit(gear); if (!gear.Starting && Crafting.Salvage(Life, gear) is > 0 and var back) Add("salvage", Say("salvage", back, _content.Name("material", gear.Material)), () => _fight.Salvage(gear));
-            Add("drop", Say("drop"), () => Down(_fight.LayDown(gear)));
+            var def = _content.Gear[gear!.Kind]; if (Outfit.CanHold(Life)) Add("wear", Say("wear"), () => With(ChoreKind.Wear));
+            if (Outfit.CanHold(Life) && def is { Slot: "weapon", Hands: 1 } && Own.Main is { } main && _content.Gear[main.Kind].Hands == 1) Add("second", Say("second"), () => With(ChoreKind.Second));
+            Kit(gear); if (!gear.Starting && Crafting.Salvage(Life, gear) is > 0 and var back) Add("salvage", Say("salvage", back, _content.Name("material", gear.Material)), () => With(ChoreKind.Salvage));
+            Add("drop", Say("drop"), () => With(ChoreKind.Drop));
         }
-        else if (gear is not null) { Add("off", Say("off_now"), () => _fight.TakeOff(gear)); Kit(gear); }
-        void Kit(Gear g) { if (g.Condition < 1 && Crafting.Kit(_content, g) is { } kit && Own.Goods.ContainsKey(kit.Id)) Add("kit", Say("kit", _content.Name("material", kit.Id)), () => { var came = _fight.RepairWithKit(g); if (came == ItemUse.Done) Closed?.Invoke(); return came; }); }
+        else if (gear is not null) { Add("off", Say("off_now"), () => With(ChoreKind.TakeOff)); Kit(gear); }
+        void Kit(Gear g) { if (g.Condition < 1 && Crafting.Kit(_content, g) is { } kit && Own.Goods.ContainsKey(kit.Id)) Add("kit", Say("kit", _content.Name("material", kit.Id)), () => { var came = With(ChoreKind.Kit); if (came == ItemUse.Done) Closed?.Invoke(); return came; }); }
         if (Actions.Count > 0) Actions.Values.First().GrabFocus(); else if (_shop && t.Gear is not null) _answer.Text = Shop("whole");
     }
 
-    /// <summary>Show what came of it. A refusal is said in words, beside the button.</summary>
-    private void Done(ItemUse use)
+    /// <summary>The server hasn't answered yet, so nothing else is asked of it.</summary>
+    private bool _waits;
+    /// <summary>The server's answer to the last wish. What was done shows with the life that comes after it, see <see cref="Take"/>.</summary>
+    public void Answered(ItemUse use) { if (use == ItemUse.Done || !_waits) return; _waits = false; if (_picked is not null) Done(use); }
+
+    /// <summary>The life the page is about has been told anew. What was pressed stays pressed, if it is still there.</summary>
+    public void Take(LiveCombat fight)
     {
-        if (!IsInsideTree() || IsQueuedForDeletion()) return; var t = _picked!; if (use == ItemUse.Done) { Lay(t); return; }
+        var on = Open.FindIndex(o => o.On.HasFocus()); var pressed = Actions.FirstOrDefault(a => a.Value.HasFocus()).Key; var was = _fight; _fight = fight; _waits = false; if (_standing || !_card.Visible) { Count(); return; }
+        if (_picked is { Gear: { } had, Where: not Lies.Stock } t)
+        {
+            var now = Own.All.ToList(); var at = was.Life.Belongings!.All.ToList().IndexOf(had); var same = now.ElementAtOrDefault(at) is { } there && Chore.Like(there) == Chore.Like(had) ? there : now.Find(g => Chore.Like(g) == Chore.Like(had) && !was.Life.Belongings.All.Any(o => ReferenceEquals(o, g)));
+            _picked = same is null ? null : t with { Gear = same };
+        }
+        var said = _answer.Text; Lay(_picked); if (_picked is not null) { _answer.Text = said; if (pressed is not null && Actions.TryGetValue(pressed, out var button)) button.GrabFocus(); } else if (on >= 0 && Open.Count > 0) Open[Math.Min(on, Open.Count - 1)].On.GrabFocus();
+    }
+
+    /// <summary>Show what came of it. A refusal is said in words, beside the button.</summary>
+    private void Done(ItemUse? came)
+    {
+        if (!IsInsideTree() || IsQueuedForDeletion()) return; if (came is not { } use) { _waits = true; return; } var t = _picked!; if (use == ItemUse.Done) { Lay(t); return; }
         _answer.Text = use switch
         {
             ItemUse.TooPoor => Shop("poor", (t.Where == Lies.Stock ? Price(t) : Merchant.RepairCost(Life, t.Gear!)) - Own.Coin), ItemUse.TooHeavy => Shop("too_heavy"), ItemUse.NoNeed => Shop("whole"), ItemUse.CantHold => Say("cant_hold"), _ when Actions.ContainsKey("use") => Main.Refusal(_content, _fight, t.Material!, use), _ => Say("not_now"),

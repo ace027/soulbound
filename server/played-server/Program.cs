@@ -11,9 +11,11 @@ using Soulbound.Server;
 // "--gate 7700" opens a gate on that port, so that players have to sign in, see server/accounts/README.md. Its accounts and lives are gone at the end, unless "--database" says where to keep them. With "--database" alone, a gate that runs by itself lets them in, and "--gate-at 7700" tells it who stands where, for the chat.
 // With accounts a soul that has never lived chooses its first life, and every life goes on where it was left. Without them everybody gets a trained test life.
 // "--also gust_step,ember_bolt,bow,blink" gives every test life these skills, first weapon or birthright as well, to try them.
+// "--coin 40" gives it coin, and "--at 31,250" lets it begin there: beside the stalls, for example.
 // "--weaken 20" leaves the first player 1 health at 20 s, to see a fall.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var region = new PlayedRegion(ContentSet.Load(Machine.DataDir()), Map.Load(), ulong.Parse(opts.GetValueOrDefault("seed", "1"))) { Also = opts.GetValueOrDefault("also", "").Split(',', StringSplitOptions.RemoveEmptyEntries) };
+var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var map = Map.Load(); if (opts.GetValueOrDefault("at")?.Split(',').Select(float.Parse).ToArray() is [var x, var z]) map = map with { Start = new(x, z) };
+var region = new PlayedRegion(ContentSet.Load(Machine.DataDir()), map, ulong.Parse(opts.GetValueOrDefault("seed", "1"))) { Also = opts.GetValueOrDefault("also", "").Split(',', StringSplitOptions.RemoveEmptyEntries), Coin = int.Parse(opts.GetValueOrDefault("coin", "0")) };
 try { region.NewLife("human"); } catch (ArgumentException e) { Console.Error.WriteLine($"--also: {e.Message}"); return 2; }   // else nobody could join, and nothing would say why
 // What the program does for the first time has to be compiled, which can hold everybody up for a twentieth of a second. So it plays a few made-up fights before anybody can join.
 var clock = System.Diagnostics.Stopwatch.StartNew();
