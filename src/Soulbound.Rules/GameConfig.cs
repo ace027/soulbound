@@ -226,6 +226,7 @@ public sealed class AssumedConfig
     public SoulLightAssumed SoulLight { get; set; } = new();
     public BirthrightsAssumed Birthrights { get; set; } = new();
     public LiveWorldAssumed LiveWorld { get; set; } = new();
+    public TurningsAssumed Turnings { get; set; } = new();
     public LiveCreaturesAssumed LiveCreatures { get; set; } = new();
     public SensesAssumed Senses { get; set; } = new();
     public LiveDangersAssumed LiveDangers { get; set; } = new();

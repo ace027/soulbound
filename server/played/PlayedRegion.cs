@@ -4,12 +4,12 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole, Depths, Way, Lair, Thrown }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole, Depths, Way, Lair, Thrown, Worlds, Ending }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused. For <see cref="EventKind.Stopped"/>, what has come to its end: 0 gathering, 1 work, 2 a repair, 3 a spell set into an item, 4 a theft.</param>
 /// <param name="Text">For a <see cref="EventKind.Hit"/>, the skill or "arrow" it came from, or nothing for a swing. For <see cref="EventKind.Loosed"/>, that and how far it flies, how high it begins and how it rises. For <see cref="EventKind.Moved"/>, why no body can have gone where theirs did. For <see cref="EventKind.Land"/>, the danger of the land that <see cref="Omen"/> Who speaks of, where it was seen coming (A, B), and when it comes or what it took (C). For <see cref="EventKind.Paid"/>, what was learned, "old>new" for a skill that grew, and "old?new" for one that would, if the player says yes. <see cref="EventKind.Learned"/> says it the same way.</param>
-/// <param name="Bytes">For <see cref="EventKind.Life"/>, a part of the saved life; A is which part and B how many there are. For <see cref="EventKind.Pile"/> and <see cref="EventKind.Found"/>, things. For <see cref="EventKind.Soul"/>, the saved soul. For <see cref="EventKind.Over"/>, an <see cref="Ended"/> life, and for <see cref="EventKind.Drawn"/>, the next one, see <see cref="Played.Drawn"/>.</param>
+/// <param name="Bytes">For <see cref="EventKind.Life"/>, a part of the saved life; A is which part and B how many there are. For <see cref="EventKind.Pile"/> and <see cref="EventKind.Found"/>, things. For <see cref="EventKind.Soul"/>, the saved soul. For <see cref="EventKind.Worlds"/>, those the next life can begin in, see <see cref="Offers"/>. For <see cref="EventKind.Over"/>, an <see cref="Ended"/> life, and for <see cref="EventKind.Drawn"/>, the next one, see <see cref="Played.Drawn"/>.</param>
 /// <param name="Part">Which part of many this is, when things need more than one event.</param>
 public readonly record struct Event(EventKind Kind, int Who, float A = 0, float B = 0, float C = 0, string Text = "", ReadOnlyMemory<byte> Bytes = default, byte Part = 0, byte Parts = 0)
 {
@@ -191,25 +191,26 @@ public sealed class PlayedRegion
     public event Action<Fighter>? Joined;
 
     /// <param name="luck">Where this player's dice begin. Null for the ones that follow from the region's seed.</param>
-    public Fighter Join(string name, LifeState life, Vector2? at = null, ulong? luck = null) => Join(name, life, at, luck, null, default);
+    public Fighter Join(string name, LifeState life, Vector2? at = null, ulong? luck = null, bool passes = false) => Join(name, life, at, luck, null, default, passes);
 
     /// <summary>Somebody comes back to where they were when that was written down.</summary>
     /// <param name="now">Real time. Someone who lies fallen has that much less of their hour left.</param>
-    public Fighter Return(string name, LifeState life, Stay stay, DateTime now) => Join(name, life, stay.Place == _place.Id ? new(stay.X, stay.Z) : null, null, stay, now);
+    /// <param name="passes">Their life is over, or ends now because their world did. They only come for the Drift.</param>
+    public Fighter Return(string name, LifeState life, Stay stay, DateTime now, bool passes = false) => Join(name, life, stay.Place == _place.Id ? new(stay.X, stay.Z) : null, null, stay, now, passes);
 
-    private Fighter Join(string name, LifeState life, Vector2? at, ulong? luck, Stay? stay, DateTime now)
+    private Fighter Join(string name, LifeState life, Vector2? at, ulong? luck, Stay? stay, DateTime now, bool passes = false)
     {
         // Everybody here lives in one world, so they can learn the same skills. A life that comes back to it keeps the skills it was drawn with.
-        if (Content.Lands.Rules.DrawCounts && life.World?.Seed != WorldSeed) life.World = LifeWorld.New(Content, WorldSeed);
+        if (!passes && Content.Lands.Rules.DrawCounts && life.World?.Seed != WorldSeed) life.World = LifeWorld.New(Content, WorldSeed);
         if (life.Soul is null) life.BelongTo(new SoulRecord());
         var seed = luck ?? _seed * 7919 + (ulong)_came * 104729; _came++; var dice = new SavedLuck(stay?.Luck ?? seed + 1);
-        life.AwayMinutes = Minutes - life.ClockMinutes;   // the world went on without them, and for everybody in it it is as old
+        if (stay is null && life.ClockMinutes > Minutes) LifeEngine.SetClock(life, Minutes); if (!passes) life.AwayMinutes = Minutes - life.ClockMinutes;   // the world went on without them, and for everybody in it it is as old
         var fight = new LiveCombat(Content, life, _place, dice, new SavedLuck(seed + 2), new SavedLuck(seed + 3)) { Shared = new SharedFight() };
         if (stay is not null) { Keeper.Load(Content, stay.Fight, SavedGame.PlayFormat, fight.Keep); fight.Alone(); fight.GatherTraps(); fight.PassedWhileAway((now - stay.At).TotalSeconds); }
         // Whoever left the world for good has left their number too.
         var free = Fighters.FindIndex(o => o.Gone); var number = free < 0 ? Fighters.Count : free;
         var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + 1.5f * new Vector2(number % 4, -(number / 4)) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0) { Came = (byte)_came }; fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); fight.TellsApart = foe => (Beasts.Find(b => b.Foe == foe)?.Number ?? 0, f.Known); stay?.Hold(Content, f.Holds, Now, now);
-        if (free < 0) Fighters.Add(f); else Fighters[free] = f; Country?.Enters(f); Grounds.Joined(f); Companions.Joined(f); Quests.Joined(f); Raids.Joined(f); Justice.Joined(f); Patrols.Joined(f); Assaults.Joined(f); Thefts.Joined(f); Depths.Joined(f); Hollows?.Joined(f); Ways.Joined(f); Joined?.Invoke(f); return f;
+        if (free < 0) Fighters.Add(f); else Fighters[free] = f; if (passes) { f.Ends(); return f; } Country?.Enters(f); Grounds.Joined(f); Companions.Joined(f); Quests.Joined(f); Raids.Joined(f); Justice.Joined(f); Patrols.Joined(f); Assaults.Joined(f); Thefts.Joined(f); Depths.Joined(f); Hollows?.Joined(f); Ways.Joined(f); Joined?.Invoke(f); return f;
     }
 
     /// <summary>Somebody whose body has left the world won't be back with this one: everything of theirs is written down.</summary>

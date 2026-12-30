@@ -69,6 +69,12 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     public bool SentOut { get; private set; }
     /// <summary>The server waits for this soul to say what it wants to be, see <see cref="Wish"/>.</summary>
     public bool Unborn { get; private set; }
+    /// <summary>The worlds the next life can begin in, or null where there is only one. They come with what was dealt or drawn.</summary>
+    public IReadOnlyList<WorldOffer>? Worlds { get; private set; }
+    /// <summary>This soul lives in another world now, and the gate knows where that is.</summary>
+    public bool Elsewhere { get; private set; }
+    /// <summary>When this world ends, in the region's time, once the server has said so.</summary>
+    public double? WorldEnds { get; private set; }
     /// <summary>The server can't read this soul, because its data is older than the soul, for example. Nothing is lost.</summary>
     public bool Unreadable { get; private set; }
     /// <summary>What the server has dealt for the first birth.</summary>
@@ -112,7 +118,8 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     {
         if (!Packets.Read(packet, (kind, r) =>
         {
-            if (kind == PacketKind.Unborn) { var (fine, dealt) = Packets.ReadUnborn(r); if (Welcomed) return; Unborn = fine; Unreadable = !fine; Dealt = dealt ?? Dealt; return; }
+            if (kind == PacketKind.Unborn) { var (fine, dealt, worlds) = Packets.ReadUnborn(r, content); if (Welcomed) return; Worlds = worlds; Unborn = fine; Unreadable = !fine; Dealt = dealt ?? Dealt; return; }
+            if (kind == PacketKind.Elsewhere) { Elsewhere = true; return; }
             if (kind == PacketKind.Welcome) { Unborn = Unreadable = false; var key = r.ReadUInt32(); You = r.ReadByte(); var age = r.ReadDouble(); Age = double.IsFinite(age) ? Math.Max(0, age) : 0; World = r.ReadUInt64(); if (key != _key) Begin(key); return; }
             if (kind == PacketKind.Unknown) { if (r.ReadUInt32() == _key) _key = 0; return; }   // say hello again
             if (kind is not (PacketKind.State or PacketKind.Told or PacketKind.Lair) || r.ReadUInt32() != _key) return;
@@ -141,7 +148,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>A connection begins. If there was one before, the server may have been started again since, and then its time and everything it counts begin anew.</summary>
     private void Begin(uint key)
     {
-        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); _met.Clear(); _names.Clear(); if (Beasts.Count > Living) Beasts.RemoveRange(Living, Beasts.Count - Living); Traps.Clear(); Piles.Clear(); Picked.Clear(); Lairs.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; _fell = null; _offsets.Clear(); SentOut = false; _first = _anew = true; foreach (var b in Beasts) b.Put = null;
+        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); _met.Clear(); _names.Clear(); if (Beasts.Count > Living) Beasts.RemoveRange(Living, Beasts.Count - Living); Traps.Clear(); Piles.Clear(); Picked.Clear(); Lairs.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; Worlds = null; _fell = null; _offsets.Clear(); SentOut = false; _first = _anew = true; foreach (var b in Beasts) b.Put = null;
     }
 
     /// <summary>Blows are shown as soon as they are heard of. Everything else waits for its turn, and a lost part of a life can take a while to come again.</summary>
@@ -223,7 +230,9 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         }
         if (e.Kind == EventKind.Idle) { SentOut = true; return; }
         if (e.Kind == EventKind.Soul) { Soul = e.Bytes.ToArray(); return; }
-        if (e.Kind == EventKind.Over) { Over = Ended.Read(e.Bytes.ToArray()); Drawn = null; Fight = null; _newLife = null; Life = null; return; }
+        if (e.Kind == EventKind.Over) { Over = Ended.Read(e.Bytes.ToArray()); Drawn = null; Worlds = null; Fight = null; _newLife = null; Life = null; return; }
+        if (e.Kind == EventKind.Worlds) { Worlds = Offers.Read(content, e.Bytes.ToArray()); return; }
+        if (e.Kind == EventKind.Ending) WorldEnds = Time + e.A;
         if (e.Kind == EventKind.Drawn) { Drawn = Played.Drawn.Read(e.Bytes.ToArray()); return; }
         if (e.Kind == EventKind.Fell) { _fell = e; Falls(); }
         if (e.Kind == EventKind.Pile) { if (e.Parts == 0) Piles.Remove(e.Who); else Piles[e.Who] = (new(e.A, e.C, e.B), Grounds.Read(content, e.Bytes.ToArray())); }

@@ -21,13 +21,19 @@ public partial class Main
             _first.Born += life => { _first!.QueueFree(); _first = null; Arm(life, old: false, () => Choose(life)); };
         }
         if (link.Dealt is { } dealt) _first?.Show(dealt);
+        // The world comes last. If it has closed by the time the server hears of it, the page opens again.
+        if (_chosen && link.Unborn && _next is { } next)
+        {
+            if (_intoWorld is > 0 and var into && link.Worlds is { } still && !Turnings.MayChoose([.. still], into)) { _intoWorld = null; _wasClosed = true; link.Wish = link.Wish with { Birthright = "", Weapon = -1 }; }
+            if (AsksForAWorld()) { GetViewport().Disable3D = false; link.Wish = link.Wish with { Birthright = next.Birthright, Weapon = next.Weapon, World = _intoWorld ?? 0 }; }
+        }
         if (_bot is not null) ChooseAny();
         _first?.Step(dt); _arming?.Step(dt);
 
         void Choose(LifeState life)
         {
             var main = life.Belongings?.Main; var weapons = Outfit.FirstWeapons(_content); var weapon = main is null ? 0 : weapons.FindIndex(g => g.Kind == main.Kind && g.Aspect == main.Aspect);
-            link.Wish = link.Wish with { Birthright = life.Birthright!.Id, Weapon = weapon }; _chosen = true; GetViewport().Disable3D = false; _waiting!.Text = Ui.Word(_content, "together.birth");
+            _next = (life.Birthright!.Id, weapon); _chosen = true; GetViewport().Disable3D = false; _waiting!.Text = Ui.Word(_content, "together.birth");
         }
     }
 

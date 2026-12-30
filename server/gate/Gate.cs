@@ -13,7 +13,7 @@ namespace Soulbound.Gates;
 /// Where players sign in, before any region lets them enter. It listens on this machine only. Listening anywhere else needs Dyllan's word, a real certificate, and somebody who knows security to look at it first.
 /// It never logs a sign-in name, a password, a key or an address, not even when something goes wrong.
 /// </summary>
-/// <param name="region">Where the region listens, as address and port.</param>
+/// <param name="region">Where the region listens, as address and port. Where several worlds go on beside each other, each soul is sent to its own.</param>
 /// <param name="told">Hears of trouble, in words without anybody's name.</param>
 public sealed class Gate : IAsyncDisposable
 {
@@ -147,10 +147,10 @@ public sealed class Gate : IAsyncDisposable
     private async Task Enter(Line line)
     {
         if (Chat.Banned(await _social.Penalties(line.Who!.Id) ?? []) is { } ban) { await No(line, ban); return; }
-        Entered? e; var turn = Turn(line.Who.Id); await turn.WaitAsync(line.Stop.Token);
-        try { lock (_one) if (_here.GetValueOrDefault(line.Who.Id) != line) return; e = await _accounts.Enter(line.Who.Id); }   // somebody else has signed in: this game is being told
+        Entered? e; string? where; var turn = Turn(line.Who.Id); await turn.WaitAsync(line.Stop.Token);
+        try { lock (_one) if (_here.GetValueOrDefault(line.Who.Id) != line) return; e = await _accounts.Enter(line.Who.Id); where = await _accounts.Known() is { Count: > 0 } worlds ? KnownWorlds.Where(worlds, await _accounts.Home(line.Who.Id)) : _region; }   // somebody else has signed in: this game is being told
         finally { turn.Release(); }
-        if (e is null) await No(line, Why.NoName); else await Say(line, Answer.Entry, w => { w.Write(e.Id); w.Write(e.Key); w.Write(_region); w.Write(e.Name); });
+        if (e is null) await No(line, Why.NoName); else if (where is null) await No(line, Why.Trouble); else await Say(line, Answer.Entry, w => { w.Write(e.Id); w.Write(e.Key); w.Write(where); w.Write(e.Name); });
     }
 
     private SemaphoreSlim Turn(Guid account) => _turns[(uint)account.GetHashCode() % _turns.Length];

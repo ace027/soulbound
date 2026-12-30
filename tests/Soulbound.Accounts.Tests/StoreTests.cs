@@ -57,6 +57,27 @@ public abstract class StoreTests
         var many = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => a.TakeWorld("third"))); Assert.Single(await Task.WhenAll(many.Select(w => a.KeepWorld(w, [1]))), kept => kept);
     }
 
+    public virtual async Task WorldsBeginBesideEachOtherAndEnd()
+    {
+        var a = await New(); Assert.Empty(await a.Known()); var one = await a.TakePlace(1, ulong.MaxValue, TimeSpan.Zero); var two = await a.TakePlace(2, 22, TimeSpan.FromDays(30));
+        Assert.Equal(("world 1", 1, ulong.MaxValue, "world 2", 2, 22ul), (one.Name, one.Number, one.Seed, two.Name, two.Number, two.Seed)); Assert.InRange((DateTime.UtcNow - two.Born).TotalDays, 29.99, 30.01);
+        // The same world goes on for whoever takes its place later, and the seed they bring counts for nothing.
+        var later = await a.TakePlace(1, 5, TimeSpan.FromDays(9)); Assert.Equal((one.Name, one.Born, one.Seed), (later.Name, later.Born, later.Seed)); Assert.False(await a.Note(one, new("x", true, DateTime.UtcNow, []))); Assert.False(await a.EndWorld(one));
+        var known = await a.Known(); Assert.Equal([(1, false), (2, false)], known.Select(w => (w.Number, w.Awake))); Assert.All(known, w => Assert.Null(w.Note));
+        var ends = new DateTime(2099, 1, 2, 3, 4, 5, DateTimeKind.Utc); Assert.True(await a.Note(later, new("127.0.0.1:7", true, ends, ["frostreach", "gloamfen"]))); Assert.True(await a.Note(two, new("127.0.0.1:8", false, ends.AddDays(9), [])));
+        // Two souls that live there, one that was there last, and one that never lived.
+        var ids = new List<Guid>(); foreach (var name in new[] { "ada", "bo", "cy", "dee" }) ids.Add(await Named(a, name, name));
+        for (var i = 0; i < 3; i++) { var e = (await a.Enter(ids[i]))!; Assert.True(await a.Keep((await a.Take(e))!, new([1], [2], World: "world 1", Adrift: i == 2))); var kept = (await a.Take(e))!.Kept; Assert.Equal(("world 1", i == 2), (kept.World, kept.Adrift)); }
+        Assert.Equal("world 1", await a.Home(ids[2])); Assert.Null(await a.Home(ids[3])); known = await a.Known(); Assert.Equal([(1, 2, true), (2, 0, true)], known.Select(w => (w.Number, w.Living, w.Awake)));
+        var note = known[0].Note!; Assert.Equal(("127.0.0.1:7", true, ends, "frostreach gloamfen"), (note.At, note.Open, note.Ends, string.Join(" ", note.Lands)));
+        Assert.Equal(["127.0.0.1:7", "127.0.0.1:8", "127.0.0.1:7", "127.0.0.1:7"], new[] { "world 1", "world 2", null, "world 0" }.Select(home => KnownWorlds.Where(known, home)));
+        // It ends, and the next one begins in its place.
+        Assert.True(await a.KeepWorld(later, [7])); Assert.True(await a.EndWorld(later)); Assert.False(await a.Note(later, new("x", true, ends, []))); Assert.Equal([2], (await a.Known()).Select(w => w.Number));
+        var three = await a.TakePlace(1, 33, TimeSpan.FromDays(30)); Assert.Equal((3, 33ul), (three.Number, three.Seed)); Assert.InRange((DateTime.UtcNow - three.Born).TotalSeconds, -1, 5); Assert.Null(three.State);
+        // Several programs that want the same place get the same world, and one of them keeps it.
+        var many = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => a.TakePlace(3, (ulong)i, TimeSpan.Zero))); Assert.Single(many.Select(w => w.Name).Distinct()); Assert.Single(await Task.WhenAll(many.Select(w => a.Note(w, new("y", true, ends, [])))), fine => fine);
+    }
+
     public virtual async Task AModeratorCanTakeANameAway()
     {
         var a = await New(); var id = await Named(a, "ada", "Rude"); var e = await a.Enter(id); Assert.False(await a.Unname("nobody")); Assert.True(await a.Unname("rude"));
@@ -104,6 +125,7 @@ public class PassingStoreTests : StoreTests
     [Fact] public override Task AnEntryEnds() => base.AnEntryEnds();
     [Fact] public override Task OnlyWhoeverTookASoulLastCanWriteIt() => base.OnlyWhoeverTookASoulLastCanWriteIt();
     [Fact] public override Task AWorldGoesOnAndWhatIsTakenFromItGoesWithTheSoul() => base.AWorldGoesOnAndWhatIsTakenFromItGoesWithTheSoul();
+    [Fact] public override Task WorldsBeginBesideEachOtherAndEnd() => base.WorldsBeginBesideEachOtherAndEnd();
     [Fact] public override Task AModeratorCanTakeANameAway() => base.AModeratorCanTakeANameAway();
     [Fact] public override Task AnOwnerCanHaveEverythingDeleted() => base.AnOwnerCanHaveEverythingDeleted();
     [Fact] public override Task WishesAndBlocksAreKept() => base.WishesAndBlocksAreKept();
@@ -120,6 +142,7 @@ public class PostgresStoreTests(TestPostgres postgres) : StoreTests, IClassFixtu
     [PostgresFact] public override Task AnEntryEnds() => base.AnEntryEnds();
     [PostgresFact] public override Task OnlyWhoeverTookASoulLastCanWriteIt() => base.OnlyWhoeverTookASoulLastCanWriteIt();
     [PostgresFact] public override Task AWorldGoesOnAndWhatIsTakenFromItGoesWithTheSoul() => base.AWorldGoesOnAndWhatIsTakenFromItGoesWithTheSoul();
+    [PostgresFact] public override Task WorldsBeginBesideEachOtherAndEnd() => base.WorldsBeginBesideEachOtherAndEnd();
     [PostgresFact] public override Task AModeratorCanTakeANameAway() => base.AModeratorCanTakeANameAway();
     [PostgresFact] public override Task AnOwnerCanHaveEverythingDeleted() => base.AnOwnerCanHaveEverythingDeleted();
     [PostgresFact] public override Task WishesAndBlocksAreKept() => base.WishesAndBlocksAreKept();

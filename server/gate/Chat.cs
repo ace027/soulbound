@@ -42,6 +42,8 @@ public sealed class Chat(ISocial kept, Filter filter, Func<double> now)
     /// <summary>Where a region has everybody now.</summary>
     public void Stand(string region, IEnumerable<(Guid Account, float X, float Z)> places) { lock (_one) foreach (var (id, x, z) in places) if (_here.TryGetValue(id, out var h)) { h.Region = region; h.X = x; h.Z = z; h.StoodAt = now(); } }
 
+    /// <summary>Where several worlds go on beside each other, a region is called "world 3/sunfields", and nobody hears what is said in another world. Whispers reach everybody.</summary>
+    private static string WorldOf(string region) => region.IndexOf('/') is > 0 and var end ? region[..end] : "";
     private string? RegionOf(Here h) => h.Region is not null && now() - h.StoodAt < Forgotten ? h.Region : null;
 
     // ---- writing ----------------------------------------------------------------------------------
@@ -61,7 +63,7 @@ public sealed class Chat(ISocial kept, Filter filter, Func<double> now)
             var region = RegionOf(me); if (channel is Channel.Say or Channel.Region && region is null) return (Why.ChatNowhere, 0);
             // Not there, blocked and switched off get the same answer, so nobody can find out which it is.
             Here? one = null; if (channel == Channel.Whisper && (other is not { } o || o.Id == from || !_here.TryGetValue(o.Id, out one) || !Takes(one, from))) return (Why.ChatNobody, 0);
-            bool Reaches(Here h) => h != me && channel switch { Channel.Say => RegionOf(h) == region && (h.X - me.X) * (h.X - me.X) + (h.Z - me.Z) * (h.Z - me.Z) <= ChatRules.Meters * ChatRules.Meters, Channel.Region => RegionOf(h) == region, Channel.World => true, _ => h == one };
+            bool Reaches(Here h) => h != me && channel switch { Channel.Say => RegionOf(h) == region && (h.X - me.X) * (h.X - me.X) + (h.Z - me.Z) * (h.Z - me.Z) <= ChatRules.Meters * ChatRules.Meters, Channel.Region => RegionOf(h) == region, Channel.World => region is null || RegionOf(h) is not { } there || WorldOf(there) == WorldOf(region), _ => h == one };
             said = new(++_lines, now(), DateTime.UtcNow, channel, from, me.Name, one?.Id ?? default, line, [from]);
             foreach (var h in _here.Values) if (Reaches(h) && !h.Wishes.Off && !h.Blocked.Contains(from) && !(h.Wishes.Strict && read.Starred)) { said.Heard.Add(h.Id); hear.Add((h.Hear, new(said.Id, channel, me.Name, "", read.Text))); }
             // The writer sees it as the others do. A whisper that a strict filter hid looks as if it had arrived, because the writer needn't know.
