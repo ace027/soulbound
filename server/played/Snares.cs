@@ -1,0 +1,126 @@
+using System.Numerics;
+using Soulbound.Rules;
+
+namespace Soulbound.Played;
+
+/// <summary>Raiders and the snares around their fire.</summary>
+public sealed record Camp(Vector2 At, Vector3[] Snares);
+
+/// <summary>A trap in the ground. Players see each by its number.</summary>
+/// <param name="Owner">Who laid it, or null for one that raiders keep.</param>
+public sealed record Trapped(byte Number, LaidTrap Trap, Fighter? Owner)
+{
+    /// <summary>Told of as whose it is when it is the raiders'.</summary>
+    public const int Raiders = -1;
+    public Vector3 At => new((float)Trap.X, (float)Trap.Y, (float)Trap.Z);
+}
+
+/// <summary>What became of a trap that is gone.</summary>
+public enum Sprung : byte { FellApart, Caught, CaughtPlayer, Taken }
+
+/// <summary>
+/// The traps in the ground of a region: what players laid, and what raiders keep around their camps. This knows where they are and who stands on one, <see cref="LiveCombat"/> decides what that does.
+/// A player's trap works for its owner alone: only they can take it up, its catch is their blow, and it never closes under another player.
+/// </summary>
+public sealed class Snares
+{
+    /// <summary>A place where raiders keep a snare. They lay it again when one of them comes back, but one that was taken from them only after a day of the world.</summary>
+    private sealed class Kept(LaidTrap trap, Beast[] owners) { public readonly LaidTrap Trap = trap; public readonly Beast[] Owners = owners; public Trapped? Set; public bool Due; public double Back; public int Up = owners.Length; public int Now => Owners.Count(b => b.Foe.Alive); }
+
+    public const string Snare = "snare";
+    /// <summary>From how far hands reach one, how far ahead of the feet it is laid, and how far the body may move meanwhile.</summary>
+    public const float Reach = 1.9f, Ahead = 0.9f, Stays = 0.6f;
+    private const float OwnersNear = 25, CampMeters = 30, Handbreadth = 0.3f;
+    private readonly PlayedRegion _region;
+    private readonly List<Trapped> _laid = [];
+    private readonly List<Kept> _kept = [];
+
+    public IReadOnlyList<Trapped> All => _laid;
+
+    internal Snares(PlayedRegion region)
+    {
+        _region = region;
+        foreach (var camp in region.Map.Camps)
+        {
+            var owners = region.Beasts.Where(b => b.Kind == Kind.Raider && Vector2.Distance(b.Mind.Home.Down(), camp.At) < CampMeters).ToArray(); if (owners.Length == 0) continue;
+            foreach (var at in camp.Snares) { var kept = new Kept(new LaidTrap(Snare, at.X, at.Y, at.Z), owners); _kept.Add(kept); kept.Set = Lie(kept.Trap, null); }
+        }
+    }
+
+    private float Meters => (float)_region.Content.Config.Spec.Traps.Meters;
+    private static float Gap(Trapped t, Vector3 at) => Vector2.Distance(t.At.Down(), at.Down());
+    private bool On(Trapped t, Vector3 feet) => Gap(t, feet) < Meters && MathF.Abs(t.At.Y - feet.Y) < 0.5f;
+
+    private Trapped Lie(LaidTrap trap, Fighter? owner) { byte free = 0; while (_laid.Exists(t => t.Number == free)) free++; var t = new Trapped(free, trap, owner); _laid.Add(t); foreach (var f in _region.Fighters) _region.Tell(f, Told(t, fresh: true)); return t; }
+
+    private static Event Told(Trapped t, bool fresh) => new(EventKind.Trap, t.Number | (t.Owner?.Number ?? Trapped.Raiders) + 1 << 8 | (fresh ? 1 << 16 : 0), t.At.X, t.At.Z, t.At.Y, t.Trap.Material);
+    /// <summary>What a <see cref="EventKind.Trap"/> says: which trap, whose, and whether it was laid just now.</summary>
+    public static (int Number, int Owner, bool Fresh, LaidTrap Trap) Read(Event e) => (e.Who & 255, (e.Who >> 8 & 255) - 1, e.Who >> 16 != 0, new LaidTrap(e.Text, e.A, e.C, e.B));
+
+    /// <summary>Everything in the ground, for a game that has just come.</summary>
+    public IEnumerable<Event> Told() => _laid.Select(t => Told(t, fresh: false));
+
+    /// <param name="whom">The creature or the player it caught, or who took it.</param>
+    private void Goes(Trapped t, Sprung how, int whom = -1, double damage = 0)
+    {
+        _laid.Remove(t); if (_kept.Find(k => k.Set == t) is { } kept) { kept.Set = null; kept.Due = false; if (how == Sprung.Taken) kept.Back = _region.Now + _region.DayMinutes * 60; }
+        foreach (var f in _region.Fighters) _region.Tell(f, new Event(EventKind.Sprung, t.Number, (int)how, whom, (float)damage));
+    }
+
+    // ---- what players do -------------------------------------------------------------------
+
+    internal ItemUse Lay(Fighter f, string id, Vector2 at)
+    {
+        var land = _region.Map.Land; var spot = new Vector3(at.X, land.Floor(new(at.X, f.Height + Handbreadth, at.Y), out _), at.Y); if (!float.IsFinite(at.X + at.Y)) return ItemUse.NotHere;
+        if (f.Lifted || Vector2.Distance(at, f.At) > Ahead + 0.2f || MathF.Abs(spot.Y - f.Height) > 0.7f || _region.Map.Within(at) != at || !land.Passes(f.Feet, f.Feet with { X = at.X, Z = at.Y }, f.Tall)) return ItemUse.NotNow;
+        return f.Fight.LayTrap(id, spot.X, spot.Y, spot.Z);
+    }
+
+    internal ItemUse Lift(Fighter f, int number)
+    {
+        if (_laid.Find(t => t.Number == number) is not { } t || t.Owner is { } owner && owner != f || Gap(t, f.Feet) > Reach + 0.2f || MathF.Abs(t.At.Y - f.Height) > 1.5f) return ItemUse.NotHere;
+        // There is no pile on the ground for what somebody can't carry, so it stays where it is.
+        return Outfit.Fits(f.Life, Outfit.Weight(_region.Content, _region.Content.Materials[t.Trap.Material])) ? f.Fight.TakeTrap(t.Trap) : ItemUse.NotNow;
+    }
+
+    internal void Laid(Fighter f, LaidTrap trap, LaidTrap? old) { if (old is not null && _laid.Find(t => t.Owner == f && t.Trap == old) is { } gone) Goes(gone, Sprung.FellApart); Lie(trap, f); _region.Tell(f, new Event(EventKind.Life, 0)); }
+
+    internal void Took(Fighter f, LaidTrap trap)
+    {
+        // Two can reach for the same snare. The second one finds nothing.
+        if (_laid.Find(t => t.Trap == trap && (t.Owner is null || t.Owner == f)) is { } t) Goes(t, Sprung.Taken, f.Number);
+        else if (f.Life.Belongings is { } own && own.Goods.TryGetValue(trap.Material, out var has)) { if (has > 1) own.Goods[trap.Material] = has - 1; else own.Goods.Remove(trap.Material); }
+        _region.Tell(f, new Event(EventKind.Life, 0));
+    }
+
+    /// <summary>Whoever leaves the world takes their traps along.</summary>
+    internal void Leaves(Fighter f) { f.Fight.GatherTraps(); foreach (var t in _laid.Where(t => t.Owner == f).ToList()) Goes(t, Sprung.Taken, f.Number); }
+
+    // ---- who stands on what -----------------------------------------------------------------
+
+    /// <summary>A player made a step.</summary>
+    internal void Trod(Fighter f)
+    {
+        if (f.Fight.Fallen) return;
+        foreach (var k in _kept) if (k.Set is { } t && On(t, f.Feet))
+        {
+            Goes(t, Sprung.CaughtPlayer, f.Number); if (!f.Fight.StepInto(t.Trap.Material)) continue;
+            foreach (var b in k.Owners) if (b.Solid && !b.Angry && b.Mind.HostileTo(f) && Vector3.Distance(b.Stood(_region.Now), f.Feet) < OwnersNear) b.Mind.Provoke(f);
+        }
+    }
+
+    internal void Step()
+    {
+        foreach (var t in _laid.ToList()) if (t.Owner is { Here: true } f)
+            foreach (var b in _region.Beasts) if (b.Solid && !b.Mind.Hidden && On(t, b.Stood(_region.Now)))
+            {
+                double? damage = null; f.Do(() => damage = f.Fight.StepsOn(t.Trap, b.Foe)); if (damage is not { } hurt) continue;
+                Goes(t, Sprung.Caught, b.Number, hurt); if (b.Foe.Fights && !b.Angry) b.Mind.Provoke(f); break;
+            }
+        foreach (var k in _kept)
+        {
+            var up = k.Now; k.Due |= up > k.Up; k.Up = up;
+            if (k.Set is null && k.Due && up > 0 && _region.Now >= k.Back && _region.Fighters.TrueForAll(f => !f.Here || Vector2.Distance(f.At, new((float)k.Trap.X, (float)k.Trap.Z)) > Reach * 4)) k.Set = Lie(k.Trap, null);
+        }
+    }
+}

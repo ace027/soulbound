@@ -29,6 +29,8 @@ public abstract class Around
     public virtual void Made(Mind mind) { }
     /// <summary>It is at peace again, and as good as new.</summary>
     public virtual void Healed(Mind mind) { }
+    /// <summary>A beast that gave up has got away.</summary>
+    public virtual void GotAway(Mind mind) { foreach (var r in Rivals) r.Fight.GotAway(mind.Foe); }
     /// <summary>Its blow lands. Here that is settled at once; a region first waits for what each player was doing.</summary>
     /// <param name="ago">Seconds since the moment it did.</param>
     public virtual void Lands(Mind mind, float ago) => mind.LandsNow();

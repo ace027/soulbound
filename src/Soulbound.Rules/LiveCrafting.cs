@@ -170,6 +170,8 @@ public sealed partial class LiveCombat
     public bool Sees(Foe foe) => !Unseen && !Blinded(foe);
     /// <summary>Smoke hides everybody from it, companions too.</summary>
     public bool Blinded(Foe foe) => _lost.TryGetValue(foe, out var until) && Time < until;
+    /// <summary>Somebody else's smoke is around it.</summary>
+    public void Blind(Foe foe, double seconds) => _lost[foe] = Math.Max(_lost.GetValueOrDefault(foe), Time + seconds);
     private void DoesHarm() { if (Unseen) _boostUntil = Time; }
 
     /// <summary>What a potion's effect needs around the player, or nothing.</summary>

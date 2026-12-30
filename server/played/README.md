@@ -74,6 +74,7 @@ With `--join` the game shows what the server says, and only the player's own bod
 - `--play=60` lets the game's own bot play and prints what it measured. `--careless`, `--good` and `--seed=2` work as they do alone.
 - `--together-shots=FOLDER` with `--at=fight`, `--at=fall` or `--at=40` saves one picture and ends. Both games choose the same moment, so their pictures can be compared.
 - `--hike=1` with `--play=50` lets the bot wander over the whole land instead: it runs, jumps, swims, dives and goes over edges. The server's last lines say how often it put a body back and why. For somebody honest that should be never.
+- `--throws=1` with `--play=60` lets the bot step into a raiders' snare, throw what it has and lead creatures over its traps. The server gives it these things with `--also smoke_bomb,sleep_pollen,snare,spike_trap`.
 - The server's `--also ember_bolt,gust_step,bow,blink` gives every new life these skills, things to use, a first weapon or a birthright, to try them.
 - The server's `--weaken 20` leaves the first player 1 health in the first fight after 20 s, to see a fall.
 
@@ -133,6 +134,30 @@ What real games walking over the whole land found, for whoever changes how a bod
 - **One refusal must not lead to the next.** The game puts the body back a moment later than the server does, and until then its steps still come from the old place.
 - **What is solid must be the same on both sides.** The game says so with `FAIL` if it isn't. The crafting stations had been missing in the joined game.
 
+## Creatures that give up
+
+A creature that kneels waits for whoever did the most damage to it. `PlayedRegion.Ask` finds that player, and `Own.Answers` tells their game.
+
+- **Alone** they may take as long as the fight lasts, as in the game played alone.
+- **With others who hurt it** they have 10 s (`spec.sparing.choiceSeconds`). Until then nobody else can hurt it. A blow of their own is an answer too, and gives them 10 s more to finish.
+- **If they fall or leave,** the next one by damage has 10 s of their own. If everybody who hurt it has fallen, it takes heart and fights on.
+- **Without an answer** it is gone with its coin, and that is nobody's mercy.
+- **Pay:** everybody who would be paid for a kill gets what a spared foe gives: its experience, and an even part of the coin it hands over. The mercy, or the cruelty, and its karma are for the one who chose.
+- **A beast that runs** may be struck by anybody. Once it is away, everybody who is paid has let it go.
+- **The fight waits** while a creature kneels before several players. Else it would be over after 10 s without a blow, and nobody would be paid.
+
+## Traps and thrown things
+
+`Snares.cs` knows where traps lie and who stands on one. The player's own fight says what that does.
+
+- **A trap works for whoever laid it.** What it catches is their blow and their fight. Only they can take it up, and it never closes under another player.
+- **The game asks, the server lays.** The bar for laying runs at once. The trap is there when the server says so, up to twice the delay later.
+- **Others' traps** are seen from 8 m, like the raiders'.
+- **Whoever leaves** takes their traps along.
+- **The raiders' snares** hold whoever steps in, and the raiders within 25 m come for that player. A snare is back with the next raider who is, and one that was taken only after a day of the world. `sunfields.json` says where they lie.
+- **Two who take the same snare:** the first to finish has it.
+- **Smoke hides everybody** from the creatures in it, not only whoever threw it. Sleep pollen takes the nearest one.
+
 ## Limits
 
 - **Two of everything that moves:** the creatures' minds and the test player's body exist here and in the game.
@@ -140,12 +165,14 @@ What real games walking over the whole land found, for whoever changes how a bod
 - **Creatures walk around trees, rocks and walls as circles on the map,** not by the real shapes. They stand on the bare ground.
 - **A cheat can still gain** up to 0.2 s of reaction time by keeping quiet until a blow has landed, and a meter or so from each dodge.
 - **At 120 ms each way** some messages come later than 0.2 s. Presses then count later than they were made, which makes early guards look timed. It helps more than it hurts: such players win 5.8 of 100 fights more than those near the server (90% range 2.9 to 11.7). Counting presses from when they arrive would take 17.8 from them and stop no cheat, so it stays. Look at it again before outsiders join.
-- Nobody gives up here, also not when one player is measured alone, because whose word counts is open. Players can't hurt each other.
+- Players can't hurt each other.
+- **What is too heavy to carry is lost,** as there are no piles on the ground here. A trap that wouldn't fit into the bag stays where it lies.
+- **Everybody's game knows where every trap lies,** also those a player sees only from 8 m. A changed game could show them all.
 - **Players can stand inside each other.** Nothing pushes them apart.
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
-- The help on the screen and the belt still show keys that do nothing here, such as weaving a new spell or laying a trap.
+- The help on the screen and the belt still show keys that do nothing here, such as weaving a new spell.
 - A picture that takes longer than a second to draw counts as a lost connection. The body is taken up again right after.
-- Left out: pages, people, quests, the dungeon, companions and mounts, traps and thrown things.
+- Left out: pages, people, quests, the dungeon, companions and mounts.
 - Test players aren't people. They guard on time or not by luck, and never plan together.
 
 ## What assumes one player
@@ -157,9 +184,9 @@ For step 5, in the order found:
 - **Creatures in the game:** their minds, marks, reach and targets live in Godot, and `Creature` knows one player.
 - **Companions** belong to one player's fight. Creatures in the game now go for the nearest of the player and their companions, which the server's creatures don't know, and what a creature remembers of being hurt or fed is kept by that one fight.
 - **Pay:** a fight counted only its own damage, never passed on the size of the group, and rolled loot for each player anew. A creature that bled to death ended the fight before anyone else could be paid. Quest foes, raids and what factions think of a kill still follow one player's fight.
-- **Giving up:** the choice to spare belongs to one player's fight.
+- **Giving up:** the choice to spare belonged to one player's fight. *Done since:* see "Creatures that give up".
 - **The game's one screen:** `Main` builds the world, the player, people, the dungeon, quests and saving in one place, and all of it reads the one `LiveCombat`. `--join` had to go around it instead of through it. Before step 5, what the world does has to be parted from what one player sees.
-- **Blows in the game** are worked out where they are shown: `Player` and `Creature` ask the fight themselves the moment a blade arrives. Alone and joined now differ in one line each. *Done since:* bows, spells and all skills. Thrown things aren't parted yet.
+- **Blows in the game** are worked out where they are shown: `Player` and `Creature` ask the fight themselves the moment a blade arrives. Alone and joined now differ in one line each. *Done since:* bows, spells, all skills, traps and thrown things.
 - **A blow in the game counts the picture in which it was begun,** so a blade arrives up to one picture early there. Harmless alone, but it cost 50 ms for every hit until the game told the server with the next two pictures as well.
 - **Which swing it is** both sides work out for themselves, from chains, blocks, health and skills. They rarely disagree (fewer than 1 in 100 swings), and then the body shows one swing and the server counts another. *Done since:* a press says which swing it is, and the server only checks that it was allowed.
 - **The short stop when a blow lands** holds only the picture of the two who fight, not time. It has to stay that way: anything that slows real time would tear the players' clocks apart.

@@ -15,9 +15,17 @@ public sealed class SharedFight
     internal Dictionary<Foe, Find> Parts { get; } = [];
     /// <summary>The beaten creatures of this fight that the region has settled.</summary>
     internal HashSet<Foe> Settled { get; } = [];
+    /// <summary>Creatures that kneel before several players, who have some seconds to say what becomes of them. As long as that takes no fight with them ends for want of blows.</summary>
+    public HashSet<Foe> Kneeling { get; } = [];
     /// <summary>Whether the fight can't end yet: it is only a mirror, or the region hasn't said who is paid for someone who just fell, such as one that bled to death.</summary>
-    internal bool Waits(IEnumerable<Foe> foes) => Mirror || foes.Any(f => !f.Alive && !Settled.Contains(f));
-    internal void Clear() { Players = 1; Parts.Clear(); Settled.Clear(); }
+    internal bool Waits(IEnumerable<Foe> foes, bool fallen) => Mirror || foes.Any(f => f.Alive ? !fallen && Kneeling.Contains(f) : !Settled.Contains(f));
+    /// <summary>Creatures that have surrendered and wait for this player's word, and not for another's.</summary>
+    public HashSet<Foe> Answers { get; } = [];
+    /// <summary>See <see cref="FightOptions.OthersWord"/>.</summary>
+    internal HashSet<Foe> OthersWord { get; } = [];
+    /// <summary>This player's fight ends right now. Whoever still kneels before them alone is let go first.</summary>
+    public Action? Ending { get; set; }
+    internal void Clear() { Players = 1; Parts.Clear(); Settled.Clear(); Answers.Clear(); Kneeling.Clear(); OthersWord.Clear(); }
 }
 
 /// <summary>
@@ -35,18 +43,27 @@ public sealed partial class LiveCombat
     /// <param name="players">How many players hurt it.</param>
     public EncounterSummary? Beaten(Foe foe, double own, double others, int players, Find? part)
     {
-        if (!_foes.Contains(foe)) return part is null ? null : Owed(foe, own, others, players, part);
-        _result.Killed.Remove(foe); _result.TotalDamage += others; Shared!.Players = Math.Max(Shared.Players, players); Shared.Settled.Add(foe);
+        if (!_foes.Contains(foe)) return part is null ? null : Owed(foe, own, others, players, part, foe.GaveUp);
+        if (OthersDecide(foe)) Shared!.OthersWord.Add(foe); _result.Killed.Remove(foe); _result.TotalDamage += others; Shared!.Players = Math.Max(Shared.Players, players); Shared.Settled.Add(foe);
         if (part is not null) { _result.Killed.Add(foe); Shared.Parts[foe] = part; }
         return null;
     }
 
+    /// <summary>A creature that gave up leaves the fight alive. Everybody who would be paid for a kill gets its experience and <paramref name="part"/> of the coin it handed over. Karma and the deed of mercy are for whoever let it go.</summary>
+    /// <param name="mine">It was this player's word, or a beast that they let run.</param>
+    public EncounterSummary? Released(Foe foe, double own, double others, int players, Find? part, bool mine)
+    {
+        if (!_foes.Contains(foe)) return part is null ? null : Owed(foe, own, others, players, part, !mine);
+        _result.TotalDamage += others; Shared!.Players = Math.Max(Shared.Players, players); Shared.Settled.Add(foe); if (part is null) return null;
+        if (!mine) Shared.OthersWord.Add(foe); _result.Spared.Add(foe); Shared.Parts[foe] = part; return null;
+    }
+
     /// <summary>Pay for a creature that others finished, after this player fell or got away. It is a kill, but no fight won and no "defeat", and it brings nobody back to their feet.</summary>
-    private EncounterSummary Owed(Foe foe, double own, double others, int players, Find part)
+    private EncounterSummary Owed(Foe foe, double own, double others, int players, Find part, bool othersWord)
     {
         var fallen = Fallen; var level = Life.LifeLevel;
-        var result = new FightResult { PlayerDamage = own, TotalDamage = own + others, FinalHp = LifeEngine.Derive(Life).MaxHp }; result.Killed.Add(foe);
-        var summary = Encounters.Apply(_c, Life, result, [foe], new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = players }, 1, _rng);
+        var result = new FightResult { PlayerDamage = own, TotalDamage = own + others, FinalHp = LifeEngine.Derive(Life).MaxHp }; (foe.Spared ? result.Spared : result.Killed).Add(foe);
+        var summary = Encounters.Apply(_c, Life, result, [foe], new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = players, OthersWord = othersWord ? [foe] : new HashSet<Foe>() }, 1, _rng);
         summary.NewTitles.AddRange(Titles.AfterFight(Life, result.Killed, level)); summary.Loot.Add(part); summary.TooHeavy = Take(part);
         if (fallen) Life.Hp = 0;
         return summary;

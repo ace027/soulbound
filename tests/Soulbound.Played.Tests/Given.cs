@@ -10,7 +10,10 @@ namespace Soulbound.Played.Tests;
 internal static class Given
 {
     private static string Data { get { for (var d = new DirectoryInfo(AppContext.BaseDirectory); ; d = d.Parent!) if (File.Exists(Path.Combine(d.FullName, "data", "config.json"))) return Path.Combine(d.FullName, "data"); } }
-    public static readonly ContentSet Content = PlayedRegion.Rules(Data);
+    public static readonly ContentSet Content = ContentSet.Load(Data);
+    /// <summary>The same, but nobody gives up: for tests that need a long fight.</summary>
+    public static readonly ContentSet Stubborn = Unbent();
+    private static ContentSet Unbent() { var c = ContentSet.Load(Data); foreach (var d in c.Creatures.Values) d.GivesUp = null; return c; }
     public static readonly Map Map = Map.Load();
     public static Bout Boar => Bout.All[0];
     public static Bout Knight => Bout.All[3];
