@@ -215,6 +215,7 @@ public partial class Hud : CanvasLayer
         if (fight.Taking is not null) { _castBox.Visible = true; _castName.Text = Ui("belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
         if (fight.Gathering is not null) { Doing(Ui($"gather.now.{_content.Materials[fight.Gathering].Gather}"), fight.GatheringShare); return; }
         if (Stealing is { } theft) { Doing(theft, fight.StealingShare); return; }
+        if (fight.LeyTo is { } shrine) { Doing(Ui("ley.going", Main.ShrineName(_content, shrine)), fight.LeyShare); return; }
         if (fight.Handling is { } trap) { Doing(Ui(fight.Lifting ? "trap.lifting" : "trap.laying", _content.Name("material", trap.Material)), fight.HandlingShare); return; }
         if (fight.Work is { } work) { Doing(Ui("craft.at_work", work.Gear is { } g ? Things.Name(_content, g) : _content.Name("material", work.Makes)), fight.WorkShare(work)); return; }
         if (fight.Repairing is { } mended) { Doing(Ui("craft.repairing", Things.Name(_content, mended)), fight.RepairShare); return; }

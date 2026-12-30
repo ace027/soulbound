@@ -48,6 +48,10 @@ public partial class World : Node3D
     public WideWorld? Far { get; private set; }
     /// <summary>Where wild creatures may walk outside of the patch.</summary>
     public Footing? Footing { get; private set; }
+    /// <summary>What stands in the towns of the seed around the player.</summary>
+    public Towns? Towns { get; set; }
+    /// <summary>What every town is built from, so that nothing is read twice.</summary>
+    internal Masonry Masonry { get; } = new();
     /// <summary>The shrines, the old wayshrine first. A new life begins beside it.</summary>
     public List<Vector3> Shrines { get; } = [];
 
@@ -84,6 +88,7 @@ public partial class World : Node3D
         }
     }
 
+    public float Night => _heavens.Night;
     public void ShowSky(float dt)
     {
         _heavens.Show(Sky, dt); _town.Show(_heavens.Night, dt);
@@ -104,8 +109,11 @@ public partial class World : Node3D
     }
 
     /// <summary>Ground wild creatures don't enter: the town, and a circle around each shrine.</summary>
-    public bool Safe(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius + 3 || new Vector2(p.X, p.Z).Length() < ShrineRadius || Footing is not null && Wide!.There(p.X, p.Z) is var (x, z) && Footing.Safe(x, z);
+    public bool Safe(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius + 3 || new Vector2(p.X, p.Z).Length() < ShrineRadius || AtShrine(p) || Footing is not null && Wide!.There(p.X, p.Z) is var (x, z) && Footing.Safe(x, z);
     internal const float ShrineRadius = 8, DeepRadius = 5;
+    /// <summary>On the ground around one of the seed's shrines, where nothing wild comes and every danger ends.</summary>
+    public bool AtShrine(Vector3 p) { if (Wide is not null) foreach (var s in Wide.Shrines) if (s.DistanceTo(new Vector2(p.X, p.Z)) < ShrineRadius) return true; return false; }
+
     /// <summary>Points along the deep stretch of the river. No creature comes within <see cref="DeepRadius"/> of one: nothing here swims.</summary>
     internal IEnumerable<Vector2> DeepWater { get { foreach (var p in Land.River) if (p.DistanceTo(Land.Deep) < 42) yield return p; } }
 
@@ -120,7 +128,7 @@ public partial class World : Node3D
     public static bool InTown(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius - 3;
 
     /// <summary>Out of doors it is dim at night, away from lamps and shrines.</summary>
-    public bool Dim(Vector3 at) => Sky.Night && !_town.Lit(at) && !Shrines.Exists(s => s.DistanceTo(at) < 4);
+    public bool Dim(Vector3 at) => Sky.Night && !_town.Lit(at) && Towns?.Lit(at) != true && !AtShrine(at) && !Shrines.Exists(s => s.DistanceTo(at) < 4);
 
     /// <summary>Keep the player inside the region.</summary>
     public static Vector3 Within(Vector3 p)
@@ -139,7 +147,7 @@ public partial class World : Node3D
         void Out(Vector2 center, float min) { var away = at - center; if (away.LengthSquared() < min * min) at = center + (away.LengthSquared() < 1e-6f ? Vector2.Right : away.Normalized()) * min; }
         foreach (var (center, r) in _solid) Out(center, r + radius);
         if (at.DistanceTo(Land.Deep) < 60) foreach (var p2 in DeepWater) Out(p2, DeepRadius + radius);
-        Out(Land.Town, Land.TownRadius + 3 + radius); Out(Vector2.Zero, ShrineRadius + radius);
+        Out(Land.Town, Land.TownRadius + 3 + radius); Out(Vector2.Zero, ShrineRadius + radius); if (Wide is not null) foreach (var s in Wide.Shrines) Out(s, ShrineRadius + radius);
         return Inside(new Vector3(at.X, p.Y, at.Y));
     }
 
@@ -245,15 +253,21 @@ public partial class World : Node3D
 
     public void PlaceShrine(Vector2 at, float size = 1)
     {
-        var shrine = GD.Load<PackedScene>("res://models/shrine.glb").Instantiate<Node3D>(); AddChild(shrine); _shrines.Add(shrine); shrine.Position = On(at.X, at.Y); shrine.Scale = Vector3.One * size; Shrines.Add(shrine.Position);
+        _souls.Add(RaiseShrine(this, On(at.X, at.Y), size)); var shrine = (Node3D)_souls[^1].GetMeta("shrine"); _shrines.Add(shrine); Shrines.Add(shrine.Position); Block(at, 2.4f * size);
+    }
+
+    /// <returns>The light that floats in it.</returns>
+    internal static Node3D RaiseShrine(Node3D under, Vector3 at, float size)
+    {
+        var shrine = GD.Load<PackedScene>("res://models/shrine.glb").Instantiate<Node3D>(); under.AddChild(shrine); shrine.Position = at; shrine.Scale = Vector3.One * size;
         foreach (var part in Look.Dress(shrine)) if (!part.Name.ToString().StartsWith("soul")) { var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 }; body.AddChild(new CollisionShape3D { Shape = part.Mesh.CreateTrimeshShape() }); part.AddChild(body); }
-        _souls.Add((Node3D)shrine.FindChild("soul*", true, false)); Block(at, 2.4f * size);
         shrine.AddChild(new OmniLight3D { Position = new Vector3(0, 1.7f, 0), LightColor = new Color("8fe9ff"), LightEnergy = 0.35f, OmniRange = 4.0f });
         shrine.AddChild(new GpuParticles3D
         {
             Amount = 26, Lifetime = 5, Preprocess = 5, Position = new Vector3(0, 0.6f, 0), VisibilityAabb = new Aabb(-4, -1, -4, 8, 8, 8), DrawPass1 = Meshes.Diamond(0.035f, Look.Of("toon", ("base_color", new Color("b8f5ff")), ("glow", 2.0f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 60,
             ProcessMaterial = new ParticleProcessMaterial { EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Ring, EmissionRingRadius = 2.1f, EmissionRingInnerRadius = 0.4f, EmissionRingHeight = 0.4f, EmissionRingAxis = Vector3.Up, Gravity = new Vector3(0, 0.10f, 0), InitialVelocityMin = 0.05f, InitialVelocityMax = 0.25f, Direction = Vector3.Up, Spread = 40, ScaleMin = 0.4f, ScaleMax = 1.1f, ScaleCurve = Meshes.Swell() },
         });
+        var soul = (Node3D)shrine.FindChild("soul*", true, false); soul.SetMeta("shrine", shrine); return soul;
     }
 
     /// <summary>Beyond this the seed's own trees and rocks stand.</summary>

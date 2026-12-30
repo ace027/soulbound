@@ -19,14 +19,15 @@ public partial class Main
     private Task<Chart>? _chart;
     private WideLand? _charted;
 
-    private void BeginWhere() { _where = _world.Wide is { } land ? new Whereabouts(_content, land.Earth) : null; if (_charted != _world.Wide) { _charted = _world.Wide; _chart = _charted is null ? null : Chart.Draw(_content, _charted); } _whereIn = 0; _inATown = false; _named.Clear(); if (_where is not null) _hud.WithMap(); }
+    private void BeginWhere() { _where = _world.Wide is { } land ? new Whereabouts(_content, land.Earth) : null; if (_charted != _world.Wide) { _charted = _world.Wide; _chart = _charted is null ? null : Chart.Draw(_content, _charted); } _whereIn = 0; _inATown = false; _atGate = null; BeginLeylines(); _named.Clear(); if (_where is not null) _hud.WithMap(); }
 
     // ---- the map ----------------------------------------------------------------
 
-    private void OpenMap()
+    /// <param name="journeys">At a shrine: where the leylines lead.</param>
+    private void OpenMap(Journeys? journeys = null)
     {
         if (_world.Wide is not { } land || _chart is null || _map is not null) return; if (!MayEvolve || Dungeon.Under(_player.Position)) { _hud.Notice("bag.not_now"); return; } if (!_chart.IsCompletedSuccessfully) { _hud.Notice("map.wait"); return; }
-        Pause(true); AddChild(_map = new MapScreen()); _map.Closed += CloseMap; _map.Setup(_content, land, _chart.Result, _fight.Life, _player.Position, _player.Yaw, _hud.PlaceName); if (_bot is null) Hold(false);
+        Pause(true); AddChild(_map = new MapScreen()); _map.Closed += CloseMap; _map.Setup(_content, land, _chart.Result, _fight.Life, _player.Position, _player.Yaw, _hud.PlaceName, journeys); if (_bot is null) Hold(false);
     }
 
     private void CloseMap() { _map?.QueueFree(); _map = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }

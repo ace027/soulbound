@@ -15,7 +15,7 @@ public sealed class TownPlan
     public const string Shrine = "shrine", Lamp = "lamp", Fountain = "fountain", Wall = "wall", Tower = "tower", Arch = "arch";
     /// <summary>From the middle to the wall. The ground is level up to a little beyond it.</summary>
     public const double WallAt = 58.5;
-    private const double Piece = 8, TowerOff = 5.7, OpenFrom = 8, Square = 13;
+    private const double Piece = 8, TowerOff = 5.7, TowerRoom = 4.6, OpenFrom = 8, Square = 13;
     /// <summary>From the shrine to the gate, so that guards who stand there leave everybody at the shrine alone.</summary>
     private const double FromGate = 20;
     private static readonly string[] Homes = ["house_a", "house_b", "house_c", "shop"];
@@ -46,8 +46,14 @@ public sealed class TownPlan
         Street(); Lamps(); foreach (var what in new[] { Crafting.Forge, Crafting.Workbench, Crafting.BrewingTable }) Before(what, 2, 8);
     }
 
-    /// <summary>Whether a body of this size would stand inside something here.</summary>
-    public bool Blocks(double x, double z, double radius = .5) => _all.Exists(t => t.What is not (Arch or Lamp) && Off(t.X - x, t.Z - z) < (t.What == Wall ? 1.2 : t.Reach * .8) + radius);
+    /// <summary>Whether a body of this size would stand inside something here. Nobody walks into an arch, which is high above the road.</summary>
+    public bool Blocks(double x, double z, double radius = .5) => _all.Exists(t =>
+    {
+        if (t.What == Arch) return false; double dx = x - t.X, dz = z - t.Z, front = Math.Abs(dx * t.FaceX + dz * t.FaceZ), side = Math.Abs(dx * t.FaceZ - dz * t.FaceX); var (wide, deep) = Half(t);
+        return Off(Math.Max(0, side - wide), Math.Max(0, front - deep)) < radius;
+    });
+    /// <summary>Half as wide and half as deep as the thing is, seen from its front.</summary>
+    private static (double Wide, double Deep) Half(TownThing t) => t.What switch { Wall => (4.1, .6), Tower => (2.2, 2.2), Lamp => (.2, .2), "inn" => (6, 6.8), Shrine or Fountain => (2.4, 2.4), Crafting.CookingFire => (.6, .6), Crafting.Forge or Crafting.Workbench or Crafting.BrewingTable => (1, .6), _ => (5.2, 4.6) };
 
     // ---- the wall ---------------------------------------------------------------
 
@@ -73,8 +79,14 @@ public sealed class TownPlan
             }
             for (var i = 0; i < doors.Count; i++)
             {
-                var (mid, half) = doors[i]; var (dx, dz) = At(mid); _gates.Add((Place.X + dx * WallAt, Place.Z + dz * WallAt)); if (half * degree < 1.2) Set(Arch, mid, 4);
-                foreach (var side in new[] { -1, 1 }) Set(Tower, mid + side * (half + TowerOff / degree), 3);
+                var (mid, half) = doors[i]; var (dx, dz) = At(mid); _gates.Add((Place.X + dx * WallAt, Place.Z + dz * WallAt)); 
+                // A way that comes in at a slant needs more room between the towers, and then no arch reaches from one to the other.
+                var moved = 0.0; foreach (var side in new[] { -1, 1 })
+                {
+                    var off = half + TowerOff / degree; var most = off + 6 / degree; while (off < most && Reach(At(mid + side * off)) < TowerRoom) { off += .5 / degree; moved += .5; } if (off < most) Set(Tower, mid + side * off, 3);
+                    double Reach((double X, double Z) p) => this.Reach(Place.X + p.X * WallAt, Place.Z + p.Z * WallAt);
+                }
+                if (half * degree < 1.2 && moved == 0) Set(Arch, mid, 4);
                 var (nextMid, nextHalf) = doors[(i + 1) % doors.Count]; if (i == doors.Count - 1) nextMid += 360; Fill(mid + half + OpenFrom / degree, nextMid - nextHalf - OpenFrom / degree);
             }
             return;
@@ -130,7 +142,7 @@ public sealed class TownPlan
         foreach (var s in spots)
         {
             if (built == wanted) break; var far = Off(s.X - Place.X, s.Z - Place.Z); var what = built == 0 ? "inn" : Homes[(int)(Draw("town.house", built) * Homes.Length)]; var reach = built == 0 ? 7.5 : 6.2;
-            if (far < Square + reach || far > WallAt - 8.5 || Reach(s.X, s.Z) < 9 || !Clear(s.X, s.Z, reach)) continue; _all.Add(new(what, s.X, s.Z, s.FaceX, s.FaceZ, reach)); built++;
+            if (far < Square + reach || far > WallAt - 8.5 || Reach(s.X, s.Z) < (built == 0 ? 10.5 : 9) || !Clear(s.X, s.Z, reach)) continue; _all.Add(new(what, s.X, s.Z, s.FaceX, s.FaceZ, reach)); built++;
         }
     }
 
@@ -147,7 +159,7 @@ public sealed class TownPlan
             }
     }
 
-    /// <summary>The place nearest to the first gate, outside of it, that is level and open and this far from the gate.</summary>
+    /// <summary>The place nearest to a gate, outside of it, that is level and open and this far from every gate. Whatever comes after the shrine goes to its gate.</summary>
     private TownThing? Before(string what, double reach, double fromGate)
     {
         bool Open(double x, double z)
@@ -156,10 +168,11 @@ public sealed class TownPlan
             for (var j = r - 1; j <= r + 1; j++) for (var i = c - 1; i <= c + 1; i++) { if (!_trees.TryGetValue((i, j), out var here)) _trees[(i, j)] = here = WorldScenery.In(_g, i, j); if (here.Exists(t => t.Solid > 0 && Off(t.X - x, t.Z - z) < reach + 1 + t.Solid)) return false; }
             return true;
         }
-        TownThing? best = null; var near = double.MaxValue; var gate = _gates.Count > 0 ? _gates[0] : (Place.X + WallAt, Place.Z);
+        TownThing? best = null; var near = double.MaxValue; var shrine = _all.Find(t => t.What == Shrine); double Gap((double X, double Z) g, double x, double z) => Off(g.X - x, g.Z - z);
+        List<(double X, double Z)> gates = _gates.Count == 0 ? [(Place.X + WallAt, Place.Z)] : shrine is null ? _gates : [_gates.MinBy(g => Gap(g, shrine.X, shrine.Z))];
         for (var far = WallAt + 3 + reach; far < WallAt + 44; far += 3) for (var n = 0; n < 180; n++)
             {
-                var (dx, dz) = At(n * 2); double x = Place.X + dx * far, z = Place.Z + dz * far, off = Off(gate.Item1 - x, gate.Item2 - z); if (off >= near || off < fromGate || Reach(x, z) < reach + 3 || !Clear(x, z, reach) || !_g.Standable(x, z, reach) || !Open(x, z)) continue; near = off; best = new(what, x, z, dx, dz, reach);
+                var (dx, dz) = At(n * 2); double x = Place.X + dx * far, z = Place.Z + dz * far, off = gates.Min(g => Gap(g, x, z)); if (off >= near || off < fromGate || Reach(x, z) < reach + 3 || !Clear(x, z, reach) || !_g.Standable(x, z, reach) || !Open(x, z)) continue; near = off; best = new(what, x, z, dx, dz, reach);
             }
         if (best is not null) _all.Add(best); return best;
     }
