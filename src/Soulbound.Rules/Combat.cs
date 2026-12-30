@@ -39,6 +39,16 @@ public sealed class Foe
     public bool Empty { get; set; }
     /// <summary>The named person it is, or null.</summary>
     public string? Person { get; set; }
+    /// <summary>The boss that called it, or null. It gives nothing and counts for no deed, but damage done to it counts for a player's share of the work.</summary>
+    public Foe? CalledBy { get; init; }
+    /// <summary>How much more damage it takes right now, because it lies open: 0.5 is half as much again.</summary>
+    public double TakesMore { get; set; }
+    /// <summary>And how much harder it hits, near a banner of its own side.</summary>
+    public double HitsMore { get; set; }
+    /// <summary>It is under water, under the sand or up in the clouds, where nothing reaches it.</summary>
+    public bool OutOfReach { get; set; }
+    /// <summary>It flies, so only arrows and spells reach it.</summary>
+    public bool Aloft { get; set; }
     /// <summary>It came for the bounty on the player.</summary>
     public bool Patrol { get; set; }
     /// <summary>Its coin was taken already, so it leaves none.</summary>
@@ -115,11 +125,13 @@ public sealed class FightResult
 
 public static class Combat
 {
-    public static Foe MakeFoe(ContentSet c, CreatureDef def, int level, string? aspect = null)
+    /// <param name="by">The boss that calls it.</param>
+    /// <param name="health">The share of its kind's health it has.</param>
+    public static Foe MakeFoe(ContentSet c, CreatureDef def, int level, string? aspect = null, Foe? by = null, double health = 1)
     {
         var t = c.Config.Assumed.Combat.CreatureTiers[def.Tier];
         var lf = Formulas.LevelFactor(c.Config.Spec.Levels, level);
-        return new Foe { Def = def, Level = level, Lf = lf, Hp = t.Hp * lf, MaxHp = t.Hp * lf, Armor = t.Armor * lf, Aspect = aspect };
+        return new Foe { Def = def, Level = level, Lf = lf, Hp = t.Hp * lf * health, MaxHp = t.Hp * lf * health, Armor = t.Armor * lf, Aspect = aspect, CalledBy = by, Empty = by is not null };
     }
 
     /// <summary>What a spirit pays for a spell of this power: as much Resonance as anyone else pays motes.</summary>

@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "rules": {
+    "ordinaryMost": 0.25, "bigMost": 0.6, "asOneSeconds": 1, "ordinaryWarns": 0.7, "bigWarns": 1.5, "bigPower": 2.4,
+    "lines": [0.6667, 0.3333], "signSeconds": 2.5, "openSeconds": 6, "openTakesMore": 0.5, "openAgainSeconds": 45,
+    "emptySeconds": 30, "wholeSeconds": 20, "helpers": 4, "pullMost": 2.5, "walkSpeed": 5.2, "seesAfter": 0.4
+  },
+  "bosses": [
+    {
+      "id": "ashen_wyrm", "lair": 30, "run": 4.6, "turn": 2.6, "bulk": 2.4, "rests": 2.6, "opening": "fall",
+      "numbers": { "flightEvery": 45, "fallShare": 0.01, "flightSeconds": 12, "pillarMeters": 1.4, "pillarNear": 8 },
+      "things": [{ "kind": "pillar", "count": 5, "ring": 0.55, "radius": 1.3 }],
+      "moves": [
+        { "id": "bite", "shape": "cone", "length": 6, "width": 45, "from": 5.5, "warns": 1.1, "power": 1, "melee": true },
+        { "id": "tail", "shape": "cone", "length": 7, "width": 60, "place": "behind", "from": 6.5, "warns": 1.1, "power": 0.9, "melee": true, "every": 4 },
+        { "id": "breath", "shape": "cone", "length": 14, "width": 35, "from": 13, "warns": 2.0, "big": true, "power": 2.2, "every": 22, "leaves": 6, "leavesPower": 0.15 },
+        { "id": "fire_lane", "part": 2, "place": "own", "shape": "lane", "length": 60, "width": 5, "warns": 1.6, "big": true, "power": 2.2, "count": 3, "gap": 2.6, "leaves": 4, "leavesPower": 0.15 },
+        { "id": "roar", "part": 3, "place": "around", "shape": "circle", "length": 12, "from": 14, "warns": 1.5, "power": 0, "every": 26, "inflicts": "fear", "inflictsSeconds": 1 }
+      ]
+    },
+    {
+      "id": "bone_regent", "lair": 24, "run": 3.6, "turn": 4, "bulk": 0.9, "rests": 1.6, "keeps": 9, "opening": "chest",
+      "numbers": { "healShare": 0.01, "chestHealth": 480, "chestArmor": 20, "graves": 4 },
+      "things": [{ "kind": "grave", "count": 4, "ring": 0.75, "radius": 1.5 }],
+      "helpers": [{ "kind": "skeleton", "most": 2, "every": 25 }, { "kind": "skeleton", "part": 2, "most": 6, "every": 25, "moreThanUsual": true }],
+      "moves": [
+        { "id": "bolt", "shape": "lane", "length": 20, "width": 1.6, "from": 19, "warns": 1.1, "power": 0.9 },
+        { "id": "grave_circle", "shape": "circle", "place": "under", "length": 4.5, "from": 24, "warns": 1.7, "big": true, "power": 2.2, "every": 22 }
+      ]
+    },
+    {
+      "id": "drowned_leviathan", "lair": 30, "run": 4.4, "turn": 2.6, "bulk": 2.4, "rests": 2.6, "opening": "wreck",
+      "numbers": { "diveEvery": 30, "underSeconds": 2, "wreckMeters": 3 },
+      "things": [{ "kind": "wreck", "count": 3, "ring": 0.6, "radius": 3 }, { "kind": "rock", "count": 3, "ring": 0.4, "radius": 3 }],
+      "moves": [
+        { "id": "bite", "shape": "cone", "length": 6, "width": 45, "from": 5.5, "warns": 1.1, "power": 1, "melee": true },
+        { "id": "wave", "shape": "lane", "length": 28, "width": 7, "from": 26, "warns": 1.8, "big": true, "power": 2, "every": 22 },
+        { "id": "whirlpool", "shape": "circle", "place": "under", "length": 5, "from": 28, "warns": 1.2, "power": 0.3, "every": 24, "leaves": 7, "leavesPower": 0.12, "pulls": 2 },
+        { "id": "surface", "part": 2, "place": "own", "shape": "circle", "length": 6, "warns": 1.8, "big": true, "power": 2.2 },
+        { "id": "lightning", "part": 3, "place": "own", "shape": "lair", "warns": 3.5, "big": true, "power": 1.9, "every": 22 }
+      ]
+    },
+    {
+      "id": "mother_of_thorns", "lair": 24, "run": 3.0, "turn": 3.5, "bulk": 1.6, "rests": 1.8, "keeps": 6, "opening": "buds",
+      "numbers": { "budHealth": 30, "budArmor": 0, "buds": 3, "budsEvery": 50, "budsWithin": 20, "blightGrows": 0.3, "blightMost": 7, "blightPower": 0.12, "healShare": 0.002 },
+      "moves": [
+        { "id": "thorns", "shape": "lane", "length": 17, "width": 2.2, "from": 16, "warns": 1.6, "big": true, "power": 1.8, "count": 3, "spread": 28, "every": 22 },
+        { "id": "thorn", "shape": "lane", "length": 17, "width": 1.4, "from": 16, "warns": 1.1, "power": 0.9 },
+        { "id": "roots", "shape": "circle", "place": "under", "length": 2.4, "from": 20, "warns": 1.2, "power": 0.3, "every": 13, "inflicts": "bind", "inflictsSeconds": 2 }
+      ]
+    },
+    {
+      "id": "storm_king", "lair": 24, "run": 3.4, "turn": 4, "bulk": 1.2, "rests": 1.8, "keeps": 7, "opening": "stone",
+      "numbers": { "stoneMeters": 9 },
+      "things": [{ "kind": "stone", "count": 3, "ring": 0.45, "radius": 3 }],
+      "moves": [
+        { "id": "bolt", "shape": "lane", "length": 22, "width": 1.6, "from": 21, "warns": 1.1, "power": 0.9 },
+        { "id": "strike", "shape": "circle", "place": "each", "length": 3, "from": 40, "warns": 1.3, "power": 0.8, "every": 20, "gap": 0.7 },
+        { "id": "storm", "part": 2, "place": "own", "shape": "lair", "warns": 3.5, "big": true, "power": 1.8, "every": 8 }
+      ]
+    },
+    {
+      "id": "hollow_titan", "lair": 24, "run": 3.2, "turn": 2, "bulk": 2.2, "rests": 2.8, "opening": "core",
+      "numbers": { "drainMeters": 6, "drainPerSecond": 0.05, "coreEvery": 35, "coreShare": 0.001 },
+      "moves": [
+        { "id": "sweep", "shape": "cone", "length": 7, "width": 80, "from": 6.5, "warns": 1.1, "power": 1, "melee": true },
+        { "id": "stamp", "shape": "circle", "place": "around", "length": 7, "from": 7, "warns": 1.9, "big": true, "power": 2.3, "every": 22 },
+        { "id": "burst", "part": 3, "place": "own", "shape": "circle", "length": 9, "warns": 5, "big": true, "power": 2.4, "pulls": 2.4 }
+      ]
+    },
+    {
+      "id": "riftborn", "lair": 24, "run": 4.0, "turn": 4, "bulk": 1.1, "rests": 1.6, "keeps": 8, "opening": "tear",
+      "numbers": { "stepEvery": 13, "tearMeters": 2.5, "tearsEvery": 40, "tearsLast": 34, "throughMeters": 2.5, "rim": 5 },
+      "moves": [
+        { "id": "bolt", "shape": "lane", "length": 22, "width": 1.8, "from": 21, "warns": 1.1, "power": 0.9 },
+        { "id": "rend", "shape": "cone", "length": 5, "width": 60, "from": 4.5, "warns": 1.1, "power": 1, "melee": true },
+        { "id": "void", "part": 3, "place": "own", "shape": "lair", "warns": 3.5, "big": true, "power": 2.2, "every": 22 }
+      ]
+    },
+    {
+      "id": "wild_hunt", "lair": 32, "run": 5.2, "turn": 4, "bulk": 1.3, "rests": 1.8, "keeps": 9, "opening": "true_one",
+      "numbers": { "falseEvery": 34, "falseLast": 16, "gap": 7 },
+      "moves": [
+        { "id": "bow", "shape": "lane", "length": 26, "width": 1.4, "from": 25, "warns": 1.1, "power": 0.9 },
+        { "id": "riders", "place": "own", "shape": "lane", "length": 64, "width": 4, "warns": 1.5, "big": true, "power": 1.8, "count": 3, "gap": 1.1, "every": 24 },
+        { "id": "all_riders", "part": 3, "place": "own", "shape": "lair", "warns": 3.0, "big": true, "power": 2.2, "every": 28 }
+      ]
+    },
+    {
+      "id": "warlord_of_ten_banners", "lair": 26, "run": 4.8, "turn": 4, "bulk": 0.9, "rests": 2.8, "opening": "banner",
+      "numbers": { "bannerEvery": 30, "banners": 3, "bannerMeters": 10, "bannerMore": 0.2, "pullSeconds": 2, "pullMeters": 1.8, "alonePace": 0.55 },
+      "helpers": [{ "kind": "ogre", "most": 2, "every": 75, "health": 0.25 }, { "kind": "ogre", "part": 3, "most": 0, "every": 75, "health": 0.25 }],
+      "moves": [
+        { "id": "sword", "shape": "cone", "length": 4.5, "width": 70, "from": 4, "warns": 1.1, "power": 1, "melee": true },
+        { "id": "cleave", "shape": "lane", "length": 8, "width": 2.6, "from": 7, "warns": 1.5, "big": true, "power": 2.2, "melee": true, "every": 22, "lunge": 3 },
+        { "id": "charge", "shape": "lane", "length": 15, "width": 2.2, "from": 14, "tooNear": 4, "warns": 1.1, "power": 1, "every": 12, "lunge": 14, "melee": true, "count": 2, "gap": 1.3 },
+        { "id": "anger", "part": 2, "place": "own", "shape": "lane", "length": 9, "width": 3, "warns": 1.5, "big": true, "power": 2.2, "melee": true }
+      ]
+    },
+    {
+      "id": "cloudbreaker", "lair": 26, "run": 5.0, "turn": 3, "bulk": 2.4, "rests": 2.4, "opening": "spur",
+      "numbers": { "diveEvery": 26, "upSeconds": 3, "spurMeters": 1.5, "fallShare": 0.25, "ledgeDegrees": 110, "climbSeconds": 12, "windEvery": 30, "windSeconds": 9, "windSpeed": 1.6 },
+      "things": [{ "kind": "spur", "count": 3, "ring": 0.6, "radius": 1.6 }],
+      "moves": [
+        { "id": "beak", "shape": "cone", "length": 6, "width": 40, "from": 5.5, "warns": 1.1, "power": 1, "melee": true },
+        { "id": "wings", "shape": "cone", "length": 11, "width": 60, "from": 10, "warns": 1.3, "power": 0.4, "every": 12, "pushes": 6 },
+        { "id": "dive", "part": 2, "place": "own", "shape": "circle", "length": 6, "warns": 1.8, "big": true, "power": 2.2 }
+      ]
+    },
+    {
+      "id": "lamplighter", "lair": 24, "run": 3.0, "turn": 4, "bulk": 0.9, "rests": 1.6, "keeps": 9, "opening": "lantern",
+      "numbers": { "lights": 3, "lightsEvery": 7, "lightSpeed": 3.2, "lightLasts": 8, "lightMeters": 1.4, "lightPower": 0.9, "callEvery": 28, "lanternMeters": 2.5, "daze": 1, "touches": 3, "touchesWithin": 30 },
+      "things": [{ "kind": "lantern", "count": 6, "ring": 0.6, "radius": 1 }],
+      "moves": [
+        { "id": "wave", "shape": "lane", "length": 26, "width": 7, "from": 24, "warns": 1.8, "big": true, "power": 1.9, "every": 11, "inflicts": "slow" }
+      ]
+    },
+    {
+      "id": "glass_wyrm", "lair": 28, "run": 4.6, "turn": 2.8, "bulk": 2.2, "rests": 1.8, "opening": "silence",
+      "numbers": { "underEvery": 18, "underLeast": 2, "underMost": 12, "stillSeconds": 4, "glassMeters": 3.5, "glassLasts": 25, "heatPower": 0.2 },
+      "moves": [
+        { "id": "bite", "shape": "cone", "length": 6, "width": 45, "from": 5.5, "warns": 1.1, "power": 1, "melee": true },
+        { "id": "shards", "shape": "cone", "length": 14, "width": 25, "from": 13, "warns": 1.1, "power": 0.9, "every": 6 },
+        { "id": "surface", "place": "own", "shape": "circle", "length": 5.5, "warns": 1.7, "big": true, "power": 2.2 }
+      ]
+    },
+    {
+      "id": "old_dragon", "lair": 30, "run": 4.6, "turn": 2.6, "bulk": 2.4, "rests": 2.6, "opening": "fall",
+      "numbers": { "flightEvery": 45, "fallShare": 0.01, "flightSeconds": 12, "pillarMeters": 1.4, "pillarNear": 8 },
+      "things": [{ "kind": "pillar", "count": 5, "ring": 0.55, "radius": 1.3 }],
+      "moves": [
+        { "id": "bite", "shape": "cone", "length": 6, "width": 45, "from": 5.5, "warns": 1.1, "power": 1, "melee": true },
+        { "id": "tail", "shape": "cone", "length": 7, "width": 60, "place": "behind", "from": 6.5, "warns": 1.1, "power": 0.9, "melee": true, "every": 4 },
+        { "id": "breath", "shape": "cone", "length": 14, "width": 35, "from": 13, "warns": 2.0, "big": true, "power": 2.2, "every": 22, "leaves": 6, "leavesPower": 0.15 },
+        { "id": "fire_lane", "part": 2, "place": "own", "shape": "lane", "length": 60, "width": 5, "warns": 1.6, "big": true, "power": 2.2, "count": 3, "gap": 2.6, "leaves": 4, "leavesPower": 0.15 }
+      ]
+    }
+  ]
+}
