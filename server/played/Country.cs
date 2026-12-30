@@ -30,7 +30,9 @@ public sealed class Country
     private void Nears(Fighter f) { if (Close(f.At, TownsGround) is { } town) f.Life.Towns.Here = town.Id; else if (!f.Fight.Alarmed || _region.Map.InTown(f.At)) f.Life.Towns.Here = People.TownHome; }
 
     /// <summary>The fight has to know the land it is in. At sea it stays the last one.</summary>
-    internal void Enters(Fighter f) { if (Map.Under(f.At)) return; Nears(f); var (x, z) = _land.There(f.At.X, f.At.Y); if (Where.Ashore(x, z)) f.Fight.Enter(Where.At(x, z)); }
+    internal void Enters(Fighter f) { if (Map.Under(f.At)) return; Nears(f); var (x, z) = _land.There(f.At.X, f.At.Y); if (Where.Ashore(x, z)) f.Fight.Enter(Land(x, z)); }
+    /// <summary>What the rules of a fight have to know about a spot, with what the broken cores of its land have let go.</summary>
+    internal RegionDef Land(double x, double z) => _region.Hollows?.Cores.Lifted(Where.At(x, z)) ?? Where.At(x, z);
 
     internal void Step()
     {
@@ -38,7 +40,7 @@ public sealed class Country
         foreach (var f in _region.Fighters)
         {
             if (!f.Here || Map.Under(f.At)) continue; Enters(f); if (f.Fight.Fallen) continue; var (x, z) = _land.There(f.At.X, f.At.Y);
-            foreach (var place in Where.FoundFrom(x, z)) if (f.Fight.Discover(place) is { } gained) { if (Where.Hints(place)) f.Fight.FoundTheWay(); _region.Grounds.Taught(f, gained); _region.Tell(f, new Event(EventKind.Life, 0)); }
+            foreach (var place in Where.FoundFrom(x, z, _region.Hollows?.Cores, _region.Age + _region.Now)) if (f.Fight.Discover(place) is { } gained) { if (Where.Hints(place)) f.Fight.FoundTheWay(); _region.Grounds.Taught(f, gained); _region.Tell(f, new Event(EventKind.Life, 0)); }
         }
     }
 }

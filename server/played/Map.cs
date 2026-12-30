@@ -105,7 +105,7 @@ public sealed record Map
     public Vector4[] Lamps { get; init; } = [];
     /// <summary>What was built, exactly as it is: x, z and radius. The dice that plant the woods around it ask for this.</summary>
     public Vector3[] Built { get; init; } = [];
-    /// <summary>The ground, the walls and the water. Nothing changes them.</summary>
+    /// <summary>The ground, the walls and the water. Nothing changes them but a dungeon that grows, see <see cref="Raises"/>.</summary>
     public Terrain Land { get => _land ?? Known.Value; private init => _land = value; }
     private readonly Terrain? _land;
     /// <summary>The world around the hand-made ground, or null for that ground alone.</summary>
@@ -161,11 +161,16 @@ public sealed record Map
         var parts = new List<(Hull, Matrix4x4)>(); var rocks = new List<Solids.Rock>();
         foreach (var d in dens.Doors)
         {
-            if (d.Dungeon) { parts.AddRange(kit.Parts(TownKit.Ruin, d.At + new Vector3(0, DenDoor.RuinSits, 0), d.Yaw)); continue; }
+            if (d.Place.Kind == Rules.PlaceKind.Knot) continue; if (d.Dungeon) { parts.AddRange(Stones(kit, d)); continue; }
             var foot = d.At with { Y = TownKit.Lowest(height, d.At.Down(), DenDoor.MouthReach) }; var turn = Matrix4x4.CreateRotationY(d.Yaw); foreach (var (at, r) in DenDoor.Boulders) rocks.Add(new(foot + Vector3.Transform(at, turn), r * DenDoor.Firm));
         }
         return (parts, rocks);
     }
+    private static IEnumerable<(Hull, Matrix4x4)> Stones(TownKit kit, DenDoor d) => kit.Parts(TownKit.Ruin, d.At + new Vector3(0, DenDoor.RuinSits, 0), d.Yaw);
+    /// <summary>The same map for a world of its own, whose dungeons grow in their own time.</summary>
+    internal Map Own() => Wide is null ? this : this with { Land = Land.Own() };
+    /// <summary>The ruin of a dungeon that has grown stands there from now on.</summary>
+    internal void Raises(DenDoor d) => Land.Beyond!.Raise([.. Stones(Kit.Value, d)]);
     private static readonly Lazy<TownKit> Kit = new(() => { using var file = typeof(Map).Assembly.GetManifestResourceStream("towns.solid")!; return new(Solids.Read(file)); });
     private static readonly Lazy<Terrain> Known = new(() => { using var walls = typeof(Map).Assembly.GetManifestResourceStream("sunfields.solid")!; return new Terrain(new Patch(painted: false), null, Solids.Read(walls), Ruin); });
 

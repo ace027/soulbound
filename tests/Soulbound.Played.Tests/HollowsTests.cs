@@ -121,4 +121,31 @@ public class HollowsTests
         var den = Enumerable.Range(0, Dens.Count).FirstOrDefault(d => Dens[d].Shrine is not null, -1); Assert.True(den >= 0); var t = new Test(); t.Ada.Fight.Visit(LiveCombat.Wayshrine); t.Enters(t.Ada, den); t.Goes(t.Ada, Dens[den].Shrine!.Value + new Vector3(2, 0, -2)); t.Run(0.2); t.Ada.Life.Motes = 100;
         t.Region.Passages.Do(t.Ada, new Input(1, Press.Travel, t.Region.Now, Skill: Passages.Ley + LiveCombat.Wayshrine)); Assert.Equal((int)WayNews.Follows, t.Heard.Last(h => h.What.Kind == EventKind.Way).What.Who); t.Run(C.Config.Spec.Leylines.Seconds + 1); Assert.InRange(t.Ada.At.Length(), 0, 5);
     }
+
+    private const double RealDay = 86400;
+
+    [Fact]
+    public void ANewDungeonGrowsEveryRealWeekWhileNobodyIsNear()
+    {
+        var land = Seed.Earth.World.Lands[0].Id; var next = Dens.Doors.First(d => d.Place.Kind == PlaceKind.Knot && d.Place.Land == land); var den = Dens.Behind(next); var above = next.At with { Y = next.At.Y + 14 }; bool Ruin(PlayedRegion r) { for (var turn = 0; turn < 24; turn++) for (var far = 1f; far < 6; far += 0.5f) { var at = above + Space.Facing(turn * MathF.Tau / 24) * far; if (r.Map.Land.Floor(at, out _) > r.Map.Land.Height(at.X, at.Z) + 0.2f) return true; } return false; }
+        var t = new Test(2); var (ada, ben) = (t.Ada, t.All[1]); t.Goes(ada, next.Front); t.Goes(ben, next.At + new Vector3(100, 0, 0)); t.Run(0.6); Assert.False(t.Does(ada, Delving.Through)); Assert.False(Ruin(t.Region));
+        // Its time has come, but its stones wait until nobody can see them rise.
+        t.Region.Age = 7 * RealDay; t.Goes(ada, new(0, World.Land.Height(0, 0), 0)); t.Run(1); Assert.False(Ruin(t.Region)); t.Goes(ben, new(3, World.Land.Height(3, 0), 0)); t.Run(1); Assert.True(Ruin(t.Region)); Assert.False(Ruin(new PlayedRegion(C, World, 1))); Assert.False(Ruin(new Test().Region));
+        var later = Dens.Doors.Where(d => d.Place.Kind == PlaceKind.Knot && d.Place.Land == land).Skip(1).First(); t.Goes(ben, later.Front); Assert.False(t.Does(ben, Delving.Through)); t.Enters(ada, den); Assert.NotEmpty(t.Region.Hollows!.In(den)); Assert.Equal(6, t.Region.Hollows.Cores.Grown(21 * RealDay)); Assert.Equal(3, t.Region.Hollows.Cores.Grown(6.9 * RealDay));
+        // Where a server goes on, whatever has grown is simply there.
+        var u = new Test(0); u.Region.Age = 7 * RealDay; u.Run(0.5); Assert.True(Ruin(u.Region));
+    }
+
+    [Fact]
+    public void ABrokenCoreGivesItsAspectToTheLandOnceForAsLongAsTheWorldLives()
+    {
+        var t = new Test(2); var (ada, ben) = (t.Ada, t.All[1]); var g = Dens[Dungeon]; var aspect = g.Plan.Aspect!; var place = Dens.Place(Dungeon); var plain = t.Region.Country!.Where.At(place.X, place.Z).Aether[aspect]; t.Goes(ben, Dens.Door(Dungeon).Front); t.Run(0.6); Assert.Equal(plain, ben.Fight.Region.Aether[aspect]);
+        void Breaks(Test r, Fighter f) { r.Enters(f, Dungeon); foreach (var room in g.Plan.Rooms) r.Clears(Dungeon, room.Number, f); r.Run(0.2); f.Fight.Alone(); f.Life.Hp = 1e6; r.Goes(f, g.Middle(g.Plan.CoreRoom!.Number) + new Vector3(0, 0, -2.5f)); Assert.True(r.Does(f, Delving.Core)); }
+        Breaks(t, ada); t.Run(0.6); var more = ben.Fight.Region.Aether[aspect]; Assert.Equal(Math.Max(plain, Math.Min(C.Areas.Rules.Dungeon.DensityAtMost, plain * 1.05)), more, 9); foreach (var f in t.All) Assert.Equal($"{Dungeon}", t.Heard.Last(h => h.Who == f && h.What.Kind == EventKind.Cores).What.Text);
+        // Another server goes on with that world, and whoever comes hears of it.
+        var now = DateTime.UnixEpoch.AddDays(3); var u = new Test(0); Worlds.Read(u.Region, t.Region.Kept(now), now); var cid = u.Region.Join("Cid", u.Region.NewLife("human"), default); cid.Life.Hp = 1e6; Assert.Equal($"{Dungeon}", u.Heard.Last(h => h.What.Kind == EventKind.Cores).What.Text); u.Goes(cid, Dens.Door(Dungeon).Front); u.Run(0.6); Assert.Equal(more, cid.Fight.Region.Aether[aspect], 9);
+        // It has grown back after a week, and gives nothing more when it breaks again.
+        var w = new Test(0); Worlds.Read(w.Region, u.Region.Kept(now), now.AddDays(Depths.DarkDays + 1)); var dan = w.Region.Join("Dan", w.Region.NewLife("human"), default); dan.Life.Hp = 1e6; w.Run(0.2); Assert.False(w.Region.Hollows!.Dark(Dungeon)); Breaks(w, dan); Assert.True(w.Region.Hollows.Dark(Dungeon)); Assert.Equal($"{Dungeon}", w.Heard.Last(h => h.What.Kind == EventKind.Cores).What.Text);
+        w.Goes(dan, g.Landing); Assert.True(w.Does(dan, Delving.Through)); w.Run(0.6); Assert.Equal(more, dan.Fight.Region.Aether[aspect], 9);
+    }
 }

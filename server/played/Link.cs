@@ -199,7 +199,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     private void Beside(LiveCombat fight, Sight sight, Own own)
     {
         if (own.LastInput >= _lastPress) { var (beast, share) = own.Courts ?? ((short)-1, 0); fight.ShowBeasts(beast >= 0 && beast < Beasts.Count ? Beasts[beast].Foe : null, share, own.Mount == Own.Rides, own.Mount is > 0 and var soon ? soon : 0); }
-        foreach (var p in sight.Pets) if (p.Owner == You && p.Stands && p.Place < fight.Pack.Companions.Count) fight.ShowBeast(fight.Pack.Companions[p.Place], p.Health / 255.0, p.Mends);
+        foreach (var p in sight.Pets) if (p.Owner == You && p.Stands && fight.Pack.Followers.ElementAtOrDefault(p.Place) is { } one) fight.ShowBeast(one, p.Health / 255.0, p.Mends);
     }
 
     private Within Now(FighterView me, Own own)

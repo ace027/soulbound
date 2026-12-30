@@ -33,6 +33,19 @@ public sealed class WideSolids
         foreach (var f in land.Earth.Fords) { var at = land.Here(f.X, f.Z); if (at.DistanceTo(Patch.Middle) < land.Earth.Patch.Radius) continue; foreach (var k in Squares(at - new Vector2(Over), at + new Vector2(Over))) { if (!_fords.TryGetValue(k, out var here)) _fords[k] = here = []; here.Add(f); } }
     }
 
+    /// <summary>What came to stand there since, in each square.</summary>
+    private Dictionary<(int, int), Solids> _later = [];
+    /// <summary>The same world for somebody else: what is raised in one of them doesn't stand in the other.</summary>
+    public WideSolids Own() { var own = (WideSolids)MemberwiseClone(); own._later = []; return own; }
+    /// <summary>Something is built out there from now on.</summary>
+    public void Raise(IReadOnlyList<(Hull Hull, Matrix4x4 Stands)> parts)
+    {
+        foreach (var square in parts.GroupBy(b => Of(new(b.Stands.M41, b.Stands.M43))))
+        {
+            var hulls = new List<Hull>(); var built = new List<Solids.Built>(); if (_later.TryGetValue(square.Key, out var had)) { hulls.AddRange(had.Hulls); built.AddRange(had.Houses); } foreach (var (hull, stands) in square) { built.Add(new(hulls.Count, stands)); hulls.Add(hull); } _later[square.Key] = new(hulls, built, [], []);
+        }
+    }
+
     /// <summary>How many squares are worked out.</summary>
     public int Known => _squares.Count;
 
@@ -69,6 +82,9 @@ public sealed class WideSolids
         share = 1; normal = Vector3.UnitY; var any = false; const float edge = 3;   // no trunk or rock is thicker
         var (low, high) = (Of(new(MathF.Min(from.X, to.X) - edge, MathF.Min(from.Z, to.Z) - edge)), Of(new(MathF.Max(from.X, to.X) + edge, MathF.Max(from.Z, to.Z) + edge)));
         for (var x = low.X; x <= high.X; x++) for (var z = low.Z; z <= high.Z; z++) if (In((x, z)).Solid.Hit(from, to, out var s, out var n) && s < share) { share = s; normal = n; any = true; }
+        if (_later.Count == 0) return any;
+        // A part can reach over the edge of its square, but never farther than the next one.
+        for (var x = low.X - 1; x <= high.X + 1; x++) for (var z = low.Z - 1; z <= high.Z + 1; z++) if (_later.TryGetValue((x, z), out var here) && here.Hit(from, to, out var s, out var n) && s < share) { share = s; normal = n; any = true; }
         return any;
     }
 }

@@ -180,6 +180,9 @@ public sealed class Beast : IBody
     /// <summary>A guard at the right moment throws its blade back.</summary>
     internal void Parried(bool staggers, double at) { Mind.ThrownBack(staggers); if (staggers) { NextAttack += _region.Content.Config.Assumed.LiveCombat.StaggerSeconds; Stagger(at); } }
 
+    /// <summary>It is nowhere to be seen, as if it had been beaten a while ago. For staged pictures.</summary>
+    public void Away() => Mind.Miss(gone: false, backIn: double.MaxValue);
+
     /// <summary>It hesitates before its next blow.</summary>
     internal void Hesitates(double seconds) { if (seconds > 0) NextAttack += seconds; }
 

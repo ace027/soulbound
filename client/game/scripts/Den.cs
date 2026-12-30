@@ -179,11 +179,12 @@ public sealed partial class Den : Node3D, Soulbound.World.IDen
     /// <summary>Between the lamps it is dim, more so once the core is gone, and in a cave everywhere.</summary>
     public bool Dim(Vector3 at) => Ground.Dim(at.Plain(), _power);
 
-    /// <summary>What the rules have to know in here. It only changes with the core.</summary>
+    /// <summary>What the rules have to know in here. It only changes when a core breaks.</summary>
     /// <param name="land">The same for the ground above.</param>
-    public RegionDef Inner(RegionDef land) { if (_inner is null || _innerDark != Dark) { _innerDark = Dark; _inner = Plan.Region(_content, land, Dark); } return _inner; }
+    public RegionDef Inner(RegionDef land) { if (_inner is null || _innerDark != Dark || _innerLand != land) { _innerDark = Dark; _innerLand = land; _inner = Plan.Region(_content, land, Dark); } return _inner; }
     private RegionDef? _inner;
     private bool _innerDark;
+    private RegionDef? _innerLand;
 
     /// <summary>What grows in here, under names of their own.</summary>
     public IEnumerable<(string Key, string Material, Vector3 At)> Finds => Ground.Finds.Select(f => (f.Key, f.Material, f.At.Seen()));

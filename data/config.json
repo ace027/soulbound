@@ -1420,7 +1420,14 @@
       "trackMeters": 15,
       "trackStep": 2,
       "followMeters": 30,
+      "followHomeMeters": 15,
       "followWithin": 3
+    },
+    "people": {
+      "_comment": "Dealing with people in the played game: what counts toward the skills for it. The simulator reads none of this. First values, nobody has played them.",
+      "tradeCoin": 5,
+      "tradesPerDay": 10,
+      "wonPerDay": 5
     },
     "liveCreatures": {
       "_comment": "Creatures and the dungeon in the client. The simulator reads none of this. The bands and the pace of Manifestation are the spec's; where a wisp rests and strikes, the grade of the dungeon's core, its levels and how hard its guardian hits are first guesses.",

@@ -45,7 +45,28 @@ public sealed class Hollows
     private readonly Dictionary<Fighter, DepthsNews> _told = [];
     private readonly SavedLuck _dice;
 
-    internal Hollows(PlayedRegion region, Dens dens) { _region = region; _dens = dens; _dice = new(region.Seed * 61 + 13); }
+    internal Hollows(PlayedRegion region, Dens dens) { _region = region; _dens = dens; _dice = new(region.Seed * 61 + 13); _sprouts = [.. dens.Doors.Where(d => d.Place.Kind == PlaceKind.Knot)]; }
+
+    // ---- cores that grow and break ----------------------------------------------------------------------
+
+    /// <summary>Those whose ruin isn't up yet.</summary>
+    private readonly List<DenDoor> _sprouts;
+    /// <summary>Those that broke in this world, in the order of that. One that has grown back stays among them, because what it let go stays in the land, and is let go only once.</summary>
+    private readonly List<int> _broke = [];
+    /// <summary>How many dungeons there are by now, and what the broken ones have given to the land.</summary>
+    public Cores Cores => _cores ??= new(_region.Content, _region.Map.Wide!.Earth, Cores.RealDay);
+    private Cores? _cores;
+
+    /// <summary>The ruin of a new one comes up while nobody is near. Everybody's game knows by the age of the world that there is one, and where. What stands already when the world begins to run is simply there.</summary>
+    private void Grows()
+    {
+        if (_sprouts.Count == 0) return; var near = DenDoor.Unseen * DenDoor.Unseen;
+        for (var i = _sprouts.Count - 1; i >= 0; i--) if (_sprouts[i] is var d && Cores.Stands(d.Place, Age) && !_region.Fighters.Exists(f => f.Here && Vector2.DistanceSquared(f.At, d.At.Down()) < near)) { _region.Map.Raises(d); _sprouts.RemoveAt(i); }
+    }
+
+    /// <summary>What was in the core goes into the land above, for as long as this world lives.</summary>
+    private void LetsGo(int den) { var place = _dens.Place(den); if (_dens.Plan(den).Aspect is not { } aspect || _broke.Contains(den)) return; _broke.Add(den); Cores.Broke(place, aspect, _region.Country!.Where.At(place.X, place.Z)); }
+    private void TellCores(Fighter f) { if (_broke.Count > 0) _region.Tell(f, new Event(EventKind.Cores, _broke.Count, Text: string.Join(',', _broke))); }
 
     private double Age => _region.Age + _region.Now;
     private long Day(double age) => (long)Math.Floor(age / (_region.DayMinutes * 60));
@@ -89,6 +110,7 @@ public sealed class Hollows
 
     internal void Step()
     {
+        if (_region.Steps % LookEvery == 0) Grows();
         foreach (var f in _region.Fighters) if (f.Here && At(f.At) is >= 0 and var den) { Dig(den).Seen = _region.Now; if (!_told.TryGetValue(f, out var told) || told.Den != den) Tell(f, den); } else if (_told.Count > 0) _told.Remove(f);
         foreach (var h in _open.Values.ToList())
         {
@@ -106,7 +128,7 @@ public sealed class Hollows
     /// <summary>The land above decides about the aether down here, and a core makes more of it. Whoever walks into a chamber of a cave has found it.</summary>
     private void Looks(Fighter f, Hollow h)
     {
-        var place = _dens.Place(h.Number); var land = _region.Country!.Where.At(place.X, place.Z); var dark = Dark(h.Number); if (h.Inner is not { } known || known.Land != land || known.Dark != dark) h.Inner = known = (land, dark, h.Plan.Region(_region.Content, land, dark)); f.Fight.Enter(known.Inner);
+        var place = _dens.Place(h.Number); var land = _region.Country!.Land(place.X, place.Z); var dark = Dark(h.Number); if (h.Inner is not { } known || known.Land != land || known.Dark != dark) h.Inner = known = (land, dark, h.Plan.Region(_region.Content, land, dark)); f.Fight.Enter(known.Inner);
         if (h.Ground.Cave && !h.Plan.Tunnel && f.Fight.AtPeace && h.Ground.Holds(f.Feet) && f.Fight.Explore(new(place.Id, place.Land), h.Ground.Room(f.Feet)) is { } gained) { _region.Grounds.Taught(f, gained); _region.Tell(f, new Event(EventKind.Life, 0)); }
     }
 
@@ -123,13 +145,13 @@ public sealed class Hollows
     private DepthsNews News(Fighter f, int den) { var plan = _dens.Plan(den); return new((int)Math.Ceiling(_region.Grounds.BackIn(CoreOf(plan)) / 86400), f.Holds.Picked.ContainsKey(Chest(plan)), Den: den); }
     private void Tell(Fighter f, int den, int by = -1) { var news = _told[f] = News(f, den) with { By = by }; _region.Tell(f, news.Tells()); }
     /// <summary>A game that has just come knows nothing yet.</summary>
-    internal void Joined(Fighter f) { foreach (var gone in _told.Keys.Where(o => o.Gone || o == f).ToList()) _told.Remove(gone); }
+    internal void Joined(Fighter f) { foreach (var gone in _told.Keys.Where(o => o.Gone || o == f).ToList()) _told.Remove(gone); TellCores(f); }
 
     // ---- what players do ------------------------------------------------------------------------------------
 
     /// <summary>Whether this concerns one of these, and not the old ruin.</summary>
     internal bool Concerns(Fighter f) => At(f.At) >= 0 || !Map.Under(f.At) && Door(f) is not null;
-    private DenDoor? Door(Fighter f) => _dens.Doors.FirstOrDefault(d => Near(f, d.Front, DenDoor.Reach));
+    private DenDoor? Door(Fighter f) => _dens.Doors.FirstOrDefault(d => Near(f, d.Front, DenDoor.Reach) && Cores.Stands(d.Place, Age));
     private static bool Near(Fighter f, Vector3 at, float reach) => Vector3.Distance(f.Feet, at) < reach + Leeway;
 
     internal bool Do(Fighter f, Delving what)
@@ -163,14 +185,15 @@ public sealed class Hollows
     {
         if (h.Ground.Core is not { } core || Dark(h.Number) || Guarded(h) || Vector2.Distance(f.At, core.Down()) > CoreReach + Leeway || MathF.Abs(f.Height - core.Y) > 6) return false;
         var share = h.Beat.Where(o => o.Here && !o.Gone && !o.Fight.LifeOver && At(o.At) == h.Number).ToList(); if (share.Count == 0) share.Add(f);
-        _region.Grounds.Splits(f.Fight.CoreLeaves(h.Plan.Core), share, _dice, CoreOf(h.Plan), Depths.DarkDays * 86400.0); foreach (var o in Inside(h.Number)) Tell(o, h.Number, f.Number); return true;
+        _region.Grounds.Splits(f.Fight.CoreLeaves(h.Plan.Core), share, _dice, CoreOf(h.Plan), Depths.DarkDays * 86400.0); LetsGo(h.Number); foreach (var o in _region.Fighters) if (!o.Gone) TellCores(o); foreach (var o in Inside(h.Number)) Tell(o, h.Number, f.Number); return true;
     }
 
     // ---- while no server runs ----------------------------------------------------------------------------------
 
-    internal void Write(BinaryWriter w) { w.Write(_states.Count); foreach (var (id, state) in _states) { w.Write(id); var kept = Keeper.Save(_region.Content, SavedGame.PlayFormat, state.Keep); w.Write(kept.Length); w.Write(kept); } }
+    internal void Write(BinaryWriter w) { w.Write(_states.Count); foreach (var (id, state) in _states) { w.Write(id); var kept = Keeper.Save(_region.Content, SavedGame.PlayFormat, state.Keep); w.Write(kept.Length); w.Write(kept); } w.Write(_broke.Count); foreach (var den in _broke) w.Write(_dens.Place(den).Id); }
     internal static void Read(BinaryReader r, Hollows? into, PlayedRegion region)
     {
         for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); var kept = r.ReadBytes(r.ReadInt32()); if (into is not null) Keeper.Load(region.Content, kept, SavedGame.PlayFormat, into.StateOf(id).Keep); }
+        for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); if (into is not null) into.LetsGo(into._dens.Behind(id)); }
     }
 }
