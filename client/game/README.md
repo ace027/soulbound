@@ -82,6 +82,14 @@ The Beastfolk, the Dwarf and the Goblin have **temporary** bodies, so that they 
 - **Berserker** (passive): 30 kills under a quarter of your health. Below half health, blows by hand grow stronger, up to 20% more.
 - **Gust Step:** dodge 30 attacks. It costs 4 motes: a dash of 6 m in a quarter of a second, the way you are moving. It isn't a dodge, so a blow on the way still lands. It can be used as often as a dodge.
 - **Mana Shield:** take 30 spell hits, or learn it from the Rune Guardian. It costs 4 motes. For 8 seconds, motes take half of what is left of a blow after armor, guard and Battle Cry. One mote stops 1% of your full health, and the shield breaks at zero.
+- **Techniques of the catalog,** in `LiveActives.cs` and `LiveThrowing.cs`. What each asks of the hands stands in `data/general-skills.json`, and the skill bar says when it is missing.
+  - **Shield Bash** (shield, stuns for 1 s), **Earthshaker** and **Blade Dance** (all around), **Assassinate** (ends a sleeping or unsuspecting foe of a low tier) and **War Cry** (everyone near deals 15% more, foes deal 20% less, and low ones run for 2 s). Of two cries only the stronger counts.
+  - **Rapid Fire** (five arrows) and **Pin Down** (holds a foe for 2 s) need a bow. Each arrow rolls its own critical hit. They reach as far as the bow does.
+  - **Throwing:** a thing put on the belt in the bag page can be thrown at whoever is looked at, with or without the skill. It lies where it landed and belongs to whoever threw it. With nothing on the belt, the skill takes the cheapest common thing, never food.
+  - **Taunt:** foes within 10 m come for the player for 4 s, not again for 10 s, and never bosses or Champions. Its deed counts blows drawn off anybody: other players, companions and people of the town.
+  - **Perfect Parry** (works by itself): a blade parried in time comes back to whoever swung it, for Will. Never the big blow of a boss.
+  - **Fortress:** a stance that takes half of every blow. Nothing pushes the player, and they can't take a step. A dodge or a jump ends it.
+  - **Eagle Eye** (works by itself): bows and arrow skills reach 40 m, and the guard button looks closer while no foe is within 5 m. A creature hit from beyond its reach looks for the archer for 8 s and then goes home.
 - All of these from Counterblow on are in `LiveTechniques.cs`, and their numbers are test values under `assumed.liveTechniques`. The simulator doesn't know them: they come from the `data/skills.*.game.json` files. `.claude/skills/add-skill` explains how to add another one.
 - `src/Soulbound.Rules/LiveSkills.cs` decides the rest. Battle Cry's numbers are test values under `assumed.liveCombat`. `Player` moves and `Main` shows it. A `skill.*.now` string says what a skill does here.
 - **When a blow lands**, the picture of both sides stops for a moment: about 0.07 seconds for a light hit or a spell, 0.1 for a heavy one, 0.14 for a skill's strike or a timed guard, 0.05 for a block and 0.08 when the player is hurt. The one who was struck shakes.
@@ -511,6 +519,8 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--runes`: carves runes at the forge, checks what they do, replaces one and practices, and prints what worked. `--runes-shots=FOLDER` also saves pictures. `--outfit=masterwork` starts with a weapon, shield and jerkin of that quality, and `--carved=rune_of_life,rune_of_stone` with runes on them.
 - `--will`: builds techniques on the page, uses every form and intent, a Surge, Will in the weapon and a cut spell against real creatures, and prints what worked. `--will-shots=FOLDER` saves pictures; `--only=NAME,NAME` for some of them.
 - `--knows=will-rank:3,tech:sweep:crush,will:surge`: starts at a Will rank, with a built technique (`tech:`, the form, then the intents) and with a Surge or `will:imbue` on the bar. `--cuts` lets the test player keep a severing technique for spells that are being cast.
+- `--actives`: earns and uses the techniques of the catalog against real creatures, and prints what worked. `--active-shots=FOLDER` saves pictures; `--only=NAME,NAME` for some of them.
+- `--carry=iron:30`: a test life begins with these things in its bag, for example to throw them.
 - `--knows=feint,counterblow`: the first life also starts with these skills. Works with the others, for example `--trained --delve`.
 - `--techniques`: earns and uses each skill that `assumed.liveTechniques` lists, against real creatures, tries the Skills page, and prints what worked. `--only=feint` for some of them, `--only=bar` for the page.
 - `--technique-shots=FOLDER`: a picture of each of them. Add `--fixed-fps 60` before the `--`.

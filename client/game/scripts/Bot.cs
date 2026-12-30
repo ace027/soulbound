@@ -41,7 +41,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         if (plain) return 0;   // for comparing: a player who only strikes, guards and dodges
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
         if (reacts && Mix(fight, foe, gap, me) is > 0 and var mixed) return mixed;
-        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : fight.IsCry(bar[i]) ? bar[i] != "taunt" && angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.SkillOf(bar[i]) switch
+        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && !Waits(fight, bar[i], angry) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : fight.IsCry(bar[i]) ? bar[i] != "taunt" && !(bar[i] == "battle_cry" && Has(bar, "war_cry")) && angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.SkillOf(bar[i]) switch
         {
             "tactical_retreat" => false,   // only from a blow, below
             "gust_step" => false,          // it has nowhere to be
@@ -64,6 +64,14 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         if (place == WillPlaces.Surge || fight.Surging || Stands(fight, place) || !(place is WillPlaces.Imbue or "power_strike" or "battle_cry" or "war_cry" || fight.FormOf(fight.SkillOf(place)) is not null)) return false;
         foreach (var on in fight.SkillBar) if (on == WillPlaces.Surge) return true; return false;
     }
+    /// <summary>Will is kept for the dearer technique of the catalog, as long as it would do more now. One that hits all around is for two foes or more.</summary>
+    private static bool Waits(LiveCombat fight, string place, int angry)
+    {
+        bool Crowd(string id) => fight.FormOf(id) is { Around: true }; if (Crowd(place) && angry < 2) return true; if (place != "power_strike" || fight.Surging) return false;
+        foreach (var on in fight.SkillBar) if (on is not ("power_strike" or "fortress") && !on.StartsWith("will:") && !on.StartsWith("tech:") && fight.FormOf(on) is not null && fight.Lacks(on) is null && fight.Price(on) <= fight.MaxWill && (angry > 1 || !Crowd(on))) return true;
+        return false;
+    }
+    private static bool Has(IReadOnlyList<string> bar, string id) { foreach (var on in bar) if (on == id) return true; return false; }
     private static bool Stands(LiveCombat fight, string place) => !place.StartsWith("will:") && fight.IsStance(fight.SkillOf(place));
 
     /// <summary>When to use what Battle Will gives: a Surge and a stance in the thick of it, Will in the weapon against spirits and casters, a counter after a block, and the other forms as far as they reach.</summary>
@@ -71,7 +79,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     {
         var magic = foe.Foe.Def.Power == "magic"; if (place == WillPlaces.Surge) return gap < 5 && !fight.Surging; if (place == WillPlaces.Imbue) return gap < 6 && !fight.WeaponImbued && (cuts && magic || LiveCombat.IsSpirit(foe.Foe));
         if (fight.Lacks(fight.SkillOf(place)) is not null) return false;
-        if (place == "fortress") return fight.Planted ? !Reaches(foe, gap, fight) : fight.Stance is null && Reaches(foe, gap, fight) && fight.Will > 0.3 * fight.MaxWill;   // nobody takes a step in it: up when the next one has to be walked to
+        if (place == "fortress") return fight.Planted ? !Reaches(foe, gap, fight) : fight.Stance is null && Reaches(foe, gap, fight) && fight.Will > 0.01 * fight.MaxWill;   // nobody takes a step in it: up when the next one has to be walked to
         if (fight.IsStance(place)) return gap < 5 && fight.Stance is null && fight.Will > 0.01 * fight.MaxWill; if (fight.WindowLeft(place) <= 0) return false;
         if (cuts && magic && fight.FormOf(place)!.Plan.CutsSpells) return Seen(foe, fight.Time) && gap < 5 && fight.WeaponImbued;
         return gap < 5 + (float)fight.StartsFarther(place) && me.Sees(foe);
