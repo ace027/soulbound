@@ -17,7 +17,8 @@ public partial class Main
     private async Task PlayPlaces()
     {
         var bad = 0; var beats = 0; void Check(string what, bool good) { if (!good) bad++; GD.Print($"{(good ? "ok  " : "FAIL")} {what}"); }
-        async Task Frame() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+        var parts = 0; var still = 0; var frames = 0; void Count() { var (own, others) = Look.Counted(GetTree().Root); parts = Math.Max(parts, own); still = Math.Max(still, others); }
+        async Task Frame() { if (++frames % 20 == 0) Count(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
         async Task Run(float seconds, Func<bool>? until = null) { for (var t = 0f; t < seconds; t += Beat) { Tick(Beat, new Intent()); if (until?.Invoke() == true) return; if (++beats % 4 == 0) await Frame(); } }
         void Quiet() { foreach (var c in _creatures) c.Forget(); _fight.Advance(10); _fight.Advance(40); _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp; }
         async Task To(double x, double z) { var at = _world.Wide!.Here(x, z); Stand(_world.On(at.X, at.Y), 0); for (var i = 0; i < 8 || !_world.Far!.Solid(_player.Position); i++) await Frame(); Stand(_world.On(at.X, at.Y), 0); await Run(0.6f); }
@@ -34,7 +35,7 @@ public partial class Main
         var signs = chart.Map.Signs(_fight.Life).ToList(); await Shoot("compass"); var map = await Map(); await Shoot("first"); Check($"the first map: {string.Join(", ", map.Names)}; {map.Side}", map.Names.Contains("Dawnwick") && signs.Count > 0 && signs.All(s => map.Side.Contains(Areas.PlaceName(_content, s.To))) && chart.Map.Marks(_fight.Life).Single().Id == "dawnwick"); var seen = Seen(); Check($"it shows {seen:P0} of the paper", seen is > 0.02 and < 0.4); CloseMap(); await Frame();
 
         // Every land counts as itself.
-        var life = _fight.Life; 
+        var life = _fight.Life;
         foreach (var l in earth.World.Lands.Where(l => !l.Below && l.Id != "sunfields"))
         {
             var works = earth.Places.First(p => p.Id == l.Areas[(int)AreaKind.Works].Id); await To(works.X, works.Z); Quiet(); await Run(0.6f); var r = _fight.Region; var danger = _content.Config.Spec.Hazards.Regions[l.Id];
@@ -77,6 +78,7 @@ public partial class Main
         var first = finds.First(f => f.Number == taken[0].Find); await To(first.X, first.Z); await Run(1); Check("also far away", _growing.All.FirstOrDefault(s => s.Find == first.Number) is { } far && !_growing.Here(far) && _growing.All.All(s => s.Find != last.Find));
         _world.Age += _content.Config.Spec.Gathering.GrowsBackDays * _world.Days.DayMinutes * 60 + 1; Check("and grows back", _growing.All.First(s => s.Find == first.Number) is var grown && _growing.Here(grown));
 
+        Check($"at most {parts} parts have a setting of their own, beside {still} that don't. The engine has room for 4,096", parts is > 0 and < 2500);
         foreach (var c in _creatures) c.Forget(); GD.Print(bad == 0 ? "Every land is a place of its own." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }
 }

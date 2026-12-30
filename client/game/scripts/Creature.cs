@@ -271,7 +271,7 @@ public sealed partial class Creature : Actor, IBody
 
     private void PaintPlain(Color color)
     {
-        var main = Look.Plain(color); var dark = Look.Plain(color.Darkened(0.30f)); var pale = Look.Plain(color.Lightened(0.45f));
+        var main = Look.Alive(Look.Plain(color)); var dark = Look.Alive(Look.Plain(color.Darkened(0.30f))); var pale = Look.Alive(Look.Plain(color.Lightened(0.45f)));
         foreach (var part in Parts)
         {
             var name = part.Name.ToString(); if (name.StartsWith("face")) { part.Visible = false; continue; }
