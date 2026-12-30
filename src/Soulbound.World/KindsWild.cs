@@ -43,6 +43,8 @@ public sealed partial record Kind
         Lunge = m.Lunge * FarReach / LongWarning, WindUp = m.WindUp * LongWarning, WindSpeed = m.WindSpeed / LongWarning,
     };
 
+    /// <summary>Their home is up to 8 m from the sea, and they stay within 25 m of it.</summary>
+    private const float Tideline = 17;
     private static Kind Lesser(string id, Frame frame, string color, Way way, float scale, string tint = Will) => Build(id, frame, color, way, scale, tint, 8.5f, 24, 0, false);
     private static Kind Common(string id, Frame frame, string color, Way way, float scale, string tint = Will) => Build(id, frame, color, way, scale, tint, 9.5f, 24, 0, false);
     private static Kind Elite(string id, Frame frame, string color, Way way, float scale, string tint = Will) => Build(id, frame, color, way, scale, tint, 14, 26, 1.8f, false);
@@ -68,7 +70,7 @@ public sealed partial record Kind
     /// <summary>Everyone who lives in the lands beyond the Sunfields around Dawnwick, bosses aside.</summary>
     public static readonly IReadOnlyList<Kind> Wild =
     [
-        Lesser("forest_wolf", Frame.Beast, "6f6a62", Way.Swarm, 0.72f), Lesser("dune_jackal", Frame.Beast, "c9a468", Way.Swarm, 0.60f), Lesser("reef_crab", Frame.Beast, "c8583f", Way.Swarm, 0.50f),
+        Lesser("forest_wolf", Frame.Beast, "6f6a62", Way.Swarm, 0.72f), Lesser("dune_jackal", Frame.Beast, "c9a468", Way.Swarm, 0.60f), Lesser("reef_crab", Frame.Beast, "c8583f", Way.Swarm, 0.50f) with { Leash = Tideline },
         Lesser("slime", Frame.Figure, "6fd8a0", Way.Swarm, 0.80f) with { Model = "slime" }, Lesser("ember_sprite", Frame.Drift, "ff7a2e", Way.Swarm, 0.70f, Fire), Lesser("void_mite", Frame.Beast, "4a2f6a", Way.Swarm, 0.45f, Null),
         Flies(Lesser("storm_hawk", Frame.Beast, "5f7fae", Way.Skirmisher, 0.50f), 4),
 
@@ -80,7 +82,7 @@ public sealed partial record Kind
         Elite("fire_drake", Frame.Beast, "c0402a", Way.Bruiser, 1.40f), Elite("living_armor_knight", Frame.Figure, "9aa6b8", Way.Bruiser, 1.20f), Elite("wight", Frame.Figure, "5a7a8a", Way.Caster, 1.10f, Null), Elite("banshee", Frame.Drift, "d8e8f0", Way.Caster, 1.20f, Ghostly),
         Elite("storm_elemental", Frame.Drift, "8fa0ff", Way.Caster, 1.40f, Storm), Elite("prism_elemental", Frame.Drift, "ffe8c0", Way.Caster, 1.30f, Light), Elite("fae_trickster", Frame.Figure, "d070c0", Way.Controller, 0.80f, Mindful), Elite("lamia", Frame.Figure, "4aa890", Way.Controller, 1.15f, Mindful),
 
-        Champion("sea_serpent", Frame.Beast, "2f6f8f", Way.Ambusher, 1.70f), Champion("sand_wyrm", Frame.Beast, "b8944a", Way.Ambusher, 1.80f), Champion("magma_titan", Frame.Figure, "d8501e", Way.Bruiser, 1.90f, Fire), Champion("ogre", Frame.Figure, "8a7a50", Way.Bruiser, 1.70f),
+        Champion("sea_serpent", Frame.Beast, "2f6f8f", Way.Ambusher, 1.70f) with { Leash = Tideline }, Champion("sand_wyrm", Frame.Beast, "b8944a", Way.Ambusher, 1.80f), Champion("magma_titan", Frame.Figure, "d8501e", Way.Bruiser, 1.90f, Fire), Champion("ogre", Frame.Figure, "8a7a50", Way.Bruiser, 1.70f),
         Champion("iron_golem", Frame.Figure, "5f6468", Way.Bruiser, 1.80f), Champion("null_maw", Frame.Beast, "1e1430", Way.Bruiser, 1.70f, Null), Champion("winter_fae_knight", Frame.Figure, "a8d8f0", Way.Skirmisher, 1.20f, Frost), Flies(Champion("roc", Frame.Beast, "a88a5a", Way.Skirmisher, 1.60f), 6),
         Flies(Champion("wyvern", Frame.Beast, "5a8a4a", Way.Skirmisher, 1.50f, Venom), 5), Flies(Breathes(Champion("young_dragon", Frame.Beast, "b02a2a", Way.Skirmisher, 1.70f, Fire)), 5),
     ];

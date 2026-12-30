@@ -238,6 +238,19 @@ public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
         var one = All.Value[0]; Assert.Equal(one.Life.Snares, new WorldLife(Content, one.Ground).Snares);
     }
 
+    /// <summary>Reef Crabs and Sea Serpents live where the sea begins, in every world with a coast for them.</summary>
+    [Fact]
+    public void WhatLivesByTheSeaStaysByTheSea()
+    {
+        var r = Content.Areas.Rules.Fill.Shore; var said = new List<string>(); (double, double)[] ways = [.. Enumerable.Range(0, 32).Select(i => (Math.Sin(i * Math.PI / 16), Math.Cos(i * Math.PI / 16)))];
+        foreach (var (seed, _, g, life) in All.Value)
+        {
+            var here = life.Groups.Where(b => r.Creatures.Contains(b.Creature)).ToList(); said.Add($"{seed}: {string.Join(", ", r.Creatures.Select(c => $"{c} {here.Count(b => b.Creature == c)}"))} of {life.Groups.Count(b => here.Exists(h => h.Land == b.Land) && b.Land == "saltmarch")}");
+            Assert.All(here, b => Assert.True(ways.Any(w => Enumerable.Range(1, 16).Any(k => g.Height(b.X + w.Item1 * r.Home * k / 16, b.Z + w.Item2 * r.Home * k / 16) < 0)), $"{seed}: {b}"));
+        }
+        output.WriteLine(string.Join("\n", said.Take(40)));
+    }
+
     [Fact] public void StrongerCreaturesStayAwayLonger() => Assert.Equal([10, 10, 20, 40], ((string[])["forest_wolf", "dire_boar", "shadow_panther", "roc"]).Select(c => WorldLife.ReturnsAfterMinutes(Content, c)));
 
     [Fact]

@@ -17,6 +17,9 @@ public sealed partial record Kind(string Id, string Model, Move[] Moves)
     /// <summary>Seconds until another takes its place out in the open.</summary>
     public float Returns { get; init; } = 40;
     public float Roams { get; init; } = 6;
+    /// <summary>How far from its home it goes after a player.</summary>
+    public float Leash { get => _leash ?? GiveUp * 1.6f; init => _leash = value; }
+    private readonly float? _leash;
     public string[] Rests { get; init; } = ["idle"];
     public string Stand { get; init; } = "ready";
     public string RunClip { get; init; } = "run";
