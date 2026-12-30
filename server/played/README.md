@@ -254,7 +254,7 @@ There is one dungeon, and everybody shares it. Its walls, lamps and creatures ar
 - **The door** is a press (`Press.Delve`). In it goes only for somebody nobody fights. The way out is always open.
 - **The rooms** fill again once per day of the world, all with what lived there before, and never around somebody.
 - **The chest** is for each player their own, once per day of the world. Whoever comes later that day finds their own things in it.
-- **The core** can be shattered once, when the guardian has fallen. Its crystals go by luck, one after another, to those who did 20% to the guardian and are still down there, or to whoever breaks it if there is nobody like that. Then it is dark for everybody for the rest of the turning, and neither rooms nor the chest fill again.
+- **The core** can be shattered once, when the guardian has fallen. Its crystals go by luck, one after another, to those who did 20% to the guardian and are still down there, or to whoever breaks it if there is nobody like that. Then it is dark for everybody, and neither rooms nor the chest fill again, until it has grown back after 7 real days. In the game played alone it stays dark for the rest of the turning.
 - **Companions** follow the rule of the game played alone: one comes along, the other waits at the door. A person who walks along for a quest waits outside too, and no bounty patrol sets out for somebody below.
 - **A server that stops** keeps who lies there, what was refilled when, and whether the core is dark.
 
