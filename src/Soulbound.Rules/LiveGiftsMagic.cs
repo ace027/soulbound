@@ -71,13 +71,18 @@ public sealed partial class LiveCombat
 
     // ---- Hollow Core -------------------------------------------------------------------------------------------
 
-    private double _aroundWas;
+    private double _aroundWas; private readonly HashSet<Foe> _onThinned = [];
     /// <summary>With a Hollow Core the meter shows what there is to draw at this place. What was spent since the last moment came out of it.</summary>
     private void Breathes()
     {
-        var (x, _, z) = Ground?.Me ?? default; if (_aroundWas - Life.Motes > 1e-9) Gifts.Drew(_aroundWas - Life.Motes, x, z, Time);
+        if (Mirrors) return;   // the server says what there is
+        var (x, _, z) = Ground?.Me ?? default; if (_aroundWas - Life.Motes > 1e-9) GiftStirs(); if (_aroundWas - Life.Motes > 1e-9) Gifts.Drew(_aroundWas - Life.Motes, x, z, Time);
         _aroundWas = Life.Motes = Math.Min(MaxMotes, Gifts.Around(x, z, MaxMotes, _lastAspect is { } a ? Region.Aether.GetValueOrDefault(a, 1) : 1, Time));
     }
+
+    private bool ThinnedAt(Foe foe) => Ground?.At(foe) is { } at && Gifts.IsThinned(at.X, at.Z, Time);
+    /// <summary>What is left of the spell of a creature that stands where the aether was thinned.</summary>
+    private double GiftWeakens(Foe foe) => Casts(foe) && Ground?.At(foe) is { } at ? Gifts.FoesCastAt(at.X, at.Z, Time) : 1;
 
     // ---- as time passes ----------------------------------------------------------------------------------------
 
@@ -91,8 +96,9 @@ public sealed partial class LiveCombat
     private void GiftWonByMagic(IReadOnlyList<Foe> foes)
     {
         var hardest = foes.MaxBy(f => f.Level); if (_smallWeave && !_otherMeans) GiftDid("thrifty_weave", foe: hardest); if (_cameToNothing > 0) GiftDid("backlash_ward", foe: hardest, much: _cameToNothing);
+        foreach (var foe in foes.Where(_onThinned.Contains)) GiftDid("hollow_core", foe: foe);
     }
-    private void ForgetMagic() { _smallWeave = _otherMeans = false; _cameToNothing = 0; }
+    private void ForgetMagic() { _smallWeave = _otherMeans = false; _cameToNothing = 0; _onThinned.Clear(); }
 
-    private void KeepMagicGifts(Keeper k) { _smallWeave = k.It(_smallWeave); _otherMeans = k.It(_otherMeans); _cameToNothing = k.It(_cameToNothing); _givesBack = (k.Text(_givesBack.Aspect), k.It(_givesBack.Kept)); _aroundWas = k.It(_aroundWas); Gifts.KeepMagic(k); }
+    private void KeepMagicGifts(Keeper k) { _smallWeave = k.It(_smallWeave); _otherMeans = k.It(_otherMeans); _cameToNothing = k.It(_cameToNothing); _givesBack = (k.Text(_givesBack.Aspect), k.It(_givesBack.Kept)); _aroundWas = k.It(_aroundWas); k.All(_onThinned, k.Who); Gifts.KeepMagic(k); }
 }

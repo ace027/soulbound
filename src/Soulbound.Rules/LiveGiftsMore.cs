@@ -80,7 +80,7 @@ public sealed partial class LiveCombat
     public int GoodEffects => (CrySecondsLeft > 0 ? 1 : 0) + (ShieldSecondsLeft > 0 ? 1 : 0) + (WardLeft > 0 ? 1 : 0) + (Boost is not null ? 1 : 0) + _woken.Values.Count(until => until > Time) + (Life.Meal is not null ? 1 : 0);
 
     /// <summary>A foe falls or is let go. The last of them ends the fight, and what is at work then counts.</summary>
-    private void GiftSees() => _goodAtEnd = GoodEffects;
+    private void GiftSees(Foe foe) { _goodAtEnd = GoodEffects; if (Holds("hollow_core") && Casts(foe) && ThinnedAt(foe)) _onThinned.Add(foe); }
 
     /// <summary>The fight is won against these foes.</summary>
     private void GiftWon(IReadOnlyList<Foe> foes)

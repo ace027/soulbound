@@ -70,7 +70,7 @@ public sealed partial class LiveCombat
     {
         if (use.Meal is not null || use.Boost is not null || use.Days > 0) return true;
         var stats = LifeEngine.Derive(Life);
-        return use.Health > 0 && Life.Hp < stats.MaxHp - 1e-9 && !_own.StopsHealing(Status) && !(use.Over > 0 && Mending) || use.Motes > 0 && Life.Motes < stats.MaxMotes - 1e-9 || use.Ends.Any(_own.Has);
+        return use.Health > 0 && Life.Hp < stats.MaxHp - 1e-9 && !_own.StopsHealing(Status) && !(use.Over > 0 && Mending) || use.Motes > 0 && !Gifts.Hollow && Life.Motes < stats.MaxMotes - 1e-9 || use.Ends.Any(_own.Has);
     }
 
     private void Take(string id, UseDef use, IReadOnlyList<Foe>? near = null)
@@ -80,7 +80,7 @@ public sealed partial class LiveCombat
         if (use.Meal is { } meal) { if (_c.Materials[id].Use is null) EatsRaw(id); else Food.Eat(Life, meal, use.Strength); WithinLimits(); } else if (use.Boost is not null) Begin(use, helps, near ?? []); else if (use.Days > 0) Life.Prepared[use.Prepares ?? _c.Materials[id].Plain ?? id] = Life.PlayMinutes + use.Days * Spec.Time.InGameDayRealMinutes;
         if (use.Health <= 0 && use.Motes <= 0) { Took?.Invoke(id); return; }
         if (use.Over > 0) MendOver(use.Health * helps * stats.MaxHp, use.Over, use.OnlyInPeace); else Heal(use.Health * helps * stats.MaxHp);
-        Life.Motes = Math.Min(stats.MaxMotes, Life.Motes + use.Motes * helps * stats.MaxMotes); Took?.Invoke(id);
+        if (!Gifts.Hollow) Life.Motes = Math.Min(stats.MaxMotes, Life.Motes + use.Motes * helps * stats.MaxMotes); Took?.Invoke(id);
     }
 
     private void StopTaking() { StopGathering(); if (_taking is null) return; _taking = null; _busyUntil = Time; }

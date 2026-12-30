@@ -132,4 +132,38 @@ public class MagicGiftsInPlayTests
         var f = Struck(false, out var foe, "ember_bolt"); f.UseGift(null); var back = Lets(f)!; foe.Hp = 0.01; f.BoltLands(back, foe); End(f); Assert.Equal(1, Done(f));
         var g = Struck(false, out var other, "ember_bolt"); g.Life.Motes = 40; var own = Cast(g, "ember_bolt")!; other.Hp = 0.01; g.BoltLands(own, other); End(g); Assert.Equal(0, Done(g));
     }
+
+    // ---- Hollow Core ----
+
+    private sealed class Places : IWhereabouts { public (double X, double Y, double Z) Me { get; set; } public Dictionary<Foe, (double, double, double)> Foes { get; } = []; public (double X, double Y, double Z) At(Foe foe) => Foes.GetValueOrDefault(foe); public IEnumerable<Foe> Near((double X, double Y, double Z) place, double meters) => []; }
+    private static LiveCombat Hollow(bool awake, out Places at) { at = new Places(); var f = Play("hollow_core", awake, "ember_bolt"); f.Ground = at; f.Advance(0.01); return f; }
+
+    [Fact]
+    public void AHollowCorePaysWithWhatLiesAroundIt()
+    {
+        var f = Hollow(false, out var at); var here = f.Life.Motes; Assert.Equal(0.6 * f.MaxMotes, here, 6); f.Advance(20); Assert.Equal(here, f.Life.Motes, 6); Assert.Equal(0, f.Flow);
+        Cast(f, "ember_bolt"); var dense = Content.Regions["sunfields"].Aether.GetValueOrDefault("fire", 1); var full = 0.6 * f.MaxMotes * dense; Assert.Equal(full - f.MoteCost("ember_bolt"), f.Life.Motes, 6); f.Advance(20); Assert.Equal(full - f.MoteCost("ember_bolt"), f.Life.Motes, 6);
+        at.Me = (10.5, 0, 0); f.Advance(0.01); Assert.Equal(full, f.Life.Motes, 6); at.Me = (0, 0, 0); f.Advance(0.01); Assert.True(f.Life.Motes < full); f.Advance(60); Assert.Equal(full, f.Life.Motes, 6);
+        for (var i = 0; i < 100 && f.CanPay("ember_bolt"); i++) Cast(f, "ember_bolt"); Assert.Equal(SkillUse.NotEnoughMotes, f.StartSkill("ember_bolt", []));
+    }
+
+    [Fact]
+    public void AManaDraughtDoesNothingForAHollowCore()
+    {
+        var f = Hollow(false, out _); f.Life.Belongings!.Goods["mana_draught"] = 1; Cast(f, "ember_bolt"); Assert.Equal(ItemUse.NoNeed, f.Use("mana_draught")); var other = Play(null, false, "ember_bolt"); other.Life.Belongings!.Goods["mana_draught"] = 1; other.Life.Motes = 1; Assert.Equal(ItemUse.Done, other.Use("mana_draught"));
+    }
+
+    [Fact]
+    public void AwakenedItWeakensSpellsFromWhereTheAetherIsThin()
+    {
+        double Hurt(bool awake, double far) { var f = Hollow(awake, out var at); Cast(f, "ember_bolt"); f.Advance(0.01); var foe = Foe(Caster); at.Foes[foe] = (far, 0, 0); f.Engage(foe); f.Life.Hp = LifeEngine.Derive(f.Life).MaxHp; while (f.Time < foe.NextAttack) f.Advance(0.05); return f.FoeStrikes(foe, true, melee: false)!.Value.Damage; }
+        Assert.Equal(0.75, Hurt(true, 9) / Hurt(true, 11), 6); Assert.Equal(1, Hurt(false, 9) / Hurt(false, 11), 6);
+    }
+
+    [Fact]
+    public void ACasterCountsThatFallsWhereTheAetherIsThin()
+    {
+        var f = Hollow(false, out var at); void Beats(double far, string kind) { var foe = Foe(kind); at.Foes[foe] = (far, 0, 0); f.Engage(foe); var bolt = Cast(f, "ember_bolt")!; f.Advance(0.01); foe.Hp = 0.01; f.BoltLands(bolt, foe); End(f); }
+        Beats(9, Caster); Assert.Equal(1, Done(f)); Beats(11, Caster); Assert.Equal(1, Done(f)); Beats(9, "dire_boar"); Assert.Equal(1, Done(f)); Beats(3, Caster); Assert.Equal(2, Done(f));
+    }
 }

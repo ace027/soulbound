@@ -169,6 +169,11 @@ public partial class Main
                     Knows("ember_bolt"); var foe = await Weaver(8); await Run(30, until: () => _fight.StolenSpell is not null, heal: true); await Run(0.1f, heal: true); var says = _hud.GiftKey; Check($"a spell hit, and the key says \"{says}\"", stirred == def.Id && says.Contains(_content.Name("skill", "ember_bolt")));
                     var whole = foe.Foe.Hp; await Run(3, () => _fight.NextGift(null) == GiftUse.GiveBack ? press : new Intent(), until: () => _fight.Casting, heal: true); await Run(4, until: () => foe.Foe.Hp < whole, heal: true); Check($"the bolt went back and took {whole - foe.Foe.Hp:0.0} health, and it is gone: \"{_hud.GiftKey}\"", foe.Foe.Hp < whole && _fight.CastsOf("ember_bolt") == 0); break;
                 }
+                case "hollow_core":
+                {
+                    Knows("ember_bolt"); await Open(60, 40, 0); await Run(0.2f); await Casts("ember_bolt"); await Run(2); var there = _fight.Life.Motes; Stand(_world.On(75, 40), 0); await Run(0.2f); var fresh = _fight.Life.Motes; Stand(_world.On(60, 40), 0); await Run(0.2f);
+                    Check($"{there:0} motes where it wove, {fresh:0} 15 m further, {_fight.Life.Motes:0} back there, of a Core of {_fight.MaxMotes:0}", fresh - there > 4.5 && Math.Abs(_fight.Life.Motes - there) < 1e-6); break;
+                }
                 default: Check("has no trial", false); break;
             }
         }

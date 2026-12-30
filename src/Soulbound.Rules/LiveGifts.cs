@@ -194,5 +194,5 @@ public sealed partial class LiveCombat
         k.All(_trails, k.Who, k.It); k.All(_pastMore, p => (k.It(p.Will), k.It(p.Motes))); _way.Keep(k);
         k.All(_scents, k.Who, marks => { marks ??= []; k.All(marks, m => (k.It(m.At), k.It(m.X), k.It(m.Z))); return marks; }); _sniffsAt = k.It(_sniffsAt);
     }
-    private void GiftsAlone() { _lender = _through = _swappedWith = null; _trails.Clear(); _scents.Clear(); _shotDown.Clear(); }
+    private void GiftsAlone() { _lender = _through = _swappedWith = null; _trails.Clear(); _scents.Clear(); _shotDown.Clear(); _onThinned.Clear(); }
 }

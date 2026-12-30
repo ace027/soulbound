@@ -134,6 +134,8 @@ public sealed partial class GiftPowers
     {
         if (!Hollow || Around(x, z, core, density, now) < motes - 1e-9) return false; _drawn.RemoveAll(d => now >= d.At + V("backSeconds")); _drawn.Add((x, z, motes, now)); return true;
     }
+    /// <summary>Whether it has drawn motes near this place within the last minute.</summary>
+    public bool IsThinned(double x, double z, double now) => Hollow && Thinned(x, z, now).Any();
     /// <summary>What a foe's spell is worth that is cast here. Awakened, a place that it has thinned makes it weaker.</summary>
     public double FoesCastAt(double x, double z, double now) => Woke("hollow_core") && Thinned(x, z, now).Any() ? 1 - Strong("weaker") : 1;
 }
