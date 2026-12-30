@@ -57,6 +57,14 @@ public sealed class Snares
     /// <summary>What a <see cref="EventKind.Trap"/> says: which trap, whose, and whether it was laid just now.</summary>
     public static (int Number, int Owner, bool Fresh, LaidTrap Trap) Read(Event e) => (e.Who & 255, (e.Who >> 8 & 255) - 1, e.Who >> 16 != 0, new LaidTrap(e.Text, e.A, e.C, e.B));
 
+    /// <summary>Where raiders have no snare now, in how many seconds they may lay one again, whether one of them has come back since, and how many of them were up.</summary>
+    internal IEnumerable<(Vector2 At, double BackIn, bool Due, int Up)> Lost() => _kept.Where(k => k.Set is null).Select(k => (new Vector2((float)k.Trap.X, (float)k.Trap.Z), k.Back - _region.Now, k.Due, k.Up));
+    /// <summary>The snare at this place was lost before the region was woken.</summary>
+    internal void Miss(Vector2 at, float near, double backIn, bool due, int up)
+    {
+        if (_kept.Find(k => Vector2.Distance(new((float)k.Trap.X, (float)k.Trap.Z), at) < near) is not { Set: { } set } kept) return;
+        _laid.Remove(set); kept.Set = null; kept.Back = _region.Now + backIn; kept.Due = due; kept.Up = up;
+    }
     /// <summary>Everything in the ground, for a game that has just come.</summary>
     public IEnumerable<Event> Told() => _laid.Select(t => Told(t, fresh: false));
 

@@ -60,10 +60,17 @@ public partial class Main
     /// <summary>A life in a few words, to compare it with itself later.</summary>
     private static string Tells(LifeState l) => $"{l.Race.Id}, {l.Birthright?.Id}, level {l.LifeLevel}, {l.Skills.Count} skills, {l.XpEarned:0.0} experience, {l.Belongings!.Coin} coin";
 
+    /// <summary>Whoever presses nothing for an hour is signed out. Writing, turning pages and walking are presses too, but the server hears of none of them, so the game says once a minute that somebody is there.</summary>
+    public override void _Input(InputEvent e) { if (e is InputEventKey or InputEventMouseButton or InputEventJoypadButton or InputEventJoypadMotion { AxisValue: > 0.5f or < -0.5f }) _touched = true; }
+    private const double WakeEvery = 60;
+    private bool _touched;
+    private double _wakeIn;
+
     /// <summary>One frame of a game that a server decides.</summary>
     private void StepTogether(double delta)
     {
-        if (_gate is { Taken: true } or { Out: not null }) { BeSignedOut(); return; }
+        if (_gate is { Taken: true } or { Out: not null } || _link!.SentOut) { BeSignedOut(); return; }
+        if (_touched && (_wakeIn += delta) > WakeEvery && _link.Welcomed) { _touched = false; _wakeIn = 0; _link.Press(Press.Awake); }
         StepChat((float)delta); var link = _link!; if (_pair is { } film) film.Hear(); else _line!.Hear(); var dt = (float)Math.Min(link.Pass(_pair?.Now ?? UdpLine.Here), 0.25);
         if (link.Over is not null || _drift is not null) { StepDriftTogether((float)delta); Talks(); _played += delta; _waiting!.Text = _line?.Silent > 2 ? Ui.Word(_content, "together.silent") : _next is not null ? Ui.Word(_content, "together.next_life") : ""; if (_bot is not null && _played >= _playFor) EndTogether(); return; }
         if (link.Ready && _knownFight is null) { Meet(); return; }   // building everything takes a while, and a message sent after that would speak of a moment long gone
@@ -91,7 +98,7 @@ public partial class Main
             if (_player.Arrives) _swungAt.Enqueue(link.Time);
             link.Stand(new(_player.Position.X, _player.Position.Z), _player.Yaw, _player.Arrives, _player.Position.Y, _player.Grounded || _fight.Afloat);
         }
-        Talks(); _world.Age = Math.Max(0, link.Time);
+        Talks(); _world.Age = Math.Max(0, link.Age + link.Time);
         var foe = Focus(); if (_change is null) _camera.Follow((float)delta, _world, _player.Position, foe?.Position, _effects.Shake); if (_bot is not null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
         RenderingServer.GlobalShaderParameterSet(Names.Of("walker"), _player.Position); _hud.Refresh((float)delta, _fight, StepSenses((float)delta, foe));
         if (_player.Down && !_toldFallen) { _toldFallen = true; FallTogether(); } if (_fallen is not null) StepFallTogether((float)delta, other); else TellReady();

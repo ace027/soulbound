@@ -44,6 +44,19 @@ public abstract class StoreTests
         Assert.False(await a.Keep(two, new([1]))); Assert.False(await a.Keep(three with { Account = Guid.NewGuid() }, new([1]))); Assert.Null(await a.Take(next with { Account = Guid.NewGuid() }));
     }
 
+    public virtual async Task AWorldGoesOnAndWhatIsTakenFromItGoesWithTheSoul()
+    {
+        var a = await New(); var e = (await a.Enter(await Named(a, "ada", "Ada")))!; var ada = (await a.Take(e))!; var one = await a.TakeWorld("sunfields"); Assert.Null(one.State); Assert.Empty(one.Finds); Assert.InRange((DateTime.UtcNow - one.Born).TotalSeconds, -1, 5);
+        Assert.True(await a.KeepWorld(one, [7])); var later = new DateTime(2099, 1, 2, 3, 4, 5, DateTimeKind.Utc); Assert.True(await a.Keep(ada, new([1], [2]), one, [new("flower", later), new("vein", DateTime.UtcNow.AddMilliseconds(-1))]));
+        // Another server takes the world. It knows everything, and the first one can do nothing any more, neither to the world nor to a soul that took something from it.
+        var two = await a.TakeWorld("sunfields"); Assert.True(two.Hold > one.Hold); Assert.Equal(one.Born, two.Born); Assert.Equal<byte>([7], two.State!); Assert.Equal([new TakenThing("flower", later)], two.Finds);
+        Assert.False(await a.KeepWorld(one, [8])); Assert.False(await a.Keep(ada, new([3], [3]), one, [new("vein", later)])); Assert.True(await a.Keep(ada, new([4], [4]))); Assert.True(await a.Keep(ada, new([5], [5]), two, [new("flower", later.AddDays(1))]));
+        // Somebody whose soul is elsewhere takes nothing either.
+        var again = (await a.Take(e))!; Assert.Equal<byte>([5, 5], [.. again.Kept.Soul!, .. again.Kept.Life!]); Assert.False(await a.Keep(ada, new([6], [6]), two, [new("vein", later)])); Assert.Equal([new TakenThing("flower", later.AddDays(1))], (await a.TakeWorld("sunfields")).Finds); Assert.Null((await a.TakeWorld("other")).State);
+        // However many begin at the same time, only one of them has it in the end.
+        var many = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => a.TakeWorld("third"))); Assert.Single(await Task.WhenAll(many.Select(w => a.KeepWorld(w, [1]))), kept => kept);
+    }
+
     public virtual async Task AModeratorCanTakeANameAway()
     {
         var a = await New(); var id = await Named(a, "ada", "Rude"); var e = await a.Enter(id); Assert.False(await a.Unname("nobody")); Assert.True(await a.Unname("rude"));
@@ -90,6 +103,7 @@ public class PassingStoreTests : StoreTests
     [Fact] public override Task OnlyTheNewestEntryIsGood() => base.OnlyTheNewestEntryIsGood();
     [Fact] public override Task AnEntryEnds() => base.AnEntryEnds();
     [Fact] public override Task OnlyWhoeverTookASoulLastCanWriteIt() => base.OnlyWhoeverTookASoulLastCanWriteIt();
+    [Fact] public override Task AWorldGoesOnAndWhatIsTakenFromItGoesWithTheSoul() => base.AWorldGoesOnAndWhatIsTakenFromItGoesWithTheSoul();
     [Fact] public override Task AModeratorCanTakeANameAway() => base.AModeratorCanTakeANameAway();
     [Fact] public override Task AnOwnerCanHaveEverythingDeleted() => base.AnOwnerCanHaveEverythingDeleted();
     [Fact] public override Task WishesAndBlocksAreKept() => base.WishesAndBlocksAreKept();
@@ -105,6 +119,7 @@ public class PostgresStoreTests(TestPostgres postgres) : StoreTests, IClassFixtu
     [PostgresFact] public override Task OnlyTheNewestEntryIsGood() => base.OnlyTheNewestEntryIsGood();
     [PostgresFact] public override Task AnEntryEnds() => base.AnEntryEnds();
     [PostgresFact] public override Task OnlyWhoeverTookASoulLastCanWriteIt() => base.OnlyWhoeverTookASoulLastCanWriteIt();
+    [PostgresFact] public override Task AWorldGoesOnAndWhatIsTakenFromItGoesWithTheSoul() => base.AWorldGoesOnAndWhatIsTakenFromItGoesWithTheSoul();
     [PostgresFact] public override Task AModeratorCanTakeANameAway() => base.AModeratorCanTakeANameAway();
     [PostgresFact] public override Task AnOwnerCanHaveEverythingDeleted() => base.AnOwnerCanHaveEverythingDeleted();
     [PostgresFact] public override Task WishesAndBlocksAreKept() => base.WishesAndBlocksAreKept();

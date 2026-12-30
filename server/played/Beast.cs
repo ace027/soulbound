@@ -132,6 +132,8 @@ internal sealed class Ground(PlayedRegion region) : Around
     public override double NextBlow(Mind mind) => Of(mind).NextAttack;
     public override void Made(Mind mind) => Of(mind).Made();
     public override double DayMinutes => region.DayMinutes;
+    public override double Returns(Kind kind) => region.RealReturns ? WorldLife.ReturnsAfterMinutes(Content, kind.Id) * 60 : kind.Returns;
+    public override float Haste(Kind kind) => region.RealReturns ? (float)WorldLife.ReturnsFaster(Content, kind.Id, region.Fighters.Count(f => f.Here)) : 1;
     public override void GotAway(Mind mind) => region.Release(Of(mind), null);
     public override void Healed(Mind mind) => region.Healed(Of(mind));
     public override void Lands(Mind mind, float ago) => Of(mind).LetGo();

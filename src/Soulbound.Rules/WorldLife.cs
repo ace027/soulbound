@@ -19,6 +19,10 @@ public sealed class FillRules
     public double FromWalls { get; set; }
     /// <summary>Real minutes until a beaten group stands there again, by the tier of its kind.</summary>
     public Dictionary<string, double> ReturnMinutes { get; set; } = new();
+    /// <summary>With more players in an area than this, the time is divided by how many times more they are.</summary>
+    public double Crowd { get; set; }
+    /// <summary>But it is never shorter than this.</summary>
+    public Dictionary<string, double> ReturnMinutesAtLeast { get; set; } = new();
     /// <summary>But never while a player is this near.</summary>
     public double ReturnsUnseen { get; set; }
     /// <summary>One spot to gather for each square this wide.</summary>
@@ -63,6 +67,8 @@ public sealed class WorldLife
 
     /// <summary>How long after a beaten one has given its coin and body the next gives the same player none. Zero for whatever stays away that long anyway.</summary>
     public static double PaysAgainAfterMinutes(ContentSet c, string creature) => c.Areas.Rules.Sleeper is var nest && creature == nest.Creature ? nest.PaysAgainAfterDays * c.Config.Assumed.LiveWorld.DayMinutes : 0;
+    /// <summary>How many times faster it comes back while so many players are in its area. A boss takes its time.</summary>
+    public static double ReturnsFaster(ContentSet c, string creature, int players) { var r = c.Areas.Rules.Fill; var tier = c.Creatures[creature].Tier; if (tier == "calamity") return 1; return Math.Clamp(players / r.Crowd, 1, r.ReturnMinutes[tier] / r.ReturnMinutesAtLeast[tier]); }
 
     public WorldLife(ContentSet content, WorldGround ground)
     {
