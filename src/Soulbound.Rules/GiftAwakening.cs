@@ -40,9 +40,12 @@ public sealed class GiftRecord
     public HashSet<string> Grudges { get; } = [];
     /// <summary>The last in-game day of this life that gave mastery, from 0.</summary>
     public int Day { get; set; } = -1;
-    /// <summary>Second Skin: the kind of damage that stays resisted, and until which minute of play.</summary>
+    /// <summary>Second Skin and Iron Gut: the kind of damage that stays resisted, and until which minute of play.</summary>
     public string? Skin { get; set; }
     public double SkinUntil { get; set; }
+    /// <summary>What it can do only so often in a day: the last in-game day of this life on which it did, and how often.</summary>
+    public int UsedOn { get; set; } = -1;
+    public int Uses { get; set; }
     /// <summary>Stubborn Heart: items used since the last fall.</summary>
     public int UsedWhileDown { get; set; }
     /// <summary>Anchor Point: allies who have used this mark.</summary>
@@ -74,7 +77,7 @@ public readonly record struct GiftFight(int FoeLevel, double HealthLeft = 1, str
 }
 
 /// <summary>
-/// The way of one life's birthright to its stronger form, and what that form does. The caller tells what happened and asks <see cref="Awakens"/> afterwards. What the birthright does before that is in LiveBirthright.cs.
+/// The way of one life's birthright to its stronger form, and what that form does. The caller tells what happened and asks <see cref="Awakens"/> afterwards. What the birthright does before that is in LiveBirthright.cs, and both forms of those that the game doesn't have yet are in GiftPowers.cs.
 /// </summary>
 public sealed class GiftAwakening(LifeState life, GiftRecord record)
 {
@@ -84,7 +87,8 @@ public sealed class GiftAwakening(LifeState life, GiftRecord record)
     private AwakeningRules Rules => _c.GiftRules;
     private BirthrightDef? Def => life.Birthright is { } b ? _c.Birthrights[b.Id] : null;
     private double DayMinutes => SoulQuests.DayMinutes(_c);
-    private int Today => (int)Math.Floor(life.PlayMinutes / DayMinutes + 1e-9);
+    /// <summary>The in-game day of this life, by its own play. The world's clock runs on while a player is away.</summary>
+    internal int Today => (int)Math.Floor(life.PlayMinutes / DayMinutes + 1e-9);
 
     // ---- mastery by days --------------------------------------------------------------------------------
 
@@ -288,6 +292,7 @@ public sealed class GiftAwakening(LifeState life, GiftRecord record)
             void Bad(string what) => errs.Add($"birthright {b.Id}: {what}"); var d = b.Deed;
             if (!c.Strings.ContainsKey($"birthright.{b.Id}.deed")) Bad("no deed in strings.en.json"); if (d.Times < 1) Bad("nothing awakens it");
             if (d.Each is not (null or "day" or "land" or "kind" or "person")) Bad($"nobody can tell a different '{d.Each}'"); if (d.Of is { } of && (!Limits.ContainsKey(of) || d.Each is not ("land" or "kind"))) Bad($"a world doesn't limit it by '{of}'"); if (d.Each == "land" && d.Of is null) Bad("a world may not have so many lands");
+            if (b is { Waits: not null, Playable: true }) Bad("it waits, so it can't be dealt"); if (b.Waits is not null && b.Values.Count + b.AwakenedValues.Count > 0) Bad("it waits, but has numbers");
             if (d.Foe && InFights.Contains(b.Id)) Bad("a won fight looks at the level of the foe already");
         }
     }
