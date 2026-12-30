@@ -109,7 +109,7 @@ public partial class Hud : CanvasLayer
             _foeName.Text = Ui("foe", foe.Named ?? _content.Name("creature", def.Id), Ui($"tier.{def.Tier}"), foe.Foe.Level);
             _foeTeaches.Text = (def.Teaches ?? def.TeachesHere) is { } t && fight.Life.CanLearn(t) ? Ui("teaches", _content.Name("skill", t)) : "";
             foreach (var line in _foeLines) line.Visible = boss is not null; if (boss is not null) _foeTeaches.Text = boss.OpenFor > 0 ? Ui("boss.open_for", $"{Math.Ceiling(boss.OpenFor):0}") : Ui("boss.now", boss.Part);
-            _foeHp.Set(foe.Foe.Hp / foe.Foe.MaxHp, dt); Fill(_foeAils, MarkLine(fight.MarkOn(foe.Foe)).Concat(fight.Ails(foe.Foe).Select(id => (id, $"{Marks.Sign(id)} {_content.Name("effect", id)}"))));
+            _foeReads.Text = Reading is { } r ? Facts(r) : ""; _foeReads.Visible = Reading is not null; _foeHp.Set(foe.Foe.Hp / foe.Foe.MaxHp, dt); Fill(_foeAils, MarkLine(fight.MarkOn(foe.Foe)).Concat(fight.Ails(foe.Foe).Select(id => (id, $"{Marks.Sign(id)} {_content.Name("effect", id)}"))));
         }
         Fill(_ails, MarkLine(fight.MarkOnMe).Concat(fight.OwnAils.Select(a => (a.Effect, Ui("effect.left", $"{Marks.Sign(a.Effect)} {_content.Name("effect", a.Effect)}", _content.Text("effect", a.Effect, "now"), $"{Math.Ceiling(a.Seconds):0}")))));
         ShowHint(dt, fight); StepFound(dt); _coin.Visible = life.Belongings is not null; if (life.Belongings is { } own) { _coin.Text = Ui("coin", own.Coin); _broken.Text = string.Join("\n", new[] { own.Main, own.Off, own.Suit }.OfType<Gear>().Where(g => g.Broken).Select(g => Ui("broken_now", Things.Name(_content, g)))); }
@@ -142,6 +142,29 @@ public partial class Hud : CanvasLayer
     internal string Gasp => _breathing.Visible ? _gasp.Text : "";
     /// <summary>The view is under water.</summary>
     public void Submerge(bool under) => _murk.Visible = under;
+
+    /// <summary>What the player knows of the foe in the box, or null.</summary>
+    internal FoeReading? Reading { get; set; }
+    /// <summary>Those words, for the tests.</summary>
+    internal string FoeReads => _foeBox.Visible && _foeReads.Visible ? _foeReads.Text : "";
+    private Label _foeReads = null!, _aether = null!;
+    private SenseSigns _senses = null!;
+    private string Facts(FoeReading r)
+    {
+        var first = $"{Ui("sense.health", $"{r.Hp:0}", $"{r.MaxHp:0}")}  ·  {Ui("sense.armor", $"{r.ArmorTakes * 100:0}")}"; var then = new List<string>();
+        if (r.Nature is { } a) then.Add(Ui("sense.nature", _content.Name("aspect", a))); if (r.WeakTo.Length > 0) then.Add(Ui("sense.weak", string.Join(", ", r.WeakTo.Select(w => _content.Name("aspect", w))))); if (r.Leaves is { } e) then.Add(Ui("sense.leaves", _content.Name("effect", e))); if (r.HalfThere) then.Add(Ui("sense.half"));
+        return then.Count == 0 ? first : $"{first}\n{string.Join("  ·  ", then)}";
+    }
+    /// <summary>How dense the aether of the land is, for whoever feels it. Null for everybody else.</summary>
+    internal void Aether(IReadOnlyDictionary<string, double>? land)
+    {
+        _aether.Visible = land is not null; if (land is null || _knownAether == land) return; _knownAether = land; string Names(Func<double, bool> which) => string.Join(", ", land.Where(l => which(l.Value)).OrderByDescending(l => Math.Abs(l.Value - 1)).Take(3).Select(l => _content.Name("aspect", l.Key)));
+        var (rich, thin) = (Names(d => d >= 1.2), Names(d => d <= 0.8)); _aether.Text = rich + thin == "" ? Ui("sense.aether.even") : Ui("sense.aether.says", string.Join(", ", new[] { rich == "" ? "" : Ui("sense.aether.rich", rich), thin == "" ? "" : Ui("sense.aether.thin", thin) }.Where(t => t != "")));
+    }
+    private IReadOnlyDictionary<string, double>? _knownAether;
+    internal string AetherSays => _aether.Visible ? _aether.Text : "";
+    /// <summary>The signs of the senses, over the world.</summary>
+    internal void Senses(Camera3D eye, IReadOnlyList<SenseSign> signs) => _senses.Show(eye, signs);
 
     /// <summary>What the land is about to do to the player, or goes on doing. A hazard that a fight holds back says that it waits.</summary>
     private string Danger(LiveCombat fight)
@@ -271,6 +294,9 @@ public partial class Hud : CanvasLayer
 
     /// <summary>A skill became another one, by itself.</summary>
     public void Grew(string old, string skill) => _told.Enqueue((Ui("skills.grew"), _content.Name("skill", skill), Ui("skills.grew_from", _content.Name("skill", old), _content.Name("skill", skill)), What(skill)));
+
+    /// <summary>A skill could become another one, if the player wants that. Said once.</summary>
+    public void MayGrow(string old, string skill) => _told.Enqueue((Ui("skills.ready"), _content.Name("skill", old), Ui("skills.ready_for", _content.Name("skill", skill)), What(skill)));
 
     private string What(string skill) => Now(_content, skill);
 
@@ -408,7 +434,7 @@ public partial class Hud : CanvasLayer
         _foeName = Text(Title, 19, Ink); _foeTeaches = Text(Body, 13, Gold); _foeHp = new Bar(new Vector2(420, 10), Foe) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
         for (var i = 1; i < 3; i++) { var line = new ColorRect { Color = Ink, Position = new Vector2(420 * i / 3f - 1, -2), Size = new Vector2(2, 14), Visible = false }; _foeHp.AddChild(line); _foeLines.Add(line); }
         _foeName.HorizontalAlignment = _foeTeaches.HorizontalAlignment = HorizontalAlignment.Center;
-        _foeAils = Stack<HBoxContainer>(14); _foeAils.Alignment = BoxContainer.AlignmentMode.Center; _foeBox = Stack<VBoxContainer>(4, _foeName, _foeHp, _foeAils, _foeTeaches); Pin(_foeBox, 0.5f, 0, new Vector2(-230, 22), new Vector2(460, 70));
+        _foeAils = Stack<HBoxContainer>(14); _foeAils.Alignment = BoxContainer.AlignmentMode.Center; _foeReads = Text(Body, 13, new Color("dde3f0")); _foeReads.HorizontalAlignment = HorizontalAlignment.Center; _foeReads.Visible = false; _foeBox = Stack<VBoxContainer>(4, _foeName, _foeHp, _foeAils, _foeReads, _foeTeaches); _root.AddChild(_senses = new SenseSigns()); _root.MoveChild(_senses, 0); Pin(_foeBox, 0.5f, 0, new Vector2(-230, 22), new Vector2(460, 70));
     }
 
     /// <summary>Which way the camera looks.</summary>
@@ -419,6 +445,7 @@ public partial class Hud : CanvasLayer
         Compass = new Compass().Setup(_content); Pin(Compass, 0.5f, 0, new Vector2(-130, 2), new Vector2(260, 20));
         var place = _place = Text(Title, 20, Ink); place.Text = _content.Name("region", "sunfields"); place.HorizontalAlignment = HorizontalAlignment.Right;
         Pin(place, 1, 0, new Vector2(-264, 20), new Vector2(240, 28));
+        _aether = Text(Body, 12, new Color("c79bff")); _aether.HorizontalAlignment = HorizontalAlignment.Right; _aether.Visible = false; Pin(_aether, 1, 0, new Vector2(-464, 42), new Vector2(440, 16));
         _coin = Text(Strong, 13, Gold); _coin.HorizontalAlignment = HorizontalAlignment.Right; Pin(_coin, 1, 0, new Vector2(-264, 170), new Vector2(240, 22));
         _broken = Text(Strong, 13, new Color("ff9d7a")); _broken.HorizontalAlignment = HorizontalAlignment.Right; Pin(_broken, 1, 0, new Vector2(-364, 192), new Vector2(340, 66));
         _found = Stack<VBoxContainer>(2); Pin(_found, 1, 0.42f, new Vector2(-384, 0), new Vector2(360, 200));

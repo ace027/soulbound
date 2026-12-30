@@ -261,8 +261,8 @@
   ],
   "fusions": [
     {"to": "fortress", "from": [["shield_bash"], ["taunt"]], "atMastery": 10},
-    {"to": "minds_eye", "from": [["mana_sense"], ["keen_eye"]], "atMastery": 10},
-    {"to": "true_sight", "from": [["night_vision"], ["weak_point"]], "atMastery": 10},
+    {"to": "minds_eye", "from": [["mana_sense"], ["keen_eye"]], "atMastery": 5},
+    {"to": "true_sight", "from": [["night_vision"], ["weak_point"]], "atMastery": 5},
     {"to": "runecraft", "from": [["enchanting"], ["scholarship"]]},
     {"to": "golem_craft", "from": [["smithing", "carpentry"], ["enchanting"]]},
     {"to": "ranger", "from": [["survival"], ["pathfinding"], ["foraging"]]},

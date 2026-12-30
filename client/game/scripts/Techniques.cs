@@ -1,4 +1,5 @@
 using Godot;
+using Soulbound.Played;
 using Soulbound.Rules;
 
 namespace Soulbound.Game;
@@ -35,11 +36,12 @@ public partial class Main
     {
         if (_skills is not null || _bag is not null || _weaving is not null || _tree is not null || _change is not null || _player.Down) return;
         if (!MayEvolve) { _hud.Notice("skills.not_now"); return; }
-        Pause(true); AddChild(_skills = new SkillsScreen()); _skills.Setup(_content, _fight, _soulLight ? SoulLight.Of(_content, _soul, _fight.Life) : null); _skills.Closed += CloseSkills;
+        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_skills = new SkillsScreen { Elsewhere = _link is not null }); _skills.Setup(_content, _fight, _soulLight ? SoulLight.Of(_content, _soul, _fight.Life) : null); _skills.Closed += CloseSkills;
+        _skills.Grows += id => { if (_link is { } link) link.Press(Press.Grow, skill: id); else if (_fight.Grow(id) is { } into) _hud.Grew(id, into); };
         if (_bot is null) Hold(false);
     }
 
-    private void CloseSkills() { _skills?.QueueFree(); _skills = null; SayClash(); Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
+    private void CloseSkills() { _skills?.QueueFree(); _skills = null; SayClash(); if (_link is null) Pause(false); else _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
 
     /// <summary>The page takes its own keys, so nothing pressed there reaches the game.</summary>
     private void SkillsInput(InputEvent e)

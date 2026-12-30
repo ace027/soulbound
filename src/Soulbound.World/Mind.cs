@@ -432,8 +432,11 @@ public sealed partial class Mind
 
     // ---- attacking -------------------------------------------------------------------------------
 
-    /// <summary>How long this blow is shown before it lands. The first blow of an ambusher keeps the time the rules promise, and longer for somebody with Danger Sense.</summary>
-    private float Winds(Move move) => _springs ? Math.Max(move.WindUp, (float)Stealth.AmbushSignSeconds(_one!.Fight.Life) - move.Impact) : move.WindUp;
+    /// <summary>How long this blow is shown before it lands. The first blow of an ambusher keeps the time the rules promise, and longer for somebody with Danger Sense. For somebody with Foresight every blow begins earlier, and lands when it would have. Of the two the longer one counts.</summary>
+    private float Winds(Move move)
+    {
+        var sooner = move.WindUp + (float)_one!.Fight.Powers.BlowsShowSooner(); return _springs ? Math.Max(sooner, (float)Stealth.AmbushSignSeconds(_one.Fight.Life) - move.Impact) : sooner;
+    }
 
     private void WindUp(Move move)
     {
@@ -459,7 +462,7 @@ public sealed partial class Mind
     public void LandsNow()
     {
         if (_one is not { } r) return; var reaches = _move.Reaches(MarkAt, MarkYaw, r.At) && r.Lift < 1.1f;
-        if (r.Fight.FoeStrikes(Foe, reaches, _move.Melee, meant: _prey is null) is not { } blow) return;
+        if (r.Fight.FoeStrikes(Foe, reaches, _move.Melee, meant: _prey is null, breath: _move.Breath) is not { } blow) return;
         // The mark is the same promise for everyone who stands in it.
         foreach (var b in Pets) if (b.InTheWay && _move.Reaches(MarkAt, MarkYaw, b.At) && r.Fight.Bitten(Foe, b.Beast) is > 0 and var hurt) _body.Mauls(b, hurt);
         if (!reaches && _prey is not null) return;
