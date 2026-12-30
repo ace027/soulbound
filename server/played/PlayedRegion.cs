@@ -4,7 +4,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
@@ -58,6 +58,8 @@ public sealed class PlayedRegion
     /// <summary>Tracks, and what each player's senses find.</summary>
     public Ways Ways { get; }
     public Townsfolk Folk { get; }
+    /// <summary>The beasts that follow somebody.</summary>
+    public Companions Companions { get; }
     private readonly WorldClock _clock;
     /// <summary>The same hour the players' games show.</summary>
     public bool Night => _clock.At(Age + Now).Night;
@@ -94,7 +96,7 @@ public sealed class PlayedRegion
         Content = content; Map = map; _seed = seed; _place = content.Regions["sunfields"]; _loot = new SavedLuck(seed * 41 + 5);
         Ground = new Ground(this); _clock = new WorldClock(content.Config.Assumed.LiveWorld, WorldSeed);
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
-        Mind[] minds = [.. Beasts.Select(b => b.Mind)]; foreach (var m in minds) { m.Others = minds; m.Reset(); }
+        Companions = new(this); Mind[] minds = [.. Beasts.Select(b => b.Mind)]; Companions.Begin(minds); foreach (var m in minds) { m.Others = minds; m.Reset(); }
         Snares = new(this); Grounds = new(this); Folk = new(this); Ways = new(this);
     }
 
@@ -158,7 +160,7 @@ public sealed class PlayedRegion
         // Whoever left the world for good has left their number too.
         var free = Fighters.FindIndex(o => o.Gone); var number = free < 0 ? Fighters.Count : free;
         var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + 1.5f * new Vector2(number % 4, -(number / 4)) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0) { Came = (byte)_came }; fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); fight.TellsApart = foe => (Beasts.Find(b => b.Foe == foe)?.Number ?? 0, f.Known); stay?.Hold(Content, f.Holds, Now, now);
-        if (free < 0) Fighters.Add(f); else Fighters[free] = f; Grounds.Joined(f); Joined?.Invoke(f); return f;
+        if (free < 0) Fighters.Add(f); else Fighters[free] = f; Grounds.Joined(f); Companions.Joined(f); Joined?.Invoke(f); return f;
     }
 
     /// <summary>Somebody whose body has left the world won't be back with this one: everything of theirs is written down.</summary>
@@ -180,7 +182,7 @@ public sealed class PlayedRegion
         _steps++;
         foreach (var b in Beasts) b.Step(Now, (float)Seconds);
         foreach (var f in Fighters) f.Catch(Now);
-        Snares.Step(); Grounds.Step(); Ways.Step();
+        Companions.Step(); Snares.Step(); Grounds.Step(); Ways.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
         foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves()) f.Leave();
@@ -190,7 +192,7 @@ public sealed class PlayedRegion
 
     internal void Launch(Falling blow)
     {
-        _falling.Add(blow); foreach (var f in Fighters) f.Await(blow);
+        Companions.Struck(blow.By); _falling.Add(blow); foreach (var f in Fighters) f.Await(blow);
         if (!blow.Move.Melee && LiveCombat.Casts(blow.By.Foe)) SpellSeen(blow.By.Foe, blow.By.Feet + new Vector3(0, blow.By.Kind.Middle, 0));
     }
 
@@ -227,22 +229,36 @@ public sealed class PlayedRegion
     /// </summary>
     private void Pay(Beast b)
     {
-        var left = Loot.From(Content, b.Foe.Def, _loot, Hurt(b).Select(h => Titles.LootChance(h.Who.Life, b.Foe)).DefaultIfEmpty(1).Max()); Journal.Add(new(Now, What.Left, b.Number, b.Turn, -1, left.Coin, Things(left)));
-        Share(b, left, (f, own, others, players, part) => f.Fight.Beaten(b.Foe, own, others, players, part));
+        var (loads, chosen) = Chooses(b); var left = chosen?.Left ?? Loot.From(Content, b.Foe.Def, _loot, Hurt(b).Select(h => Titles.LootChance(h.Who.Life, b.Foe)).DefaultIfEmpty(1).Max()); Journal.Add(new(Now, What.Left, b.Number, b.Turn, -1, left.Coin, Things(left)));
+        Share(b, left, (f, own, others, players, part) => f.Fight.Beaten(b.Foe, own, others, players, part), loads, chosen?.Chosen);
+    }
+    /// <summary>Somebody who is paid has their dice set for a drop. Whoever did the most of them chooses.</summary>
+    private (Fighter? Who, (Find Left, string Chosen)? Drop) Chooses(Beast b)
+    {
+        foreach (var (who, _) in Paid(b).OrderByDescending(h => h.Damage)) if (who.Fight.ChosenDrop(b.Foe.Def, _loot) is { } drop) return (who, drop); return (null, null);
+    }
+    private List<(Fighter Who, double Damage)> Paid(Beast b)
+    {
+        var hurt = Hurt(b); var all = hurt.Sum(h => h.Damage); var paid = hurt.Where(h => h.Damage >= Content.Config.Spec.DefeatCondition.MinDamageShare * all).ToList(); if (paid.Count == 0 && hurt.Count > 0) paid = [hurt.MaxBy(h => h.Damage)]; paid.RemoveAll(h => h.Who.Fight.LifeOver); return paid;
     }
 
-    private void Share(Beast b, Find left, Func<Fighter, double, double, int, Find?, EncounterSummary?> tell)
+    private void Share(Beast b, Find left, Func<Fighter, double, double, int, Find?, EncounterSummary?> tell, Fighter? loads = null, string? chosen = null)
     {
-        var hurt = Hurt(b); var all = hurt.Sum(h => h.Damage); var share = Content.Config.Spec.DefeatCondition.MinDamageShare;
-        var paid = hurt.Where(h => h.Damage >= share * all).ToList(); if (paid.Count == 0) paid = [hurt.MaxBy(h => h.Damage)];
-        paid.RemoveAll(h => h.Who.Fight.LifeOver);
+        var hurt = Hurt(b); var all = hurt.Sum(h => h.Damage); var paid = Paid(b);
         var parts = paid.Select(_ => new Find()).ToList();
         if (paid.Count > 0)
         {
             foreach (var p in parts) p.Coin = left.Coin / paid.Count;
             for (var i = left.Coin % paid.Count; i > 0; i--) parts[_loot.Next(parts.Count)].Coin++;
-            foreach (var (id, count) in left.Goods) for (var i = 0; i < count; i++) parts[_loot.Next(parts.Count)].Add(id, 1);
-            foreach (var g in left.Gear) parts[_loot.Next(parts.Count)].Gear.Add(g);
+            // What the dice chose goes to whoever loaded them.
+            var own = loads is null ? null : parts[paid.FindIndex(p => p.Who == loads)];
+            foreach (var (id, count) in left.Goods) for (var i = 0; i < count; i++) (i == 0 && id == chosen ? own! : parts[_loot.Next(parts.Count)]).Add(id, 1);
+            foreach (var g in left.Gear) (chosen == GiftPowers.WornGear ? own! : parts[_loot.Next(parts.Count)]).Gear.Add(g);
+            if (loads is not null && chosen is not null)
+            {
+                var what = new Find(); if (chosen == GiftPowers.WornGear) what.Gear.AddRange(left.Gear); else what.Add(chosen, 1);
+                foreach (var (who, _) in paid) if (who != loads) Grounds.ChosenBy(who, loads.Name, what);
+            }
         }
         foreach (var f in Fighters)
         {
@@ -268,6 +284,9 @@ public sealed class PlayedRegion
         _givenUp[b] = (null, double.PositiveInfinity); foreach (var f in Fighters) if (f.Fight.Foes.Contains(b.Foe)) Tell(f, new Event(EventKind.GaveUp, b.Number, -1));
     }
 
+    /// <summary>A player has talked it out of the fight. Nobody has hurt it, so all of the victory is theirs, and so is the word on what becomes of it.</summary>
+    internal void TalkedDown(Beast b, Fighter by) { Healed(b); _wounds[(b, by)] = b.Foe.MaxHp; Journal.Add(new(Now, What.Hurt, b.Number, b.Turn, by.Number, b.Foe.MaxHp)); GivesUp(b, by); }
+
     private void Ask(Beast b)
     {
         var hurt = Hurt(b); var may = hurt.Where(h => MayAnswer(h.Who, b)).ToList(); if (_givenUp.GetValueOrDefault(b).Who is { } before) before.Fight.Shared!.Answers.Remove(b.Foe);
@@ -280,7 +299,7 @@ public sealed class PlayedRegion
     private static bool MayAnswer(Fighter f, Beast b) => f.Here && !f.Adrift && !f.Fight.Fallen && f.Fight.Foes.Contains(b.Foe);
 
     /// <summary>Whoever beat it has fallen, so it fights on.</summary>
-    private void TakesHeart(Beast b) { b.Foe.GaveUp = false; Settled(b); }
+    private void TakesHeart(Beast b) { b.Foe.GaveUp = false; if (b.Foe.Hp >= b.Foe.MaxHp) Healed(b); Settled(b); }
 
     private void Settled(Beast b) { _givenUp.Remove(b); foreach (var f in Fighters) { f.Fight.Shared!.Answers.Remove(b.Foe); f.Fight.Shared.Kneeling.Remove(b.Foe); } }
 
@@ -304,6 +323,13 @@ public sealed class PlayedRegion
         if (f.Fight.Fallen) return;
         foreach (var b in _givenUp.Keys.ToList()) if (b.Foe is { Alive: true, GaveUp: true } && Hurt(b) is [var only] && only.Who == f) Release(b, f, answered: false);
     }
+
+    /// <summary>A wild beast goes along with somebody. It is gone for everybody, and nobody has beaten it.</summary>
+    internal void Tamed(Beast b, Fighter by) { b.Mind.Follow(); b.Taken = true; Settled(b); Healed(b); Journal.Add(new(Now, What.Tamed, b.Number, b.Turn, by.Number)); }
+
+    /// <summary>How many beasts of this world have had a name so far. No two ever share one, because players remember their friends by it.</summary>
+    internal long Names { get; set; }
+    internal string NameFor(string kind) => $"{kind} {_place.Id} {++Names}";
 
     /// <summary>A player lets a creature go that kneels before them.</summary>
     internal bool Spares(Fighter f, Beast b)

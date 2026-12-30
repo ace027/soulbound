@@ -159,6 +159,8 @@ var best = !Reputation.TownOpen(_fight.Life) || Gap(shrine) <= Gap(town) - Land.
             case GiftUse.NotReady: Say("not_ready"); return use;
             case GiftUse.NoTarget: Say("no_target"); return use;
             case GiftUse.Mark: Tell(); _fight.UseGift(null); Say("grudgebearer", new Color("ff8a7a")); return use;
+            case GiftUse.Hands: Tell(); _fight.UseGift(null); _effects.Ring(from + Vector3.Up, 1.4f, new Color("ffcf6a"), 0.5f, 0); return use;
+            case GiftUse.Dice: Tell(); _fight.UseGift(null); return use;
             case GiftUse.Duel: Tell(target); _fight.UseGift(target!.Foe); if (!target.Angry) target.Provoke(); _hud.Notice("gift.duelists_call"); _effects.Ring(target.Middle, 1.6f, new Color("ffcf6a"), 0.5f, 0); return use;
             case GiftUse.SetAnchor: Tell(); _fight.UseGift(null); _anchor = from; _anchoredAt = _fight.Time; Say("anchor_set", new Color("9fe6ff")); _effects.Ring(from + Vector3.Up * 0.5f, 1.2f, new Color("9fe6ff"), 0.5f, 0); return use;
         }

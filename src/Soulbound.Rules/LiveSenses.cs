@@ -107,6 +107,6 @@ public sealed partial class LiveCombat
         if (FindsWeakSpot(foe, offFace)) Practised(s => s.WeakSpots > 0);
     }
 
-    private void SensesAfterFight() { _witnessed.Clear(); _witnessedPlayers.Clear(); _foundOut.Clear(); }
+    private void SensesAfterFight() { _witnessed.Clear(); _witnessedPlayers.Clear(); _foundOut.Clear(); PeopleAfterFight(); }
     private void KeepSenses(Keeper k) { _witnessDay = k.It(_witnessDay); _witnessedToday = k.It(_witnessedToday); _nightDark = k.It(_nightDark); k.All(_foundOut, k.Who); k.All(_witnessed, k.Who); }
 }

@@ -35,7 +35,7 @@ public sealed partial class LiveCombat
     /// <summary>What the player is drinking right now.</summary>
     public string? Taking => _taking;
     /// <summary>How much of it is down, from 0 to 1.</summary>
-    public double TakingShare => _taking is { } id ? Math.Clamp(1 - (_takenAt - Time) / _c.Materials[id].Use!.Seconds, 0, 1) : 0;
+    public double TakingShare => _taking is { } id ? Math.Clamp(1 - (_takenAt - Time) / UseOf(id)!.Seconds, 0, 1) : 0;
     /// <summary>A bandage is still working, and for how many seconds.</summary>
     public bool Mending => Time < _mendUntil;
     public double MendingFor => Math.Max(0, _mendUntil - Time);
@@ -43,7 +43,7 @@ public sealed partial class LiveCombat
     /// <summary>Use something that is carried. It is gone once it has worked, not before. <paramref name="near"/> gives the creatures within so many meters, the nearest first, for what is thrown.</summary>
     public ItemUse Use(string id, Func<double, IReadOnlyList<Foe>>? near = null)
     {
-        if (Life.Belongings?.Goods.GetValueOrDefault(id) is not > 0 || _c.Materials[id].Use is not { } use) return ItemUse.NotHere;
+        if (Life.Belongings?.Goods.GetValueOrDefault(id) is not > 0 || UseOf(id) is not { } use) return ItemUse.NotHere;
         if (use.Trap) return ItemUse.NotNow;   // it goes into the ground: see LayTrap
         if (Works(use) <= 0) return ItemUse.NoHelp;
         if (Fallen) return UseDown(id, use, near);
@@ -77,7 +77,7 @@ public sealed partial class LiveCombat
     {
         Spend(Life.Belongings!, id, 1); if (use.Potion) _potionReadyAt = Time + Spec.Healing.PotionWaitSeconds;
         var stats = LifeEngine.Derive(Life); var helps = Works(use); Cure(use.Ends);
-        if (use.Meal is { } meal) { Food.Eat(Life, meal, use.Strength); WithinLimits(); Eats(_c.Materials[id].Plain ?? id); } else if (use.Boost is not null) Begin(use, helps, near ?? []); else if (use.Days > 0) Life.Prepared[use.Prepares ?? _c.Materials[id].Plain ?? id] = Life.PlayMinutes + use.Days * Spec.Time.InGameDayRealMinutes;
+        if (use.Meal is { } meal) { if (_c.Materials[id].Use is null) EatsRaw(id); else { Food.Eat(Life, meal, use.Strength); Eats(_c.Materials[id].Plain ?? id); } WithinLimits(); } else if (use.Boost is not null) Begin(use, helps, near ?? []); else if (use.Days > 0) Life.Prepared[use.Prepares ?? _c.Materials[id].Plain ?? id] = Life.PlayMinutes + use.Days * Spec.Time.InGameDayRealMinutes;
         if (use.Health <= 0 && use.Motes <= 0) { Took?.Invoke(id); return; }
         if (use.Over > 0) MendOver(use.Health * helps * stats.MaxHp, use.Over, use.OnlyInPeace); else Heal(use.Health * helps * stats.MaxHp);
         Life.Motes = Math.Min(stats.MaxMotes, Life.Motes + use.Motes * helps * stats.MaxMotes); Took?.Invoke(id);
@@ -104,7 +104,7 @@ public sealed partial class LiveCombat
 
     private void AdvanceHealing(double seconds)
     {
-        if (_taking is { } id && Time >= _takenAt) { _taking = null; if (Life.Belongings?.Goods.ContainsKey(id) == true) Take(id, _c.Materials[id].Use!); }
+        if (_taking is { } id && Time >= _takenAt) { _taking = null; if (Life.Belongings?.Goods.ContainsKey(id) == true) Take(id, UseOf(id)!); }
         if (Fallen || _mendInPeace && InFight) { _mendUntil = Math.Min(_mendUntil, Time); return; }
         if (Time - seconds < _mendUntil && !_own.StopsHealing(Status)) Life.Hp = Math.Min(LifeEngine.Derive(Life).MaxHp, Life.Hp + _mendPerSecond * (Math.Min(Time, _mendUntil) - (Time - seconds)));
     }

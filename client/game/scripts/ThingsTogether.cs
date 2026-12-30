@@ -35,6 +35,8 @@ public partial class Main
                 break;
             case Press.Gather: if (use != ItemUse.Done) { _growth = null; if (use == ItemUse.TooHeavy) _hud.Notice("gather.too_heavy"); } break;
             case Press.PickUp: if (use == ItemUse.TooHeavy) _hud.Notice("gather.too_heavy"); break;
+            case Press.Offer: OnOffered((FoodUse)(int)e.A); break;
+            case Press.Tend: if (_calls == e.Who) OnCalled((MountUse)(int)e.A); break;
             case Press.Work: _craft?.Stopped((WorkUse)(int)e.A); break;
         }
     }
@@ -47,6 +49,7 @@ public partial class Main
         {
             case Finding.Gathered: if (_growth is { } spot) _effects.Sparks(spot.At + Vector3.Up * 0.4f, Vector3.Up, new Color("dff5c0"), 12, 3); _growth = null; _hud.Found(Things.Lines(_content, what)); break;
             case Finding.Left: _hud.Found([Ui.Word(_content, "found.left", Things.Listed(_content, what))]); break;
+            case Finding.Chosen: _hud.Found([Ui.Word(_content, "found.chosen", e.Text, Things.Listed(_content, what))]); break;
             case Finding.Made or Finding.Ruined: _made++; var words = Told((Finding)e.Who == Finding.Ruined, what); _hud.Found([words]); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.2f, (Finding)e.Who == Finding.Ruined ? new Color("9aa4bf") : Hud.Gold, 0.4f, 0); _craft?.Tell(words); break;
             default: _hud.Found(Things.Lines(_content, what)); break;
         }
@@ -59,6 +62,7 @@ public partial class Main
         if (e.Who == 2) { if (_fight.Life.Belongings!.All.FirstOrDefault(g => Chore.Like(g) == e.Text) is { } whole) _hud.Found([Ui.Word(_content, "craft.repaired", Things.Name(_content, whole))]); return; }
         if (e.Who == 3) { if (_fight.Life.Belongings!.All.ElementAtOrDefault((int)e.A) is { } held) Enchanted(held, e.Text); return; }
         if (e.Who == 4) { Carved(e.A < 0 ? null : _fight.Life.Belongings!.All.ElementAtOrDefault((int)e.A), e.Text); return; }
+        if (e.Who == 5) { if (_creatures.ElementAtOrDefault((int)e.A) is { } deaf) WordsFail(deaf); return; }
         var why = (WorkUse)(int)e.A; if (why == WorkUse.NotHere) return; _craft?.Stopped(why); if (_craft is null && why is not WorkUse.NotNow) _hud.Found([Ui.Word(_content, why is WorkUse.Ready ? "craft.done" : "craft.lacking")]);
     }
 }

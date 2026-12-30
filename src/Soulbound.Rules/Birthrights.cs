@@ -101,7 +101,8 @@ public static class Birthrights
     }
 
     /// <summary>What a creature's blows count as: the first element among its tags, or plain force.</summary>
-    public static string DamageType(CreatureDef foe) => foe.Tags.FirstOrDefault(t => t is "fire" or "water" or "earth" or "wind" or "light" or "dark" or "life" or "null" or "lightning" or "ice" or "poison" or "void") ?? "physical";
+    public static string DamageType(CreatureDef foe) => DamageType(foe.Tags);
+    public static string DamageType(IEnumerable<string> tags) => tags.FirstOrDefault(t => t is "fire" or "water" or "earth" or "wind" or "light" or "dark" or "life" or "null" or "lightning" or "ice" or "poison" or "void") ?? "physical";
 
     private static IEnumerable<(BirthrightDef Def, double Weight, bool Drawn)> Pool(ContentSet c, SoulRecord soul, RaceDef race, PastLife past)
     {
@@ -227,9 +228,11 @@ public static class LiveCounters
         FightsOpenedAtRange = "fights_opened_at_range", TwoWeaponFights = "two_weapon_fights", StrikesFromHiding = "strikes_from_hiding", LightningSurvived = "lightning_survived", BleedsSurvived = "bleeds_survived", SleepsWokenFrom = "sleeps_woken_from",
         MindEffectsResisted = "mind_effects_resisted", MinutesOverloaded = "minutes_overloaded", UndeadDestroyed = "undead_destroyed", MetersRun = "meters_run", HarshNights = "harsh_nights", ItemsInfused = "items_infused", RunesCarved = "runes_carved", RunesPracticed = "runes_practiced",
         CriticalHits = "critical_hits", HiddenFoesFound = "hidden_foes_found", SpellsWitnessed = "spells_witnessed", NightsWithoutLight = "nights_without_light",
-        HiddenItemsFound = "hidden_items_found", ItemsInspected = "items_inspected", WeatherShiftsMet = "weather_shifts_met", DaysOffTheLand = "days_off_the_land";
+        HiddenItemsFound = "hidden_items_found", ItemsInspected = "items_inspected", WeatherShiftsMet = "weather_shifts_met", DaysOffTheLand = "days_off_the_land",
+        TradesMade = "trades_made", RequestsWon = "requests_won", PeopleThreatened = "people_threatened", LiesThatWorked = "lies_that_worked", PeopleBefriended = "people_befriended";
     public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken, UnseenMinutes, MetersSwum, NearlyDrowned, ItemsForged, GarmentsMade, WoodenMade, PotionsBrewed, PlantsPicked, OreMined, BeastsBefriended, LocksOpened, TargetsTrapped,
-        FightsOpenedAtRange, TwoWeaponFights, StrikesFromHiding, LightningSurvived, BleedsSurvived, SleepsWokenFrom, MindEffectsResisted, MinutesOverloaded, UndeadDestroyed, MetersRun, HarshNights, ItemsInfused, RunesCarved, RunesPracticed, CriticalHits, HiddenFoesFound, SpellsWitnessed, NightsWithoutLight, HiddenItemsFound, ItemsInspected, WeatherShiftsMet, DaysOffTheLand];
+        FightsOpenedAtRange, TwoWeaponFights, StrikesFromHiding, LightningSurvived, BleedsSurvived, SleepsWokenFrom, MindEffectsResisted, MinutesOverloaded, UndeadDestroyed, MetersRun, HarshNights, ItemsInfused, RunesCarved, RunesPracticed, CriticalHits, HiddenFoesFound, SpellsWitnessed, NightsWithoutLight, HiddenItemsFound, ItemsInspected, WeatherShiftsMet, DaysOffTheLand,
+        TradesMade, RequestsWon, PeopleThreatened, LiesThatWorked, PeopleBefriended];
     /// <summary>Whether the player has been told that a skill could become this one.</summary>
     public static string Offered(string skill) => $"offered_{skill}";
     /// <summary>Finished casts of a spell.</summary>

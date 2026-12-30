@@ -11,7 +11,7 @@ namespace Soulbound.Played;
 internal static class Worlds
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    private const byte Format = 1;
+    private const byte Format = 2;   // 2 added the names of beasts
     /// <summary>A creature or a snare is known by its place on the map, so that a map with others in it doesn't mix them up.</summary>
     private const float SamePlace = 0.5f;
 
@@ -22,13 +22,16 @@ internal static class Worlds
         foreach (var b in away) { w.Write(b.Kind.Id); w.Write(b.Mind.Home.X); w.Write(b.Mind.Home.Z); w.Write(b.Mood == Mood.Gone); w.Write(b.Mind.BackIn!.Value); }
         var lost = region.Snares.Lost().ToList(); w.Write(lost.Count);
         foreach (var s in lost) { w.Write(s.At.X); w.Write(s.At.Y); w.Write(s.BackIn); w.Write(s.Due); w.Write((byte)s.Up); }
+        // Players know their friends by name.
+        w.Write(region.Names); var named = region.Beasts.Where(b => b.Foe.Who is not null && b.Mind.BackIn is null).ToList(); w.Write(named.Count);
+        foreach (var b in named) { w.Write(b.Kind.Id); w.Write(b.Mind.Home.X); w.Write(b.Mind.Home.Z); w.Write(b.Foe.Who!); }
         w.Flush(); return room.ToArray();
     }
 
     /// <summary>The region goes on from there, as if it had never stopped.</summary>
     public static void Read(PlayedRegion region, byte[] saved, DateTime now)
     {
-        using var r = new BinaryReader(new MemoryStream(saved)); if (r.ReadByte() > Format) throw new Rules.NewerSaveException(); var passed = Math.Max(0, (now - new DateTime(r.ReadInt64(), DateTimeKind.Utc)).TotalSeconds);
+        using var r = new BinaryReader(new MemoryStream(saved)); var format = r.ReadByte(); if (format > Format) throw new Rules.NewerSaveException(); var passed = Math.Max(0, (now - new DateTime(r.ReadInt64(), DateTimeKind.Utc)).TotalSeconds);
         for (var n = r.ReadInt32(); n > 0; n--)
         {
             var kind = r.ReadString(); var home = new Vector2(r.ReadSingle(), r.ReadSingle()); var gone = r.ReadBoolean(); var left = r.ReadDouble() - passed;
@@ -36,5 +39,7 @@ internal static class Worlds
         }
         // After the creatures, because raiders who are back by now have laid their snares again.
         for (var n = r.ReadInt32(); n > 0; n--) { var at = new Vector2(r.ReadSingle(), r.ReadSingle()); var (left, due, up) = (r.ReadDouble() - passed, r.ReadBoolean(), r.ReadByte()); region.Snares.Miss(at, SamePlace, left, due, up); }
+        if (format < 2) return; region.Names += r.ReadInt64();   // whoever stands up anew must not get a name from before
+        for (var n = r.ReadInt32(); n > 0; n--) { var kind = r.ReadString(); var home = new Vector2(r.ReadSingle(), r.ReadSingle()); var who = r.ReadString(); if (region.Beasts.Find(b => b.Kind.Id == kind && Vector2.Distance(b.Mind.Home.Down(), home) < SamePlace) is { } b) b.Foe.Who = who; }
     }
 }
