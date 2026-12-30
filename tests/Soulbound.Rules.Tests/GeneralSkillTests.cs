@@ -37,8 +37,8 @@ public class GeneralSkillTests
     {
         // Whoever builds one of these takes it off the list.
         Assert.Equal(["iron_stomach", "lie_sense", "climbing", "language_study", "performance", "scholarship", "polyglot", "chronicler", "kingmaker", "dungeon_heart"], C.GeneralSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id));
-        string[] uncounted = ["quick_draw", "dual_wield", "throwing", "ambush", "shield_bash", "iron_stomach", "shock_resistance", "sleep_resistance", "disease_resistance", "clotting", "heavy_lifting", "pin_down", "taunt", "undead_bane", "iron_will", "spell_focus", "mana_recovery", "mana_sense", "elemental_affinity",
-            "keen_eye", "night_vision", "keen_hearing", "appraisal", "lie_sense", "weak_point", "weather_sense", "climbing", "sprint", "foraging", "survival",
+        string[] uncounted = ["throwing", "shield_bash", "iron_stomach", "disease_resistance", "pin_down", "taunt", "spell_focus", "mana_recovery", "mana_sense", "elemental_affinity",
+            "keen_eye", "night_vision", "keen_hearing", "appraisal", "lie_sense", "weak_point", "weather_sense", "climbing", "foraging", 
             "haggle", "persuasion", "intimidation", "charm", "deception", "leadership", "language_study", "performance", "scholarship", "first_aid",
             "mimic", "blood_pact", "last_stand", "pacifists_grace", "reapers_mark", "shadow_puppeteer", "oathkeeper", "ghost_walk", "living_armory", "beast_tongue", "soul_sight", "pack_leader", "shapeshifter", "mirror_soul", "chronicler", "kingmaker", "golden_touch", "wraith_form", "lifebinder", "gamblers_luck", "weapon_saint", "iron_ascetic", "witchfire", "nightmare", "dungeon_heart", "many_faces", "spirit_bond"];
         Assert.Equal(uncounted, C.GeneralSkills.Skills.Where(s => s.Deed is not null).Select(s => s.Id));

@@ -12,9 +12,10 @@ public sealed class CriticalSpec
 public static class Criticals
 {
     /// <summary>What one blow is multiplied by, last of all. The dice are a stream of their own, so nothing else falls differently because of them. Without dice nothing rolls, and a blow is worth its average.</summary>
-    public static double Roll(GameConfig c, Random? dice, out bool critical)
+    /// <param name="chance">That of a body with a skill for it. One that is sure throws no dice, and is worth all of it.</param>
+    public static double Roll(GameConfig c, Random? dice, out bool critical, double? chance = null)
     {
-        critical = false; if (dice is null) return 1;
-        var s = c.Spec.Critical; critical = dice.NextDouble() < s.Chance; return (critical ? s.Multiplier : 1) / s.RollingBlowsDividedBy;
+        critical = chance >= 1; if (critical) return c.Spec.Critical.Multiplier; if (dice is null) return 1;
+        var s = c.Spec.Critical; critical = dice.NextDouble() < (chance ?? s.Chance); return (critical ? s.Multiplier : 1) / s.RollingBlowsDividedBy;
     }
 }

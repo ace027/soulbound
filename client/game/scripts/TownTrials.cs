@@ -58,8 +58,7 @@ public partial class Main
                 if (!good) GD.Print($"     seed {land.Seed:x16}: {string.Join("; ", earth.Fords.Where(f => Here(f.X, f.Z).DistanceTo(middle) < 110).Select(f => $"ford {Here(f.X, f.Z) - middle} along {f.AlongX:0.00} {f.AlongZ:0.00} river {f.RiverWidth:0} road {f.Road} water {f.Water:0.0} height {f.Height:0.0}"))}; line {string.Join(" ", line.Select(p => p - middle))}");
                 Check($"{id}: in through the gate at {gate - middle}{(good ? "" : $", stopped at {stopped - middle}, {_player.Position.Y - _world.Height(stopped.X, stopped.Y):0.0} above the ground, beside {Beside(stopped)}")}", good);
             }
-            await Run(0.6f); Check($"{id}: nothing comes in here, and a line says it is empty", _fight.Outside.Safe && _atGate == id);
-var road = earth.Ways.SelectMany(w => w.Line).Select(p => Here(p.X, p.Z)).Where(p => p.DistanceTo(middle) is > 20 and < 60).MinBy(p => p.DistanceTo(middle)); await To(road, Mathf.Atan2(middle.X - road.X, middle.Y - road.Y)); await Shoot(id + "-square");
+var road = earth.Ways.SelectMany(w => w.Line).Select(p => Here(p.X, p.Z)).Where(p => p.DistanceTo(middle) is > 20 and < 60).MinBy(p => p.DistanceTo(middle)); await To(road, Mathf.Atan2(middle.X - road.X, middle.Y - road.Y)); await Run(0.6f); Check($"{id}: nothing comes in here, and a line says it is empty", _fight.Outside.Safe && _atGate == id); await Shoot(id + "-square");
             if (_townShots is not null) continue;
             // Each place to work, inside and out: somebody walks up to its front.
             foreach (var t in town.Things.Where(t => t.What is Crafting.Forge or Crafting.Workbench or Crafting.BrewingTable or Crafting.CookingFire))
@@ -69,7 +68,8 @@ var road = earth.Ways.SelectMany(w => w.Line).Select(p => Here(p.X, p.Z)).Where(
         }
         longest.Sort(); Check($"the longest frame of building took {longest[longest.Count / 2]:0.0} ms in most towns, {longest[^1]:0.0} at most", longest[longest.Count / 2] < 12);   // other programs may be busy beside this one
 
-        // Along the leylines.
+        // Along the leylines. Whoever only takes pictures hasn't been to every town.
+        if (_townShots is not null) foreach (var t in land.Towns) _fight.Visit(t.Place.Id);
         var life = _fight.Life; var towns = land.Towns; double Full() => life.Motes = 40; var goal = towns[^1]; var last = towns[0]; await To(Here(last.TheShrine.X, last.TheShrine.Z) + new Vector2((float)last.TheShrine.FaceX, (float)last.TheShrine.FaceZ) * 3.3f); Quiet(); Full(); await Run(0.1f);
         async Task Choose(string to) { await Run(Beat, () => new Intent { Use = true }); await Frame(); await Shoot("shrine-page"); if (_map?.Ways.GetValueOrDefault(to) is not { } way) { Check($"{to} can be chosen: {_map?.Side}", false); return; } way.EmitSignal(BaseButton.SignalName.Pressed); await Frame(); }
         async Task<bool> Went(float seconds) { var stood = _player.Position; return await Run(seconds, null, () => _player.Position.DistanceTo(stood) > 50); }

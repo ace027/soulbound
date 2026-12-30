@@ -103,6 +103,8 @@ public sealed class UseDef
         var it = (UseDef)MemberwiseClone(); it.Health *= by; it.Motes *= by; it.Strength *= by; it.Power *= by; it.Days *= by; if (Strength <= 0) it.Lasts *= by;
         return it;
     }
+    /// <summary>The same thing, and what it does for a while lasts this much longer. What it gives in all is the same.</summary>
+    internal UseDef Longer(double by) { var it = (UseDef)MemberwiseClone(); it.Lasts *= by; it.Days *= by; return it; }
 }
 
 /// <summary>A status effect a skill puts on whoever it hits.</summary>
@@ -115,7 +117,10 @@ public sealed class Inflicts
     public int Stacks { get; set; } = 1;
 }
 
-/// <summary>What a creature's blow does besides hurting, and the share of the blow it gives up for that.</summary>
+/// <summary>A creature whose blow is partly plain: this share of it has nothing of these tags of its nature.</summary>
+public sealed class PlainBlows { public double Share { get; set; } public string[] Without { get; set; } = []; }
+
+/// <summary>What a creature's blow does besides hurting, and the share of the blow it gives up for that. Of an effect that harms, this share is what it deals over time instead of at once, and it begins only on somebody who doesn't have it yet.</summary>
 public sealed class CreatureInflicts
 {
     public string Status { get; set; } = "";

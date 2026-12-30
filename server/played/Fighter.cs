@@ -240,7 +240,7 @@ public sealed class Fighter : IRival
         if (dt > 1e-4f) Velocity = (s.Place - last.Place) / dt;
         At = s.Place; Yaw = s.Yaw; s = Stands(At, Yaw) with { At = s.At }; if (dt <= 0) _been[^1] = s; else _been.Add(s); if (_been.Count > 64) _been.RemoveRange(0, 32);
         Lands(tread.Fell, tread.Water);
-        Do(() => { Fight.Wade(_legs.Deep, _legs.Under); if (Fight.Afloat) Fight.Swam(far); }); if (_legs.Deep) { _jumps = 0; if (!wet) Loose(Velocity.Length() / Glides); } Around();
+        Do(() => { Fight.Wade(_legs.Deep, _legs.Under); if (Fight.Afloat) Fight.Swam(far); else if (!Fight.Dodging && s.At > _leaps) Fight.Walked(far, dt); }); if (_legs.Deep) { _jumps = 0; if (!wet) Loose(Velocity.Length() / Glides); } Around();
         if (Fight.Handling is not null && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopHandling();
         if (Fight.Gathering is not null && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopGathering(); _region.Grounds.Moved(this);
         var ran = Velocity.Length(); var bound = Fight.Rooted; Do(() => _region.Snares.Trod(this)); if (!bound && Fight.Rooted) { _swing = null; _strike = null; Loose(ran * (float)Patience); }   // the player's own game runs on until it hears of it
@@ -486,6 +486,7 @@ public sealed class Fighter : IRival
         if (b.Outcome == BlowOutcome.Parried && blow.Move.Melee) blow.By.Parried(b.Staggers, blow.At);
         if (b.Outcome is BlowOutcome.Parried or BlowOutcome.Blocked or BlowOutcome.Hit) Loose(1.3f);
         if (b.Outcome is BlowOutcome.Hit or BlowOutcome.Blocked) _helping = null;
+        if (Fight.Helpless) { _swing = null; _strike = null; Loose((float)(_region.Map.Player.Sprint * Fight.SprintMultiplier * Patience)); }   // asleep, afraid or stunned: the player's own game runs on until it hears of it
         if (Fight.Fallen) Falls();
     }
 

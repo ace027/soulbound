@@ -50,7 +50,7 @@ public partial class SkillsScreen : CanvasLayer
     /// <summary>For an upright picture 660 wide: two skills in a row, and the words about one above the way out.</summary>
     internal void MakeUpright()
     {
-        Upright = true; _inRow = 2; _rows.OffsetLeft = -306; _rows.OffsetRight = 306; _card.CustomMinimumSize = new Vector2(604, 124); _card.OffsetLeft = -632; _card.OffsetRight = -28; _card.OffsetTop = -230; _card.OffsetBottom = -100; Lay(null);
+        Upright = true; _inRow = 2; _rows.OffsetLeft = -306; _rows.OffsetRight = 306; _card.CustomMinimumSize = new Vector2(604, 124); _card.OffsetLeft = -632; _card.OffsetRight = -28; _card.OffsetTop = -230; _card.OffsetBottom = -100; Rest.OffsetLeft = 252; Rest.OffsetRight = 462; Rest.OffsetTop = -66; Rest.OffsetBottom = -24; Lay(null);
     }
     internal bool Upright { get; private set; }
 
@@ -115,7 +115,7 @@ public partial class SkillsScreen : CanvasLayer
     private string? Grows(string id)
     {
         var ways = _content.Growth.Evolutions.Where(e => e.From == id).ToList(); if (ways.Count == 0 || !_fight.Life.Skills.TryGetValue(id, out var s)) return null;
-        if (_fight.GrowsInto(id) is not { Waits: not (Waits.Known or Waits.UsedUp or Waits.Deed) } next) return Say("no_further");
+        if (_fight.GrowsInto(id) is not { Waits: not (Waits.Known or Waits.UsedUp or Waits.Deed or Waits.Unknown) } next) return Say("no_further");   // what this world doesn't know is never named
         var link = ways.Find(e => e.To == next.To)!; var into = _content.Name("skill", next.To); var why = link.Usage is { } use && next.Waits != Waits.Usage ? " " + Say($"because.{use}") : "";
         return next.Waits switch
         {

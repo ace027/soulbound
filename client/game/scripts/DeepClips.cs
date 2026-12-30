@@ -61,18 +61,20 @@ public partial class Main
     {
         In(FirstWorld); Quiet(); var door = DoorsTo(PlaceKind.Dungeon).MaxBy(d => _doors.Plan(d.Place).Rooms.Count)!; await Before(door, 2); await Inside(door); var den = _den!; var stairs = den.Plan.Halls.Where(h => h.DownB - h.DownA > 1).MinBy(h => h.From)!; foreach (var c in den.All.ToList()) c.MoveTo(c.Position + new Vector3(0, 0, 400)); GD.Print($"{door.Place.Id}, {den.Plan.Rooms.Count} rooms, {den.Plan.Rooms.Max(r => r.Floor) + 1} floors");
         Vector3 On(double x, double z, double down) => den.GlobalPosition + new Vector3((float)x, 0.1f - (float)down, (float)z); var top = On(stairs.AX, stairs.AZ, stairs.DownA); var foot = On(stairs.BX, stairs.BZ, stairs.DownB); var way = ((foot - top) with { Y = 0 }).Normalized(); var from = top - way * 3; Stand(from, Mathf.Atan2(way.X, way.Z)); await Prepare(0.4f); _camera.Distance = 4.6f; _camera.Pitch = -0.3f; _camera.Yaw = _player.Yaw; _camera.Snap(_player.Position, _world);
-        await Film(seconds, _ => LeadOn(0.05f), Through([foot, den.Middle(stairs.To)], 0.62f), show: true);
+        await Film(seconds, _ => LeadOn(0.05f), Through([foot, den.Middle(stairs.To)], 1), show: true);
     }
 
     /// <summary>The Core Warden by its core. Its heavy blow is made of what the core is made of.</summary>
     private async Task Warden(float seconds)
     {
         In(FirstWorld); Quiet(); var door = DoorsTo(PlaceKind.Dungeon).First(d => _doors.Plan(d.Place).Groups.Any(g => g.Creature == "core_warden")); await Before(door, 2); await Inside(door); var den = _den!; var foe = den.All.First(c => c.Kind.Id == "core_warden"); foreach (var c in den.All.Where(c => c != foe).ToList()) c.MoveTo(c.Position + new Vector3(0, 0, 400)); GD.Print($"{door.Place.Id}: {den.Plan.Core} of {den.Plan.Aspect}");
-        foe.Toughen(6); var core = den.Middle(foe.Room); Stand(foe.Position + new Vector3(0, 0, -5.5f), 0); await Prepare(0.4f); foe.Provoke(); _camera.Distance = 5.6f; _camera.Pitch = -0.16f; _camera.Yaw = 0.35f; _camera.Snap(_player.Position, _world); var t = 0f; var move = "";
+        foe.Toughen(6); Stand(foe.Position + new Vector3(-5, 0, 0), Mathf.Pi / 2); await Prepare(0.4f); foe.Provoke(); _camera.Distance = 5.6f; _camera.Pitch = -0.16f; _camera.Yaw = _player.Yaw + 0.35f; _camera.Snap(_player.Position, _world); var t = 0f; var move = "";
+        // Back from the blow, but not up against the wall, where the camera has no room.
+        var middle = den.Middle(foe.Room); Vector3 Away() { var back = -Toward(foe.Position); if (Mathf.Abs(_player.Position.X - middle.X) < 5.5f) return back; var aside = new Vector3(back.Z, 0, -back.X); return aside.Dot(middle - _player.Position) > 0 ? aside : -aside; }
         await Film(seconds, _ => { Follow(YawOf(Toward(foe.Position)), 0.35f); _camera.Fov = Lens(60); }, () =>
         {
             t += Step(); if (foe.Mind.Mood is Soulbound.World.Mood.WindUp && move != "x") { move = "x"; GD.Print($"Winds up at {t:0.0}, reach {foe.Reach:0.0}"); } else if (foe.Mind.Mood is not Soulbound.World.Mood.WindUp) move = "";
-            var gap = foe.Position.DistanceTo(_player.Position); if (foe.BlowIn is < 0.22f && gap < foe.Reach + 1) return new Intent { Dodge = true, Move = -Toward(foe.Position) }; if (foe.BlowIn is not null) return new Intent { Move = gap < foe.Reach + 0.5f ? -Toward(foe.Position) * 0.7f : Vector3.Zero, Aim = Toward(foe.Position) };
+            var gap = foe.Position.DistanceTo(_player.Position); if (foe.BlowIn is < 0.22f && gap < foe.Reach + 1) return new Intent { Dodge = true, Move = Away() }; if (foe.BlowIn is not null) return new Intent { Move = gap < foe.Reach + 0.5f ? Away() * 0.7f : Vector3.Zero, Aim = Toward(foe.Position) };
             return gap > 2.2f + foe.Bulk ? new Intent { Move = Toward(foe.Position) * 0.8f } : new Intent { Attack = true, Aim = Toward(foe.Position) };
         }, show: true);
     }
@@ -100,7 +102,7 @@ public partial class Main
     /// <summary>Out of the tunnel and along the trail, while the camera rises until one sees how large it is down here.</summary>
     private async Task ComesOut(float seconds)
     {
-        In(FirstWorld); Light(12); Quiet(); var foot = _doors.OtherEnd(DoorsTo(PlaceKind.CaveMouth)[0]); var at = foot.Front + Ahead(foot.Yaw) * 1.5f; await Settle(new Vector2(at.X, at.Z), foot.Yaw); Nobody(120); var trail = LineOf(Wide.Earth.Ways.First(w => w.To == foot.Place.Id || w.From == foot.Place.Id), foot.Place); var walk = Along(trail, 0.8f); var t = 0f; var eye = Vector3.Zero;
+        In(FirstWorld); Light(12); Quiet(); var foot = _doors.OtherEnd(DoorsTo(PlaceKind.CaveMouth)[0]); var at = foot.Front + Ahead(foot.Yaw) * 6; await Settle(new Vector2(at.X, at.Z), foot.Yaw); Nobody(120); TakeTorch(); var first = true; await Prepare(1.5f, () => { var i = new Intent { Take = first }; first = false; return i; }); var trail = LineOf(Wide.Earth.Ways.First(w => w.To == foot.Place.Id || w.From == foot.Place.Id), foot.Place); var walk = Along(trail, 0.8f); var t = 0f; var eye = Vector3.Zero;
         await Film(seconds, k => { var s = Mathf.SmoothStep(0.05f, 1, k); var back = -_player.Facing; var want = _player.Position + back * Mathf.Lerp(3.4f, 11, s) + Vector3.Up * Mathf.Lerp(1.9f, 7.5f, s); eye = eye == Vector3.Zero ? want : eye.Lerp(want, 1 - Mathf.Exp(-1.8f * Step())); eye.Y = Math.Max(eye.Y, _world.Height(eye.X, eye.Z) + 1); _camera.Look(eye, _player.Position + _player.Facing * Mathf.Lerp(3, 14, s) + Vector3.Up * Mathf.Lerp(1.5f, 4, s), Lens(66)); }, () => { t += Step(); return t < 0.8f ? new Intent() : walk(); });
     }
 
@@ -120,7 +122,7 @@ public partial class Main
         {
             var stop = middle - way * 10; await Film(seconds, k => { var s = Mathf.SmoothStep(0, 1, k); var side = new Vector3(way.Y, 0, -way.X); var eye = _player.Position - new Vector3(way.X, 0, way.Y) * Mathf.Lerp(3.6f, 9, s) + side * Mathf.Lerp(1.2f, 3, s) + Vector3.Up * Mathf.Lerp(1.7f, 5, s); eye.Y = Math.Max(eye.Y, _world.Height(eye.X, eye.Z) + 0.8f); _camera.Look(eye, _player.Position + new Vector3(way.X, 0, way.Y) * 5 + Vector3.Up * 1.8f, Lens(58)); }, () => WalkTo(_world.On(stop.X, stop.Y), 0.42f, 0.6f)); return;
         }
-        await Film(seconds, k => { _player.Visible = false; var a = Mathf.Atan2(-way.X, -way.Y) + Mathf.Lerp(-0.25f, 0.55f, k); var eye = ground + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * Mathf.Lerp(34, 24, k) + Vector3.Up * Mathf.Lerp(13, 7, k); _camera.Look(eye, ground + Vector3.Up * 2.5f, Lens(56)); });
+        await Film(seconds, k => { _player.Visible = false; var a = Mathf.Atan2(-way.X, -way.Y) + Mathf.Lerp(0.05f, 0.8f, k); var eye = ground + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * Mathf.Lerp(34, 24, k) + Vector3.Up * Mathf.Lerp(13, 7, k); _camera.Look(eye, ground + Vector3.Up * 2.5f, Lens(56)); });
     }
 
     /// <summary>The map, turned over to the sheet of the land below.</summary>

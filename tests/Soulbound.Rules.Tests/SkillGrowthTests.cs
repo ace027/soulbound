@@ -33,6 +33,14 @@ public class SkillGrowthTests
         """;
     private const string Asks = "59>133 88>146 97>148 119>149 126>151 116>152 138>154 129>156 128>158 86>161 130>163 123>165 89>170 125>171 66>174";
 
+    /// <summary>Two skills in a row that work by themselves would take longer than a life. So the second one needs less, in these three fusions only.</summary>
+    [Fact]
+    public void ThreeMythicFusionsAskLessOfTheSkillThatHasGrownAlready()
+    {
+        Assert.Equal(["archive_mind analyze 5", "deathless undying_will 5", "fate_reader foresight 5"], TestData.Content.Growth.Fusions.SelectMany(f => f.Grown.Select(g => $"{f.To} {g.Key} {g.Value}")).Order(StringComparer.Ordinal));
+        var one = TestData.Content.Growth.Fusions.Single(f => f.To == "deathless"); Assert.Equal((10, 5), (one.MasteryOf("last_stand"), one.MasteryOf("undying_will")));
+    }
+
     [Fact]
     public void AllTwoHundredGeneralSkillsAreLinkedAsTheCatalogSays()
     {

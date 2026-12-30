@@ -79,7 +79,7 @@ public partial class Main
             _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!, parts[0] == "two-steam" ? ["ember_bolt", "tide_bolt"] : []); RenderingServer.RenderLoopEnabled = false;
             await (parts[0] switch
             {
-                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 15, Falls()), "two-coin" => Both(seconds ?? 12, Wins()), "two-steam" => Both(seconds ?? 20, Steams()), "two-heroes" => Both(seconds ?? 12, SideBySide(), aside: true),
+                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 15, Falls()), "two-coin" => Both(seconds ?? 12, Wins()), "two-steam" => Both(seconds ?? 20, Steams()), "two-heroes" => Both(seconds ?? 12, SideBySide(), aside: true), "two-stand" => Both(seconds ?? 8, WhereTheyWere(), aside: true),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
             _pair.Dispose(); Closing.Quit(GetTree());
@@ -174,6 +174,8 @@ public partial class Main
     }
 
     /// <summary>The two heroes, walking next to each other.</summary>
+    /// <summary>Both stand where they are, the way the server had them.</summary>
+    private Staging WhereTheyWere() => (r, t) => { _pair!.Cues[1] = _pair.Cues[2] = r.Now > 5 ? Pair.Cue.Stand : Pair.Cue.Walk; return r.Now > 6; };
     private Staging SideBySide() => (r, t) => { _pair!.Cues[1] = _pair.Cues[2] = Pair.Cue.Walk; return r.Now > 5; };
     private void LookAtBoth(float share)
     {

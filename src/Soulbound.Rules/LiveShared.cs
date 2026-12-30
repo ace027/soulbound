@@ -138,7 +138,7 @@ public sealed partial class LiveCombat
     {
         switch (what)
         {
-            case Said.Skill: SkillStirred?.Invoke(id); break;
+            case Said.Skill: WokeToo(id); SkillStirred?.Invoke(id); break;
             case Said.Gift: GiftStirred?.Invoke(id); break;
             case Said.Effect: Struck?.Invoke(foe, id); break;
             case Said.Harm: Harmed?.Invoke(foe, id, amount); break;
