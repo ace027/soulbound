@@ -96,10 +96,17 @@ def birth(t):
 
 def world(t):
     born(t)
-    a = t.game("--saving=world", "--worlds")
-    b = t.game("--saving=world-again", "--worlds", "--away=0")
+    a = t.game("--saving=world")
+    b = t.game("--saving=world-again", "--away=0")
     t.same(a, b, "World", "the life comes back to its own world")
     t.must(told(a, "Left with") == told(b, "Back with"), "far out in it, everything is exactly as it was")
+
+
+def patch(t):
+    born(t)
+    a = t.game("--saving=fight", "--patch")
+    b = t.game("--saving=fight-again")
+    t.same(a, b, "In the fight", "a life left before its world was there goes on in the same place")
 
 
 def fight(t):
@@ -260,7 +267,7 @@ TESTS = [
     whole("fights", 100, [13.5, 33, 61.2, 80]), whole("skills", 80, [7.7, 20, 31, 44.4, 60], "--spells"), whole("rebirths", 100, [14, 18, 24, 38, 50, 66, 80, 94], "--careless"),
     whole("rescues", 90, [10, 21, 40, 55], "--careless", "--rescue"), whole("rewind", 50, [6, 21, 33], "--gift=rewind", "--race=elf", "--spells"), whole("slime", 50, [9, 25, 38], "--gift=borrowed_time", "--race=slime", "--careless"),
     whole("bow", 60, [8.3, 20, 37.7], "--weapon=bow"), ("before_things", before_things),
-    ("world", world), ("fight", fight), ("talk", talk), ("work", work), ("fallen", fallen), ("crash", crash), ("unreadable", unreadable), ("anew", anew), ("windows", windows),
+    ("world", world), ("patch", patch), ("fight", fight), ("talk", talk), ("work", work), ("fallen", fallen), ("crash", crash), ("unreadable", unreadable), ("anew", anew), ("windows", windows),
 ]
 
 

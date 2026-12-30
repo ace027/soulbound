@@ -62,6 +62,14 @@ public class WhereaboutsTests
     }
 
     [Fact]
+    public void WildCreaturesKeepOutOfTheTownsAndNotOfTheFieldBeforeDawnwick()
+    {
+        var foot = new Footing(G, (_, _) => null); foreach (var p in G.Places.Where(p => p.Kind is PlaceKind.Haven or PlaceKind.Wellspring && p.Id != "dawnwick")) Assert.True(foot.Safe(p.X, p.Z));
+        var (x, z, radius) = G.Home; Assert.True(foot.Safe(x, z)); Assert.True(foot.Safe(x, z - radius)); Assert.False(foot.Safe(x, z - radius - 5)); Assert.False(foot.Safe(G.Patch.X, G.Patch.Z));
+        Assert.Equal((G.Patch.X, G.Patch.Z), foot.Clear(G.Patch.X, G.Patch.Z, 1)); Assert.True(foot.Clear(x, z + radius, 1).Z >= z + radius + 4 - .001);
+    }
+
+    [Fact]
     public void WhatGrowsStandsWhereSomebodyCanWork()
     {
         var foot = new Footing(G, (_, _) => null); var finds = new WorldLife(C, G).Finds; var steep = 0;
