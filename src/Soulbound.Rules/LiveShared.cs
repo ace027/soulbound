@@ -98,6 +98,15 @@ public sealed partial class LiveCombat
         if (could && Helpless) LoseHold();
     }
 
+    /// <summary>The body went down there, and has so many seconds of its hour left.</summary>
+    /// <param name="by">The creature that struck the last blow, or null.</param>
+    /// <param name="cause">See <see cref="EndedBy"/>.</param>
+    public void ShowFall(double left, string? by, string? cause)
+    {
+        if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
+        _fallenAt = Time + left - RevivalWindowSeconds; KilledBy = by; _endedBy = cause;
+    }
+
     /// <summary>Show what a creature suffers from, as the region says.</summary>
     public static void Show(Foe foe, IReadOnlyCollection<string> ails, bool shaken)
     {

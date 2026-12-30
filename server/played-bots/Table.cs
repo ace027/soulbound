@@ -35,7 +35,11 @@ public sealed class Seat
     /// <summary>What this machine's clock shows more than the server's. Nothing may rely on it.</summary>
     public double ClockAhead { get; init; }
     public double NextFrame { get; set; }
+    /// <summary>For the tests: everything this player's game was told.</summary>
+    public Action<Event>? Heard { get; set; }
     internal ContentSet Content { get; set; } = null!;
+    internal Map Map { get; set; } = null!;
+    private bool _drifted;
     internal string Race { get; set; } = "human";
     /// <summary>The right to enter, for a table whose souls are kept.</summary>
     public Entered? Entry { get; init; }
@@ -61,8 +65,11 @@ public sealed class Seat
     internal void Frame(double now)
     {
         if (Link.Unborn) Link.Wish = Bot.Wishes(Content, Link, Race);
-        var here = now + ClockAhead; var dt = Link.Pass(here); if (!Link.Ready) return;
+        var here = now + ClockAhead; var dt = Link.Pass(here); if (Link.Over is { } over) { Bot.Drifts(Content, Link, over); _drifted = true; return; } if (!Link.Ready) return;
+        if (_drifted) { _drifted = false; Body = new Body(Link, Map); }
         while (Link.Happened.TryDequeue(out var e))
+        {
+            Heard?.Invoke(e);
             switch (e.Kind)
             {
                 case EventKind.Hit: Hits[e.Text] = Hits.GetValueOrDefault(e.Text) + 1; break;
@@ -71,6 +78,7 @@ public sealed class Seat
                 case EventKind.Moved: Body.Place(new(e.A, e.B)); PlacedBack++; break;
                 case EventKind.Blow: var (came, ago) = e.Blow(Link.Time); Link.Fight!.ShowBlow(came, ago); Blows[came.Outcome] = Blows.GetValueOrDefault(came.Outcome) + 1; if (e.Who < Link.Beasts.Count) Body.Take(came.Outcome, Link.Beasts[e.Who].At); break;
             }
+        }
         if (dt > 0) Body.Step((float)dt, Bot.Think(Link, Body));
     }
 }
@@ -141,7 +149,7 @@ public sealed class Table
     /// <summary>Start this player's game, which knows nothing yet.</summary>
     public void Start(Seat seat, string race)
     {
-        seat.Address = ++_addresses; seat.Content = _content; seat.Race = race; seat.Link = new Link(_content, _map, seat.Ticket, seat.Name, race); seat.Body = new Body(seat.Link, _map); seat.Playing = true; seat.NextFrame = Math.Max(seat.NextFrame, Now);
+        seat.Address = ++_addresses; seat.Content = _content; seat.Map = _map; seat.Race = race; seat.Link = new Link(_content, _map, seat.Ticket, seat.Name, race); seat.Body = new Body(seat.Link, _map); seat.Playing = true; seat.NextFrame = Math.Max(seat.NextFrame, Now);
         seat.Link.Looked += s => { Compared++; if (!_truth.TryGetValue(s.Update, out var t) || !t.Same(s)) Different++; };
     }
 

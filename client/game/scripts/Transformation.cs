@@ -11,7 +11,7 @@ namespace Soulbound.Game;
 /// </summary>
 public partial class Transformation : Node3D
 {
-    public const float FaceAt = 1.9f, WideAt = 2.75f, BurstAt = 3.6f, LandAt = 4.35f, HomeAt = 6.0f, Seconds = 6.8f, SkipAfter = 1;
+    public const float FaceAt = 1.9f, WideAt = 2.75f, BurstAt = 3.6f, LandAt = 4.35f, HomeAt = 6.0f, Seconds = (float)Soulbound.Played.Fighter.BecomesSeconds, SkipAfter = 1;
     private const int Motes = 72;
 
     private World _world = null!;
@@ -71,6 +71,8 @@ public partial class Transformation : Node3D
 
     /// <summary>End it now. The form is taken all the same.</summary>
     public void Skip() { if (_age >= SkipAfter) Finish(); }
+    /// <summary>End it at once, because something struck.</summary>
+    public void Cut() => Finish();
 
     private void Finish()
     {

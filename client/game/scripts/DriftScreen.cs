@@ -32,9 +32,19 @@ public partial class DriftScreen : CanvasLayer
     private bool _light;   // whether the soul light look is on
     private BirthrightCards? _birthrights;
 
+    private BirthrightDeal? _deal;
+
+    /// <summary>A server draws: it hears of every choice through <see cref="Changed"/> and of the wish to be born through <see cref="Asked"/>. What it drew comes back with <see cref="Show"/>.</summary>
+    public bool Elsewhere { get; init; }
+    /// <summary>An imprint was chosen or put back.</summary>
+    public event Action<Imprint>? Changed;
+    /// <summary>The soul wants to be born, and the server has to draw.</summary>
+    public event Action? Asked;
+    /// <summary>Whether that has been asked.</summary>
+    public bool Asking { get; private set; }
     /// <summary>The next life, once it has been drawn.</summary>
     public LifeState? Reborn { get; private set; }
-    public bool CanWake => _draw >= DrawSeconds && (_soul.Deal is null || _birthrights?.Choice is not null);
+    public bool CanWake => _draw >= DrawSeconds && (_deal is null || _birthrights?.Choice is not null);
     internal BirthrightCards? Birthrights => _birthrights;
     public event Action<LifeState>? Woken;
     /// <summary>The next body is about to be drawn. Whoever saves the game does it now, before anyone sees it.</summary>
@@ -102,22 +112,29 @@ public partial class DriftScreen : CanvasLayer
     private double Karma(RaceDef r, double mercy, double cruelty) => Pvp.RaceWeight(_content.Config, r.Category, mercy, cruelty);
 
     /// <summary>For the test bot: take the first imprint that can be had.</summary>
-    public void ChooseFirst() { if (_soul.Offers.FirstOrDefault(o => !o.Chosen && o.Refusal == Refusal.None) is { } o && _soul.Toggle(o.Imprint)) Refresh(); }
+    public void ChooseFirst() { if (!Asking && _soul.Offers.FirstOrDefault(o => !o.Chosen && o.Refusal == Refusal.None) is { } o) Choose(o.Imprint); }
+
+    private void Choose(Imprint i) { if (Asking || !_soul.Toggle(i)) return; Changed?.Invoke(i); Refresh(); }
 
     /// <summary>For filming only: a chance that makes the draw land on this race.</summary>
     internal void DrawFor(string race) { for (var seed = 0; seed < 10000; seed++) if (SoulEngine.DrawRace(_content, _soul.Soul, new Random(seed), true, _soul.Pool).Id == race) { _chance = new Random(seed); return; } throw new ArgumentException($"The Drift can't draw {race} here."); }
 
     public void BeReborn()
     {
-        if (Reborn is not null) return;
+        if (Reborn is not null || Asking) return;
+        if (Elsewhere) { Asking = true; _reborn.Disabled = true; Asked?.Invoke(); return; }
         Drawing?.Invoke(_soul); Born(_soul.BeReborn(_chance, _soul.Life.ClockMinutes));
     }
 
     /// <summary>Back to the body that was drawn before the game closed. It is the same one, so the wheel doesn't turn again.</summary>
     public void Again(byte[] drawn) { Born(SavedDraw.Again(_content, drawn, _soul, (SavedLuck)_chance, _soul.Life.ClockMinutes)); _draw = DrawSeconds - 0.01f; }
 
-    private void Born(LifeState next)
+    /// <summary>What the server has drawn. Whoever saw it before the game was closed isn't shown the wheel again.</summary>
+    public void Show(LifeState next, BirthrightDeal? deal) { if (Reborn is not null) return; var again = !Asking; Asking = true; Born(next, deal); if (again) _draw = DrawSeconds - 0.01f; }
+
+    private void Born(LifeState next, BirthrightDeal? deal = null)
     {
+        _deal = Elsewhere ? deal : _soul.Deal;
         Reborn = next; _draw = 0;
         _board.ProcessMode = ProcessModeEnum.Disabled; _born.Visible = true; FillBirth(Reborn);
     }
@@ -125,12 +142,12 @@ public partial class DriftScreen : CanvasLayer
     public void Wake()
     {
         if (!CanWake || _waking >= 0) return;
-        if (_birthrights?.Choice is { } choice) _soul.Hold(choice);
+        if (!Elsewhere && _birthrights?.Choice is { } choice) _soul.Hold(choice);
         _waking = 0;
     }
 
     /// <summary>For the test bot: take one of the birthrights, a different one each time.</summary>
-    public void PickBirthright() { if (_draw >= DrawSeconds && _birthrights is { Choice: null }) _birthrights.Pick(_soul.Deal!.Options[_soul.Soul.Lives % _soul.Deal.Options.Count].Birthright.Id); }
+    public void PickBirthright() { if (_draw >= DrawSeconds && _birthrights is { Choice: null }) _birthrights.Pick(_deal!.Options[_soul.Soul.Lives % _deal.Options.Count].Birthright.Id); }
 
     // ---- drawing the body ------------------------------------------------------------
 
@@ -195,7 +212,7 @@ public partial class DriftScreen : CanvasLayer
         _left = Hud.Text(Hud.Strong, 21, Hud.Gold); var of = Hud.Text(Hud.Body, 13, Hud.Dim); of.Text = Say("essence_left", record.EssenceBank); of.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         var head = Ui.Header(Say("essence"), Hud.Dim); head.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         var list = Hud.Stack<VBoxContainer>(6); list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        foreach (var offer in _soul.Offers) { var card = new Card(); card.Pressed += () => { if (_soul.Toggle(offer.Imprint)) Refresh(); }; _cards.Add(card); list.AddChild(card); }
+        foreach (var offer in _soul.Offers) { var card = new Card(); card.Pressed += () => Choose(offer.Imprint); _cards.Add(card); list.AddChild(card); }
         var room = new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; foreach (var side in new[] { "left", "right", "top", "bottom" }) room.AddThemeConstantOverride($"margin_{side}", side == "right" ? 10 : 4); room.AddChild(list);
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true }; scroll.AddChild(room);
         var essence = Ui.Panel(Hud.Stack<HBoxContainer>(0, head, _left, of)); var inside = essence.GetChild<VBoxContainer>(0);
@@ -254,7 +271,7 @@ public partial class DriftScreen : CanvasLayer
         Line(carried.Count == 0 ? Say("carried_none") : Say("carried", string.Join(", ", carried)), Hud.Gold);
         _when = Line("", Hud.Dim); TellTheHour();
         Line(notes, new Color("b9a4ff"), 13);
-        if (_soul.Deal is { } deal) _bornText.AddChild(_birthrights = new BirthrightCards(_content, deal, firstLife: false));
+        if (_deal is { } deal) _bornText.AddChild(_birthrights = new BirthrightCards(_content, deal, firstLife: false));
         else if (next.Birthright is { } kept) Line(Ui.Word(_content, "birth.echo", _content.Name("birthright", kept.Id)), Hud.Gold);
         _wake = Ui.Button(Say("wake"), true, Wake); _wake.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _bornText.AddChild(_wake);
         if (_birthrights is null) return;

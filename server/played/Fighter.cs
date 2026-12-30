@@ -3,11 +3,11 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest }
+public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born }
 
 /// <summary>Something a player began, at the moment they saw on their own screen.</summary>
-/// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; or for a swing, which one of the chain it is.</param>
-/// <param name="Skill">Which skill, for <see cref="Press.Skill"/>, or what is taken from the belt, for <see cref="Press.Take"/>, or which trap is laid, or what a <see cref="Press.Chore"/> is done with, or what is to be made.</param>
+/// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; for a swing, which one of the chain it is; the <see cref="ImprintKind"/> for <see cref="Press.Carry"/>; or which first weapon, for <see cref="Press.Born"/>.</param>
+/// <param name="Skill">Which skill, for <see cref="Press.Skill"/>, or what is taken from the belt, for <see cref="Press.Take"/>, or which trap is laid, or what a <see cref="Press.Chore"/> is done with, or what is to be made, or the form to become, or what an imprint is about, or the birthright to be born with.</param>
 /// <param name="To">Which way a spell or an arrow leaves, or where a birthright takes the body, or where a trap is laid, or how many (X) of which piece (Y) for a chore and for work.</param>
 public readonly record struct Input(int Number, Press What, double At, byte Other = 0, string Skill = "", Vector2 To = default)
 {
@@ -80,6 +80,8 @@ public sealed class Fighter : IRival
     public bool Here { get; private set; } = true;
     /// <summary>The connection is lost, and nobody holds the body.</summary>
     public bool Adrift { get; private set; }
+    /// <summary>Their life has ended, and the body is no more. The soul is in the Drift.</summary>
+    public bool Over { get; private set; }
     /// <summary>They won't come back as this one, so somebody else can have the number.</summary>
     public bool Gone { get; internal set; }
     /// <summary>The dice of their fights.</summary>
@@ -119,6 +121,12 @@ public sealed class Fighter : IRival
 
     // ---- what creatures see of them ----
 
+    /// <summary>How long a body takes to become something new. The game shows it, and nothing can touch the body meanwhile. It is over as soon as the player does anything.</summary>
+    public const double BecomesSeconds = 6.8;
+    private double _becomesUntil;
+    private Vector2 _becomesAt;
+    private bool Becomes => _region.Now < _becomesUntil;
+    bool IRival.Here => Here && !Becomes;
     Vector3 IRival.At => Feet;
     bool IRival.Down => Fight.Fallen;
     bool IRival.Attacking => Doing is Doing.Swing or Doing.Strike or Doing.Cry or Doing.Cast;
@@ -168,7 +176,7 @@ public sealed class Fighter : IRival
     internal void Hold(bool anew)
     {
         if (anew) { _presses.Clear(); _steps.Clear(); LastInput = 0; Moved++; }
-        Adrift = false; if (Here) return;
+        Adrift = false; if (Here || Over) return;
         if (Fight.Fallen) Fight.PassedWhileAway(_region.Now - _goneSince);   // a fallen body keeps its real hour, and nobody heals by going away
         Known = _heardUntil = _lastPress = _region.Now; Here = true; _been.Clear(); _been.Add(Stands(At, Yaw));
     }
@@ -177,13 +185,27 @@ public sealed class Fighter : IRival
     internal void LetGo() { if (Adrift) return; Adrift = true; _adriftSince = _region.Now; _presses.Add((_region.Now, new Input(0, Press.GuardDown, _region.Now))); Velocity = Vector2.Zero; }
 
     /// <summary>Whether a body nobody holds goes away now: when its fight is over, or after a minute.</summary>
-    internal bool Leaves(double after) => Here && Adrift && (_region.Now - _adriftSince >= after || !Fight.InFight && !_region.Beasts.Exists(b => b.Target == this) && _coming.Count == 0);
+    internal bool Leaves(double after) => Here && Adrift && (_region.Now - _adriftSince >= after || !Fight.InFight && !_region.Beasts.Exists(b => b.Angry && b.Target == this) && _coming.Count == 0);
     internal void Leave() { _region.Snares.Leaves(this); Here = false; _goneSince = _region.Now; _coming.Clear(); _swing = null; _strike = null; _flying.Clear(); _helping = null; }
 
+    /// <summary>For the tests: they have done what the first open form asks for.</summary>
+    public void Ripen()
+    {
+        var here = Life.Content.Config.Assumed.Slice.Deeds;
+        foreach (var need in Evolution.Next(Life).Where(n => n.Here).SelectMany(n => n.Needs).Select(any => any[0]))
+            if (need.AnyOf.Length > 0) foreach (var tag in need.AnyOf.Where(here.Affinities.Contains).Take(1)) Life.Form[tag] = 60; else if (here.Counters.Contains(need.What)) Life.Counters[need.What] = need.Need;
+        while (Life.FormLevel < Evolution.Gate(Life)) LifeEngine.GainXp(Life, 100);
+    }
+    /// <summary>For the tests: they fall down dead, as from a tower.</summary>
+    public void Fell() { if (!Here || Fight.Fallen) return; Life.Hp = 1; Do(() => Fight.Land(40, 0)); }
+    /// <summary>The hour is up, or the soul has let go.</summary>
+    internal void Ends() { Leave(); Over = true; _presses.Clear(); }
+    /// <summary>What was pressed since the last look by a soul that has no body.</summary>
+    internal List<Input> Asks() { var asked = _presses.Where(p => p.Press.Number > 0).Select(p => p.Press).ToList(); _presses.Clear(); _steps.Clear(); return asked; }
     /// <summary>Who stood where a reaction or a spell of this player reached, since the last update.</summary>
     internal HashSet<Beast> Reached { get; } = [];
 
-    internal void Await(Falling blow) { if (Here && !Fight.Fallen && (blow.Aimed == this || Vector2.Distance(At, blow.From) < 25)) _coming.Add(blow); }
+    internal void Await(Falling blow) { if (Here && !Becomes && !Fight.Fallen && (blow.Aimed == this || Vector2.Distance(At, blow.From) < 25)) _coming.Add(blow); }
 
     // ---- the player's own time ------------------------------------------------------------
 
@@ -218,7 +240,7 @@ public sealed class Fighter : IRival
     private void Pass(double to)
     {
         var dt = to - Known; if (dt <= 0) return;
-        EncounterSummary? end = null; Do(() => { end = Fight.Advance(dt); Known = to; }); if (end is not null) _region.Over(this, end);
+        EncounterSummary? end = null; var hp = Life.Hp; Do(() => { end = Fight.Advance(dt); Known = to; }); if (Becomes && !Fight.Fallen) Life.Hp = Math.Max(Life.Hp, hp); if (end is not null) _region.Over(this, end);
     }
 
     private void Shows(Doing what, string skill = "", int step = 0) { Doing = what; DoingSince = Known; Skill = skill; Step = step; }
@@ -238,7 +260,7 @@ public sealed class Fighter : IRival
         if (tread.Why is { } no) { var down = _legs.Refused(Math.Max(s.At, last.At)); _been.Add(last with { At = Math.Max(s.At, last.At), Height = _legs.Height, Lift = _legs.Lift }); Moved++; _region.Refused(this, no); Lands(down, 0, kills: false); return; }   // it stood there meanwhile, so refused steps don't save up for a leap
         _free = Math.Min(may - far, Math.Max(dt > 0.1f ? speed * Math.Min(dt, (float)Patience) : Slack, _free));   // after a hitch the body catches up in the next message
         if (dt > 1e-4f) Velocity = (s.Place - last.Place) / dt;
-        At = s.Place; Yaw = s.Yaw; s = Stands(At, Yaw) with { At = s.At }; if (dt <= 0) _been[^1] = s; else _been.Add(s); if (_been.Count > 64) _been.RemoveRange(0, 32);
+        At = s.Place; Yaw = s.Yaw; if (Vector2.Distance(At, _becomesAt) > 0.5f) _becomesUntil = 0; s = Stands(At, Yaw) with { At = s.At }; if (dt <= 0) _been[^1] = s; else _been.Add(s); if (_been.Count > 64) _been.RemoveRange(0, 32);
         Lands(tread.Fell, tread.Water);
         Do(() => { Fight.Wade(_legs.Deep, _legs.Under); if (Fight.Afloat) Fight.Swam(far); }); if (_legs.Deep) { _jumps = 0; if (!wet) Loose(Velocity.Length() / Glides); } Around();
         if (Fight.Handling is not null && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopHandling();
@@ -287,6 +309,7 @@ public sealed class Fighter : IRival
 
     private void Begin(Input p)
     {
+        _becomesUntil = 0;
         if (p.What != Press.Stand) _helping = null;
         bool worked = true, busy = p.What is Press.Swing or Press.GuardUp or Press.Dodge or Press.Loose or Press.Take;
         switch (p.What)
@@ -322,6 +345,9 @@ public sealed class Fighter : IRival
             case Press.PickUp: Says(p, (int)_region.Grounds.PickUp(this, p.Other)); break;
             case Press.Work: Says(p, (int)_region.Grounds.Work(this, p.Skill, p.Which.Count)); break;
             case Press.Rest: if (p.Other != 2) Fight.StopGathering(); if (p.Other != 1) Fight.StopWork(); break;
+            case Press.Evolve: worked = MayChange; if (worked) { Do(() => worked = Fight.Evolve(p.Skill) is not null); if (worked) { _becomesUntil = _region.Now + BecomesSeconds; _becomesAt = At; _region.Evolved(this); } } break;
+            case Press.LetGo: Fight.LetGo(); break;
+            case Press.Call: if (Fight.Fallen && Known >= _callsAgain) { _callsAgain = Known + CallSeconds; _region.Calls(this); } break;
             case Press.Help:
                 var who = _region.Fighters.Find(f => f.Number == p.Other); worked = who is not null && Reaches(who); if (worked) { _helping = (who!, Known + HelpSeconds); Shows(Doing.Help); }
                 break;
@@ -332,6 +358,12 @@ public sealed class Fighter : IRival
         if (busy && Known - p.At < 0.1 && !Fight.Fallen) { _presses.Insert(0, (Known + 0.01, p)); return; }
         _region.Tell(this, new Event(EventKind.Refused, p.Number)); _region.Count(this, p.What);
     }
+
+    /// <summary>A body changes only in peace: on its feet, with nothing after it and nothing begun.</summary>
+    private bool MayChange => Fight.CanEvolve && !Lifted && _swing is null && _strike is null && Fight.CurrentSwing is null && Fight.CurrentTechnique is null && _coming.Count == 0 && !_region.Beasts.Exists(b => b.Angry && b.Target == this);
+    /// <summary>Somebody who has fallen can call for help this often.</summary>
+    public const double CallSeconds = 8;
+    private double _callsAgain;
 
     /// <summary>What came of something done with things. The page it was done on waits for this.</summary>
     private void Says(Input p, int came) => _region.Tell(this, new Event(EventKind.Answer, p.Number, came, (int)p.What));
@@ -493,7 +525,9 @@ public sealed class Fighter : IRival
     private bool Drops() { if (!Fight.Fallen || Doing is Doing.Down) return false; Falls(); return true; }
 
     /// <summary>No health is left: the body goes down where it is.</summary>
-    private void Falls() { _swing = null; _strike = null; _flying.Clear(); _presses.Clear(); _coming.Clear(); Velocity = Vector2.Zero; _legs.Stand(At); _been.Add(Stands(At, Yaw)); Shows(Doing.Down); }
+    private void Falls() { _swing = null; _strike = null; _flying.Clear(); _presses.Clear(); _coming.Clear(); Velocity = Vector2.Zero; _legs.Stand(At); _been.Add(Stands(At, Yaw)); Shows(Doing.Down); _region.Tell(this, Fallen); }
+    /// <summary>How the body went down, and how much is left of its hour.</summary>
+    internal Event Fallen => new(EventKind.Fell, 0, (float)Fight.RevivalSecondsLeft, Text: $"{Fight.KilledBy}|{Fight.EndedBy}");
 }
 
 /// <summary>A spell or an arrow in the air.</summary>
