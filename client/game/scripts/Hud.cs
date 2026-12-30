@@ -361,6 +361,9 @@ public partial class Hud : CanvasLayer
     internal string Noticed => _notice.Text;
     /// <summary>What was said last, for the tests.</summary>
     internal string Told => _noticeAge < 2.6f ? _notice.Text : "";
+    /// <summary>For a film: what was just said stays, and in a narrow picture it keeps clear of the edges.</summary>
+    internal void Stay() => _noticeAge = Math.Min(_noticeAge, 1);
+    internal void Narrow(int across) { _notice.OffsetLeft = -across / 2; _notice.OffsetRight = across / 2; _notice.AddThemeConstantOverride("outline_size", 14); _notice.AddThemeColorOverride("font_outline_color", new Color("0b0f1a")); }
     public void Notice(string key, params object[] with) { _notice.Text = Ui(key, with); _noticeAge = 0; }
     /// <summary>A reminder that a form can be taken.</summary>
     public void CanEvolve(bool can) => _readyBox.Visible = can;
