@@ -37,7 +37,7 @@ public class KeepingTests
 
     private static readonly Entered Ada = new(1, new Guid(1, 0, 0, new byte[8]), "Ada", new byte[32], 1), Eve = new(2, new Guid(2, 0, 0, new byte[8]), "Eve", new byte[32], 2), Bob = new(3, new Guid(3, 0, 0, new byte[8]), "Bob", new byte[32], 3);
 
-    private static (Table Table, Souls Souls) Set(Bout? bout = null, ulong seed = 1) { var souls = new Souls(); var t = new Table(Given.Content, bout is null ? Given.Map with { Creatures = [], Camps = [] } : bout.On(Given.Map), Network.Usual, seed, souls); souls.Table = t; return (t, souls); }
+    private static (Table Table, Souls Souls) Set(Bout? bout = null, ulong seed = 1, Vector2? start = null) { var souls = new Souls(); var t = new Table(Given.Content, bout is null ? Given.Map with { Creatures = [], Camps = [], Start = start ?? Given.Map.Start } : bout.On(Given.Map), Network.Usual, seed, souls); souls.Table = t; return (t, souls); }
     private static bool Run(Table t, Souls s, double seconds, Func<bool>? until = null) { var met = t.Run(seconds, () => { s.Pass(); return until?.Invoke() == true; }); return met; }
     private static Seat Enter(Table t, Souls s, Entered who, string race = "human", ulong seed = 5) { var seat = t.Sit("Liar", race, seed, true, who); Assert.True(Run(t, s, 5, () => seat.Link.Ready)); return seat; }
 
@@ -151,5 +151,42 @@ public class KeepingTests
     {
         var (t, s) = Set(); var ada = Enter(t, s, Ada); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; f.Life.Belongings!.Goods[Snares.Snare] = 2; Run(t, s, 1); ada.Link.Press(Press.Lay, skill: Snares.Snare, to: f.At + Flat.Facing(f.Yaw) * Snares.Ahead); Run(t, s, 9);
         Assert.Equal(1, f.Life.Belongings.Goods[Snares.Snare]); t.Restart(); Assert.True(Run(t, s, 5, () => t.Region.Fighters.Count == 1)); Assert.Equal(2, t.Region.Fighters[0].Life.Belongings!.Goods[Snares.Snare]); Assert.Empty(t.Region.Snares.All);
+    }
+
+    private static int Of(LifeState l, string what) => l.Belongings!.Goods.GetValueOrDefault(what);
+    private static int Lying(Fighter f, string what) => f.Holds.Piles.Sum(p => p.What.Goods.GetValueOrDefault(what));
+
+    /// <summary>The bag and what lies around are written in one step, so a kill between laying something down and taking it up neither loses nor doubles it.</summary>
+    [Fact]
+    public void AKillBetweenLayingDownAndTakingUpLosesAndDoublesNothing()
+    {
+        var luck = new SavedLuck(3); var (t, s) = Set(); s.Takes = 0.15; var ada = Enter(t, s, Ada); ada.Bot.Idle = true; t.Region.Fighters[0].Life.Belongings!.Goods["iron"] = 20; Run(t, s, 6); int between = 0, moved = 0;
+        for (var i = 0; i < 30; i++)
+        {
+            Run(t, s, luck.NextDouble() * 7, () => { if (luck.NextDouble() < 0.03) { moved++; if (luck.NextDouble() < 0.5) ada.Link.Press(new Chore(ChoreKind.Drop, "iron", 1 + (int)(luck.NextDouble() * 4))); else ada.Link.Press(Press.PickUp, 0); } return false; });
+            var before = Of(t.Region.Fighters[0].Life, "iron"); Assert.Equal(20, before + Lying(t.Region.Fighters[0], "iron")); t.Restart(); Assert.True(Run(t, s, 5, () => t.Region.Fighters.Count == 1 && ada.Link.Sight!.Update <= t.Region.Steps));
+            var f = t.Region.Fighters[0]; if (Of(f.Life, "iron") != before) between++; Assert.Equal(20, Of(f.Life, "iron") + Lying(f, "iron")); Run(t, s, 0.5); Assert.Equal((Of(f.Life, "iron"), Lying(f, "iron")), (Of(ada.Link.Fight!.Life, "iron"), ada.Link.Piles.Values.Sum(p => p.What.Goods["iron"])));
+        }
+        Assert.True(between > 5, $"{between} kills undid something"); Assert.True(moved > 50, $"{moved} times things went to and fro");
+    }
+
+    [Fact]
+    public void PilesAndPickedPlantsWaitForWhoeverLeaves()
+    {
+        var spot = Array.FindIndex(Given.Map.Growing, g => g.Key == "sunwort"); var (t, s) = Set(); var ada = Enter(t, s, Ada); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; f.Life.Belongings!.Goods["iron"] = 5; f.Holds.Picked["sunwort"] = t.Region.Now + 1200; ada.Link.Press(new Chore(ChoreKind.Drop, "iron", 5)); Run(t, s, 1);
+        t.Leave(ada); Assert.True(Run(t, s, 3, () => f.Gone)); t.Time.Skipped += 600; ada = Enter(t, s, Ada, seed: 6); ada.Bot.Idle = true; Run(t, s, 0.5); Assert.Equal(5, Assert.Single(ada.Link.Piles).Value.What.Goods["iron"]); Assert.Equal(spot, Assert.Single(ada.Link.Picked)); f = t.Region.Fighters[0]; Assert.InRange(f.Holds.Picked["sunwort"] - t.Region.Now, 590, 600);
+        t.Leave(ada); Assert.True(Run(t, s, 3, () => f.Gone)); t.Time.Skipped += Given.Content.Config.Assumed.LiveWorld.DayMinutes * 60; ada = Enter(t, s, Ada, seed: 7); ada.Bot.Idle = true; Run(t, s, 0.5); Assert.Empty(ada.Link.Piles); Assert.Empty(ada.Link.Picked);
+    }
+
+    /// <summary>The player's own game says at once that work begins, and shows what comes of it as soon as the server has said so.</summary>
+    [Fact]
+    public void ThePlayersGameFollowsTheWork()
+    {
+        var fire = Given.Map.Stations.Last(x => x.Id == Crafting.CookingFire); var (t, s) = Set(start: fire.At + new Vector2(-1.6f, -1)); var ada = Enter(t, s, Ada); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; var r = Given.Content.Recipes.Values.First(x => x.Station == Crafting.CookingFire && Crafting.Knows(f.Life, x)); foreach (var (id, n) in r.Takes) f.Life.Belongings!.Goods[id] = 3 * n; Run(t, s, 6);
+        t.Region.Tell(f, new Event(EventKind.Life, 0)); Run(t, s, 0.5); var mine = ada.Link.Fight!; Assert.Equal(3 * r.Takes[0].Count, Of(mine.Life, r.Takes[0].Id));
+        Assert.True(Vector2.Distance(f.At, fire.At) < Grounds.StationReach, $"stands at {f.At}, {Vector2.Distance(f.At, fire.At)} m from the fire"); Assert.Equal(WorkUse.Ready, mine.StartWork(r.Id, 2)); ada.Link.Press(Press.Work, skill: r.Id, to: new(2, 0)); Run(t, s, 1); Assert.Equal((r.Id, 2), (f.Fight.Work?.Id, f.Fight.WorkLeft)); Assert.Equal(f.Fight.WorkShare(r), ada.Link.Fight.WorkShare(r), 0.05);
+        Run(t, s, r.Minutes * 60); Assert.Equal((r.Id, 1), (ada.Link.Fight.Work?.Id, ada.Link.Fight.WorkLeft)); Run(t, s, r.Minutes * 60 + 1); Assert.Null(f.Fight.Work); Assert.Null(ada.Link.Fight.Work); Assert.Equal(f.Life.Belongings!.Goods.OrderBy(g => g.Key), ada.Link.Fight.Life.Belongings!.Goods.OrderBy(g => g.Key)); Assert.Equal(2, f.Life.Counter(Counters.Crafts));
+        // Something the server doesn't allow: the game's own guess is taken back.
+        ada.Link.Fight.StartWork(r.Id); ada.Link.Press(Press.Work, skill: "sword:iron", to: new(1, 0)); Run(t, s, 1); Assert.Equal(f.Life.Belongings.Goods.OrderBy(g => g.Key), ada.Link.Fight.Life.Belongings!.Goods.OrderBy(g => g.Key));
     }
 }

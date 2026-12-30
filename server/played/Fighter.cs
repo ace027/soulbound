@@ -3,17 +3,20 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift }
+public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest }
 
 /// <summary>Something a player began, at the moment they saw on their own screen.</summary>
-/// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; the trap to take up; or for a swing, which one of the chain it is.</param>
-/// <param name="Skill">Which skill, for <see cref="Press.Skill"/>, or what is taken from the belt, for <see cref="Press.Take"/>, or which trap is laid.</param>
-/// <param name="To">Which way a spell or an arrow leaves, or where a birthright takes the body, or where a trap is laid.</param>
+/// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; or for a swing, which one of the chain it is.</param>
+/// <param name="Skill">Which skill, for <see cref="Press.Skill"/>, or what is taken from the belt, for <see cref="Press.Take"/>, or which trap is laid, or what a <see cref="Press.Chore"/> is done with, or what is to be made.</param>
+/// <param name="To">Which way a spell or an arrow leaves, or where a birthright takes the body, or where a trap is laid, or how many (X) of which piece (Y) for a chore and for work.</param>
 public readonly record struct Input(int Number, Press What, double At, byte Other = 0, string Skill = "", Vector2 To = default)
 {
     public const byte Nobody = 255;
     /// <summary>Added to a swing that answers a block.</summary>
     private const byte Answer = 128;
+    /// <summary>How many, and which piece.</summary>
+    public (int Count, int Place) Which => (Whole(To.X), Whole(To.Y));
+    private static int Whole(float v) => v is >= -1 and <= 100_000 ? (int)v : -1;
     public static byte Of(Swing s) => (byte)(s.Step | (s.Counter ? Answer : 0));
     public (int Step, bool Counter) Swing => (Other & ~Answer, (Other & Answer) != 0);
 }
@@ -99,6 +102,9 @@ public sealed class Fighter : IRival
     public Vector3 Feet => new(At.X, Height, At.Y);
     /// <summary>How tall the body is, against a Human.</summary>
     public float Tall { get; }
+    internal double Clock => _region.Now;
+    /// <summary>What the region keeps for them beside their life.</summary>
+    public Holdings Holds { get; } = new();
     /// <summary>In water too deep to stand in.</summary>
     public bool Deep => _legs.Deep;
     /// <summary>Neither foot is on the ground.</summary>
@@ -236,6 +242,7 @@ public sealed class Fighter : IRival
         Lands(tread.Fell, tread.Water);
         Do(() => { Fight.Wade(_legs.Deep, _legs.Under); if (Fight.Afloat) Fight.Swam(far); else if (!Fight.Dodging && s.At > _leaps) Fight.Walked(far, dt); }); if (_legs.Deep) { _jumps = 0; if (!wet) Loose(Velocity.Length() / Glides); } Around();
         if (Fight.Handling is not null && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopHandling();
+        if (Fight.Gathering is not null && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopGathering(); _region.Grounds.Moved(this);
         var ran = Velocity.Length(); var bound = Fight.Rooted; Do(() => _region.Snares.Trod(this)); if (!bound && Fight.Rooted) { _swing = null; _strike = null; Loose(ran * (float)Patience); }   // the player's own game runs on until it hears of it
         if (Fight.Holds("anchor_point") || Fight.Holds("rewind")) _path.Add(s, Fight.Value("seconds") + 1);
     }
@@ -310,6 +317,11 @@ public sealed class Fighter : IRival
             case Press.Spare: worked = _region.Beasts.Find(b => b.Number == p.Other) is { } kneels && Vector2.Distance(kneels.Where(Known), At) - kneels.Kind.Bulk <= MercyMeters + Slack && _region.Spares(this, kneels); busy = true; break;
             case Press.Lay: worked = Handles(() => _region.Snares.Lay(this, p.Skill, p.To)); busy = true; break;
             case Press.Lift: worked = Handles(() => _region.Snares.Lift(this, p.Other)); busy = true; break;
+            case Press.Chore: Says(p, (int)_region.Grounds.Do(this, new((ChoreKind)p.Other, p.Skill, p.Which.Count, p.Which.Place))); break;
+            case Press.Gather: var picks = _region.Grounds.Gather(this, p.Other); if (picks == ItemUse.Done) { _handsAt = At; _swing = null; _strike = null; } Says(p, (int)picks); break;
+            case Press.PickUp: Says(p, (int)_region.Grounds.PickUp(this, p.Other)); break;
+            case Press.Work: Says(p, (int)_region.Grounds.Work(this, p.Skill, p.Which.Count)); break;
+            case Press.Rest: if (p.Other != 2) Fight.StopGathering(); if (p.Other != 1) Fight.StopWork(); break;
             case Press.Help:
                 var who = _region.Fighters.Find(f => f.Number == p.Other); worked = who is not null && Reaches(who); if (worked) { _helping = (who!, Known + HelpSeconds); Shows(Doing.Help); }
                 break;
@@ -320,6 +332,9 @@ public sealed class Fighter : IRival
         if (busy && Known - p.At < 0.1 && !Fight.Fallen) { _presses.Insert(0, (Known + 0.01, p)); return; }
         _region.Tell(this, new Event(EventKind.Refused, p.Number)); _region.Count(this, p.What);
     }
+
+    /// <summary>What came of something done with things. The page it was done on waits for this.</summary>
+    private void Says(Input p, int came) => _region.Tell(this, new Event(EventKind.Answer, p.Number, came, (int)p.What));
 
     private bool Handles(Func<ItemUse> what) { var came = ItemUse.NotHere; Do(() => came = what()); if (came == ItemUse.Done) { _handsAt = At; _swing = null; _strike = null; } return came == ItemUse.Done; }
 

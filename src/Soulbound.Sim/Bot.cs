@@ -6,7 +6,7 @@ public sealed record LifeRecord(
     int BotId, string Personality, string Schedule, int LifeIndex, string RaceId, string FinalForm, int MaxStage, int LifeLevel,
     double PlayHours, double[] StageHours, double[] StageDay, double BornDay, double EndDay, int CatalogSkills, int RaceSkills,
     double Essence, int Imprints, string End, bool TurningEnded, int Revived, int MaxMastery, List<string> Skills, List<string> Purchases, string? DeathImprint,
-    string? TargetBranch, bool TopUp, string TopForm, double DuelsWon, double EliteKills, double ChampionKills, double[] XpAtHours, double? GrewHours = null)
+    string? TargetBranch, bool TopUp, string TopForm, double DuelsWon, double EliteKills, double ChampionKills, double[] XpAtHours, double? GrewHours = null, double? Mastery7Hours = null, double? Mastery10Hours = null)
 {
     /// <summary>How a life that its player ended at a shrine is recorded.</summary>
     public const string Passed = "passed into the Drift";
@@ -160,7 +160,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
             d.Earned, d.Purchases.Count, end, turningEnded, bot.RevivedThisLife, l.Skills.Values.Select(s => s.Level).DefaultIfEmpty(0).Max(), earned, d.Purchases, d.DeathImprint, bot.TargetBranch, bot.TopUp,
             string.Join(",", l.Form.OrderByDescending(kv => kv.Value).Take(3).Select(kv => $"{kv.Key}:{kv.Value:0}")),
             l.Counter(Counters.DuelsWon), l.Counter(Counters.EliteKills), l.Counter(Counters.ChampionKills),
-            XpHourMarks.Select((_, i) => i < bot.XpAtHours.Count ? bot.XpAtHours[i] : l.XpEarned).ToArray(), l.GrewAtMinutes / 60));
+            XpHourMarks.Select((_, i) => i < bot.XpAtHours.Count ? bot.XpAtHours[i] : l.XpEarned).ToArray(), l.GrewAtMinutes / 60, l.Mastery7AtMinutes / 60, l.Mastery10AtMinutes / 60));
     }
 
     // ------------------------------------------------------------- one step

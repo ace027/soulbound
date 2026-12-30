@@ -68,6 +68,10 @@ def metrics(rep):
     if grew:
         put('skills: lives in which one grew into an Advanced skill', ratio(len(grew), len(L)), 'share', len(L)); put('skills: median h until the first one grew', st.median(grew), 'num', len(grew))
         put('skills: learned in a life, on average', ratio(sum(l['CatalogSkills'] for l in L), len(L)), 'num', len(L))
+    if any('Mastery7Hours' in l for l in L):   # since run 39
+        for at in (7, 10):
+            h = [l[f'Mastery{at}Hours'] for l in L if l.get(f'Mastery{at}Hours') is not None]
+            put(f'skills: lives with one at mastery {at}', ratio(len(h), len(L)), 'share', len(L)); put(f'skills: median h until the first one at mastery {at}', st.median(h) if h else None, 'num', len(h))
     # The vow, inside the two personalities where only some take it, so like is compared with like.
     rates = {}
     for vow in (True, False):
