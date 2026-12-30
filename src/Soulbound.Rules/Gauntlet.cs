@@ -18,6 +18,7 @@ public sealed class GauntletSet
     public PassiveRules Passives { get; set; } = new();
     public UnlockRules Unlocks { get; set; } = new();
     public ProposalRules Proposals { get; set; } = new();
+    public CatalogRules Catalog { get; set; } = new();
 
     /// <summary>The tiers from the lowest to the highest, as evolution climbs them.</summary>
     public static readonly string[] Steps = ["basic", "advanced", "unique", "mythic"];
@@ -33,6 +34,7 @@ public sealed class GauntletSet
         if (c.GeneralSkills.Caps.Cost != c.Will.MostOff) errs.Add("gauntlet: the most that comes off a price isn't what will.json says");
         if (g.Unlocks.Advanced < c.Config.Spec.Affinity.BasicUnlockThreshold) errs.Add("gauntlet: an Advanced skill asks for less affinity than a Basic one");
         foreach (var (shape, does) in g.Proposals.Shapes) if (!Weave.Anchors.ContainsKey(shape) || does is not ("single" or "area" or "shield" or "heal")) errs.Add($"gauntlet: unknown shape '{shape}', or nothing does '{does}'");
+        foreach (var t in g.Proposals.Tiers.Where(t => g.Catalog.NewPerWeek.GetValueOrDefault(t) < 1)) errs.Add($"gauntlet: no new {t} skill ever gets into the catalog");
         foreach (var t in g.Proposals.Tiers.Where(t => !Steps.Contains(t))) errs.Add($"gauntlet: '{t}' is no tier to propose");
     }
 }
@@ -94,4 +96,25 @@ public sealed class ProposalRules
     public int HottestEnergy { get; set; }
     public int[] NameLetters { get; set; } = [];
     public int FlavorLetters { get; set; }
+}
+/// <summary>The living catalog. All times are real ones.</summary>
+public sealed class CatalogRules
+{
+    /// <summary>How many new skills of a tier the whole world may find in seven days.</summary>
+    public Dictionary<string, int> NewPerWeek { get; set; } = [];
+    public double ProbationDays { get; set; }
+    public int ProbationUses { get; set; }
+    /// <summary>In at least so many different fights, so that one training fight doesn't do.</summary>
+    public int ProbationFights { get; set; }
+    /// <summary>Before so many lives have met a skill, its numbers say nothing.</summary>
+    public int LeastLives { get; set; }
+    /// <summary>The share of lives that earn it, the least share of owners that use it, and the share of fights that they win.</summary>
+    public double[] UnlockRate { get; set; } = [];
+    public double LeastUseRate { get; set; }
+    public double[] WinRate { get; set; } = [];
+    /// <summary>The most that one change does without a person.</summary>
+    public double MostStep { get; set; }
+    /// <summary>One context has this share of a life's deeds, in so many lives of a soul in a row.</summary>
+    public double FarmedShare { get; set; }
+    public int FarmedLives { get; set; }
 }

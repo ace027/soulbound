@@ -35,7 +35,7 @@ public sealed class PassivePart
     /// <summary>Only with less health than this, and whether it grows evenly from there down to none.</summary>
     public double Below { get; set; }
     public bool Rises { get; set; }
-    /// <summary>Only against foes, or harm, with this tag.</summary>
+    /// <summary>Only against foes, or harm, with this tag. Of a skill that people wrote also another condition, such as "wounded" or "wild".</summary>
     public string? Against { get; set; }
     /// <summary>What sets a trigger off: "hit", "cast", "hurt", "kill", "block" or "low_health".</summary>
     public string? On { get; set; }
@@ -257,7 +257,7 @@ public static class Traits
     {
         List<TraitMove> moves = GeneralSkills.Technique(c, s, "") is { } plan ? [OfTechnique(c, plan)] : GeneralSkills.Spell(c, s) is { } spell ? [OfSpell(c, spell)] : MovesOf(c, s, s.Pays is null ? null : RaceSkills.Plan(c, s)); var parts = PartsOf(c, s);
         void Bonus(string stat, double amount, string? against = null) { if (amount > 0) parts.Add(new() { Does = "bonus", Stat = stat, Amount = amount, Against = against }); }
-        Bonus("critical", s.Aims?.Chance ?? 0); Bonus("haste", s.HeavyFaster); Bonus("damage", s.After?.Deals ?? 0, s.After?.Tag); Bonus("speed", s.After?.Moves ?? 0); Bonus("critical", s.WeakSpots); Bonus("damage", s.InTheWild?.Deals ?? 0); Bonus("speed", s.InTheWild?.Moves ?? 0); Bonus("speed", s.SprintsFaster); Bonus("haste", s.CastsFaster); Bonus("motes", s.MotesFaster); Bonus("core", s.CoreMore); if (s.Combo is { } combo) parts.Add(new() { Does = "bonus", Stat = "cost", Flat = combo.Motes }); foreach (var tag in s.Resists?.Tags ?? []) Bonus("takes_less", 1 - s.Resists!.Takes, tag);
+        Bonus("critical", s.Aims?.Chance ?? 0); Bonus("haste", s.HeavyFaster); Bonus("damage", s.After?.Deals ?? 0, s.After?.Tag); Bonus("speed", s.After?.Moves ?? 0); Bonus("critical", s.WeakSpots); Bonus("damage", s.InTheWild?.Deals ?? 0, "wild"); Bonus("speed", s.InTheWild?.Moves ?? 0, "wild"); Bonus("speed", s.SprintsFaster); Bonus("haste", s.CastsFaster); Bonus("motes", s.MotesFaster); Bonus("core", s.CoreMore); if (s.Combo is { } combo) parts.Add(new() { Does = "bonus", Stat = "cost", Flat = combo.Motes }); foreach (var tag in s.Resists?.Tags ?? []) Bonus("takes_less", 1 - s.Resists!.Takes, tag);
         if (s.FoesDealLess > 0) moves = [.. moves.Select(m => m with { While = [.. m.While, new() { Does = "bonus", Stat = "takes_less", Amount = s.FoesDealLess }], LastsSeconds = Math.Max(m.LastsSeconds, s.Rallies?.Seconds ?? 0) })];
         var families = BlocksOf(s).SelectMany(b => BlockFamilies.GetValueOrDefault(b) ?? []).Concat(EffectFamilies(c, s.Effects)).Concat(moves.SelectMany(m => FamiliesOf(c, m))).Concat(parts.SelectMany(p => FamiliesOf(c, p)));
         return new(s.Id, "skill", s.Tier, s.Technique is not null || s.Pays == "will" ? "will" : s.Pays == "motes" || s.Weave is not null || s.Costs > 0 ? "magic" : "none", [.. s.CatalogTags.Union(s.Tags)], Sorted(families), s.Bucket == "battle_state" ? Buckets.Battle : Buckets.Skill) { Moves = moves, Parts = parts };
