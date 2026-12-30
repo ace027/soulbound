@@ -52,15 +52,15 @@ public partial class Main
     /// <summary>The Skills page: what Ember Touch and Light Flare will become, and what they still wait for.</summary>
     private async Task WhatItBecomes(float seconds)
     {
-        Live("human", false); var life = _fight.Life; Teach(life, "ember_touch", "light_flare", "ember_bolt", "power_strike", "parry", "endurance"); var touch = life.Skills["ember_touch"]; touch.UsesGroup = 9; touch.UsesSingle = 2; touch.Level = 4; life.Skills["light_flare"].Level = 7; Light(10); await Prepare(0.3f); OpenSkills(); var t = 0f; void See(string id) => _skills!.Open[id].GrabFocus(); See("ember_bolt");
+        Live("human", false); var life = _fight.Life; Teach(life, "ember_touch", "light_flare", "ember_bolt", "power_strike", "parry", "endurance"); var touch = life.Skills["ember_touch"]; touch.UsesGroup = 9; touch.UsesSingle = 2; touch.Level = 4; life.Skills["light_flare"].Level = 7; Light(10); await Prepare(0.3f); OpenSkills(); var t = 0f; void See(string id) => _skills!.At(id).GrabFocus(); See("ember_bolt");
         var cues = new Cues((1.2f, () => See("ember_touch")), (seconds * 0.62f, () => See("light_flare"))); await Film(seconds, _ => { t += Step(); cues.Step(t); Fit(); }, show: true, heal: false);
     }
 
     /// <summary>The Skills page: Umbra Bolt is put to sleep, and lies there.</summary>
     private async Task PutToSleep(float seconds)
     {
-        Live("human", false); var life = _fight.Life; life.Skills.Clear(); Teach(life, "radiant_bolt", "umbra_bolt", "ember_touch", "power_strike"); Light(10); await Prepare(0.3f); OpenSkills(); var t = 0f; _skills!.Open["radiant_bolt"].GrabFocus();
-        var cues = new Cues((1.4f, () => _skills!.Open["umbra_bolt"].GrabFocus()), (3.4f, () => _skills!.Rest.GrabFocus()), (4.4f, () => { Push(_skills!.Rest); GD.Print($"Asleep: {_fight.Asleep("umbra_bolt")}"); })); await Film(seconds, _ => { t += Step(); cues.Step(t); Fit(); }, show: true, heal: false);
+        Live("human", false); var life = _fight.Life; life.Skills.Clear(); Teach(life, "radiant_bolt", "umbra_bolt", "ember_touch", "power_strike"); Light(10); await Prepare(0.3f); OpenSkills(); var t = 0f; _skills!.At("radiant_bolt").GrabFocus();
+        var cues = new Cues((1.4f, () => _skills!.At("umbra_bolt").GrabFocus()), (3.4f, () => _skills!.Rest.GrabFocus()), (4.4f, () => { Push(_skills!.Rest); GD.Print($"Asleep: {_fight.Asleep("umbra_bolt")}"); })); await Film(seconds, _ => { t += Step(); cues.Step(t); Fit(); }, show: true, heal: false);
     }
 
     private ulong? _filmLuck;

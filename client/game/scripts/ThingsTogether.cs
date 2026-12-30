@@ -31,7 +31,7 @@ public partial class Main
         {
             case Press.Chore:
                 if (_wish is not { } wish || wish.Press != e.Who) break; _wish = null;
-                if (wish.What.What == ChoreKind.Kit && use == ItemUse.Done) { CloseBag(); _fight.Do(wish.What, out _); } else if (wish.What.What is ChoreKind.Enchant or ChoreKind.Carve or ChoreKind.Practice) { if (use != ItemUse.Done) { _fight.StopWork(); _enchant?.Refused(); _carve?.Refused(); } } else _bag?.Answered(use);
+                if (wish.What.What == ChoreKind.Kit && use == ItemUse.Done) { CloseBag(); _fight.Do(wish.What, out _); } else if (wish.What.What is ChoreKind.Enchant or ChoreKind.Carve or ChoreKind.Practice) { if (use != ItemUse.Done) { _fight.StopWork(); _enchant?.Refused(); _carve?.Refused(); } } else if (_skills is not null) _skills.Answered(use); else _bag?.Answered(use);
                 break;
             case Press.Gather: if (use != ItemUse.Done) { _growth = null; if (use == ItemUse.TooHeavy) _hud.Notice("gather.too_heavy"); } break;
             case Press.Steal: OnStealAnswer((TheftUse)(int)e.A); break;
