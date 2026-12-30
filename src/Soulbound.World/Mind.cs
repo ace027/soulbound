@@ -81,11 +81,11 @@ public sealed partial class Mind
     /// <summary>It lies in wait and hopes not to be seen.</summary>
     public bool Low => Kind.LiesLow > 0 && Mood is Mood.Rest or Mood.Roam && !Wary;
     /// <summary>How many meters it is off the ground. Only for the eye: everything counts as on the ground, and it comes down for each blow.</summary>
-    public float Aloft => Mood == Mood.Back ? Kind.Rises : 0;
+    public float Aloft => Mood == Mood.Back || Foe.Aloft ? Kind.Rises : 0;
     /// <summary>Someone sneaks near it and it isn't sure yet.</summary>
     public bool Wary { get; private set; }
     /// <summary>It stands here for a quest or came with a raid, and never comes back.</summary>
-    public bool Once => Foe.ForQuest is not null || Foe.Raids || Foe.Patrol || Foe.Person is not null;
+    public bool Once => Foe.ForQuest is not null || Foe.Raids || Foe.Patrol || Foe.Person is not null || Foe.CalledBy is not null;
     /// <summary>Nothing is left to see.</summary>
     public bool Buried => Mood == Mood.Dead && _dead > 4 + Lingers;
     /// <summary>It was let go or ran off, and is out of sight.</summary>
@@ -172,11 +172,13 @@ public sealed partial class Mind
     public void Step(float dt)
     {
         if (Mood == Mood.Chase) _prey = Nearest(); else if (!Angry || _prey is { InTheWay: false } && Mood is not (Mood.WindUp or Mood.Strike)) _prey = null;
-        _one = Closest(); if (_one is null) { if (Mood is not (Mood.Dead or Mood.Gone or Mood.Home)) { if (!Angry) return; GoHome(); } }
+        _one = Closest(); if (_one is null && Boss is not { Fighting: true }) { if (Mood is not (Mood.Dead or Mood.Gone or Mood.Home)) { if (!Angry) return; GoHome(); } }
         var to = _one is null && _prey is null ? Vector3.Zero : Prey - At; var level = MathF.Abs(to.Y) < 12; to.Y = 0; var gap = level && _one is not null ? Space.Length(to) : 999;
         var sight = Herd < 0 || _one is null ? gap : Space.Distance(_one.At, At);   // out in the wide land somebody can look down on it from a hill
         _timer -= dt; _shove = Space.Toward(_shove, 0, dt * Slowing);
+        if (Boss is { } b && (b.Fighting ? Mood is not (Mood.Dead or Mood.Gone) : Angry && Mood != Mood.Warn)) { _body.Shown = !Foe.OutOfReach; b.Step(dt); return; }
         if (Mood == Mood.Dead) { StepDead(dt); return; }
+        if (Kind.Still) { Mood = Mood.Rest; _shove = 0; _body.Settle(dt); return; }
         if (Mood == Mood.Gone) { StepGone(dt, to, gap); return; }
         if (Foe.Spared) { Leave(); return; }   // the player let it go, or the fight ended without an answer
         if (Mood is Mood.Yield or Mood.Flee) { if (Foe.GaveUp) StepGivenUp(dt, to, gap); else { _body.Arm(true); GoHome(); } return; }
@@ -357,7 +359,7 @@ public sealed partial class Mind
     private bool LostTo(IRival r) => OutOfReach(r) || Space.Length(Flat(r.At - At)) > Kind.GiveUp || Space.Length(Flat(r.At - _home)) > Kind.GiveUp * 1.6f;
 
     /// <summary>Whether it could strike back at the player where they stand. A spell does nothing to one that couldn't, so nobody can wear it down from safe ground, from outside the room it keeps, or from a perch it can't come near.</summary>
-    public bool CanAnswer(IRival r) => !OutOfReach(r) && Space.Length(Flat(r.At - _home)) <= Kind.GiveUp * 1.6f && (_body.Feels || Space.Length(Flat(_around.Clear(r.At, Bulk * 0.82f) - r.At)) < Longest);
+    public bool CanAnswer(IRival r) => Boss is { } b ? b.Within(r.At) : !OutOfReach(r) && Space.Length(Flat(r.At - _home)) <= Kind.GiveUp * 1.6f && (_body.Feels || Space.Length(Flat(_around.Clear(r.At, Bulk * 0.82f) - r.At)) < Longest);
     private float Longest { get { var far = 0f; foreach (var m in Kind.Moves) far = Math.Max(far, m.From); return far; } }
 
     /// <summary>What it makes of everyone near. True if that takes all its attention.</summary>

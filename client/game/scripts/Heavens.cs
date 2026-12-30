@@ -80,6 +80,8 @@ public sealed partial class Heavens : Node3D
     public float? Below { get; set; }
     /// <summary>In the caverns of the Underdeep: no sky either, but one sees much farther than in a dungeon.</summary>
     public bool Cavern { get; set; }
+    /// <summary>Something has put out the light: only what is close can be seen, and what glows.</summary>
+    public bool Out { get; set; }
 
     /// <summary>How much of the usual haze lies in the air. Films from high up take less of it, or the land would be lost in blue.</summary>
     public float Haze { get; set; } = 1;
@@ -88,7 +90,7 @@ public sealed partial class Heavens : Node3D
     private static readonly Color Morning = new(0.46f, 0.52f, 0.62f);
     private static Color Lift(Color c, Color least, float share) => new(Mathf.Lerp(c.R, Math.Max(c.R, least.R), share), Mathf.Lerp(c.G, Math.Max(c.G, least.G), share), Mathf.Lerp(c.B, Math.Max(c.B, least.B), share));
 
-    public void Show(SkyNow now, float dt) { ShowSky(now, dt); if (Below is { } power) ShowBelow(power); else if (Cavern) { ShowBelow(0.4f); _air.FogDensity = 0.0055f; } else Sun.ShadowEnabled = true; }
+    public void Show(SkyNow now, float dt) { ShowSky(now, dt); if (Below is { } power) ShowBelow(power); else if (Cavern) { ShowBelow(0.4f); _air.FogDensity = 0.0055f; } else Sun.ShadowEnabled = true; if (Out) { ShowBelow(0.1f); _air.FogDensity = 0.07f; } }
 
     /// <summary>No sky, no weather: a soft light from above gives things their shape, and the lamps do the rest.</summary>
     private void ShowBelow(float power)

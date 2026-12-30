@@ -20,7 +20,7 @@ public partial class Main
     internal IReadOnlyList<SenseSign> Sensed => _sensed;
 
     /// <summary>A creature lets its blow go. If that is a spell, the player may see it.</summary>
-    private void OnLetGo(Creature by, Move move)
+    private void OnReleased(Creature by, Move move)
     {
         if (_link is not null || move.Melee || !LiveCombat.Casts(by.Foe)) return; var far = by.Position.DistanceTo(_player.Position);
         if (far <= _content.Config.Assumed.Senses.WitnessMeters && by.InSight(_player.Position + Vector3.Up * 0.4f)) _fight.SpellGoesOff(by.Foe, far);

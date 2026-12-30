@@ -97,6 +97,8 @@ public partial class World : Node3D
     /// <summary>Whether the player is in the Underdeep, whose caverns have no sky, no weather and no day.</summary>
     public bool Deep { get => _heavens.Cavern; private set => _heavens.Cavern = value; }
 
+    /// <summary>A boss has put out the light.</summary>
+    public bool Blackout { get => _heavens.Out; set => _heavens.Out = value; }
     public float Night => Deep ? 1 : _heavens.Night;
     public void ShowSky(float dt)
     {
@@ -140,7 +142,7 @@ public partial class World : Node3D
     internal IEnumerable<(Vector3 At, float Reach)> Lamps => _town.Lamps;
 
     /// <summary>Out of doors it is dim at night, and always in the Underdeep, away from lamps and shrines.</summary>
-    public bool Dim(Vector3 at) => (Sky.Night || Deep) && !_town.Lit(at) && Towns?.Lit(at) != true && !AtShrine(at) && !Shrines.Exists(s => s.DistanceTo(at) < 4);
+    public bool Dim(Vector3 at) => Blackout || (Sky.Night || Deep) && !_town.Lit(at) && Towns?.Lit(at) != true && !AtShrine(at) && !Shrines.Exists(s => s.DistanceTo(at) < 4);
 
     /// <summary>Keep the player inside the region.</summary>
     public static Vector3 Within(Vector3 p)

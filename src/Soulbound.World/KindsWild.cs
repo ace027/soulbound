@@ -83,9 +83,23 @@ public sealed partial record Kind
         Champion("sea_serpent", Frame.Beast, "2f6f8f", Way.Ambusher, 1.70f), Champion("sand_wyrm", Frame.Beast, "b8944a", Way.Ambusher, 1.80f), Champion("magma_titan", Frame.Figure, "d8501e", Way.Bruiser, 1.90f, Fire), Champion("ogre", Frame.Figure, "8a7a50", Way.Bruiser, 1.70f),
         Champion("iron_golem", Frame.Figure, "5f6468", Way.Bruiser, 1.80f), Champion("null_maw", Frame.Beast, "1e1430", Way.Bruiser, 1.70f, Null), Champion("winter_fae_knight", Frame.Figure, "a8d8f0", Way.Skirmisher, 1.20f, Frost), Flies(Champion("roc", Frame.Beast, "a88a5a", Way.Skirmisher, 1.60f), 6),
         Flies(Champion("wyvern", Frame.Beast, "5a8a4a", Way.Skirmisher, 1.50f, Venom), 5), Flies(Breathes(Champion("young_dragon", Frame.Beast, "b02a2a", Way.Skirmisher, 1.70f, Fire)), 5),
-        // It sleeps in its nest and never begins a fight. Until it has a fight of its own, it fights like a much larger young dragon.
-        Flies(Breathes(Champion("old_dragon", Frame.Beast, "7a1a1a", Way.Skirmisher, 2.40f, Fire) with { Warns = 0, Roams = 0 }), 7),
     ];
+
+    /// <summary>A Calamity in its lair. How it fights is in TheBosses.cs, so the moves here are never made; it only shows itself first, and waits longer than others for whoever turns back.</summary>
+    private static Kind Boss(string id, Frame frame, string color, float scale, float bulk) => Champion(id, frame, color, Way.Bruiser, scale) with { Bulk = bulk, Notice = 21, GiveUp = 200, Roams = 0 };
+
+    /// <summary>The Calamities, each in its lair, and the old dragon in its nest.</summary>
+    public static readonly IReadOnlyList<Kind> Bosses =
+    [
+        Boss("ashen_wyrm", Frame.Beast, "5f5750", 2.40f, 2.4f) with { Rises = 7 }, Boss("bone_regent", Frame.Figure, "ded6be", 1.70f, 0.9f), Boss("drowned_leviathan", Frame.Beast, "1f5f78", 2.40f, 2.4f) with { Swims = true, Notice = 34 }, Boss("mother_of_thorns", Frame.Figure, "3f6a35", 2.20f, 1.6f),
+        Boss("storm_king", Frame.Figure, "5a78c8", 1.90f, 1.2f), Boss("hollow_titan", Frame.Figure, "6a6a78", 2.80f, 2.2f), Boss("riftborn", Frame.Drift, "7a4ac8", 1.80f, 1.1f), Boss("wild_hunt", Frame.Beast, "3f5a4a", 1.50f, 1.3f),
+        Boss("warlord_of_ten_banners", Frame.Figure, "a83a2a", 1.60f, 0.9f), Boss("cloudbreaker", Frame.Beast, "a8c4e0", 2.10f, 2.4f), Boss("lamplighter", Frame.Figure, "3a3a4c", 1.60f, 0.9f), Boss("glass_wyrm", Frame.Beast, "a8e4e0", 2.20f, 2.2f),
+        // It sleeps in its nest and never begins a fight.
+        Boss("old_dragon", Frame.Beast, "7a1a1a", 2.40f, 2.4f) with { Warns = 0, Rises = 7 },
+    ];
+
+    /// <summary>Something in a lair that can be broken. It borrows the numbers of a creature until it is given its own.</summary>
+    public static Kind Thing(float bulk) => new("skeleton", "wisp_swarm", [new("gather", "burst", Shape.Circle, 1, 0, 1, 0.1f, 0.5f)]) { Bulk = bulk, Middle = bulk, Notice = 0, Roams = 0, Still = true, Floats = true, Rests = ["drift"], Stand = "drift", RunClip = "drift" };
 
     /// <summary>The color of an aspect, the same as everywhere in the game.</summary>
     public static string ColorOf(string aspect) => aspect switch { "fire" => "ff6a3a", "water" => "35c4c4", "earth" => "cf9a45", "wind" => "aee8b0", "light" => "ffe08a", "dark" => "8a5cd6", "life" => "6cc04a", _ => "a9b8cc" };
