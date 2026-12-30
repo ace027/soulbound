@@ -19,7 +19,7 @@ public partial class TalkScreen
 
     private IEnumerable<(string, string, string?, bool, Action)> AttackLines()
     {
-        if (Alone && _fight.MayAttack(_who, Sacred) == AttackUse.Done) yield return ("attack", Say("attack"), Say("attack.means"), true, AskOnceMore);
+        if (_fight.MayAttack(_who, Sacred) == AttackUse.Done) yield return ("attack", Say("attack"), Say("attack.means"), true, AskOnceMore);
     }
 
     private void AskOnceMore()
@@ -74,6 +74,7 @@ public partial class Main
 
     private void Strike(Person who)
     {
+        if (_link is not null) { _attacks = _link.Press(new Say(SayKind.Attack, who.Def.Id)); return; }
         if (_fight.Attack(who.Def, Sacred(who.Position)) is not { } foe) return;
         var c = TurnInto(who, foe); var fights = Attacks.FightsBack(_content, who.Def); _hud.Notice(fights ? "attack.begins" : "attack.runs", who.Called); GD.Print($"{who.Def.Id} is attacked, and {(fights ? "fights" : "runs")}."); if (fights) c.Provoke(); else SendForHelp(c);
     }
@@ -140,11 +141,13 @@ public partial class Main
     /// <summary>Somebody who is dying has a word for those they loved.</summary>
     private (string Word, Action Use)? OfferDying()
     {
-        if (_bot is not null || _fight.InFight) return null; var life = _fight.Life;
+        if (_bot is not null && _errand is null || _fight.InFight || _bends >= 0) return null; var life = _fight.Life;
         foreach (var c in Turned)
         {
             if (c.Foe.Hp > 0 || c.Buried || c.Position.DistanceTo(_player.Position) > 2.2f || Losses.Unheard(life, c.Foe.Person!) is not { } dead || _folk.All.FirstOrDefault(p => Losses.Hears(life, p.Def, dead)) is not { } listener) continue;
-            _dying = c.Named!; return ("dying.key", () => { _fight.HearLastWords(PersonOf(c).Def); _hud.Notice($"dying.{_folk.All.ToList().IndexOf(PersonOf(c)) % 4 + 1}", listener.Called); _hud.Found([Ui.Word(_content, "dying.heard", listener.Called)]); GD.Print($"Heard the last words of {dead}."); if (Playing) Save(Now(), wait: true); });
+            _dying = c.Named!; return ("dying.key", () => { void Hears() { _hud.Notice($"dying.{_folk.All.ToList().IndexOf(PersonOf(c)) % 4 + 1}", listener.Called); _hud.Found([Ui.Word(_content, "dying.heard", listener.Called)]); GD.Print($"Heard the last words of {dead}."); }
+                if (_link is not null) { _bends = _link.Press(new Say(SayKind.LastWord, c.Foe.Person!)); _heardOut = Hears; return; }
+                _fight.HearLastWords(PersonOf(c).Def); Hears(); if (Playing) Save(Now(), wait: true); });
         }
         return null;
     }

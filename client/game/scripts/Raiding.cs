@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Soulbound.Played;
 using Soulbound.Rules;
 
 namespace Soulbound.Game;
@@ -121,10 +122,10 @@ public partial class Main
     }
 
     /// <summary>The guards go to their places outside the gate, and stay there.</summary>
-    private void Man() { var who = Defenders; for (var i = 0; i < who.Length; i++) { if (_folk.All.FirstOrDefault(x => x.Def.Id == who[i]) is not { } p) continue; if (_field.Town != People.TownHome) _mustered.Add(who[i]); if (p.Away || _fight.Life.Quests.Raid?.Guards[i] < 0) continue; if (!p.Marches && (p.Led is not { } at || new Vector2(at.X, at.Z).DistanceTo(_field.Posts[i]) > 0.6f) && !p.Busy) p.March(_field.Posts[i], 3.6f); p.LedYaw = p.Marches ? p.LedYaw : _field.Yaw; } }
+    private void Man() { var who = Defenders; for (var i = 0; i < who.Length; i++) { if (_folk.All.FirstOrDefault(x => x.Def.Id == who[i]) is not { } p) continue; if (_field.Town != People.TownHome) _mustered.Add(who[i]); if (p.Away || _fight.Life.Quests.Raid?.Guards[i] < 0 || RaidThere is { Coming: false } raid && raid.Guards.ElementAtOrDefault(i) == RaidView.Nobody) continue; if (!p.Marches && (p.Led is not { } at || new Vector2(at.X, at.Z).DistanceTo(_field.Posts[i]) > 0.6f) && !p.Busy) p.March(_field.Posts[i], 3.6f); p.LedYaw = p.Marches ? p.LedYaw : _field.Yaw; } }
 
     /// <summary>After it they walk back to where they would be now, and go on with their day.</summary>
-    private void SendGuardsBack() { if (_fight.Alarmed) return; foreach (var id in RaidRules.Guards.Concat(_mustered).ToList()) { if (_folk.All.FirstOrDefault(x => x.Def.Id == id) is not { } p) { _mustered.Remove(id); continue; } p.Lies = false; if (p.Away) continue; if (p.Led is null) _mustered.Remove(id); else if (!p.Marches) if (p.Back) { p.Led = null; p.Back = false; } else { p.March(p.At(_world.Sky.Hour).At, 1.4f); p.Back = true; } } }
+    private void SendGuardsBack() { if (_link is null && _fight.Alarmed) return; foreach (var id in RaidRules.Guards.Concat(_mustered).ToList()) { if (_folk.All.FirstOrDefault(x => x.Def.Id == id) is not { } p) { _mustered.Remove(id); continue; } p.Lies = false; if (p.Away) continue; if (p.Led is null) _mustered.Remove(id); else if (!p.Marches) if (p.Back) { p.Led = null; p.Back = false; } else { p.March(p.At(_world.Sky.Hour).At, 1.4f); p.Back = true; } } }
 
     private void March(List<Creature> foes, Raid raid)
     {
@@ -147,12 +148,12 @@ public partial class Main
     /// <summary>A guard who is hurt, and the bandage for it.</summary>
     private (string Word, Action Use)? OfferDressing()
     {
-        if (_fight.Life.Quests.Raid is not { } raid || _bot is not null) return null;
-        for (var n = 0; n < raid.Guards.Length; n++)
+        double[] wounds = _link is null ? _fight.Life.Quests.Raid?.Guards ?? [] : RaidThere is { Coming: false } there ? [.. there.Guards.Select(g => g == RaidView.Nobody ? -1 : g / 100.0)] : []; if (wounds.Length == 0 || _bot is not null && _errand is null) return null;
+        for (var n = 0; n < wounds.Length; n++)
         {
-            var i = n; if (raid.Guards[i] is > 0.75 or < 0 || Guard(i).Position.DistanceTo(_player.Position) > 2) continue;
-            _questOffer = Ui.Word(_content, "raid.dress", Guard(i).Called, Math.Ceiling(raid.Guards[i] * 100));
-            return ("quest.key", () => { if (_fight.DressWounds(i) is var use && use == QuestUse.Done) { _effects.Ring(Guard(i).Position + Vector3.Up, 1.4f, new Color("8ff0c8"), 0.5f, 0); _hud.Notice("raid.dressed", Guard(i).Called); } else _hud.Notice($"talk.quest.{TalkScreen.Word(use)}"); });
+            var i = n; if (wounds[i] is > 0.75 or < 0 || Guard(i).Position.DistanceTo(_player.Position) > 2) continue;
+            _questOffer = Ui.Word(_content, "raid.dress", Guard(i).Called, Math.Ceiling(wounds[i] * 100));
+            return ("quest.key", () => { if (_link is not null) { AsksQuest(new(QuestAct.Dress, "", At: RaidRules.Guards[i])); _dresses = i; } else if (_fight.DressWounds(i) is var use && use == QuestUse.Done) { _effects.Ring(Guard(i).Position + Vector3.Up, 1.4f, new Color("8ff0c8"), 0.5f, 0); _hud.Notice("raid.dressed", Guard(i).Called); } else _hud.Notice($"talk.quest.{TalkScreen.Word(use)}"); });
         }
         return null;
     }
@@ -160,6 +161,7 @@ public partial class Main
     /// <summary>How the raid stands, for the corner of the screen: how many are left, and whether the player's part is enough to have defended the town.</summary>
     private (string Name, string What)? RaidNote()
     {
+        if (_link is not null) return RaidNoteTogether();
         if (_fight.Life.Quests.Raid is not { } raid) { return _bellTown is { } town && _field.Town == town && Rang(town, WorldDay) && LastRaidOn(town) < WorldDay ? (RaidWord("raid.name"), RaidWord("raid.comes", RaidIn(Raids.Hour(_content, _world.Seed, town, WorldDay) - _world.Sky.Hour))) : null; }
         var share = _fight.RaidShare(Raiders.Select(c => c.Foe)); return (RaidWord("raid.name"), Ui.Word(_content, "raid.left", Raiders.Count(c => c.Foe.Alive)) + "  ·  " + (raid.Missed ? Ui.Word(_content, "raid.missed") : Ui.Word(_content, "raid.share", Math.Min(100, Math.Floor(share / RaidRules.Share * 100)))));
     }

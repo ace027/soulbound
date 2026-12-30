@@ -169,13 +169,13 @@ public sealed partial class LiveCombat
     public void StopStealing() { if (!Stealing) return; _robbing = null; _pocket = null; _purse = null; _busyUntil = Math.Min(_busyUntil, Time); }
 
     /// <summary>A Goblin Sneak's dodge went past somebody. From people of the town only if they were sneaking when it began, or every dodge in a street would be a theft.</summary>
-    public bool Dash(PersonDef p, double offFace, bool sneaked) { if (!Theft.Dashes(Life) || !sneaked || !AtPeace || !Quiet || !Theft.HasPurse(Life, p)) return false; Empties(p, offFace); return true; }
-    public bool Dash(Foe foe, double offFace) { if (!Theft.Dashes(Life) || !Quiet || foe.GaveUp || !Theft.HasPurse(foe)) return false; Empties(foe, offFace); return true; }
+    public bool Dash(PersonDef p, double offFace, bool sneaked) { if (Mirrors || !Theft.Dashes(Life) || !sneaked || !AtPeace || !Quiet || !Theft.HasPurse(Life, p)) return false; Empties(p, offFace); return true; }
+    public bool Dash(Foe foe, double offFace) { if (Mirrors || !Theft.Dashes(Life) || !Quiet || foe.GaveUp || !Theft.HasPurse(foe)) return false; Empties(foe, offFace); return true; }
 
     private void AdvanceTheft()
     {
         if (!Stealing) return; if (Fallen || Helpless || !Quiet || _robbing is not null && !AtPeace) { StopStealing(); return; }
-        if (Time < _robbedAt) return; var (place, pocket, purse) = (_robbing, _pocket, _purse); _robbing = null; _pocket = null; _purse = null;
+        if (Time < _robbedAt) return; var (place, pocket, purse) = (_robbing, _pocket, _purse); _robbing = null; _pocket = null; _purse = null; if (Mirrors) return;   // what comes of it, the region says
         if (place is not null) Empties(place); else if (pocket is not null) { if (_c.People.ById.ContainsKey(pocket)) Empties(People.Now(Life, pocket), FacingOf?.Invoke(pocket) ?? 180); } else if (Theft.HasPurse(purse!)) Empties(purse!, 180);
     }
     /// <summary>How far from the way a person looks the player stands, at the end of a theft as well as when it began.</summary>

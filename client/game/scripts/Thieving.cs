@@ -106,23 +106,24 @@ public partial class Main
     /// <param name="sneaking">Only what a sneaking player means first: it comes before a talk.</param>
     private (string Word, Action Use)? OfferTheft(bool sneaking)
     {
-        if (_bot is not null || _fight.Stealing || _fight.Life.Belongings is null || sneaking != (_fight.Sneaking || _fight.InFight)) return null;
+        if (_bot is not null && _errand is null || RaidThere is not null || _fight.Stealing || _fight.Life.Belongings is null || sneaking != (_fight.Sneaking || _fight.InFight)) return null;
         if (sneaking)
         {
-            if (Purse(c => _fight.MayRob(c.Foe, c.OffFace(_player.Position)) == TheftUse.Done) is { } foe) { _offered = Offered("steal.pocket", [NameOf(foe)], _fight.InFight ? Ui.Word(_content, "steal.fights") : SeenNow()); return ("steal", () => Begin(_fight.Rob(foe.Foe, foe.OffFace(_player.Position)), foe.Position, () => _mark = foe)); }
+            if (Purse(c => _fight.MayRob(c.Foe, c.OffFace(_player.Position)) == TheftUse.Done) is { } foe) { _offered = Offered("steal.pocket", [NameOf(foe)], _fight.InFight ? Ui.Word(_content, "steal.fights") : SeenNow()); return ("steal", () => Begin(_fight.Rob(foe.Foe, foe.OffFace(_player.Position)), foe.Position, () => _mark = foe, "", _creatures.IndexOf(foe))); }
             if (_fight.AtPeace && _world.Below is null && _folk.All.Where(p => p.Visible && !p.Lies && p.Position.DistanceTo(_player.Position) < _content.Factions.Rules.Theft.PocketMeters && _fight.MayRob(p.Def, OffFace(p)) == TheftUse.Done).MinBy(p => p.Position.DistanceTo(_player.Position)) is { } who)
-            { _offered = Offered("steal.pocket", [who.Called], SeenNow(who)); return ("steal", () => Begin(_fight.Rob(who.Def, OffFace(who)), who.Position, () => _purse = who)); }
+            { _offered = Offered("steal.pocket", [who.Called], SeenNow(who)); return ("steal", () => Begin(_fight.Rob(who.Def, OffFace(who)), who.Position, () => _purse = who, who.Def.Id)); }
         }
         if (_world.Below is not null || _wares.Near(_player.Position) is not { } w || _fight.MaySteal(w.Place) != TheftUse.Done) return null;
         var place = Theft.Called(_content, w.Place); var seen = w.Place.Owner is null ? Ui.Word(_content, "steal.nobodys") : SeenNow(); if (!_stealHint && w.Place.Owner is not null) { _stealHint = true; _hud.Found([Ui.Word(_content, "steal.hint")]); }
         _offered = w.Place.Locked ? Offered("steal.open", [place], seen) : Offered("steal.take", [Things.Listed(_content, Theft.What(_fight.Life, _world.Seed, w.Place)), place], seen);
-        return ("steal", () => { var came = _fight.Steal(w.Place); if (came == TheftUse.TooHeavy) _hud.Notice("gather.too_heavy"); Begin(came, w.At, () => _robbed = w); });
+        return ("steal", () => { var came = _fight.Steal(w.Place); if (came == TheftUse.TooHeavy) _hud.Notice("gather.too_heavy"); Begin(came, w.At, () => _robbed = w, w.Place.Id); });
     }
     private string Offered(string what, object[] with, string seen) => Ui.Word(_content, "steal", Ui.Word(_content, what, with), seen);
 
-    private void Begin(TheftUse came, Vector3 at, Action what)
+    /// <summary>A hand goes in. In a shared world the server hears where: a place, a post, or a creature.</summary>
+    private void Begin(TheftUse came, Vector3 at, Action what, string where = "", int creature = 0)
     {
-        if (came != TheftUse.Done) return; _robbed = null; _purse = null; _mark = null; what(); var to = at - _player.Position; if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z)); _workAt = _player.Position;
+        if (came != TheftUse.Done) return; _link?.Press(Played.Press.Steal, creature, where); _robbed = null; _purse = null; _mark = null; what(); var to = at - _player.Position; if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z)); _workAt = _player.Position;
     }
 
     /// <summary>Letting go of the key stops it, and so does walking off. A pocket may walk a little, and the thief with it. Called before each step of the fight.</summary>
@@ -130,7 +131,7 @@ public partial class Main
     {
         if (!_fight.Stealing) { _sees = ""; return; }
         var pocket = _fight.PocketOf is not null || _fight.PurseOf is not null; var to = _purse?.Position ?? _mark?.Position; var far = pocket ? to is not { } at || at.DistanceTo(_player.Position) > _content.Factions.Rules.Theft.PocketMeters + 0.7f + (_mark?.Bulk ?? 0) : _player.Position.DistanceTo(_workAt) > 0.6f || want.Move.LengthSquared() > 0.01f;
-        if (!want.Using || far || _player.Attacking || _player.Down || want.Dodge || want.Jump) { _fight.StopStealing(); return; }
+        if (!want.Using || far || _player.Attacking || _player.Down || want.Dodge || want.Jump) { _fight.StopStealing(); _link?.Press(Played.Press.Rest, 3); return; }
         _sees = _fight.StealingFrom is { Owner: null } ? Ui.Word(_content, "steal.nobodys") : _fight.InFight ? Ui.Word(_content, "steal.fights") : SeenNow(_purse);
     }
 
@@ -149,11 +150,17 @@ public partial class Main
 
     private void OnStole(Theirs what)
     {
-        if (_robbed is { } w && w.Place.Id == what.From) _effects.Sparks(w.At + Vector3.Up * 0.6f, Vector3.Up, new Color("e0c8ff"), 10, 2.5f);
-        var lines = Things.Lines(_content, what.Got); string Named(string id) => _folk.All.FirstOrDefault(p => p.Def.Id == id)?.Called ?? People.Name(_content, People.Now(_fight.Life, id), _world.Seed);
-        if (what.SeenBy.Count > 0) lines.Add(what.SeenBy.Count == 1 ? Ui.Word(_content, "steal.seen", Named(what.SeenBy[0])) : Ui.Word(_content, "steal.seen.more", Named(what.SeenBy[0]), what.SeenBy.Count - 1)); else if (what.Unseen) lines.Add(Ui.Word(_content, "steal.unseen"));
-        _hud.Found(lines); if (!what.TooHeavy.Empty) { _hud.Found([Ui.Word(_content, "found.left", Things.Listed(_content, what.TooHeavy))]); _piles.Lay(what.TooHeavy, AtFeet()); }
-        GD.Print($"Took {string.Join(", ", Things.Lines(_content, what.Got))} from {what.From}: {(what.Unseen ? "nobody saw it" : what.SeenBy.Count == 0 ? "nobody minds" : $"seen by {string.Join(", ", what.SeenBy)}")}."); OnGained(what.Summary); if (Playing) Save(Now(), wait: true);
+        Tells(what.From, what.Got, what.SeenBy, what.Unseen); if (!what.TooHeavy.Empty) { _hud.Found([Ui.Word(_content, "found.left", Things.Listed(_content, what.TooHeavy))]); _piles.Lay(what.TooHeavy, AtFeet()); }
+        OnGained(what.Summary); if (Playing) Save(Now(), wait: true);
+    }
+
+    /// <summary>What was taken, and who saw it.</summary>
+    private void Tells(string from, Find got, IReadOnlyList<string> seenBy, bool unseen)
+    {
+        if (_robbed is { } w && w.Place.Id == from) _effects.Sparks(w.At + Vector3.Up * 0.6f, Vector3.Up, new Color("e0c8ff"), 10, 2.5f);
+        var lines = Things.Lines(_content, got); string Named(string id) => _folk.All.FirstOrDefault(p => p.Def.Id == id)?.Called ?? People.Name(_content, People.Now(_fight.Life, id), _world.Seed);
+        if (seenBy.Count > 0) lines.Add(seenBy.Count == 1 ? Ui.Word(_content, "steal.seen", Named(seenBy[0])) : Ui.Word(_content, "steal.seen.more", Named(seenBy[0]), seenBy.Count - 1)); else if (unseen) lines.Add(Ui.Word(_content, "steal.unseen"));
+        _hud.Found(lines); GD.Print($"Took {string.Join(", ", Things.Lines(_content, got))} from {from}: {(unseen ? "nobody saw it" : seenBy.Count == 0 ? "nobody minds" : $"seen by {string.Join(", ", seenBy)}")}.");
     }
 
     /// <summary>The words over the bar that shows how far a theft is.</summary>

@@ -163,7 +163,7 @@ public sealed partial class LiveCombat
     public event Action<Follower>? BeastFell;
 
     /// <summary>A companion never goes for somebody of the town who didn't come at the player. That blow is the player's alone.</summary>
-    public bool HoldsBack(Foe foe) => foe.Person is not null && !_cameForMe.Contains(foe);
+    public bool HoldsBack(Foe foe) => foe.Person is not null && !_cameForMe.Contains(foe) || !Concerns(foe);
 
     /// <summary>It is ready to bite again. It leaves alone whoever gave up, because what happens to them is up to the player, and whoever a bite would wake.</summary>
     public bool MayBite(Follower beast, Foe foe) => !Fallen && foe.Fights && !Sleeps(foe) && !HoldsBack(foe) && Time >= beast.NextBite && _foes.Contains(foe) && Pack.Fights(beast);
