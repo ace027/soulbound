@@ -47,6 +47,9 @@ public readonly record struct Surroundings(string Region, int DangerTier, bool S
 /// <summary>A hazard that has announced itself.</summary>
 public sealed record ComingHazard(string Id, bool Sudden, int DangerTier, double Warning);
 
+/// <summary>What becomes of a danger of the land: it announces itself, hits, passes by, or comes to nothing for this life. The last two are said of one from before: it hurt again, or a shelter ended it.</summary>
+public enum Omen : byte { Comes, Strikes, Misses, Nothing, Hurts, Ends }
+
 /// <summary>
 /// The dangers of the land for one life. The hourly chance adds up until a hazard is due. It waits for a fight to end, announces itself, and then comes.
 /// It needs dice of its own, so that a fight never changes when the next one is due.
@@ -74,6 +77,24 @@ public sealed class Hazards
     public event Action<ComingHazard>? Avoided;
     /// <summary>It came, and this life takes no harm from its kind.</summary>
     public event Action<ComingHazard>? Ignored;
+
+    /// <summary>Show what a region says is coming, or what became of it. For a mirror of a fight, which rolls no dice itself.</summary>
+    /// <param name="seconds">How long until it comes.</param>
+    internal void Show(Omen what, string id, bool sudden, int tier, double seconds)
+    {
+        var it = what == Omen.Comes || Coming?.Id != id ? new ComingHazard(id, sudden, tier, what == Omen.Comes ? Math.Max(0.1, seconds) : 0) : Coming; Clear();
+        if (what == Omen.Comes) { Coming = it; SecondsLeft = Math.Max(0, seconds); }
+        (what switch { Omen.Comes => Announced, Omen.Strikes => Struck, Omen.Misses => Avoided, _ => Ignored })?.Invoke(it);
+    }
+
+    /// <summary>Time passes for a mirror. The region says when it comes, so here it only comes nearer.</summary>
+    internal void Show(double seconds, bool inFight)
+    {
+        if (Coming is null) return; Waiting = !Coming.Sudden && inFight; if (!Waiting) SecondsLeft = Math.Max(0, SecondsLeft - seconds);
+    }
+
+    /// <summary>Whoever listened to the one before listens to this one.</summary>
+    internal void Replace(Hazards before) { Announced = before.Announced; Struck = before.Struck; Avoided = before.Avoided; Ignored = before.Ignored; }
 
     private double NextDue() => -Math.Log(1 - _rng.NextDouble());
 

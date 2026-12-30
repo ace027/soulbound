@@ -45,6 +45,7 @@ var report = $"""
     | Sent to each player | {t.KilobytesEach:0.0} kB a second | 60 kB | {Mark(t.KilobytesEach <= 60)} |
 
     99% of updates began within {t.P99Late:0.0} ms of their time, the latest {t.WorstLate:0.0} ms.
+    Bodies put back: {(region.RefusedSteps == 0 ? "none" : string.Join(", ", region.RefusedWhy.Select(w => $"{w.Value} {w.Key}")))}.
 
     """;
 Console.WriteLine(report); if (opts.GetValueOrDefault("out") is { } file) File.WriteAllText(file + ".md", report);

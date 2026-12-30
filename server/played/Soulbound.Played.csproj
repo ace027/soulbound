@@ -23,6 +23,7 @@
   <ItemGroup>
     <!-- Inside the library, so that it is there wherever the library is loaded from. -->
     <EmbeddedResource Include="sunfields.json" LogicalName="sunfields.json" />
+    <EmbeddedResource Include="sunfields.solid" LogicalName="sunfields.solid" />
   </ItemGroup>
 
 </Project>

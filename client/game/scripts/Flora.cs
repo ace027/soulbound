@@ -66,7 +66,7 @@ public sealed partial class Flora : Node3D
 
     private void Move(Ring ring, MultiMeshInstance3D tile, Vector2 at)
     {
-        var wheat = Land.InField(at, Land.Crop.Wheat); var reach = ring.Size * 0.72f;
+        var wheat = Land.InField(at, Soulbound.World.Patch.Crop.Wheat); var reach = ring.Size * 0.72f;
         tile.Visible = (!ring.OnlyWheat || wheat > -reach) && (!ring.SkipWheat || wheat < reach);
         tile.Visible &= Land.Holds(at.X - ring.Size, at.Y - ring.Size) && Land.Holds(at.X + ring.Size, at.Y + ring.Size);   // it grows from the patch's own maps
         if (!tile.Visible) return;

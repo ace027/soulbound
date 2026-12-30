@@ -16,7 +16,7 @@ public sealed record Home(string Kind, Vector2 At);
 /// <summary>Angles and directions on the ground, as the game has them: x and z, and a yaw of 0 looks along z.</summary>
 public static class Flat
 {
-    /// <summary>The same place in space, where creatures' minds think. The ground is flat here.</summary>
+    /// <summary>The same place in space, for sums that only look at the map.</summary>
     public static Vector3 Up(this Vector2 v) => new(v.X, 0, v.Y);
     public static Vector2 Down(this Vector3 v) => new(v.X, v.Z);
     /// <summary>Whether a blow from here, facing this way, reaches a body that stands there.</summary>
@@ -33,7 +33,7 @@ public static class Flat
     public static float Toward(float from, float to, float by) => MathF.Abs(to - from) <= by ? to : from + MathF.Sign(to - from) * by;
 }
 
-/// <summary>The open Sunfields as the server knows them: flat, with what is solid, and where creatures live. The game writes the file ("--map=FILE"), so its numbers have one home. Tests can change who lives here and where players start, <c>with</c> the rest as it is.</summary>
+/// <summary>The open Sunfields as the server knows them: where creatures live, what is around, and the <see cref="Land"/> itself. The game writes the file ("--map=FILE"), so its numbers have one home. Tests can change who lives here and where players start, <c>with</c> the rest as it is.</summary>
 public sealed record Map
 {
     private const float Square = 8;
@@ -53,12 +53,18 @@ public sealed record Map
     /// <summary>x, z and radius of everything solid.</summary>
     public Vector3[] Solid { get; init; } = [];
 
+    /// <summary>Lamps that burn at night: where they hang, and how far away somebody still stands in their light.</summary>
+    public Vector4[] Lamps { get; init; } = [];
+    /// <summary>The ground, the walls and the water. Every map has the same ones, and nothing changes them.</summary>
+    public Terrain Land => Known.Value;
+    private static readonly Lazy<Terrain> Known = new(() => { using var walls = typeof(Map).Assembly.GetManifestResourceStream("sunfields.solid")!; return new Terrain(new Patch(painted: false), null, Solids.Read(walls)); });
+
     public static Map Load(string file) => Read(File.ReadAllText(file));
     public static Map Load() { using var r = new StreamReader(typeof(Map).Assembly.GetManifestResourceStream("sunfields.json")!); return Read(r.ReadToEnd()); }
 
     public static Map Read(string json)
     {
-        var map = JsonSerializer.Deserialize<Map>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(), new Pair(), new Triple() } })!;
+        var map = JsonSerializer.Deserialize<Map>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(), new Pair(), new Triple(), new Four() } })!;
         foreach (var s in map.Solid)
             for (var x = Cell(s.X - s.Z - 1); x <= Cell(s.X + s.Z + 1); x++) for (var y = Cell(s.Y - s.Z - 1); y <= Cell(s.Y + s.Z + 1); y++)
                 { if (!map._near.TryGetValue((x, y), out var here)) map._near[(x, y)] = here = []; here.Add(s); }
@@ -69,6 +75,9 @@ public sealed record Map
 
     /// <summary>Ground wild creatures don't enter: the town, and a circle around the shrine.</summary>
     public bool Safe(Vector2 p) => Vector2.Distance(p, Town) < TownRadius + 3 || p.Length() < ShrineRadius;
+
+    /// <summary>The town and the shrine as a shelter from what the land does.</summary>
+    public bool Shelter(Vector2 p) => Vector2.Distance(p, Town) < TownRadius - 3 || p.Length() < ShrineRadius;
 
     /// <summary>Keep a body out of trees, rocks and buildings, and inside the region.</summary>
     /// <param name="radius">At most 1 m.</param>
@@ -99,5 +108,10 @@ public sealed record Map
     {
         public override Vector3 Read(ref Utf8JsonReader r, Type type, JsonSerializerOptions options) { var v = JsonSerializer.Deserialize<float[]>(ref r)!; return new(v[0], v[1], v[2]); }
         public override void Write(Utf8JsonWriter w, Vector3 v, JsonSerializerOptions options) => throw new NotSupportedException();
+    }
+    private sealed class Four : JsonConverter<Vector4>
+    {
+        public override Vector4 Read(ref Utf8JsonReader r, Type type, JsonSerializerOptions options) { var v = JsonSerializer.Deserialize<float[]>(ref r)!; return new(v[0], v[1], v[2], v[3]); }
+        public override void Write(Utf8JsonWriter w, Vector4 v, JsonSerializerOptions options) => throw new NotSupportedException();
     }
 }

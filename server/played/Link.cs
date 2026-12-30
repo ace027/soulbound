@@ -101,7 +101,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
 
     private void Happen(Event e)
     {
-        if (e.Kind == EventKind.Moved) { _moved = e.Who; _spot = _spot with { Place = new(e.A, e.B) }; }
+        if (e.Kind == EventKind.Moved) { _moved = e.Who; _spot = _spot with { Place = new(e.A, e.B), Height = e.C }; }
         if (e.Kind != EventKind.Life) { Happened.Enqueue(e); return; }   // what comes of these is for whoever shows the fight
         if (e.A == 0) _life = new byte[(int)e.B][];
         if (e.A < _life.Length) _life[(int)e.A] = e.Bytes.ToArray(); if (_life.Length == 0 || _life.Any(p => p is null)) return;
@@ -133,7 +133,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>A mirror around a new life that goes on where the one before was: in the middle of a chain of swings, out of breath, sneaking. Without that it would show another swing than the server counts.</summary>
     public static LiveCombat Renew(ContentSet content, LifeState life, LiveCombat? before)
     {
-        var fight = new LiveCombat(content, life, content.Regions["sunfields"], new Random(0)) { Shared = new SharedFight { Mirror = true } };
+        var fight = new LiveCombat(content, life, content.Regions["sunfields"], new Random(0), hazardDice: new SavedLuck(0)) { Shared = new SharedFight { Mirror = true } };
         if (before is not null) Keeper.Load(content, Keeper.Save(content, SavedGame.PlayFormat, before.Keep), SavedGame.PlayFormat, fight.Keep); if (before is not null) fight.Replace(before);
         return fight;
     }
@@ -146,7 +146,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
 
     /// <summary>Where the player's body stands now.</summary>
     /// <param name="hurry">Something is being decided right now, such as a swing that lands, so tell the server at once. And with the next two frames: the game counts the frame of the press as part of the swing, so its blade is up to a frame ahead of the server's, frames aren't all as long, and a message can get lost.</param>
-    public void Stand(Vector2 at, float yaw, bool hurry = false) { _spot = new Spot(Time, at, yaw); if (hurry) _hurryOn = 3; if (_hurryOn > 0) { _hurryOn--; _hurry = true; } }
+    public void Stand(Vector2 at, float yaw, bool hurry = false, float height = float.NaN) { _spot = new Spot(Time, at, yaw, height); if (hurry) _hurryOn = 3; if (_hurryOn > 0) { _hurryOn--; _hurry = true; } }
 
     /// <summary>Where the server put this player's body, when it did.</summary>
     public Vector2 Placed => _spot.Place;

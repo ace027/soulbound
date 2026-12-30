@@ -7,6 +7,7 @@ Build the project and import it once first (see README.md). It takes about ten m
 """
 import argparse
 import concurrent.futures
+import gzip
 import hashlib
 import os
 import re
@@ -221,6 +222,7 @@ def server_map(t):
     os.makedirs(t.folder, exist_ok=True); now = t.path("sunfields.json"); t.game(f"--map={now}", folder="none")   # with a soul the land stays empty until the birth
     kept = os.path.join(HERE, "..", "..", "server", "played", "sunfields.json")
     with open(now, encoding="utf-8") as a, open(kept, encoding="utf-8") as b: t.must(a.read().replace("\r\n", "\n") == b.read().replace("\r\n", "\n"), "server/played/sunfields.json is what this game would write (if not, write it again with --map=FILE)")
+    with gzip.open(t.path("sunfields.solid")) as a, gzip.open(kept.replace(".json", ".solid")) as b: t.must(a.read() == b.read(), "server/played/sunfields.solid is what this game would write")   # unpacked, because another machine may pack it differently
 
 
 # No run leaves in the Drift: it begins anew on coming back, on purpose, so the bot's times would differ. When a change to fights moves the falls,
