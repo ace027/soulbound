@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Soulbound.Rules;
+using Soulbound.World;
 
 namespace Soulbound.Game;
 
 /// <summary>The jetties of the seed's boats, the boats themselves, and the wrecks around the lair in the sea. Plain boards until their looks are designed. They are built when somebody comes near.</summary>
 public sealed partial class Boats : Node3D
 {
-    private const float Near = 420, Wide = 3, Thick = 0.3f;
+    private const float Near = 420, Wide = Moorings.Wide;
     /// <summary>How high the deck lies above the sea, and where on it the player stands.</summary>
     public const float Deck = (float)BoatLanding.Deck;
 
@@ -47,7 +48,7 @@ public sealed partial class Boats : Node3D
             var gap = Gap(m, at); if (m.Root is null && gap < Near) { Build(m); return; }
             if (m.Root is not null && gap > Near + 80) { m.Root.QueueFree(); m.Root = null; }
         }
-        var earth = _world.Wide!.Earth; if (earth.LairWrecks.Count > 0) { var w = _world.Wide.Here(earth.LairWrecks[0].X, earth.LairWrecks[0].Z).DistanceTo(new Vector2(at.X, at.Z)); if (_wrecks is null && w < Near) Wreck(earth); else if (_wrecks is not null && w > Near + 80) { _wrecks.QueueFree(); _wrecks = null; } }
+        var earth = _world.Wide!.Earth; if (earth.LairWrecks.Count > 0) { var w = _world.Wide.Here(earth.LairWrecks[0].X, earth.LairWrecks[0].Z).DistanceTo(new Vector2(at.X, at.Z)); if (_wrecks is null && w < Near) Wreck(); else if (_wrecks is not null && w > Near + 80) { _wrecks.QueueFree(); _wrecks = null; } }
         foreach (var way in earth.Boats) if (!ReferenceEquals(way, Sailing)) Lie(way, at);
     }
 
@@ -69,31 +70,26 @@ public sealed partial class Boats : Node3D
 
     private void Build(Mooring m)
     {
-        AddChild(m.Root = new Node3D()); var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 }; m.Root.AddChild(body); var yaw = Out(m.At); var end = m.At.Length;
-        void Planks(double from, double to)
-        {
-            Vector3 a = On(m.At, from), b = On(m.At, to); var way = b - a; var turn = Basis.LookingAt(way, Vector3.Up); Board(body, (a + b) / 2 + turn.Y * -Thick / 2, new Vector3(Wide, Thick, way.Length() + 0.1f), turn, Wood);
-        }
-        Planks(-3, m.At.Level); Planks(m.At.Level, end - 4); Planks(end - 4, end);
+        AddChild(m.Root = new Node3D()); var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 }; m.Root.AddChild(body); var yaw = Out(m.At); var end = m.At.Length; var land = _world.Wide!.Shape;
+        foreach (var b in Moorings.Jetty(m.At, land)) Board(body, b);   // the planks and the box that takes the fare
         for (var d = 2.0; d < end; d += 5) foreach (var side in new[] { -1, 1 }) { var top = On(m.At, d) + new Vector3(side * (Wide / 2 - 0.1f), 0, 0).Rotated(Vector3.Up, yaw); Board(null, top + Vector3.Down * 2.6f, new Vector3(0.28f, 6, 0.28f), Basis.Identity, Dark, m.Root); }
-        // the box that takes the fare, and a light over it
-        var box = On(m.At, end - 1) + new Vector3(-Wide / 2 + 0.35f, 0.5f, 0).Rotated(Vector3.Up, yaw); Board(body, box, new Vector3(0.5f, 1, 0.5f), new Basis(Vector3.Up, yaw), Dark); var (lamp, _) = _world.Masonry.Raise(m.Root, "lamp_post"); lamp.Position = On(m.At, end - 5) + new Vector3(Wide / 2 - 0.3f, 0, 0).Rotated(Vector3.Up, yaw); var light = Masonry.LampLight(); lamp.AddChild(light);
+        var (lamp, _) = _world.Masonry.Raise(m.Root, "lamp_post"); lamp.Position = Moorings.Lamp(m.At, land).Seen(); var light = Masonry.LampLight(); lamp.AddChild(light);
     }
 
-    private void Wreck(WorldGround earth)
+    private void Wreck()
     {
-        AddChild(_wrecks = new Node3D()); var lair = earth.Boats[^1]; var place = earth.Places.First(p => p.Id == lair.To); var mid = _world.Wide!.Here(place.X, place.Z); foreach (var w in earth.LairWrecks) { var at = _world.Wide!.Here(w.X, w.Z); var one = new Node3D { Position = new Vector3(at.X, _world.Wide.Up(-0.9f), at.Y), RotationOrder = EulerOrder.Yxz, Rotation = new Vector3(0.10f, Mathf.Atan2(at.X - mid.X, at.Y - mid.Y) + Mathf.Pi / 2, 0.32f) }; _wrecks.AddChild(one); Hull(one, new StaticBody3D(), false); }
+        AddChild(_wrecks = new Node3D()); foreach (var (at, turn) in Moorings.Wrecks(_world.Wide!.Shape)) { var one = new Node3D { Position = at.Seen(), RotationOrder = EulerOrder.Yxz, Rotation = turn.Seen() }; _wrecks.AddChild(one); Hull(one, new StaticBody3D(), false); }
     }
 
     /// <summary>A flat boat of boards, 9 m long, with its bow along +Z. A wreck has no mast left.</summary>
     private static void Hull(Node3D on, CollisionObject3D body, bool whole)
     {
         body.CollisionLayer = Feet.Ground; body.CollisionMask = 0; on.AddChild(body); var up = Basis.Identity;
-        Board(body, new Vector3(0, Deck - 0.15f, 0), new Vector3(3.2f, 0.3f, 9), up, Wood); Board(null, new Vector3(0, 0.35f, 0), new Vector3(2.6f, 1.7f, 8.4f), up, Dark, on); Board(null, new Vector3(0, 0.75f, 4.9f), new Vector3(1.7f, 1.4f, 1.7f), new Basis(Vector3.Up, Mathf.Pi / 4), Dark, on);
-        foreach (var side in new[] { -1, 1 }) Board(body, new Vector3(side * 1.6f, Deck + 0.35f, whole ? 0 : -2), new Vector3(0.14f, 0.7f, whole ? 9 : 5), up, Dark); if (!whole) return;
-        Board(body, new Vector3(0, Deck + 2.8f, 1.6f), new Vector3(0.22f, 5.6f, 0.22f), up, Dark); Board(null, new Vector3(0, Deck + 3.4f, 1.75f), new Vector3(3.0f, 3.2f, 0.06f), up, Look.Plain(new Color("e8dcc0")), on);
+        foreach (var b in Moorings.Boat(whole)) Board(body, b); Board(null, new Vector3(0, 0.35f, 0), new Vector3(2.6f, 1.7f, 8.4f), up, Dark, on); Board(null, new Vector3(0, 0.75f, 4.9f), new Vector3(1.7f, 1.4f, 1.7f), new Basis(Vector3.Up, Mathf.Pi / 4), Dark, on);
+        if (whole) Board(null, new Vector3(0, Deck + 3.4f, 1.75f), new Vector3(3.0f, 3.2f, 0.06f), up, Look.Plain(new Color("e8dcc0")), on);
     }
 
+    private static void Board(CollisionObject3D body, Board b) { var m = b.Turn; Board(body, b.At.Seen(), b.Size.Seen(), new Basis(new Vector3(m.M11, m.M12, m.M13), new Vector3(m.M21, m.M22, m.M23), new Vector3(m.M31, m.M32, m.M33)), b.Dark ? Dark : Wood); }
     private static void Board(CollisionObject3D? body, Vector3 at, Vector3 size, Basis turn, Material look, Node3D? on = null)
     {
         var where = new Transform3D(turn, at); (on ?? (Node3D)body!).AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = look, Transform = where, VisibilityRangeEnd = Near }); body?.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size }, Transform = where });

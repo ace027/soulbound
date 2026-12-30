@@ -7,7 +7,8 @@ namespace Soulbound.World;
 /// </summary>
 /// <param name="ruin">The rooms under the old ruin, if they lie beside the land and not below it.</param>
 /// <param name="built">What people built in the world beyond the hand-made ground.</param>
-public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? ruin = null, IEnumerable<(Hull Hull, Matrix4x4 Stands)>? built = null)
+/// <param name="posts">What they built there that is round.</param>
+public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? ruin = null, IEnumerable<(Hull Hull, Matrix4x4 Stands)>? built = null, IEnumerable<Solids.Trunk>? posts = null)
 {
     /// <summary>A slope steeper than this can't be stood on. It is how far up its face looks.</summary>
     public const float Steepest = 0.62f;
@@ -19,7 +20,7 @@ public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? rui
     public SeedLand? Wide => wide;
     public Solids Solid => solid;
     /// <summary>What stands in the world beyond the hand-made ground.</summary>
-    public WideSolids? Beyond { get; } = wide is null ? null : new(wide, (x, z) => Patch.Holds(x, z) ? patch.Height(x, z) : wide.Height(x, z), built ?? []);
+    public WideSolids? Beyond { get; } = wide is null ? null : new(wide, (x, z) => Patch.Holds(x, z) ? patch.Height(x, z) : wide.Height(x, z), built ?? [], posts);
 
     /// <summary>The height of the bare ground.</summary>
     public float Height(float x, float z) => ruin?.Spans(x, z) == true ? ruin.Floor : wide is not null && !Patch.Holds(x, z) ? wide.Height(x, z) : patch.Height(x, z);

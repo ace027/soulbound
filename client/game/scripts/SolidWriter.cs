@@ -13,10 +13,11 @@ public partial class Main
     /// <summary>
     /// Everything in the open land that stands still and that a foot or a bolt meets, taken from what the physics engine holds, so nothing solid can be forgotten. The ground isn't in it: a server makes that itself, see <see cref="Patch"/>.
     /// </summary>
-    private Solids SolidThings()
+    /// <param name="under">Only what is under this one, or null for everything.</param>
+    private Solids SolidThings(Node? under = null)
     {
         var hulls = new List<Hull>(); var known = new Dictionary<ulong, int>(); var built = new List<Solids.Built>(); var trunks = new List<Solids.Trunk>(); var rocks = new List<Solids.Rock>();
-        foreach (var node in GetTree().Root.FindChildren("*", nameof(StaticBody3D), true, false))
+        foreach (var node in (under ?? GetTree().Root).FindChildren("*", nameof(StaticBody3D), true, false))
         {
             var body = (StaticBody3D)node; if ((body.CollisionLayer & Feet.Ground) == 0) continue;
             foreach (var child in body.GetChildren())
@@ -50,6 +51,14 @@ public partial class Main
         // A line that only just touches an edge can go either way.
         var good = off <= asked / 2000 && ways <= asked / 1000;
         GD.Print($"{(good ? "ok  " : "FAIL")} the server's ground is the game's: {off} of {asked} feet stand elsewhere (else within {worst * 1000:0} mm), and {ways} ways of which {met} are blocked end elsewhere"); return good;
+    }
+
+    /// <summary>What towns are built of, one of each, side by side. See <see cref="TownKit"/>.</summary>
+    private Solids TownThings()
+    {
+        var root = new Node3D(); AddChild(root); var stations = new Stations(); root.AddChild(stations);
+        for (var i = 0; i < TownKit.Kinds.Count; i++) { var at = new Vector3(i * TownKit.Apart, 0, 0); if (TownKit.IsStation(TownKit.Kinds[i])) stations.Put(TownKit.Kinds[i], at, 0); else _world.Masonry.Raise(root, TownKit.Kinds[i] == Soulbound.Rules.TownPlan.Lamp ? "lamp_post" : TownKit.Kinds[i]).Node.Position = at; }
+        var all = SolidThings(root); RemoveChild(root); root.QueueFree(); return all;
     }
 
     private Terrain? _theirs;

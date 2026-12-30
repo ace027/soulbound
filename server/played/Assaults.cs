@@ -62,8 +62,6 @@ public sealed class Assaults
     private readonly List<Lost> _lost = [];
     /// <summary>What has to be done for the others once somebody has died: who had struck them as well.</summary>
     private readonly Queue<(PersonDef Who, Lost Lost, Fighter By, List<(Fighter Who, bool Came)> Struck)> _fell = new();
-    private readonly PersonDef[] _guards;
-    private readonly Vector2 _stall, _outside;
 
     internal Paths Paths { get; }
     /// <summary>The share of their health that people who are attacked have, to try what comes of a death.</summary>
@@ -71,7 +69,7 @@ public sealed class Assaults
 
     internal Assaults(PlayedRegion region)
     {
-        _region = region; var town = region.Map.Town; Paths = new(region.Map, town + new Vector2(0, -58), town + new Vector2(0, -71)); _stall = town + new Vector2(4.4f, -71.5f); _outside = town + new Vector2(2.4f, -74); _guards = [.. region.Content.People.People.Where(Attacks.IsGuard)];
+        _region = region; var town = region.Map.Town; Paths = new(region.Map, region.Content, town + new Vector2(0, -58), town + new Vector2(0, -71));
     }
 
     private ContentSet Content => _region.Content;
@@ -94,16 +92,20 @@ public sealed class Assaults
     private void Tell(Fighter f, AssaultNews what, string post = "", float a = 0) => _region.Tell(f, new Event(EventKind.Assault, (int)what, a, Text: post));
 
     /// <summary>The temple with its garden, and the ground around the shrine.</summary>
-    private bool Sacred(Vector3 at) { var off = at.Down() - _region.Map.Town; return off.Y >= 20 && off.Y < _region.Map.TownRadius && off.X is > -16 and < 18 || at.Down().Length() < Rules.ShrineMeters; }
+    private bool Sacred(Vector3 at) { var off = at.Down() - _region.Map.Town; return off.Y >= 20 && off.Y < _region.Map.TownRadius && off.X is > -16 and < 18 || at.Down().Length() < Rules.ShrineMeters || _region.Country?.AtShrine(at.Down(), (float)Rules.ShrineMeters) == true; }
+    /// <summary>The town whose gate this player has to do with, or null for Dawnwick.</summary>
+    private Township? TownOf(Fighter f) => Array.Find(_region.Map.Towns, t => t.Id == f.Life.Towns.Here);
+    /// <summary>Beside the trader outside its gate.</summary>
+    private Vector2 Stall(Fighter f) => TownOf(f)?.Stall(Content) ?? _region.Map.Town + new Vector2(4.4f, -71.5f);
 
     /// <summary>At the shrine, and beside the trader outside the gate, nobody touches a player. That doesn't help whoever has just struck somebody.</summary>
-    private bool Haven(Fighter f) => _region.Map.Shelter(f.At) && Vector2.Distance(f.At, _region.Map.Town) >= _region.Map.TownRadius - 3 || !f.Fight.Alarmed && Vector2.Distance(f.At, _stall) < Factions.Patrols.NeutralMeters;
+    private bool Haven(Fighter f) => _region.Map.Shelter(f.At) && !_region.Map.InTown(f.At) || _region.Country?.AtShrine(f.At, _region.Map.ShrineRadius) == true || !f.Fight.Alarmed && Vector2.Distance(f.At, Stall(f)) < Factions.Patrols.NeutralMeters;
 
     internal void Joined(Fighter f)
     {
         var fight = f.Fight; _heat.Remove(f);
         fight.UntilMorning = () => (DawnHour - _region.Hour + WorldClock.Hours) % WorldClock.Hours / WorldClock.Hours * Content.Config.Spec.Time.InGameDayRealMinutes;
-        fight.GuardSees = who => Guards().Any(p => p.Who != who && Vector3.Distance(p.At, f.Feet) < Factions.WitnessMeters);
+        fight.GuardSees = who => Guards(f.At).Any(p => p.Who != who && Vector3.Distance(p.At, f.Feet) < Factions.WitnessMeters);
         fight.AlarmRaised += () => { var h = Of(f); h.Told = h.Chased = false; h.MarchAgain = 0; h.Asks = null; };
         fight.PersonFell += (p, foe) =>
         {
@@ -193,9 +195,11 @@ public sealed class Assaults
 
     // ---- the guards ----------------------------------------------------------------------------------
 
-    /// <summary>The guards who are on their feet and have no fight and no raid on their hands.</summary>
-    private IEnumerable<(PersonDef Who, Vector3 At)> Guards() => _guards.Where(p => Free(p.Id) && _region.Raids.On(p.Id) is null).Select(p => (Who: p, At: _region.Folk.At(p))).Where(p => p.At is not null).Select(p => (p.Who, p.At!.Value));
-    private (PersonDef Who, Vector3 At)? NearestGuard(Vector3 to) { (PersonDef, Vector3)? best = null; var near = float.MaxValue; foreach (var g in Guards()) if (Vector3.Distance(g.At, to) is var gap && gap < near) { near = gap; best = g; } return best; }
+    /// <summary>Nobody runs farther than this for help.</summary>
+    private const float FarHelp = 500;
+    /// <summary>The guards of Dawnwick, and of the town that lies here, who are on their feet and have no fight and no raid on their hands.</summary>
+    private IEnumerable<(PersonDef Who, Vector3 At)> Guards(Vector2 at) => _region.Folk.Close(at).Where(p => Attacks.IsGuard(p) && Free(p.Id) && _region.Raids.On(p.Id) is null).Select(p => (Who: p, At: _region.Folk.At(p))).Where(p => p.At is not null).Select(p => (p.Who, p.At!.Value));
+    private (PersonDef Who, Vector3 At)? NearestGuard(Vector3 to) { (PersonDef, Vector3)? best = null; var near = FarHelp; foreach (var g in Guards(to.Down())) if (Vector3.Distance(g.At, to) is var gap && gap < near) { near = gap; best = g; } return best; }
 
     /// <summary>To the nearest guard, or home if there is none.</summary>
     private void SendForHelp(Beast b) => b.Mind.RunAlong(Paths.Through(b.At, NearestGuard(b.Feet)?.At.Down() ?? _region.Folk.Day(_turned[b].Id)?.Night.At ?? _region.Map.Town));
@@ -209,7 +213,7 @@ public sealed class Assaults
     private void StepGuards()
     {
         var wanted = _region.Fighters.Where(f => f.Here && !f.Gone && f.Fight.Alarmed && !f.Fight.Fallen).ToList(); if (wanted.Count == 0) return;
-        foreach (var (p, at) in Guards().ToList())
+        foreach (var (p, at) in wanted.SelectMany(f => Guards(f.At)).DistinctBy(g => g.Who.Id).ToList())
         {
             var f = wanted.MinBy(f => Vector3.Distance(f.Feet, at))!; var gap = Vector3.Distance(f.Feet, at); var runs = _afoot.GetValueOrDefault(p.Id)?.After is not null;
             if (gap >= (runs ? Rules.LoseMeters : Rules.GuardsMeters)) { if (runs) Walks(p, at, null); }
@@ -235,8 +239,8 @@ public sealed class Assaults
     /// <summary>Guards at their posts go for whoever is hunted by those who run their town.</summary>
     private void StepHunted(Fighter f)
     {
-        if (f.Fight.Alarmed || f.Fight.Fallen || Soulbound.Rules.Patrols.Sheltered(f.Life) || _region.Raids.Busy || Reputation.TierOf(f.Life, Reputation.RulerHere(f.Life)) != Tier.Hunted || Haven(f)) return;
-        foreach (var (p, at) in Guards().ToList()) if (Vector3.Distance(at, f.Feet) < Factions.Patrols.GuardMeters) { if (!f.Fight.InFight) Tell(f, AssaultNews.Knows); Comes(p, at, f); }
+        if (f.Fight.Alarmed || f.Fight.Fallen || Soulbound.Rules.Patrols.Sheltered(f.Life) || _region.Raids.Stops(f) || Reputation.TierOf(f.Life, Reputation.RulerHere(f.Life)) != Tier.Hunted || Haven(f)) return;
+        foreach (var (p, at) in Guards(f.At).ToList()) if (Vector3.Distance(at, f.Feet) < Factions.Patrols.GuardMeters) { if (!f.Fight.InFight) Tell(f, AssaultNews.Knows); Comes(p, at, f); }
     }
 
     // ---- a fine ----------------------------------------------------------------------------------------
@@ -256,7 +260,7 @@ public sealed class Assaults
         else if (_region.Now >= h.Asks.Until) { f.Do(() => f.Fight.Do(new(SayKind.RefuseFine, h.Asks.Guard.Id), h.Asks.Guard, _region.WorldSeed)); LeadsOut(f); _region.Tell(f, new Event(EventKind.Life, 0)); }
     }
 
-    private void LeadsOut(Fighter f) { Of(f).Asks = null; f.Led(_outside, MathF.PI); }
+    private void LeadsOut(Fighter f) { Of(f).Asks = null; var (at, yaw) = TownOf(f)?.Outside ?? (_region.Map.Town + new Vector2(2.4f, -74), MathF.PI); f.Led(at, yaw); }
 
     // ---- what a player says ----------------------------------------------------------------------------
 
@@ -277,7 +281,7 @@ public sealed class Assaults
 
     private bool Begin(Fighter f, string post)
     {
-        if (!Content.People.ById.ContainsKey(post) || !Free(post) || _region.Raids.Busy || _region.Quests.On(post) is not null || !_region.Folk.Hears(f, post)) return false;
+        if (!Content.People.ById.ContainsKey(post) || !Free(post) || _region.Raids.Stops(f) || _region.Quests.On(post) is not null || !_region.Folk.Hears(f, post)) return false;
         var p = People.Now(f.Life, post); if (_region.Folk.At(p) is not { } at || f.Fight.MayAttack(p, Sacred(at)) != AttackUse.Done) return false;
         if (TurnInto(p, at, Flat.YawTo(f.At - at.Down())) is not { } b) return false; f.Fight.Shared!.After.Add(b.Foe); f.Do(() => f.Fight.Attack(p, Sacred(at), b.Foe)); b.Foe.Hp *= Frail;
         var fights = Attacks.FightsBack(Content, p); Tell(f, AssaultNews.Begins, post, fights ? 1 : 0); if (fights) b.Mind.Provoke(f); else SendForHelp(b); return true;
@@ -287,7 +291,7 @@ public sealed class Assaults
     private bool LastWords(Fighter f, string post)
     {
         if (!f.Fight.AtPeace || _turned.FirstOrDefault(t => t.Value.Id == post) is not { Key: { Foe.Hp: <= 0 } b, Value: { } p } || b.Mind.Buried || Vector3.Distance(b.Feet, f.Feet) > Bends + Leeway) return false;
-        if (Losses.Unheard(f.Life, post) is not { } dead || !Content.People.People.Exists(o => Losses.Hears(f.Life, o, dead))) return false; f.Fight.HearLastWords(p); return true;
+        if (Losses.Unheard(f.Life, post) is not { } dead || !_region.Folk.Close(f.At).Any(o => Losses.Hears(f.Life, o, dead))) return false; f.Fight.HearLastWords(p); return true;
     }
 
     // ---- kept with the world ------------------------------------------------------------------------------

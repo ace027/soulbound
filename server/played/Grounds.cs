@@ -124,7 +124,7 @@ public sealed class Grounds(PlayedRegion region)
 
     internal ItemUse Do(Fighter f, Chore c)
     {
-        if (c.What is ChoreKind.Buy or ChoreKind.Sell or ChoreKind.Mend && StallNear(f) is null) return ItemUse.NotHere;
+        if (c.What is ChoreKind.Buy or ChoreKind.Sell or ChoreKind.Mend && StallNear(f) is null && !region.Folk.Trades(f)) return ItemUse.NotHere;
         if (f.Fight.StationFor(c) is { } station && !At(station, f)) return ItemUse.NotHere;
         var came = f.Fight.Do(c, out var laid); if (laid is not null) Lay(f, laid); if (came == ItemUse.Done && c.What is not (ChoreKind.Enchant or ChoreKind.Carve or ChoreKind.Practice)) region.Tell(f, new Event(EventKind.Life, 0)); return came;
     }

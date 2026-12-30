@@ -58,15 +58,15 @@ public readonly record struct PetView(byte Owner, byte Place, byte Kind, Vector2
 /// <summary>Somebody of the town who isn't where their day has them, because they are on the road with a player.</summary>
 /// <param name="Who">Their place in the list of people.</param>
 /// <param name="Pace">How fast they walk, in twentieths of a meter a second. 0 while they stand.</param>
-public readonly record struct WalkView(byte Who, Vector2 At, float Height, float Yaw, byte Pace)
+public readonly record struct WalkView(ushort Who, Vector2 At, float Height, float Yaw, byte Pace)
 {
     private const float Steps = 20;
-    internal const int Bytes = 16;
+    internal const int Bytes = 17;
     public static WalkView Of(ContentSet c, Walking w) => Of(c, w.Who, w.At, w.Yaw, w.Walks ? w.Pace : 0);
     public static WalkView Of(ContentSet c, Afoot a) => Of(c, a.Who, a.At, a.Yaw, a.Walks ? a.Pace : 0);
-    private static WalkView Of(ContentSet c, PersonDef who, Vector3 at, float yaw, float pace) => new((byte)c.People.People.FindIndex(p => p.Id == who.Id), at.Down(), at.Y, Rough.Of(yaw), pace > 0 ? (byte)Math.Clamp(MathF.Round(pace * Steps), 1, 255) : (byte)0);
+    private static WalkView Of(ContentSet c, PersonDef who, Vector3 at, float yaw, float pace) => new((ushort)c.People.Everybody.TakeWhile(p => p.Id != who.Id).Count(), at.Down(), at.Y, Rough.Of(yaw), pace > 0 ? (byte)Math.Clamp(MathF.Round(pace * Steps), 1, 255) : (byte)0);
     public float Speed => Pace / Steps;
-    public PersonDef? Named(ContentSet c) => c.People.People.ElementAtOrDefault(Who);
+    public PersonDef? Named(ContentSet c) => c.People.Everybody.ElementAtOrDefault(Who);
 }
 
 /// <summary>The world after an update, as one player sees it, see <see cref="Eyes"/>.</summary>
@@ -266,7 +266,7 @@ public static class Packets
         var beasts = new BeastView[r.ReadByte()]; for (var i = 0; i < beasts.Length; i++) beasts[i] = ReadBeast(r, update * PlayedRegion.Seconds);
         int lie = r.ReadByte(); if (lie > PatchView.Most) throw new FormatException(); var patches = new PatchView[lie]; for (var i = 0; i < lie; i++) patches[i] = new(r.ReadByte(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadByte());
         var pets = new PetView[r.ReadByte()]; for (var i = 0; i < pets.Length; i++) pets[i] = ReadPet(r);
-        var walks = new WalkView[r.ReadByte()]; for (var i = 0; i < walks.Length; i++) walks[i] = new(r.ReadByte(), Pair(r), r.ReadSingle(), Rough.Yaw(r.ReadUInt16()), r.ReadByte());
+        var walks = new WalkView[r.ReadByte()]; for (var i = 0; i < walks.Length; i++) walks[i] = new(r.ReadUInt16(), Pair(r), r.ReadSingle(), Rough.Yaw(r.ReadUInt16()), r.ReadByte());
         int stage = r.ReadByte(); RaidView? raid = null; if (stage > 0) { var (left, share) = (r.ReadByte(), r.ReadByte()); var guards = r.ReadBytes(Math.Max(0, stage - 2)); if (guards.Length < stage - 2) throw new EndOfStreamException(); raid = new(stage == 1, left, share, guards); }
         int after = r.ReadByte(); var gives = r.ReadByte();
         return (new Sight(update, fighters, beasts, patches) { Pets = pets, Walks = walks, Raid = raid, Hunted = after == 0 ? null : new((byte)(after - 1), gives) }, own, ReadTold(r));
