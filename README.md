@@ -289,6 +289,14 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 
 **Connected: body and resistances (22).** Quick Draw, Steady Aim, Dual Wield, Ambush, Iron Fist, Executioner, Undead Bane, Heavy Lifting, Sprint, Survival, Iron Body, Undying Will, Iron Will, Unshakable, Poison, Shock and Sleep Resistance, Clotting, Poison Immunity, Flame Ward, Frost Heart and Storm Body.
 
+**Connected: senses in a fight (8).** Mana Sense, Night Vision, Keen Hearing, Weak Point, Mind's Eye, Foresight, Analyze and Ranger, in `LiveSenses.cs`, with their numbers in `assumed.senses`.
+
+- **The weak spot** is on one of the four sides of a creature and moves every 10 seconds. `WeakSpots` works it out from the creature's number and the clock, so nothing is sent or saved, and everybody in a shared world sees the same one. A blow finds it from within 45 degrees of that side, an arrow too, and only for somebody who has Weak Point. In its first second on a side it doesn't count yet.
+- **Foresight:** every blow of a creature that is after this player begins 0.5 s earlier and lands when it would have, so whoever stands beside them sees it sooner too.
+- **Deeds:** a critical hit counts on foes of at least the player's level minus 5. A hidden foe counts when its first blow was dodged or stopped, or it was struck before it struck. A spell of somebody else counts within 30 m and in sight, once for each caster in a fight and 10 at most in an in-game day.
+- **For Weak Point, Foresight, Analyze and Ranger** the foe has to be of at least the player's level minus 5 to teach them.
+- **How many blows find the weak spot:** `dotnet run -c Release --project server/played-bots -- spots --seeds 1-20 --kinds dire_boar,knight`.
+
 **What creatures leave behind** (`inflicts` in `assumed.liveCreatures`). The share of a blow given up for it is in `costs`. Of an effect that harms, that share is dealt over time, and it only begins on somebody who doesn't have it yet. Sleep and fear are on the shared control timer, only come with spells, which show a sign first, and a guard keeps them off. The Winter Fae Knight's sword is half plain (`plainBlows`), so Frost Heart doesn't make it harmless.
 
 **Learning.** A skill that works by itself gains 25 points for each in-game day of its own play in which it was of use (`passivePerDay`), beside 0.4 for each use. It was of use when:
@@ -305,6 +313,13 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 | Undying Will | it kept the body alive, or a foe of at least the player's level minus 5 brought it below 25% health and it lived |
 | Sprint | 60 seconds of sprinting in that day |
 | Survival | a night from dusk to dawn outside, in a harsh land |
+| Weak Point | a blow landed on the weak spot |
+| Foresight | a foe's blow came at the player |
+| Analyze | a fight with a creature |
+| Mana Sense, Mind's Eye | somebody else let go a spell within 15 m |
+| Keen Hearing | somebody lay in wait |
+| Night Vision | a night from dusk to dawn without a light, outside towns and dungeons |
+| Ranger | a blow under the open sky |
 
 What a use changes counts from the next moment on, so a dormant skill sleeps through one and then works.
 
