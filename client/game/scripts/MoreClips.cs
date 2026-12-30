@@ -113,8 +113,8 @@ public partial class Main
     /// <summary>In an upright picture the pages get larger letters, and a talk two choices in a row.</summary>
     private void Fit()
     {
-        var window = GetWindow(); if (window.Size.X >= window.Size.Y) return; var across = _talk is not null ? 620 : _start is not null ? 760 : _weaving is not null ? 860 : _skills is not null || _quests is not null || _craft is not null || _enchant is not null || _techniques is not null || _bag is not null ? 660 : 1060; if (window.ContentScaleSize.X != across) window.ContentScaleSize = new Vector2I(across, across * 9 / 16);
-        if (_talk is { Upright: false }) _talk.MakeUpright(); if (_skills is { Upright: false }) _skills.MakeUpright(); if (_quests is { Upright: false }) _quests.MakeUpright(); if (_craft is { Upright: false }) _craft.MakeUpright(); if (_enchant is { Upright: false }) _enchant.MakeUpright(); if (_techniques is { Upright: false }) _techniques.MakeUpright(); if (_bag is { Upright: false }) _bag.MakeUpright();
+        var window = GetWindow(); if (window.Size.X >= window.Size.Y) return; var across = _talk is not null ? 620 : _start is not null ? 760 : _weaving is not null ? 860 : _skills is not null || _quests is not null || _craft is not null || _enchant is not null || _techniques is not null || _bag is not null || _tending is not null ? 660 : 1060; if (window.ContentScaleSize.X != across) window.ContentScaleSize = new Vector2I(across, across * 9 / 16);
+        if (_talk is { Upright: false }) _talk.MakeUpright(); if (_skills is { Upright: false }) _skills.MakeUpright(); if (_quests is { Upright: false }) _quests.MakeUpright(); if (_craft is { Upright: false }) _craft.MakeUpright(); if (_enchant is { Upright: false }) _enchant.MakeUpright(); if (_techniques is { Upright: false }) _techniques.MakeUpright(); if (_bag is { Upright: false }) _bag.MakeUpright(); if (_tending is { Upright: false }) _tending.MakeUpright();
     }
 
     /// <summary>Nobody hostile in the town.</summary>
@@ -367,7 +367,7 @@ public partial class Main
     private async Task SkillsPage(float seconds)
     {
         Live("human", false); Teach(_fight.Life, "power_strike", "battle_cry", "tactical_retreat", "backstab", "feint", "gust_step", "mana_shield", "radiant_bolt", "ember_bolt", "tide_bolt", "parry", "counterblow", "second_wind", "adrenaline", "berserker"); Light(10); await Prepare(0.3f); OpenSkills(); var t = 0f;
-        void Pick(string id) => Push(_skills!.Open[id]); var cues = new Cues((2, () => Pick("tide_bolt")), (3.6f, () => Pick("tactical_retreat")), (5.4f, () => Pick("ember_bolt")), (6.8f, () => Pick("battle_cry")), (seconds - 2.5f, () => { while (_skills is not null) _skills.Close(); }));
+        void Pick(string id) => Push(_skills!.At(id)); var cues = new Cues((2, () => Pick("tide_bolt")), (3.6f, () => Pick("tactical_retreat")), (5.4f, () => Pick("ember_bolt")), (6.8f, () => Pick("battle_cry")), (seconds - 2.5f, () => { while (_skills is not null) _skills.Close(); }));
         await Film(seconds, _ => { t += Step(); cues.Step(t); Fit(); if (_skills is null) Follow(_player.Yaw, 0.35f); }, () => _skills is null ? new Intent { Move = Vector3.Back } : new Intent(), show: true, heal: false);
     }
 
