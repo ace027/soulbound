@@ -108,6 +108,8 @@ godot --path client/game -- --join=127.0.0.1:7777 --name=Ada --race=human --play
 godot --path client/game -- --join=127.0.0.1:7777 --name=Brom --race=elf --play=150 --seed=2 --delay=40
 ```
 
+**The magic of two players on one creature.** Marks belong to the creature, so one player can mark it with Flame and the other set off the reaction with Tide. Everybody within sight is told of the mark (one byte for each creature), of the reaction, and of burning ground and clouds (at most 16 near them). Two games of 100 s, 40 ms away, one bot that only uses Ember Bolt and one that only uses Tide Bolt: each game showed all 20 reactions, 31 and 32 pieces of ground or cloud, and marks for 39 s. To repeat it, start the server with `--also ember_bolt,tide_bolt` and the games with `--only=ember_bolt` and `--only=tide_bolt`.
+
 ## Heights, walls and water
 
 Two real games on one server walk over the whole land for 50 s each at 40 ms with 1% lost, with `--hike`. In the last four such pairs, 1.7 km and 141 jumps, nobody was put back. An update with the real ground, against what it may cost, with two servers and four games at once on the machine:
