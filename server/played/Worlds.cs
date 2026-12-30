@@ -25,7 +25,7 @@ internal static class Worlds
         // Players know their friends by name.
         w.Write(region.Names); var named = region.Beasts.Where(b => b.Foe.Who is not null && b.Mind.BackIn is null).ToList(); w.Write(named.Count);
         foreach (var b in named) { w.Write(b.Kind.Id); w.Write(b.Mind.Home.X); w.Write(b.Mind.Home.Z); w.Write(b.Foe.Who!); }
-        region.Raids.Write(w); region.Assaults.Write(w); region.Depths.Write(w); var wild = region.Wilds?.Kept() ?? []; w.Write(wild.Length); w.Write(wild); region.Snares.WriteCamps(w); if (region.Hollows is { } dens) dens.Write(w); else w.Write(0); region.Lairs.Write(w); w.Flush(); return room.ToArray();
+        region.Raids.Write(w); region.Assaults.Write(w); region.Depths.Write(w); var wild = region.Wilds?.Kept() ?? []; w.Write(wild.Length); w.Write(wild); region.Snares.WriteCamps(w); if (region.Hollows is { } dens) dens.Write(w); else { w.Write(0); w.Write(0); } region.Lairs.Write(w); w.Flush(); return room.ToArray();
     }
 
     /// <summary>The region goes on from there, as if it had never stopped.</summary>
