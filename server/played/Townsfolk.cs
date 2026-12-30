@@ -30,8 +30,38 @@ public sealed class Townsfolk(PlayedRegion region)
         if (!_days.TryGetValue(p.Id, out var day)) return null; var (at, _, _, indoors) = day.At(region.Hour); if (indoors) return null;
         var land = region.Map.Land; var on = land.On(at); return on with { Y = land.Floor(on + Vector3.UnitY * 0.5f, out _) };
     }
-    /// <summary>Where they are now: on the road with a player, or where their day has them.</summary>
-    internal Vector3? At(PersonDef p) => region.Quests.On(p.Id) ?? Where(p);
+    /// <summary>Where they are now: on the road with a player, at their post in a raid, or where their day has them.</summary>
+    internal Vector3? At(PersonDef p) => region.Assaults.Turned(p.Id) ? null : region.Quests.On(p.Id) ?? region.Raids.On(p.Id) ?? region.Assaults.On(p.Id) ?? Where(p);
+    // ---- which way they look ------------------------------------------------------------------------
+
+    /// <summary>Those who have looked up at a player, and the way they look now.</summary>
+    private readonly Dictionary<string, float> _looks = new(StringComparer.Ordinal);
+
+    /// <summary>Whoever stands about looks up at the nearest player who comes close, unless that one sneaks up from behind. Then they turn back.</summary>
+    internal void Step()
+    {
+        if (_looks.Count == 0 && !region.Fighters.Exists(f => f.Here && Vector2.Distance(f.At, region.Map.Town) < Around)) return; var by = Rounds.Turns * (float)PlayedRegion.Seconds;
+        foreach (var post in region.Map.People)
+        {
+            if (Away(post.Id) || Where(region.Content.People.ById[post.Id]) is not { } on || _days[post.Id].At(region.Hour) is not { Walks: false } day) { _looks.Remove(post.Id); continue; }
+            var at = on.Down(); var now = _looks.GetValueOrDefault(post.Id, day.Yaw); Fighter? to = null; foreach (var f in region.Fighters) if (f.Here && Rounds.Heeds(at, now, f.At, f.Fight.Sneaking) && (to is null || Vector2.Distance(f.At, at) < Vector2.Distance(to.At, at))) to = f;
+            if (to is not null) _looks[post.Id] = Flat.Turn(now, Flat.YawTo(to.At - at), by, 1); else if (_looks.ContainsKey(post.Id)) { now = Flat.Turn(now, day.Yaw, by, 1); if (MathF.Abs(Flat.Between(now, day.Yaw)) < 0.01f) _looks.Remove(post.Id); else _looks[post.Id] = now; }
+        }
+    }
+    /// <summary>The people of the town and the farms around it are this near its middle.</summary>
+    private const float Around = 400;
+    /// <summary>They have something else to do than their day.</summary>
+    private bool Away(string post) => region.Assaults.Turned(post) || region.Quests.On(post) is not null || region.Raids.On(post) is not null || region.Assaults.On(post) is not null;
+
+    /// <summary>Where they are, and which way they look.</summary>
+    internal (Vector3 At, float Yaw)? Stance(PersonDef p)
+    {
+        if (At(p) is not { } at) return null;
+        return (at, region.Quests.Walking.FirstOrDefault(w => w.Who.Id == p.Id)?.Yaw ?? region.Assaults.OnFoot.FirstOrDefault(a => a.Who.Id == p.Id)?.Yaw ?? (_looks.TryGetValue(p.Id, out var looks) ? looks : _days.TryGetValue(p.Id, out var day) ? day.At(region.Hour).Yaw : 0));
+    }
+
+    /// <summary>The day of the person in this post.</summary>
+    internal Rounds? Day(string post) => _days.GetValueOrDefault(post);
 
     /// <summary>Who holds this post in the world as this life knows it.</summary>
     private PersonDef? Named(Fighter f, string post) => region.Content.People.ById.ContainsKey(post) ? People.Now(f.Life, post) : null;
@@ -44,9 +74,9 @@ public sealed class Townsfolk(PlayedRegion region)
 
     internal Reply Do(Fighter f, Say s)
     {
-        // A fine is asked for by a guard who has come for it, and that is part of the patrols.
-        if (s.What is SayKind.PayFine or SayKind.RefuseFine || f.Fight.Fallen || Named(f, s.Person) is not { } p || !Near(f, p, Reach + Lets)) return Reply.No;
-        var reply = Reply.No; f.Do(() => reply = f.Fight.Do(s, p, PlayedRegion.WorldSeed)); return reply;
+        if (f.Fight.Fallen) return Reply.No; if (region.Assaults.Hears(f, s) is { } said) return said;
+        if (f.Fight.Fallen || Named(f, s.Person) is not { } p || !Near(f, p, Reach + Lets)) return Reply.No;
+        var reply = Reply.No; region.Justice.Speaks(p, () => f.Do(() => reply = f.Fight.Do(s, p, PlayedRegion.WorldSeed))); return reply;
     }
 
     /// <summary>The player's game waits for the answer, so there always is one. The life comes first, and nothing is told before it is written down.</summary>

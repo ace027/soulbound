@@ -69,7 +69,7 @@ public sealed class Companions(PlayedRegion region)
     /// <summary>Offers and help come a moment later than the player saw it.</summary>
     private const float Leeway = 0.5f;
     private readonly List<Companion> _all = [];
-    private Mind[] _wild = [];
+    private IReadOnlyList<Mind> _wild = [];
 
     /// <summary>Everybody's, in the order in which they came.</summary>
     public IReadOnlyList<Companion> All => _all;
@@ -78,7 +78,8 @@ public sealed class Companions(PlayedRegion region)
     private static int Place(Fighter f, Follower beast) { var i = 0; foreach (var one in f.Fight.Pack.Followers) { if (one == beast) break; i++; } return i; }
 
     /// <summary>The creatures that companions can go for, and that can go for them.</summary>
-    internal void Begin(Mind[] wild) { _wild = wild; foreach (var m in wild) m.Pets = _all; }
+    internal void Begin(IReadOnlyList<Mind> wild) { _wild = wild; foreach (var m in wild) Meets(m); }
+    internal void Meets(Mind wild) => wild.Pets = _all;
 
     internal void Joined(Fighter f)
     {

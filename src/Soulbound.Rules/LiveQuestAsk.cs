@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What a player can do for a quest.</summary>
-public enum QuestAct : byte { Take = 1, Promise, GiveUp, Use, Say, Hand, Ask, SetOut, Choose, TakeBack }
+public enum QuestAct : byte { Take = 1, Promise, GiveUp, Use, Say, Hand, Ask, SetOut, Choose, Dress, TakeBack }
 
 /// <summary>One such thing in words that can travel to a server. The page it was done on may be older than the life, so it names what it is about and is looked at anew.</summary>
 /// <param name="Way">The way it belongs to, or the ending that is chosen.</param>
