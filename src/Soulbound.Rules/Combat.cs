@@ -53,6 +53,8 @@ public sealed class Foe
     public bool Patrol { get; set; }
     /// <summary>Its coin was taken already, so it leaves none.</summary>
     public bool Robbed { get; set; }
+    /// <summary>One of its kind gave this player its coin and body not long ago, so now it leaves nothing. It teaches and counts for deeds as ever.</summary>
+    public bool Spent { get; set; }
     /// <summary>The faction it serves, where its kind doesn't say so.</summary>
     public string? Side { get; set; }
     public string? Faction => Side ?? Def.Faction;

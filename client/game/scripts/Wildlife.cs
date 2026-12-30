@@ -19,7 +19,7 @@ public partial class Main
 
     private IEnumerable<Creature> OfHerd(int number) => _creatures.Where(c => c.Mind.Herd == number);
 
-    private void BeginWild() { _herds = _world.Wide is { } land && !_tryWide ? new Herds(_content, land.Life) : null; _lookIn = 0; if (_herds is not null) foreach (var model in Kind.Wild.Select(k => k.Model).Distinct()) Actor.Scene(model); }
+    private void BeginWild() { _paidAt.Clear(); _herds = _world.Wide is { } land && !_tryWide ? new Herds(_content, land.Life) : null; _lookIn = 0; if (_herds is not null) foreach (var model in Kind.Wild.Select(k => k.Model).Distinct()) Actor.Scene(model); }
 
     private void StepWild(float dt)
     {

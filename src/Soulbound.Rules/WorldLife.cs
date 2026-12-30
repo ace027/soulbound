@@ -61,6 +61,9 @@ public sealed class WorldLife
         return (creature == nest.Creature ? lands.Outposts.First(o => o.Id == nest.Outpost).ReturnsAfterDays ?? lands.Rules.BossReturnsAfterDays : lands.Rules.BossReturnsAfterDays) * c.Config.Assumed.LiveWorld.DayMinutes;
     }
 
+    /// <summary>How long after a beaten one has given its coin and body the next gives the same player none. Zero for whatever stays away that long anyway.</summary>
+    public static double PaysAgainAfterMinutes(ContentSet c, string creature) => c.Areas.Rules.Sleeper is var nest && creature == nest.Creature ? nest.PaysAgainAfterDays * c.Config.Assumed.LiveWorld.DayMinutes : 0;
+
     public WorldLife(ContentSet content, WorldGround ground)
     {
         _jetties = [.. ground.Boats.SelectMany(b => new[] { b.A, b.B })]; _c = content; _g = ground; _r = content.Areas.Rules.Fill; _seed = ground.World.Facts.Seed; var world = ground.World;

@@ -87,7 +87,7 @@ public partial class Main
         var game = new SavedGame { SavedAtUtc = DateTime.UtcNow, Soul = _soul, Life = _fight.Life };
         game.Parts["play"] = Keeper.Save(_content, SavedGame.PlayFormat, Keep); game.Parts["looks"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepLooks);
         if (_herds is not null) game.Parts["wild"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepWild);
-        if (_lairs.Count > 0) game.Parts["lairs"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepLairs);
+        if (_lairs.Count > 0 || _paidAt.Count > 0) game.Parts["lairs"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepLairs);
         if (_dens.Count > 0) game.Parts["dens"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepDens);
         if (_bot is not null) game.Parts["test"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepTest);
         return game;
