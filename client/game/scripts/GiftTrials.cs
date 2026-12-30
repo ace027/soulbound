@@ -181,7 +181,7 @@ public partial class Main
                 }
                 case "crossroads":
                 {
-                    var q = Branch(_fight.Life); await Decide(q); Check($"both ways are shown: {string.Join(" / ", Lines())}", Lines().Count(l => l.Contains("standing with")) == 2 && Ui.Spilling(_talk!).Count == 0); _talk!.Choices["end.tell"].EmitSignal(BaseButton.SignalName.Pressed); CloseTalk(); await Run(0.1f);
+                    var q = Branch(_fight.Life); await Decide(q); await Run(0.1f); Check($"both ways are shown: {string.Join(" / ", Lines())}", Lines().Count(l => l.Contains("standing with")) == 2 && Ui.Spilling(_talk!).Count == 0); _talk!.Choices["end.tell"].EmitSignal(BaseButton.SignalName.Pressed); CloseTalk(); await Run(0.1f);
                     OpenQuests(QuestScreen.Shows.Held); Check($"a choice it showed counts: {_fight.Awakening.Done}, and stays made", _fight.Awakening.Done == 1 && !_quests!.Choices.ContainsKey(q.Id)); CloseQuests(); break;
                 }
                 case "silver_tongue":
