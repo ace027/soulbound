@@ -26,6 +26,15 @@ public sealed class Bot(ulong seed, bool good = false)
     /// <summary>It uses its birthright at the right moment, as somebody who wants to awaken it would, and not just now and then.</summary>
     public bool Purposeful { get; set; }
     private readonly List<(double At, double Hp)> _health = [];
+    /// <summary>It goes around a creature to the weak spot it sees, while the creature is busy with a blow or with somebody else.</summary>
+    public bool Flanks { get; set; }
+    /// <summary>The way to that side, or null once there or without a weak spot to see.</summary>
+    private Vector2? Around(Link link, Body me, Seen foe)
+    {
+        if (!Flanks || !me.Fight.Powers.SeesWeakSpots) return null;
+        var side = WeakSpots.At(me.Fight.Life.Content.Config.Assumed.Senses, foe.View.Number, link.Time, out _); var from = me.At - foe.At; var off = ((side - Flat.Around(foe.View.Yaw, from)) % 360 + 540) % 360 - 180; if (Math.Abs(off) <= 30) return null;
+        var way = Flat.Unit(new Vector2(-from.Y, from.X)); var turned = Flat.Around(foe.View.Yaw, from + way * 0.2f) - Flat.Around(foe.View.Yaw, from); if (Math.Abs(turned) > 180) turned = -turned; return Math.Sign(turned) == Math.Sign(off) ? way : -way;
+    }
 
     private float Between(float from, float to) => from + _luck.NextSingle() * (to - from);
 
@@ -132,10 +141,12 @@ public sealed class Bot(ulong seed, bool good = false)
             if (_seen != foe) { _seen = foe; _lead = Between(0.05f, good ? 0.25f : 0.5f); _dodges = _luck.NextSingle() < 0.12f; }
             if (_dodges) { want.Dodge = blow < 0.15; if (want.Dodge) { var way = Flat.YawTo(to) + 1.4f; want.Move = Flat.Facing(way); } } else want.Guard = blow < _lead + 0.1;
             if (Patient) return want;
+            if (!want.Guard && !want.Dodge && gap < 4 + foe.Kind.Bulk && Around(link, me, foe) is { } side) { want.Move = side; want.Sprint = true; return want; }
             if (blow > _lead + 0.75) want.Attack = true;
             if (blow > 0.6) want.Skill = Skill(link, me, gap);   // it lands first, and stops the blow
             return want;
         }
+        if (Flanks && foe.View.Target != link.You && gap < 4 + foe.Kind.Bulk && Around(link, me, foe) is { } round) { want.Move = round; return want; }
         _seen = null; if (Patient) { if (gap > 3 + foe.Kind.Bulk) want.Move = Flat.Unit(to); return want; }
         want.Skill = Skill(link, me, gap);
         if (me.Fight.Range > 0) { if (gap > 18) want.Move = Flat.Unit(to); else want.Attack = true; }

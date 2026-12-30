@@ -359,7 +359,7 @@ public partial class Player : Actor
                 if (b.Solid && gap <= SwingReach + (float)_fight.Reach - 0.6f && Mathf.RadToDeg(Facing.AngleTo(to)) <= SwingHalfAngle) reached.Add(b);
             }
             if (reached.Exists(b => !b.Yields)) reached.RemoveAll(b => b.Yields);   // a swing meant for someone else spares who kneels beside them
-            foreach (var b in reached) if (Line is null && _fight.SwingLands(b.Foe, b.OffFace(Position)) is > 0 and var damage) Struck?.Invoke(b, damage, _swing.Step);
+            foreach (var b in reached) if (Line is null && _fight.SwingLands(b.Foe, b.AroundFace(Position)) is > 0 and var damage) Struck?.Invoke(b, damage, _swing.Step);
         }
         if (_swingAge >= length) { _swing = null; return Vector3.Zero; }
         // Close the gap before the blade arrives, but never push into the foe.
@@ -425,7 +425,7 @@ public partial class Player : Actor
         {
             Arrives = true;
             var to = gone ? Vector3.Zero : foe.Position - Position; var level = Mathf.Abs(to.Y) < 3; to.Y = 0;
-            if (Line is null && !gone && level && to.Length() - foe.Bulk < SwingReach + (float)_fight.Reach && Mathf.RadToDeg(Facing.AngleTo(to)) < SwingHalfAngle && _fight.TechniqueLands(foe.Foe, foe.OffFace(Position)) is > 0 and var damage) StruckHard?.Invoke(foe, damage, _strike!.Id);
+            if (Line is null && !gone && level && to.Length() - foe.Bulk < SwingReach + (float)_fight.Reach && Mathf.RadToDeg(Facing.AngleTo(to)) < SwingHalfAngle && _fight.TechniqueLands(foe.Foe, foe.AroundFace(Position)) is > 0 and var damage) StruckHard?.Invoke(foe, damage, _strike!.Id);
             _effects.Dust(Position + Facing * 1.3f, 14);
         }
         if (_strikeAge >= (float)_strike!.Seconds) { _strike = null; return Vector3.Zero; }

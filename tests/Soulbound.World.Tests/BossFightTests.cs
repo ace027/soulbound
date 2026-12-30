@@ -69,4 +69,23 @@ public class BossFightTests
         var pit = Five("bone_regent", 2); pit.Boss.Provoke(pit.Party[0]); pit.Pass(120, () => pit.Helpers.Any()); var helper = pit.Helpers.First(); var hero = pit.Party[0].Fight; var before = hero.Life.Belongings!.Coin;
         Assert.Same(pit.Boss.Foe, helper.Foe.CalledBy); helper.Foe.Hp = 0; pit.Pass(1); Assert.Equal(before, hero.Life.Belongings.Coin); Assert.DoesNotContain(helper, pit.Helpers);
     }
+
+    /// <summary>The mark is there half a second longer, and it rests that much less, so the next one comes when it would have.</summary>
+    [Fact]
+    public void ForesightShowsABossesMovesSooner()
+    {
+        List<(string Move, float Warns, double At)> Seen(bool sees)
+        {
+            var pit = new Pit(Content, "bone_regent", Level("bone_regent"), 4); var one = pit.Join("sword", 1, false); if (sees) one.Fight.Life.Skills["foresight"] = new SkillState { Id = "foresight" };
+            var seen = new List<(string, float, double)>(); var known = new HashSet<BossMark>(); pit.Boss.Provoke(one); pit.Pass(20, () => { foreach (var k in pit.Fight.Marks.Where(known.Add)) seen.Add((k.Move.Id, k.Warns, pit.Time)); return seen.Count > 2; }); return seen;
+        }
+        var plain = Seen(false); var sooner = Seen(true); Assert.Equal(plain[0].Move, sooner[0].Move); Assert.Equal(plain[0].At, sooner[0].At, 3); Assert.Equal(0.5, sooner[0].Warns - plain[0].Warns, 3); Assert.True(sooner.Count > 2);
+    }
+
+    [Fact]
+    public void TheBlowsOfABossTeachForesight()
+    {
+        var pit = new Pit(Content, "bone_regent", Level("bone_regent"), 4); var one = pit.Join("sword", 0, false); one.Fight.Life.Skills["foresight"] = new SkillState { Id = "foresight" }; Assert.Equal(0, one.Fight.Life.Skills["foresight"].Points);
+        pit.Boss.Provoke(one); pit.Pass(60, () => one.Fight.Life.Skills["foresight"].Points > 0); Assert.True(one.Fight.Life.Skills["foresight"].Points > 0);
+    }
 }

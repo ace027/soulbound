@@ -42,7 +42,8 @@ public sealed class RegionHazards
 /// <param name="Campfire">Beside a lit campfire: it stops a creeping hazard, but keeps none away.</param>
 /// <param name="Prepared">What this region asks for is in effect.</param>
 /// <param name="Aside">Out of the marked spot of a sudden hazard.</param>
-public readonly record struct Surroundings(string Region, int DangerTier, bool Safe = false, bool InFight = false, bool Campfire = false, bool Prepared = false, bool Aside = false);
+/// <param name="Below">In a dungeon, where no sky is.</param>
+public readonly record struct Surroundings(string Region, int DangerTier, bool Safe = false, bool InFight = false, bool Campfire = false, bool Prepared = false, bool Aside = false, bool Below = false);
 
 /// <summary>A hazard that has announced itself.</summary>
 public sealed record ComingHazard(string Id, bool Sudden, int DangerTier, double Warning);
@@ -121,7 +122,7 @@ public sealed class Hazards
         if (Waiting = !coming.Sudden && here.InFight) return;
         SecondsLeft -= seconds; if (SecondsLeft > 1e-9) return;
         Coming = null; if (coming.Sudden && (here.Aside || here.Safe)) { Avoided?.Invoke(coming); return; }
-        LifeEngine.HazardHits(_life, Share(_life, coming.Id, coming.DangerTier), here.Prepared); Struck?.Invoke(coming);
+        LifeEngine.HazardHits(_life, Share(_life, coming.Id, coming.DangerTier), here.Prepared || _life.Powers.PreparedFor(coming.Id)); Struck?.Invoke(coming);
     }
 
     /// <summary>Weatherborn ignores heat, cold and storm, and some skills a hazard of their own.</summary>

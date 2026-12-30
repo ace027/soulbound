@@ -1394,6 +1394,15 @@
       "_comment": "The land's dangers in the client. The simulator reads none of this. The spec says a sudden hazard marks a spot, but not how large: 3 m is a first guess, a step of about half a second.",
       "spotMeters": 3
     },
+    "senses": {
+      "_comment": "The senses in the played game: the weak spot, witnessed spells, signs. The simulator reads none of this. First values, nobody has played them.",
+      "weakSpotSeconds": 10,
+      "weakSpotSettles": 1,
+      "weakSpotDegrees": 45,
+      "witnessMeters": 30,
+      "witnessedPerDay": 10,
+      "signs": 8
+    },
     "liveCreatures": {
       "_comment": "Creatures and the dungeon in the client. The simulator reads none of this. The bands and the pace of Manifestation are the spec's; where a wisp rests and strikes, the grade of the dungeon's core, its levels and how hard its guardian hits are first guesses.",
       "spiritDriftPercent": 30,

@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>
-/// How a player's skills grow (main tab, "Skill growth"). They grow by themselves when a fight ends; a player only chooses what sleeps. <see cref="SkillGrowth"/> has the rules.
+/// How a player's skills grow (main tab, "Skill growth"). They grow by themselves when a fight ends. A player chooses what sleeps, and says yes before a skill they press becomes one that works by itself. <see cref="SkillGrowth"/> has the rules.
 /// </summary>
 public sealed partial class LiveCombat
 {
@@ -15,6 +15,9 @@ public sealed partial class LiveCombat
 
     /// <summary>What a skill grows into and what it still waits for, or null where it goes no further here.</summary>
     public NextStep? GrowsInto(string id) => Growth.Next(id) is { Waits: not Waits.NotBuilt } next ? next : null;
+
+    /// <summary>The player says yes to what a skill would become. Only in peace. Returns what it is now, or null if it wasn't ready.</summary>
+    public string? Grow(string id) => Growth.Agree(id, AtPeace);
 
     /// <summary>How strong a spell is, against 1: opposed ones that are awake together weaken each other.</summary>
     public double StrengthOf(string id) => IsSpell(id) ? Growth.Strength(id) : 1;

@@ -24,7 +24,7 @@ The first plays thousands of fights over a made-up network in about half a minut
 |---|---|
 | `played` | The region, the messages, and a player's end of the line. It uses `Soulbound.Rules`, `Soulbound.World` for what creatures do, and `Soulbound.Accounts` for encryption |
 | `played-server` | The server program |
-| `played-bots` | Test players, the made-up network, and the trials |
+| `played-bots` | Test players, the made-up network, the trials, and `spots`, which counts blows on weak spots |
 
 ## Who decides what
 
@@ -108,6 +108,7 @@ What isn't right yet:
 What changes a whole life is asked for with a press, and the server answers. `Fighter.cs` has everything that needs a body, and `Drifting.cs` is a soul without one.
 
 - **Evolving** is allowed in peace, on one's own feet and with nothing after the player. The game asks first and starts the change on the screen when the server's life has the new form. The world goes on meanwhile. Nothing can touch the body for the few seconds it takes, unless its player does something.
+- **A skill that would leave the bar** waits for `Press.Grow` with its id. The server takes it in peace, as with evolving, if the skill is ready. The player is told after the fight that it is.
 - **Whoever has fallen** has an hour of real time in which others can raise them, also while their game is closed. They can call for help every 8 seconds, and everybody in the region is told where. They can let go. When the hour is up or they let go, the life is over.
 - **In the Drift** a soul has no body, and nothing in the world waits for it. It chooses what to carry, and each choice is a press. The server knows what the soul can afford.
 - **The dice of the Drift are thrown once.** What they gave (the race, the birthrights to choose from, the next life) is written down before the player sees it. Closing the game, losing the line and a server that is killed all lead back to the same draw.

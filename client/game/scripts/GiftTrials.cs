@@ -14,7 +14,7 @@ public partial class Main
 
     private async void TryGifts()
     {
-        var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(','); var bad = 0;
+        var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(','); var bad = 0; var pages = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--page-shots="))?[13..]; if (pages is not null) { RenderingServer.RenderLoopEnabled = false; GetViewport().Disable3D = true; }
         async System.Threading.Tasks.Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         async System.Threading.Tasks.Task<bool> Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null, bool heal = false)
         {
@@ -134,6 +134,25 @@ public partial class Main
             await Run(12);
             Check($"awakens once everything is done: {_hud.Unlocked}", _fight.GiftAwake && _hud.Unlocked.Contains(_content.Text("birthright", "momentum", "awakened"))); OpenSkills(); Check($"and the page says so: {_skills!.Birth}", _skills.Birth.Contains("awakened")); _skills.Close();
             BeginLife(Holding("momentum")); await Run(0.1f); OpenSkills(); Check($"before that: {_skills!.Birth}", _skills.Birth.Contains("0 of 10") && Ui.Spilling(_skills).Count == 0); _skills.Close();
+        }
+        if (only is null || only.Contains("page"))
+        {
+            // Everything there is on that page at once: nothing lies on anything else, and whatever is looked at scrolls into view.
+            var full = Holding("momentum"); Teach(full, [.. _content.Skills.Values.Where(k => k.Tier == "basic").Select(k => k.Id).Order().Take(40), "power_strike"]); full.Skills["power_strike"].Level = 10; full.Growth.Finishers["power_strike"] = 3; full.Counters[LiveCounters.Offered("executioner")] = 1; BeginLife(full); await Run(0.1f);
+            foreach (var (across, down, upright) in new[] { (1280, 720, false), (660, 1173, true) })
+            {
+                var window = GetWindow(); var was = (window.ContentScaleSize, window.Size); window.Size = new(across, down); window.ContentScaleSize = new(across, down); OpenSkills(); if (upright) _skills!.MakeUpright(); await Run(0.2f);
+                var page = _skills!; var screen = GetViewport().GetVisibleRect(); var fixedOnes = new[] { page.Card, page.Back, page.Rest, page.Hides }.Where(c => c.Visible).ToArray(); var lost = new List<string>();
+                foreach (var (id, b) in page.Open) { b.GrabFocus(); await Run(0.05f); if (!page.Scroll.GetGlobalRect().Grow(1).Encloses(b.GetGlobalRect())) lost.Add(id); if (!screen.Grow(1).Encloses(page.Card.GetGlobalRect())) lost.Add($"the words about {id}"); }
+                var over = fixedOnes.SelectMany((x, i) => fixedOnes.Skip(i + 1).Append(page.Scroll).Where(y => x.GetGlobalRect().Intersects(y.GetGlobalRect()))).Count();
+                Check($"with {page.Open.Count} skills{(upright ? ", upright" : "")}, everything can be reached and nothing lies on anything else: {over} {string.Join(", ", lost)}", over == 0 && lost.Count == 0 && page.Open.Keys.Any(k => k.StartsWith("grow:")) && fixedOnes.All(c => screen.Grow(1).Encloses(c.GetGlobalRect())) && Ui.Spilling(page).Count == 0);
+                if (pages is not null)
+                {
+                    page.Scroll.ScrollVertical = 0; Directory.CreateDirectory(pages); RenderingServer.RenderLoopEnabled = true; for (var i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    GetViewport().GetTexture().GetImage().SavePng(Path.Combine(pages, upright ? "skills-upright.png" : "skills-wide.png")); RenderingServer.RenderLoopEnabled = false;
+                }
+                page.Close(); (window.ContentScaleSize, window.Size) = was;
+            }
         }
         if (await Awake("featherstep"))
         {
