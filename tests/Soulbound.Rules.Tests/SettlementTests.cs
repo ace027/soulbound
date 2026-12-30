@@ -95,14 +95,24 @@ public class SettlementTests
     public void WhoeverIsLongAwayStopsCountingUntilTheyComeBack()
     {
         var (book, s) = Hamlet(); var r = s.Of("bo")!; Assert.True(book.Counts(r, 6.9)); Assert.False(book.Counts(r, 7)); book.SeenNow("bo", 9); Assert.True(book.Counts(r, 9)); Assert.Equal(16, book.StopsCounting(r)); Assert.NotNull(r.Plot);
-        // A death gives three days, and the seven days of being away go on.
-        book.Died("bo", 14); Assert.Equal(16, book.StopsCounting(r)); book.SeenNow("cy", 14); book.Died("cy", 14); Assert.Equal(17, book.StopsCounting(s.Of("cy")!)); Assert.False(book.Reclaim("ada", 14)); Assert.True(book.Reclaim("cy", 16.9)); Assert.Null(s.Of("cy")!.Died);
+        // Whoever died still counts for three days, and the seven days of being away go on.
+        book.Died("bo", 14); Assert.Equal(16, book.StopsCounting(r)); book.SeenNow("cy", 14); book.Died("cy", 14); Assert.Equal(17, book.StopsCounting(s.Of("cy")!)); Assert.True(book.Counts(s.Of("cy")!, 16.9)); Assert.False(book.Counts(s.Of("cy")!, 17));
     }
 
     [Fact]
-    public void AHomeThatNobodyTakesBackGoesToTheHousehold()
+    public void AHomeGoesToTheHouseholdThenToTheHeir()
     {
-        var (book, s) = Hamlet(); Settle(book, s, 5); var plot = s.Of("ada")!.Plot; book.Died("ada", 1); Assert.Equal("bo", s.Steward); Days(book, s, 1, 4.25); Assert.Null(s.Of("ada")); Assert.Equal(plot, s.Of("soul3")!.Plot); Assert.Equal("soul3", s.Of("soul4")!.Household); Assert.False(book.Reclaim("ada", 5)); Assert.Equal(ClaimRefusal.None, book.CanClaim("ada", At(2000)));
+        var (book, s) = Hamlet(); Settle(book, s, 5); var plot = s.Of("ada")!.Plot; s.Of("ada")!.Heir = "dee"; book.Died("ada", 1); Assert.Equal((plot, null), (s.Of("soul3")!.Plot, s.Of("soul3")!.Household)); Assert.Equal("soul3", s.Of("soul4")!.Household); Assert.Null(s.Of("dee"));
+        Assert.Equal((5, 3), (book.Counting(s, 3.9), s.Homesteads.Count())); Days(book, s, 1, 4.25); Assert.Null(s.Of("ada")); Assert.Equal(4, book.Counting(s, 4.25));
+        // Without a household the heir takes it, if they have no home yet.
+        plot = s.Of("bo")!.Plot; s.Of("bo")!.Heir = "dee"; book.Died("bo", 5); Assert.Equal(plot, s.Of("dee")!.Plot); s.Of("cy")!.Heir = "dee"; book.Died("cy", 5); Assert.NotNull(s.Of("cy")!.Plot); Days(book, s, 5, 8.25); Assert.Equal(2, s.Homesteads.Count());
+    }
+
+    [Fact]
+    public void AHomesteadPassesOnOrLapsesThreeDaysAfterItsOwnersDeath()
+    {
+        var book = new SettlementBook(C); var home = book.Claim("ada", At(0), 0)!; home.Of("ada")!.Heir = "eve"; book.Died("ada", 1); Assert.Equal(("eve", home), (home.Steward, book.HomeOf("eve"))); Assert.Empty(Days(book, home, 1, 6)); Assert.Equal(["eve"], home.Residents.Select(r => r.Soul));
+        book.Died("eve", 6); Assert.Equal("", home.Steward); Assert.Empty(Days(book, home, 6, 8.75)); Assert.Equal([SettlementNews.Lapsed], Days(book, home, 8.75, 9));
     }
 
     // ---- who leads ----
@@ -110,10 +120,8 @@ public class SettlementTests
     [Fact]
     public void TheHeirTakesOverThenTheCouncilThenWhoeverHasLivedThereLongest()
     {
-        var (book, s) = Hamlet(); s.Heir = "cy"; book.Died("ada", 0); Assert.Equal(("cy", null), (s.Steward, s.Heir)); s.Council.Add("bo"); book.Succeed(s, 0, chosen: "bo"); Assert.Equal("bo", s.Steward); s.Council.Clear(); book.Succeed(s, 0, chosen: "cy"); Assert.Equal("bo", s.Steward);
-        s.Heir = "ada"; book.Succeed(s, 0); Assert.NotEqual("ada", s.Steward);   // the dead lead nobody
-        // One who led it before needs the council.
-        Assert.True(book.Reclaim("ada", 1)); s.Council.AddRange(["bo", "cy"]); Assert.False(SettlementBook.LeadsAgain(s, "ada", ["bo"])); Assert.False(SettlementBook.LeadsAgain(s, "cy", ["bo", "cy"])); Assert.True(SettlementBook.LeadsAgain(s, "ada", ["bo", "cy"])); Assert.True(SettlementBook.Leads(s, "ada"));
+        var (book, s) = Hamlet(); s.Of("ada")!.Heir = "cy"; book.Died("ada", 0); Assert.Equal("cy", s.Steward); s.Council.Add("bo"); s.Of("cy")!.Heir = "ada"; book.Succeed(s, 0, chosen: "bo"); Assert.Equal("bo", s.Steward);   // the dead lead nobody
+        Settle(book, s, 5, 1); s.Council.Clear(); book.Succeed(s, 1, chosen: "soul3"); Assert.Equal("cy", s.Steward); Assert.True(SettlementBook.Leads(s, "cy")); Assert.False(SettlementBook.Leads(s, "bo"));
     }
 
     [Fact]

@@ -426,8 +426,8 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **Days.** Every "now" counts days: real ones on a shared server, in-game ones for whoever plays alone. A world alone stands still while nobody plays, so nobody loses a home by taking a break.
 - **Claiming.** `SettlementBook.CanClaim` answers with the reason for a no: no open ground, a zone that forbids it, too near a dungeon core, a leyline node or another claim, or a home elsewhere. A soul has one home.
 - **Homesteads that join** become a hamlet around a shared well. Each keeps its own circle of 20 m, and the hamlet lasts as long as two of them are left.
-- **Residents** stop counting after 7 days away or 3 days after a death, whichever ends first. Within those 3 days the soul can take its home back in a new body.
-- **Who leads.** The heir follows a Steward who dies, else whom the council names, else whoever has lived there longest. More than half of the council overrules the Steward. A soul that led it in an earlier body needs the council before it leads again.
+- **Residents** stop counting after 7 days away or 3 days after a death, whichever ends first. At a final death the home goes to the household, else to the heir. A home that nobody inherits lapses after those 3 days. Taking it back in a new body waits, because nobody returns to the world they just lived in.
+- **Who leads.** The heir follows a Steward who dies, else whom the council names, else whoever has lived there longest. More than half of the council overrules the Steward.
 - **Upkeep** is paid for up to 7 days ahead. Unpaid, every building rests; after 3 days (7 alone) the claim lapses and the place is a ruin that anyone can claim. Playing alone, a homestead costs 5 coin and 1 oak a day, half of what it costs on a shared server.
 - **Not built yet:** what a building costs and gives, Fieldstone, sieges, how a faction recognizes a city, and all of it in the played game.
 

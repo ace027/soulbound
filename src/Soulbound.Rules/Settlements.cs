@@ -79,8 +79,8 @@ public sealed class SettlementPeople
 {
     /// <summary>A resident who hasn't been in the world for so long stops counting until they come back.</summary>
     public double AwayDays { get; set; }
-    /// <summary>For so long after a death the soul can take its home back in a new body.</summary>
-    public double ReclaimDays { get; set; }
+    /// <summary>For so long a resident who died still counts, and a home that nobody inherits stands.</summary>
+    public double AfterDeathDays { get; set; }
     public int CouncilAtMost { get; set; }
     public int NamesAtMost { get; set; }
 }
@@ -145,19 +145,21 @@ public enum RiseRefusal
     Unpaid, Falling,
 }
 
-/// <summary>A soul that lives in a settlement. The home belongs to the soul and not to the body.</summary>
+/// <summary>A soul that lives in a settlement. Taking a home back in a new body waits: for now nobody returns to the world they just lived in.</summary>
 public sealed class Resident
 {
     public required string Soul { get; init; }
     /// <summary>Since when, and when it was last in the world.</summary>
     public required double Since { get; init; }
     public double Seen { get; set; }
-    /// <summary>When its body died. Null from the moment it has come back in a new one.</summary>
+    /// <summary>When it died for good, once nobody could revive it any more.</summary>
     public double? Died { get; set; }
     /// <summary>Its plot, if it has one of its own.</summary>
     public Vector2? Plot { get; set; }
     /// <summary>The household it belongs to: the soul that owns the plot, for a spouse or an apprentice.</summary>
     public string? Household { get; set; }
+    /// <summary>Who takes the home if there is no household, and who leads the settlement after a Steward.</summary>
+    public string? Heir { get; set; }
     /// <summary>The crafts it holds at Master rank.</summary>
     public HashSet<string> Masters { get; } = [];
 }
@@ -194,7 +196,6 @@ public sealed class Settlement
     public string Highest { get; set; } = "homestead";
     public string? Charter { get; set; }
     public string Steward { get; set; } = "";
-    public string? Heir { get; set; }
     public List<string> Council { get; } = [];
     public List<Resident> Residents { get; } = [];
     public List<Building> Buildings { get; } = [];
@@ -205,7 +206,7 @@ public sealed class Settlement
     public bool Recognized { get; set; }
     /// <summary>Until when its upkeep is paid.</summary>
     public double PaidUntil { get; set; }
-    /// <summary>Since when it has had too few residents, or nobody at all.</summary>
+    /// <summary>Since when it has had too few residents, or nobody alive.</summary>
     public double? BelowSince { get; set; }
     public double? EmptySince { get; set; }
     /// <summary>The charter it is changing to, and when that is done.</summary>
@@ -213,8 +214,6 @@ public sealed class Settlement
     public int CharterChanges { get; set; }
     /// <summary>It has lapsed. Anyone can claim what is left.</summary>
     public bool Ruin { get; set; }
-    /// <summary>Souls that led it and lost it with their body. They need the council before they can lead it again.</summary>
-    public HashSet<string> LedOnce { get; } = [];
 
     public Resident? Of(string soul) => Residents.Find(r => r.Soul == soul);
     public IEnumerable<Resident> Homesteads => Residents.Where(r => r.Plot is not null);
@@ -281,10 +280,10 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
     // ---- residents -----------------------------------------------------------------------------------
 
     /// <summary>Whether a resident counts now: not away for too long, and not dead for longer than a home waits.</summary>
-    public bool Counts(Resident r, double now) => (alone || now - r.Seen < _set.People.AwayDays) && (r.Died is not { } died || now - died < _set.People.ReclaimDays);
+    public bool Counts(Resident r, double now) => (alone || now - r.Seen < _set.People.AwayDays) && (r.Died is not { } died || now - died < _set.People.AfterDeathDays);
     public int Counting(Settlement s, double now) => s.Residents.Count(r => Counts(r, now));
     /// <summary>When a resident stops counting if nothing changes.</summary>
-    public double StopsCounting(Resident r) => Math.Min(alone ? double.PositiveInfinity : r.Seen + _set.People.AwayDays, r.Died + _set.People.ReclaimDays ?? double.PositiveInfinity);
+    public double StopsCounting(Resident r) => Math.Min(alone ? double.PositiveInfinity : r.Seen + _set.People.AwayDays, r.Died + _set.People.AfterDeathDays ?? double.PositiveInfinity);
 
     /// <summary>Somebody moves in: onto a plot of their own inside the claim, or into a household. A soul lives in one settlement only. The laws decide whether the Steward has to say yes first.</summary>
     /// <param name="is">The race and the factions of the life, as the laws name them.</param>
@@ -296,20 +295,25 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
         s.Residents.Add(new Resident { Soul = soul, Since = now, Seen = now, Plot = plot, Household = household }); return true;
     }
 
-    /// <summary>Somebody leaves for good, or their home isn't theirs any more. Their household keeps the plot: whoever has lived there longest takes it.</summary>
+    /// <summary>Somebody leaves for good. Their household keeps the plot: whoever has lived there longest takes it.</summary>
     public void MoveOut(Settlement s, string soul, double now)
     {
-        if (s.Of(soul) is not { } gone) return; s.Residents.Remove(gone); s.Council.Remove(soul); if (s.Heir == soul) s.Heir = null;
-        var family = s.Residents.Where(r => r.Household == soul).OrderBy(r => r.Since).ToList(); if (family.Count > 0) { family[0].Plot = gone.Plot; family[0].Household = null; foreach (var r in family.Skip(1)) r.Household = family[0].Soul; }
-        if (s.Steward == soul) Succeed(s, now);
+        if (s.Of(soul) is not { } gone) return; Inherit(s, gone, null, now); if (s.Steward == soul) Succeed(s, now); s.Residents.Remove(gone); s.Council.Remove(soul);
     }
+
+    /// <summary>The home goes to whoever has lived longest in the household, else to the heir. An heir who has a plot already or lives in another settlement can't take it. Whether somebody has it now.</summary>
+    private bool Inherit(Settlement s, Resident gone, string? heir, double now)
+    {
+        if (gone.Plot is null) return false; var family = Eldest(s.Residents.Where(r => r.Household == gone.Soul && r.Died is null)).ToList(); var next = family.FirstOrDefault();
+        if (next is null && heir is not null && heir != gone.Soul) { next = s.Of(heir); if (next is { Plot: not null } or { Died: not null } || next is null && HomeOf(heir) is not null) return false; if (next is null) s.Residents.Add(next = new Resident { Soul = heir, Since = now, Seen = now }); }
+        if (next is null) return false; next.Plot = gone.Plot; next.Household = null; gone.Plot = null; foreach (var r in s.Residents.Where(r => r.Household == gone.Soul)) r.Household = next.Soul; return true;
+    }
+    private static IOrderedEnumerable<Resident> Eldest(IEnumerable<Resident> people) => people.OrderBy(r => r.Since).ThenBy(r => r.Soul, StringComparer.Ordinal);
 
     /// <summary>A resident was in the world just now, in whatever body.</summary>
     public void SeenNow(string soul, double now) { if (HomeOf(soul)?.Of(soul) is { } r) r.Seen = now; }
-    /// <summary>Their body has died. The home waits, but whoever led the settlement leads it no more.</summary>
-    public void Died(string soul, double now) { if (HomeOf(soul) is not { } s || s.Of(soul) is not { } r) return; r.Died = now; if (s.Steward == soul) { s.LedOnce.Add(soul); Succeed(s, now); } }
-    /// <summary>They are back in the same world in a new body. Whether the home was still theirs.</summary>
-    public bool Reclaim(string soul, double now) { if (HomeOf(soul)?.Of(soul) is not { Died: { } died } r || now - died >= _set.People.ReclaimDays) return false; r.Died = null; r.Seen = now; return true; }
+    /// <summary>They have died for good. The home and what is in it go to the household or the heir at once, else it stands empty for a while. Somebody else leads from now on.</summary>
+    public void Died(string soul, double now) { if (HomeOf(soul) is not { } s || s.Of(soul) is not { Died: null } r) return; r.Died = now; Inherit(s, r, r.Heir, now); s.Council.Remove(soul); if (s.Steward == soul) Succeed(s, now); }
 
     // ---- who leads -----------------------------------------------------------------------------------
 
@@ -317,8 +321,8 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
     /// <param name="chosen">Whom a vote of the council named.</param>
     public void Succeed(Settlement s, double now, string? chosen = null)
     {
-        bool Can(string? soul) => soul is not null && s.Of(soul) is { Died: null } r && Counts(r, now); var next = Can(s.Heir) ? s.Heir : Can(chosen) && s.Council.Count > 0 ? chosen : s.Residents.Where(r => Can(r.Soul)).OrderBy(r => r.Since).ThenBy(r => r.Soul, StringComparer.Ordinal).FirstOrDefault()?.Soul;
-        s.Steward = next ?? ""; if (s.Heir == next) s.Heir = null;
+        bool Can(string? soul) => soul is not null && soul != s.Steward && s.Of(soul) is { Died: null } r && Counts(r, now); var heir = s.Of(s.Steward)?.Heir;
+        s.Steward = Can(heir) ? heir! : Can(chosen) && s.Council.Count > 0 ? chosen! : Eldest(s.Residents.Where(r => Can(r.Soul))).FirstOrDefault()?.Soul ?? "";
     }
 
     /// <summary>The residents elect their council. Those with the most votes come in; a tie goes to whoever has lived there longer.</summary>
@@ -332,10 +336,8 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
     /// <summary>Whether more than half of the council says yes. That overrules the Steward.</summary>
     public static bool Overrules(Settlement s, IEnumerable<string> yes) => s.Council.Count > 0 && yes.Distinct().Count(s.Council.Contains) * 2 > s.Council.Count;
 
-    /// <summary>Whether this soul can lay down laws, pick an heir or pay from the chest by itself.</summary>
+    /// <summary>Whether this soul can lay down laws or pay from the chest by itself.</summary>
     public static bool Leads(Settlement s, string soul) => !s.Ruin && s.Steward == soul;
-    /// <summary>Somebody who led it in an earlier body leads it again, once the council agrees.</summary>
-    public static bool LeadsAgain(Settlement s, string soul, IEnumerable<string> yes) { if (s.Of(soul) is not { Died: null } || !s.LedOnce.Contains(soul) || !Overrules(s, yes)) return false; s.Steward = soul; s.LedOnce.Remove(soul); return true; }
 
     /// <summary>The tax on what is sold here, never more than the charter allows. A homestead has none.</summary>
     public bool SetTax(Settlement s, double share) { if (s.Charter is not { } id || share < 0 || share > _set.Charter(id).TaxAtMost) return false; s.Laws.Tax = share; return true; }
@@ -392,11 +394,11 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
             void Tell(SettlementNews what) => news.Add((s, what));
             if (s.PaidUntil > before && s.PaidUntil <= now) Tell(SettlementNews.Paused);
             if (s.Changing is { } change && now >= change.At) { s.Charter = change.To; s.Changing = null; s.Laws.Tax = Math.Min(s.Laws.Tax, _set.Charter(change.To).TaxAtMost); Tell(SettlementNews.CharterChanged); }
-            foreach (var gone in s.Residents.Where(r => r.Died is { } died && now - died >= _set.People.ReclaimDays).ToList()) MoveOut(s, gone.Soul, now);
+            foreach (var gone in s.Residents.Where(r => r.Died is { } died && now - died >= _set.People.AfterDeathDays).ToList()) MoveOut(s, gone.Soul, now);
             // A Steward who is long away can't look after anything.
             if (s.Of(s.Steward) is not { } leader || !Counts(leader, now)) { var was = s.Steward; Succeed(s, now); if (s.Steward != was && s.Steward != "") Tell(SettlementNews.NewSteward); }
-            if (Counting(s, now) == 0) s.EmptySince ??= now; else s.EmptySince = null;
-            if (now - s.PaidUntil >= Unpaid || s.Residents.Count == 0 && now - s.EmptySince >= d.EmptyDays) { s.Ruin = true; Tell(SettlementNews.Lapsed); continue; }
+            if (s.Residents.Exists(r => r.Died is null)) s.EmptySince = null; else s.EmptySince ??= s.Residents.Max(r => r.Died) ?? now;
+            if (now - s.PaidUntil >= Unpaid || now - s.EmptySince >= d.EmptyDays) { s.Ruin = true; Tell(SettlementNews.Lapsed); continue; }
             var tier = TierOf(s); var few = tier.Keeps is { } keeps && Counting(s, now) < keeps || tier.KeepsHomesteads is { } homes && s.Homesteads.Count() < homes;
             if (!few) s.BelowSince = null; else if (s.BelowSince is null) { s.BelowSince = now; Tell(SettlementNews.FellBelow); }
             else if (now - s.BelowSince >= d.BelowDays) { s.Tier = _set.Tiers[_set.PlaceOf(s.Tier) - 1].Id; s.BelowSince = null; if (!TierOf(s).Council) s.Council.Clear(); Tell(SettlementNews.Fell); }
@@ -421,6 +423,6 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
         }
         foreach (var b in set.Buildings) { if (!c.Strings.ContainsKey($"building.{b.Id}.name")) Bad($"no name for the building {b.Id}"); if (!Known(b.Tier) || b.RaisedFrom is { } from && !Known(from)) Bad($"the building {b.Id} has no tier"); }
         foreach (var x in set.Charters) { if (!c.Strings.ContainsKey($"charter.{x.Id}.name")) Bad($"no name for the charter {x.Id}"); if (!Known(x.Highest) || x.TaxAtMost is < 0 or > 1 || x.Sanctuary && x.Sieges) Bad($"the charter {x.Id} contradicts itself"); }
-        if (new[] { set.People.AwayDays, set.People.ReclaimDays, set.Decline.BelowDays, set.Decline.UnpaidDays, set.Decline.UnpaidDaysAlone, set.Decline.EmptyDays, set.Decline.PaidAheadDays, set.CharterChange.Days, set.Camp.HoursUntended }.Any(x => x <= 0)) Bad("a time is missing"); if (set.Upkeep.ForEachCoin < 0 || set.Upkeep.Materials.Length == 0) Bad("upkeep takes no material");
+        if (new[] { set.People.AwayDays, set.People.AfterDeathDays, set.Decline.BelowDays, set.Decline.UnpaidDays, set.Decline.UnpaidDaysAlone, set.Decline.EmptyDays, set.Decline.PaidAheadDays, set.CharterChange.Days, set.Camp.HoursUntended }.Any(x => x <= 0)) Bad("a time is missing"); if (set.Upkeep.ForEachCoin < 0 || set.Upkeep.Materials.Length == 0) Bad("upkeep takes no material");
     }
 }

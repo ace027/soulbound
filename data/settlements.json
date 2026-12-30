@@ -14,7 +14,7 @@
   ],
   "camp": {"hoursUntended": 24},
   "claim": {"fromCoreMeters": 300, "fromNodeMeters": 300, "forbiddenZones": ["sanctuary", "contested"], "stoneRank": 2},
-  "people": {"awayDays": 7, "reclaimDays": 3, "councilAtMost": 5, "namesAtMost": 24},
+  "people": {"awayDays": 7, "afterDeathDays": 3, "councilAtMost": 5, "namesAtMost": 24},
   "decline": {"belowDays": 3, "unpaidDays": 3, "unpaidDaysAlone": 7, "emptyDays": 3, "paidAheadDays": 7},
   "upkeep": {"forEachCoin": 0.1, "materials": ["oak"]},
   "charterChange": {"days": 3, "perTurning": 1},
