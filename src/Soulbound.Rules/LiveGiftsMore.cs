@@ -41,7 +41,17 @@ public sealed partial class LiveCombat
 
     /// <summary>Which roll the dice are set for. The key goes from one to the next, and the choice is used up only when that roll comes.</summary>
     public LuckFor DiceFor { get; private set; }
-    private bool ChosenHit() { if (DiceFor != LuckFor.Hit || !Gifts.ChoosesCritical()) return false; DiceFor = LuckFor.Nothing; GiftDid("loaded_dice"); return true; }
+    private bool ChosenHit() => !Mirrors && DiceFor == LuckFor.Hit && Gifts.ChoosesCritical() && Rolled();
+    private bool ChosenTame(CreatureDef beast, TamingBar bar) => !Mirrors && DiceFor == LuckFor.Tame && Gifts.ChoosesTame(beast, bar) && Rolled();
+    /// <summary>What a creature leaves when the dice are set for a drop, and which of it was chosen: what somebody wore, or else the thing worth most. Null if they aren't, or if it has nothing to choose. Then the dice wait for the next one.</summary>
+    public (Find Left, string Chosen)? ChosenDrop(CreatureDef foe, Random rng)
+    {
+        if (Mirrors || DiceFor != LuckFor.Drop) return null; var may = Gifts.MayDrop(foe); if (may.Count == 0) return null;
+        var what = may.Contains(GiftPowers.WornGear) ? GiftPowers.WornGear : may.MaxBy(m => Outfit.Price(_c, _c.Materials[m]))!; if (Gifts.Drops(foe, what, rng) is not { } left) return null; Rolled(); return (left, what);
+    }
+    private bool Rolled() { DiceFor = LuckFor.Nothing; GiftStirred?.Invoke("loaded_dice"); GiftDid("loaded_dice"); return true; }
+    /// <summary>The server says that the roll came.</summary>
+    private void RolledThere() { DiceFor = LuckFor.Nothing; Gifts.Rolled(); }
 
     // ---- Thick Blood -------------------------------------------------------------------------------------------
 
@@ -78,5 +88,5 @@ public sealed partial class LiveCombat
         if (_result.HitBy.Count == 0) foreach (var foe in _shotDown.Where(foes.Contains)) GiftDid("steady_hands", foe: foe);
     }
 
-    private void KeepMoreGifts(Keeper k) { k.All(_shotDown, k.Who); _piercedAt = k.It(_piercedAt); _goodAtEnd = k.It(_goodAtEnd); Gifts.Keep(k); }
+    private void KeepMoreGifts(Keeper k) { k.All(_shotDown, k.Who); _piercedAt = k.It(_piercedAt); _goodAtEnd = k.It(_goodAtEnd); Gifts.Keep(k); DiceFor = (LuckFor)k.It((byte)DiceFor); }
 }

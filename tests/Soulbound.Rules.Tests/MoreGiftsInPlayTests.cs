@@ -86,6 +86,44 @@ public class MoreGiftsInPlayTests
         var champion = Content.Creatures.Values.First(c => c is { Tier: "champion", Surrenders: false }).Id; var blow = Once(champion); Assert.Equal(1, Beats(blow * 1.25, champion)); Assert.Equal(0, Beats(blow * 0.5, champion));
     }
 
+    // ---- Loaded Dice ----
+
+    private static LiveCombat Dice(LuckFor what, bool awake = false) { var f = Play("loaded_dice", awake, "sword"); while (f.DiceFor != what) Assert.Equal(GiftUse.Dice, f.UseGift(null)); return f; }
+
+    [Fact]
+    public void AChosenHitIsCriticalOnceADay()
+    {
+        var f = Dice(LuckFor.Hit); var foe = Foe(armor: 0); f.Engage(foe); bool Swings() { f.Life.Hp = MaxHp(f.Life); f.StartSwing(); f.SwingLands(foe); var critical = f.CriticalBlow; f.Advance(1); return critical; }
+        Assert.True(Swings()); Assert.Equal(LuckFor.Nothing, f.DiceFor); Assert.Equal(1, Done(f)); Assert.False(Swings()); Assert.Equal(GiftUse.NotReady, f.UseGift(null)); f.Life.PlayMinutes += 2 * 40; Assert.Equal(GiftUse.Dice, f.UseGift(null));
+    }
+
+    [Fact]
+    public void AChosenDropTakesThePlaceOfTheRollAndWaitsForAFoeThatHasOne()
+    {
+        for (var i = 0; i < 20; i++)
+        {
+            var f = Dice(LuckFor.Drop); var boar = Foe(hp: 0.01); f.Engage(boar); f.StartSwing(); f.SwingLands(boar); End(f); Assert.Equal(1, f.Life.Belongings!.Goods["beast_hide"]); Assert.Equal(LuckFor.Nothing, f.DiceFor); Assert.Equal(0, f.Gifts.UsesLeft);
+        }
+        var rng = new Random(1); var none = Content.Creatures.Values.First(c => new GiftPowers(Life("loaded_dice"), new(Life("loaded_dice"), new()), Life(null).Powers).MayDrop(c).Count == 0); var g = Dice(LuckFor.Drop); Assert.Null(g.ChosenDrop(none, rng)); Assert.Equal(LuckFor.Drop, g.DiceFor); Assert.Equal(1, g.Gifts.UsesLeft);
+        Assert.Null(Dice(LuckFor.Hit).ChosenDrop(Content.Creatures["dire_boar"], rng)); Assert.Equal(("beast_hide", 1), (g.ChosenDrop(Content.Creatures["dire_boar"], rng)!.Value.Chosen, (int)Done(g)));
+    }
+
+    [Fact]
+    public void AChosenTameFollowsForSureAndNothingIsUsedUpWithoutATry()
+    {
+        for (var seed = 0; seed < 12; seed++)
+        {
+            var l = Life("loaded_dice"); l.Skills["animal_taming"] = new SkillState { Id = "animal_taming" }; l.Belongings!.Goods["boar_meat"] = 1; var f = new LiveCombat(Content, l, Content.Regions["sunfields"], new Random(seed)); while (f.DiceFor != LuckFor.Tame) f.UseGift(null);
+            var boar = Foe(); boar.Who = "a boar"; Assert.Equal(FoodUse.Started, f.Offer(boar, 1, true)); for (var t = 0.0; f.Courting is not null && t < 200; t += 0.5) { f.Sit(0.5, 1, true); f.Advance(0.5); } Assert.Single(l.Pack.Companions); Assert.Equal(0, f.Gifts.UsesLeft);
+        }
+    }
+
+    [Fact]
+    public void TheChoiceIsSavedWithTheFight()
+    {
+        var f = Dice(LuckFor.Tame); var again = Play(f.Life); Keeper.Load(Content, Keeper.Save(Content, SavedGame.PlayFormat, f.Keep), SavedGame.PlayFormat, again.Keep); Assert.Equal(LuckFor.Tame, again.DiceFor);
+    }
+
     // ---- Thick Blood ----
 
     [Theory, InlineData("bleed"), InlineData("poison")]

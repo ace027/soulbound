@@ -151,4 +151,17 @@ public class GiftTests
         }
         var once = Lost(false); Assert.True(once > 0); Assert.InRange(Lost(true) / once, 1.6, 2.4);
     }
+
+    /// <summary>Two players beat a boar, and one of them has set the dice for a drop.</summary>
+    [Fact]
+    public void WhatTheDiceChooseGoesToWhoeverLoadedThem()
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            var (region, boar, who) = WithBoar("loaded_dice", false, -1.5f); var other = region.Join("Friend", region.NewLife("human"), boar.At + new Vector2(0, 1.5f)); for (var n = 0; n < 2; n++) who.Do(() => who.Fight.UseGift(null)); Assert.Equal(LuckFor.Drop, who.Fight.DiceFor);
+            foreach (var f in new[] { who, other }) f.Do(() => f.Fight.Engage(boar.Foe)); boar.Foe.Hp = 30; var told = new List<Event>(); region.Told += (to, e) => { if (to == who) told.Add(e); };
+            for (var n = 1; n < 40 && boar.Foe.Alive; n++) foreach (var f in new[] { who, other }) { region.Step(); foreach (var g in new[] { who, other }) g.Hear(region.Now, new Spot(region.Now, g.At, Flat.YawTo(boar.At - g.At)), g.Moved, g == f ? [new Input(n, Press.Swing, region.Now)] : []); Pass(region, who, 0.6); other.Stands(region.Now); }
+            Assert.False(boar.Foe.Alive); Assert.Equal(1, who.Life.Belongings!.Goods.GetValueOrDefault("beast_hide")); Assert.Equal(0, other.Life.Belongings!.Goods.GetValueOrDefault("beast_hide")); Assert.Equal(LuckFor.Nothing, who.Fight.DiceFor); Assert.Contains(told, e => e.Kind == EventKind.Said && (Rules.Said)(int)e.B == Rules.Said.Gift);
+        }
+    }
 }

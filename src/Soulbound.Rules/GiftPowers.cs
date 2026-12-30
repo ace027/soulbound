@@ -125,6 +125,8 @@ public sealed partial class GiftPowers(LifeState life, GiftAwakening gift, Gener
         if (what == WornGear) { if (find.Gear.Count == 0) find.Gear.Add(Loot.Worn(_c, foe.Wears, _c.Config.Spec.Items.Loot[foe.Tier].GearQuality, rng)); } else if (!find.Goods.ContainsKey(what)) find.Add(what, 1);
         return find;
     }
+    /// <summary>One of its choices was used up somewhere else, on the server.</summary>
+    internal void Rolled() => Uses();
     /// <summary>Loaded Dice: the next blow is critical, whoever it hits. It deals what a plain critical blow does, because nothing rolled it.</summary>
     public bool ChoosesCritical() => Is("loaded_dice") && Uses();
     /// <summary>Loaded Dice: this beast is tamed. Only one that its bearer could tame anyway, with luck.</summary>

@@ -33,7 +33,7 @@ public partial class Main
         void Below(Vector3 at, float yaw) { Descend(); Stand(at, yaw); }
         await Frame(); await Frame();
 
-        foreach (var def in _content.Birthrights.Values.Where(b => b.Playable).OrderBy(b => b.Number))
+        foreach (var def in _content.Birthrights.Values.Where(b => b.Playable || only?.Contains(b.Id) == true && OS.GetCmdlineUserArgs().Contains("--measure")).OrderBy(b => b.Number))
         {
             if (only is not null && !only.Contains(def.Id)) continue;
             CloseFallen(); _soul.LastBirthright = null; BeginLife(Holding(def.Id)); await Run(0.2f); var stirred = ""; _fight.GiftStirred += id => stirred = id; _blows.Clear(); var press = new Intent { Gift = true };
@@ -139,6 +139,16 @@ public partial class Main
                 }
                 case "slow_hourglass":
                     await Open(60, 40, 0); var ward = LiveSeconds(); Check($"a battle cry lasts {ward:0.0} s", Math.Abs(ward - 1.3 * _content.Config.Assumed.LiveCombat.BattleCryLastsSeconds) < 0.01); break;
+                case "hundred_hands":
+                {
+                    _fight.Life.Skills["power_strike"] = new SkillState { Id = "power_strike", LastUsedMinute = _fight.Life.ClockMinutes }; var foe = await Beside(Kind.Boar, 2); _fight.Engage(foe.Foe); _fight.FillWill(); _repeats.Clear(); var slot = _fight.SkillBar.ToList().IndexOf("power_strike") + 1;
+                    await Run(Beat, () => press); var left = _fight.HandsSecondsLeft; await Run(0.1f, () => new Intent { Skill = slot }); await Run(1.5f, heal: true); Check($"for {left:0.0} s, and the strike landed again for {_repeats.Sum():0.0}", left > 5 && _repeats.Count == 1); break;
+                }
+                case "loaded_dice":
+                {
+                    await Run(Beat, () => press); var hit = _fight.DiceFor; await Run(0.2f); await Run(Beat, () => press); var drop = _fight.DiceFor; Check($"the key goes from a {hit} to a {drop}", (hit, drop) == (LuckFor.Hit, LuckFor.Drop));
+                    var foe = await Beside(Kind.Boar, 1.5f); foe.Foe.Hp = 1; await Run(12, () => new Intent { Attack = true }, until: () => stirred == def.Id, heal: true); Check($"the boar left its hide: {_fight.Life.Belongings?.Goods.GetValueOrDefault("beast_hide")}", stirred == def.Id && _fight.DiceFor == LuckFor.Nothing && _fight.Life.Belongings?.Goods.GetValueOrDefault("beast_hide") == 1); break;
+                }
                 default: Check("has no trial", false); break;
             }
         }
