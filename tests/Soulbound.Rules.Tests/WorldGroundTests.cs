@@ -5,12 +5,12 @@ using static Soulbound.Rules.Tests.TestData;
 
 namespace Soulbound.Rules.Tests;
 
-/// <summary>The map of a seed as ground to walk on, and what lives and grows there. Set SOULBOUND_ALL_WORLDS to try 400 seeds in place of 12.</summary>
+/// <summary>The map of a seed as ground to walk on, and what lives and grows there. Set SOULBOUND_ALL_WORLDS to try 400 seeds in place of 12, or to "1-100" and so on to try them in parts, because all of them at once take more than 10 GB of memory.</summary>
 public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private sealed record Made(ulong Seed, SeededWorld World, WorldGround Ground, WorldLife Life);
-    private static readonly int Count = Environment.GetEnvironmentVariable("SOULBOUND_ALL_WORLDS") is null ? 12 : 400;
-    private static readonly Lazy<List<Made>> All = new(() => [.. Enumerable.Range(1, Count).AsParallel().AsOrdered().Select(s => Make((ulong)s))]);
+    private static readonly int[] Seeds = Environment.GetEnvironmentVariable("SOULBOUND_ALL_WORLDS") is not { } said ? [1, 12] : said.Split('-') is [var from, var to] ? [int.Parse(from), int.Parse(to)] : [1, 400];
+    private static readonly Lazy<List<Made>> All = new(() => [.. Enumerable.Range(Seeds[0], Seeds[1] - Seeds[0] + 1).AsParallel().AsOrdered().Select(s => Make((ulong)s))]);
     private static Made Make(ulong seed) { var w = WorldGenerator.Build(Content.Lands, seed); var g = WorldGround.Of(Content.Lands, w); return new(seed, w, g, new(Content, g)); }
     private static double Off(double x, double z) => Math.Sqrt(x * x + z * z);
     private static FillRules Fill => Content.Areas.Rules.Fill;
@@ -35,7 +35,7 @@ public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
             foreach (var b in life.Groups) text.Append(b.Number).Append(b.Creature).Append(b.Level).Append(b.Count).Append((long)b.X).Append((long)b.Z); foreach (var f in life.Finds) text.Append(f.Number).Append(f.Material).Append((long)f.X).Append((long)f.Z);
             foreach (var b in g.Boats) text.Append(b.Id).Append((long)b.A.X).Append((long)b.A.Z).Append((long)b.B.X).Append((long)b.B.Z).Append((long)b.Meters);
         }
-        Assert.Equal((2, "1FE2DE3B2D6590DE"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
+        Assert.Equal((3, "268FFC822EA9E898"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
         foreach (var (seed, world, g, _) in All.Value)
         {
             var above = g.Places.Where(p => !g.IsDeep(p.Z)).ToList();   // UnderdeepTests has the others
-            foreach (var p in above) if (p.Kind is not (PlaceKind.Haven or PlaceKind.Wellspring) && world.LandOf[g.SpotAt(p.X, p.Z).Y * world.Width + g.SpotAt(p.X, p.Z).X] != SeededWorld.NoLand) Assert.True(g.Ways.Any(w => w.To == p.Id && Off(w.Line[^1].X - p.X, w.Line[^1].Z - p.Z) < 1), $"{seed}: no way to {p.Id}");
+            foreach (var p in above) if (p.Kind is not (PlaceKind.Haven or PlaceKind.Wellspring) && !Content.Lands[p.Land].Dens.Contains(p.Id) && world.LandOf[g.SpotAt(p.X, p.Z).Y * world.Width + g.SpotAt(p.X, p.Z).X] != SeededWorld.NoLand) Assert.True(g.Ways.Any(w => w.To == p.Id && Off(w.Line[^1].X - p.X, w.Line[^1].Z - p.Z) < 1), $"{seed}: no way to {p.Id}");
             foreach (var p in above.Where(p => p.Kind != PlaceKind.Boss)) Assert.NotEqual(SeededWorld.NoLand, world.LandOf[g.SpotAt(p.X, p.Z).Y * world.Width + g.SpotAt(p.X, p.Z).X]);
             Assert.True(g.Ways.Count(w => w.Road) >= world.Lands.Count(l => !l.Below) - 1 - world.Roads.Count(r => r.Ferry));
         }

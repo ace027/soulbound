@@ -29,9 +29,10 @@ public sealed partial class LiveCombat
     // ---- making friends --------------------------------------------------------------------
 
     /// <summary>The beast that is being fed from the hand.</summary>
-    public Foe? Courting => _courting is null ? null : _courted;
+    public Foe? Courting => _courting is null && !Mirrors ? null : _courted;
     /// <summary>How much of the wait is over, from 0 to 1.</summary>
-    public double CourtShare => _courting?.Share ?? 0;
+    public double CourtShare => _courting?.Share ?? (_courted is null ? 0 : _courtShown);
+    private double _courtShown;
     /// <summary>The wait is over, one way or the other, and this is what it taught.</summary>
     public event Action<Foe, Courted, EncounterSummary?>? CourtEnded;
 
@@ -71,7 +72,7 @@ public sealed partial class LiveCombat
         var now = wait.Step(seconds, meters, calm && AtPeace && foe.Alive && CurrentSwing is null && CurrentTechnique is null && !Riding, SinceHurt(foe)); if (now == Patience.Waiting) return;
         _courting = null; _courted = null; if (now == Patience.Broken) { CourtEnded?.Invoke(foe, Courted.Broken, null); return; }
         // A friend it is in any case. Whether it follows is up to it.
-        var tries = MayTame(foe) == TamingBar.None; var first = Pack.Befriend(foe.Who!, foe.Def); var tamed = tries ? Pack.Tame(foe.Who!, foe.Def, foe.Level, _rng) : null; if (first) { Life.Bump(LiveCounters.BeastsBefriended); GiftDid("beast_friend", foe.Def.Id); }
+        var tries = MayTame(foe) == TamingBar.None; var first = Pack.Befriend(foe.Who!, foe.Def); var tamed = tries ? Pack.Tame(foe.Who!, foe.Def, foe.Level, _rng, ChosenTame(foe.Def, TamingBar.None)) : null; if (first) { Life.Bump(LiveCounters.BeastsBefriended); GiftDid("beast_friend", foe.Def.Id); }
         // A beast teaches once as a friend and once when it is first asked to follow. Asking again, or letting it go and starting over, teaches nothing.
         var asked = tries && Pack.Teaches(foe.Who!); if (!first && !asked) { CourtEnded?.Invoke(foe, tamed is not null ? Courted.Tamed : tries ? Courted.WouldNot : Courted.Befriended, new EncounterSummary()); return; }
         var outcome = tries && tamed is null ? Spec.Affinity.Outcome.Failure : Spec.Affinity.Outcome.Success;
@@ -190,5 +191,16 @@ public sealed partial class LiveCombat
     }
 
     public void GetOff() { Riding = false; _mountAt = 0; }
+
+    /// <summary>Show whom this player feeds and whether somebody carries them, as the region says.</summary>
+    /// <param name="share">How much of the wait is over.</param>
+    /// <param name="mountIn">Seconds until the mount is there, or 0.</param>
+    public void ShowBeasts(Foe? courted, double share, bool riding, double mountIn)
+    {
+        if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
+        _courted = courted; _courtShown = share; Riding = riding; _mountAt = mountIn > 0 ? Time + mountIn : 0;
+    }
+    /// <summary>Show how one of this player's beasts is, as the region says.</summary>
+    public void ShowBeast(TamedBeast beast, double health, bool mends) { if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight"); beast.Health = health; beast.MendsFor = mends ? 1 : 0; beast.Mends = 0; }
     private void ThrownOff() { _mountAt = 0; if (!Riding) return; Riding = false; Thrown?.Invoke(); }
 }

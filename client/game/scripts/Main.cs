@@ -152,7 +152,7 @@ public partial class Main : Node3D
         var played = _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !ready && !_tryGifts && _birthShots is null && Asked("--map") is null;
         if (Asked("--save") is not null || OwnSoul) BeginSaved(gift);
         else if (_birthShots is not null || played) EnterFirstBirth();
-        else { BeginLife(Holding(gift)); if (ready) MakeReady(); }
+        else { var life = Holding(gift); if (life.Birthright is { } born && OS.GetCmdlineUserArgs().Contains("--awake")) { born.Level = 10; born.Points = 1000; life.GiftRecord.Awakened = true; } BeginLife(life); if (ready) MakeReady(); }
         if (Asked("--map") is { } map) { SetProcess(false); WriteMap(map); return; }
         if (meet is not null) Meet(meet);
         else if (_delve is not null) Stand(_dungeon.Door + new Vector3(0, 0, 4).Rotated(Vector3.Up, _dungeon.DoorYaw), _dungeon.DoorYaw + Mathf.Pi);
@@ -209,7 +209,7 @@ public partial class Main : Node3D
     private LifeState Holding(string? birthright)
     {
         var life = LifeEngine.Create(_content, _content.Races[_race], 0);
-        if (birthright is not null) life.Birthright = _content.Birthrights[birthright].Playable ? new BirthrightState { Id = birthright } : throw new ArgumentException($"{birthright} does nothing in the slice yet.");
+        if (birthright is not null) life.Birthright = _content.Birthrights[birthright].Playable || OS.GetCmdlineUserArgs().Contains("--measure") ? new BirthrightState { Id = birthright } : throw new ArgumentException($"{birthright} does nothing in the slice yet.");
         return life;
     }
 
@@ -280,7 +280,7 @@ public partial class Main : Node3D
         if (_carve is not null) { _carve.Step(dt); want = new Intent { Aim = want.Aim }; }
         if (_craft is not null) { _craft.Step(dt); want = new Intent { Aim = want.Aim }; }   // the world goes on, but the keys belong to the page
         if (want.Evolve) { OpenTree(); if (_tree is not null) return; }
-        if (_bot is not null && _fight.Gift is { Active: true } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
+        if (_bot is not null && _fight.Gift is { Active: true, Id: not ("hundred_hands" or "loaded_dice") } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
         if (want.Gift && _travel < 0 && !_player.Down) _gifts.Press(want.Move);
         WatchWork(want); WatchTheft(want); WatchTraps(want); WatchLeylines(want);
                 _fight.Dim = _den?.Dim(_player.Position) ?? (_world.Below is not null ? _dungeon.Dim(_player.Position) : _world.Dim(_player.Position));
@@ -630,11 +630,14 @@ public partial class Main : Node3D
         return _portraits[body.Model] = view.GetTexture();
     }
 
+    private readonly List<double> _repeats = [];
     private void Report()
     {
         _frames.Sort(); double At(double share) => _frames.Count == 0 ? 0 : _frames[(int)Math.Min(_frames.Count - 1, _frames.Count * share)] * 1000;
         GD.Print($"Played {_played:0} s: {_fights} fights, {_won} won, {_falls} falls, now a {_fight.Life.Race.Id}, level {_fight.Life.LifeLevel}, affinity over {_fight.Time:0} s of this life [{string.Join(", ", _fight.Life.Lifetime.OrderByDescending(a => a.Value).Take(6).Select(a => $"{a.Key} {a.Value:0.#}"))}], blocks {_fight.Life.Counter(Counters.BlocksMade):0}, skills [{string.Join(", ", _fight.Life.Skills.Keys)}], used {_skillsUsed} times");
         if (_delve is not null) GD.Print($"SNARES stepped into {_trapped}{(_noSnares ? ", none laid" : "")}");
+        if (_fight.Life.Birthright?.Id == "loaded_dice") GD.Print($"CHOSEN {_fight.Life.GiftRecord.Uses} rolls today, set for {_fight.DiceFor}");
+        if (_repeats.Count > 0) GD.Print($"REPEATS {_repeats.Count}, {_repeats.Sum():0} damage");
         GD.Print("Blows: " + string.Join(", ", _blows.Select(b => $"{b.Key} {b.Value}")));
         GD.Print($"Frames: {_frames.Count / Math.Max(_frames.Sum(), 1e-9):0} a second on average, median {At(0.5):0.0} ms, slowest 1% {At(0.99):0.0} ms, worst {At(1):0.0} ms, at {GetViewport().GetVisibleRect().Size}, window {DisplayServer.WindowGetSize()}");
     }

@@ -65,7 +65,7 @@ public partial class WillScreen : CanvasLayer
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
         var rank = fight.Arts.Rank; var where = Hud.Text(Hud.Body, 14, Hud.Dim); where.Text = Say("rank", rank, Say($"rank_name.{rank}")) + Ui.FromTheSoul(_content, fight.Life, "will"); Ui.Pin(_all, where, 0, 0, new Vector2(28, 62), new Vector2(600, 22));
-        var intro = Hud.Text(Hud.Body, 14, new Color("dde3f0")); intro.Text = $"{Say("intro", _content.Will.SavedAfter)}\n{Say("meter")}"; intro.AutowrapMode = TextServer.AutowrapMode.WordSmart; Ui.Pin(_all, intro, 0, 0, new Vector2(28, 92), new Vector2(750, 60));
+        var intro = _intro = Hud.Text(Hud.Body, 14, new Color("dde3f0")); intro.Text = $"{Say("intro", _content.Will.SavedAfter)}\n{Say("meter")}"; intro.AutowrapMode = TextServer.AutowrapMode.WordSmart; Ui.Pin(_all, intro, 0, 0, new Vector2(28, 92), new Vector2(750, 60));
         _parts = Hud.Stack<VBoxContainer>(10); Ui.Pin(_all, _parts, 0, 0, new Vector2(28, 176), new Vector2(760, 420));
         _told = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; Ui.Pin(_all, _told, 1, 0, new Vector2(-448, 92), new Vector2(420, 500));
         Take = Ui.Button(Say("take"), true, () => Chosen?.Invoke(_fight.Trying == Made.Id ? null : Made)); Ui.Pin(_all, Take, 1, 1, new Vector2(-448, -66), new Vector2(420, 42));
@@ -73,6 +73,15 @@ public partial class WillScreen : CanvasLayer
         Other = Ui.Button(Say("other"), false, () => Turned?.Invoke()); Ui.Pin(_all, Other, 0, 1, new Vector2(250, -66), new Vector2(250, 42));
         Lay($"form:{_form}"); Step(0);
     }
+
+    /// <summary>For an upright picture 660 wide: three choices in a row, and the technique below them.</summary>
+    internal void MakeUpright()
+    {
+        Upright = true; _intro.OffsetRight = 632; _parts.OffsetTop = 196; _parts.OffsetRight = 632; _told.AnchorLeft = _told.AnchorRight = 0; _told.OffsetLeft = 120; _told.OffsetRight = 540; _told.OffsetTop = 690; _told.OffsetBottom = 1000;
+        Take.AnchorLeft = Take.AnchorRight = 0; Take.OffsetLeft = 120; Take.OffsetRight = 540; Take.OffsetTop = -118; Take.OffsetBottom = -76; Lay($"form:{_form}");
+    }
+    internal bool Upright { get; private set; }
+    private Label _intro = null!;
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"will.{key}", with);
     public void Step(float dt) { _age += dt; _all.Modulate = new Color(1, 1, 1, Mathf.Clamp(_age * 5, 0, 1)); }
@@ -90,7 +99,7 @@ public partial class WillScreen : CanvasLayer
         Open[focus].GrabFocus(); Tell();
     }
 
-    private static GridContainer Grid(IEnumerable<Button> parts) { var g = new GridContainer { Columns = 4, MouseFilter = Control.MouseFilterEnum.Ignore }; g.AddThemeConstantOverride("h_separation", 10); g.AddThemeConstantOverride("v_separation", 10); foreach (var p in parts) g.AddChild(p); return g; }
+    private GridContainer Grid(IEnumerable<Button> parts) { var g = new GridContainer { Columns = Upright ? 3 : 4, MouseFilter = Control.MouseFilterEnum.Ignore }; g.AddThemeConstantOverride("h_separation", 10); g.AddThemeConstantOverride("v_separation", 10); foreach (var p in parts) g.AddChild(p); return g; }
 
     /// <summary>One form or intent. A chosen one has a check mark and a thick edge, so color isn't all there is.</summary>
     private Button Part(string kind, string id, bool chosen, int rank, Action pressed)

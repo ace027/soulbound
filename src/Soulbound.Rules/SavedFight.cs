@@ -65,7 +65,7 @@ public sealed partial class LiveCombat
         // beasts
         if (k.Since(12))
         {
-            Pack.KeepRunning(k); k.All(_hurtAt, k.Who, k.It); _beastHurtAt = k.It(_beastHurtAt); _courted = k.It(_courted); var passes = _courted is { CalledBy: not null }; var court = k.Maybe(passes ? null : _courting, c => { c ??= new Courtship(Life, _courted!.Def); c.Waited = k.It(c.Waited); return c; }); if (k.Loading || !passes) _courting = court;
+            Pack.KeepRunning(k, each: !Mirrors); k.All(_hurtAt, k.Who, k.It); _beastHurtAt = k.It(_beastHurtAt); _courted = k.It(_courted); var passes = _courted is { CalledBy: not null }; var court = k.Maybe(passes ? null : _courting, c => { c ??= new Courtship(Life, _courted!.Def); c.Waited = k.It(c.Waited); return c; }); if (k.Loading || !passes) _courting = court;
             _mountAt = k.It(_mountAt); Riding = k.It(Riding); _sawCruelty = k.It(_sawCruelty);
         }
 
@@ -117,6 +117,7 @@ public sealed partial class LiveCombat
         if (k.Since(20)) KeepSenses(k);
         if (k.Since(21)) KeepGifts(k);
         if (k.Since(24)) KeepWays(k);
+        if (k.Since(25)) KeepMoreGifts(k);
         if (k.Since(26)) KeepPeople(k);
         if (k.Since(27)) { KeepTreating(k); KeepSharing(k); }
     }
@@ -143,8 +144,8 @@ public sealed partial class LiveCombat
     public static Swing Keep(Keeper k, Swing? s)
     {
         var step = k.It(s?.Step ?? 0); var seconds = k.It(s?.Seconds ?? 0); var share = k.It(s?.Share ?? 0); var counter = k.It(s?.Counter ?? false);
-        var power = s?.Power ?? share * k.Content.Config.Assumed.Combat.BasicAttackPower; var shot = s?.Shot ?? false; var staggers = s?.Staggers ?? false; if (k.Since(2)) { power = k.It(power); shot = k.It(shot); staggers = k.It(staggers); } var bleeds = s?.Bleeds ?? 0; if (k.Since(3)) bleeds = k.It(bleeds);
-        s ??= new Swing(step, seconds, share) { Counter = counter, Power = power, Shot = shot, Staggers = staggers, Bleeds = bleeds }; s.Answers = k.It(s.Answers); k.All(s.Landed, k.Who);
+        var power = s?.Power ?? share * k.Content.Config.Assumed.Combat.BasicAttackPower; var shot = s?.Shot ?? false; var staggers = s?.Staggers ?? false; if (k.Since(2)) { power = k.It(power); shot = k.It(shot); staggers = k.It(staggers); } var bleeds = s?.Bleeds ?? 0; if (k.Since(3)) bleeds = k.It(bleeds); var pierces = s?.Pierces ?? 0; if (k.Since(25)) pierces = k.It(pierces);
+        s ??= new Swing(step, seconds, share) { Counter = counter, Power = power, Shot = shot, Staggers = staggers, Bleeds = bleeds, Pierces = pierces }; s.Answers = k.It(s.Answers); k.All(s.Landed, k.Who);
         return s;
     }
 
