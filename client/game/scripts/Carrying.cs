@@ -69,8 +69,9 @@ public partial class Main
     private (string Word, Action Use)? OfferPile(bool fits)
     {
         if (_fight.InFight || _piles.Near(_player.Position) is not { } near || near.Fits != fits) return null;
-        if (_link is { } link && fits) { var number = _piles.Number(near.What); return ("pile", () => { link.Press(Press.PickUp, number); }); }
-        return fits ? ("pile", () => _hud.Found(Things.Lines(_content, _piles.PickUp(near.What)))) : ("pile.still", () => { });
+        if (_link is { } link && fits) { var number = _piles.Number(near.What); if (_fight.Powers.Appraises) _offered = Things.Coin(Things.Worth(_content, near.What)); return (_fight.Powers.Appraises ? "pile.worth" : "pile", () => { link.Press(Press.PickUp, number); }); }
+        if (fits && _fight.Powers.Appraises) _offered = Things.Coin(Things.Worth(_content, near.What));
+        return fits ? (_fight.Powers.Appraises ? "pile.worth" : "pile", () => _hud.Found(Things.Lines(_content, _piles.PickUp(near.What)))) : ("pile.still", () => { });
     }
 
     // ---- arrows -------------------------------------------------------------------------------
@@ -94,12 +95,14 @@ public partial class Main
     {
         if (_bag is not null || _skills is not null || _weaving is not null || _techniques is not null || _tree is not null || _change is not null || _player.Down || _fight.Life.Belongings is null) return;
         if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_bag = new BagScreen()); _bag.Does = _link is null ? DoHere : DoThere; _bag.Uses = UseHere; _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.Lays = LayTrapHere; _bag.AsksQuests += () => { CloseBag(); OpenQuests(QuestScreen.Shows.Held); };
+        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_bag = new BagScreen()); _bag.Does = _link is null ? DoHere : DoThere; _bag.Looks = LookAt; _bag.Uses = UseHere; _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.Lays = LayTrapHere; _bag.AsksQuests += () => { CloseBag(); OpenQuests(QuestScreen.Shows.Held); };
         if (_bot is null) Hold(false);
     }
 
     /// <summary>What the page asks for, in a game played alone.</summary>
     private ItemUse? DoHere(Chore what) { var came = _fight.Do(what, out var laid); if (laid is not null) _piles.Lay(laid, AtFeet()); return came; }
+    /// <summary>A card was opened. Nothing waits for the answer.</summary>
+    private void LookAt(Chore at) { if (_link is { } link) link.Press(at); else _fight.Do(at, out _); }
     private ItemUse UseHere(string id) { var came = _fight.Use(id); if (came == ItemUse.Done) _link?.Press(Press.Take, skill: id); return came; }
 
     private void CloseBag() { _bag?.QueueFree(); _bag = null; if (_link is null) Pause(false); else _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
