@@ -132,5 +132,7 @@ public sealed partial record Kind(string Id, string Model, Move[] Moves)
     public static Kind Of(string id) => Book.ById[id];
     /// <summary>The same creature out in the open lands. A battlemage guards Dawnwick and never leaves it, and a rune guardian keeps its room; elsewhere there is no town or room to keep.</summary>
     public static Kind InTheWild(string id) => Book.Rovers.FirstOrDefault(k => k.Id == id) ?? Of(id);
+    /// <summary>How a tamed one looks and moves.</summary>
+    public static Kind Tamed(string id) => Knows(id) ? Of(id) : Boar;
     public static bool Knows(string id) => Book.ById.ContainsKey(id);
 }
