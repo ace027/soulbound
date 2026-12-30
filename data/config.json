@@ -1398,6 +1398,17 @@
       "witnessedPerDay": 10,
       "signs": 8
     },
+    "ways": {
+      "_comment": "The senses for the way in the played game: hidden things, tracks, the weather, things that are read. The simulator reads none of this. First values, nobody has played them.",
+      "trapsPerDay": 2,
+      "shiftMeters": 200,
+      "readsToLearn": 10,
+      "trackSeconds": 100,
+      "trackMeters": 15,
+      "trackStep": 2,
+      "followMeters": 30,
+      "followWithin": 3
+    },
     "liveCreatures": {
       "_comment": "Creatures and the dungeon in the client. The simulator reads none of this. The bands and the pace of Manifestation are the spec's; where a wisp rests and strikes, the grade of the dungeon's core, its levels and how hard its guardian hits are first guesses.",
       "spiritDriftPercent": 30,

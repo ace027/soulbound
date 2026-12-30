@@ -175,6 +175,7 @@ public sealed partial class LiveCombat
     {
         if (Trades(out var own) is not ItemUse.Done and var why) return why;
         if (count < 1 || own.Goods.GetValueOrDefault(material) < count) return ItemUse.NotHere;
+        if (_c.Materials[material].Unsold) return ItemUse.NotForSale;
         own.Coin += Merchant.Pays(_c, _c.Materials[material]) * count; Spend(own, material, count);
         return ItemUse.Done;
     }

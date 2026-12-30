@@ -799,6 +799,109 @@
       "unlock": null,
       "source": "designer",
       "target": "single"
+    },
+    {
+      "id": "keen_eye",
+      "number": 41,
+      "tier": "basic",
+      "category": "sense",
+      "system": "none",
+      "tags": [
+        "exploration"
+      ],
+      "unlock": [
+        {
+          "counter": "hidden_items_found",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "appraisal",
+      "number": 47,
+      "tier": "basic",
+      "category": "sense",
+      "system": "none",
+      "tags": [
+        "trade"
+      ],
+      "unlock": [
+        {
+          "counter": "items_inspected",
+          "gte": 100
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "weather_sense",
+      "number": 50,
+      "tier": "basic",
+      "category": "sense",
+      "system": "none",
+      "tags": [
+        "exploration"
+      ],
+      "unlock": [
+        {
+          "counter": "weather_shifts_met",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "pathfinding",
+      "number": 75,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "exploration"
+      ],
+      "unlock": [
+        {
+          "counter": "discoveries",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "foraging",
+      "number": 76,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "exploration"
+      ],
+      "unlock": [
+        {
+          "counter": "days_off_the_land",
+          "gte": 5
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "true_sight",
+      "number": 116,
+      "tier": "advanced",
+      "category": "sense",
+      "system": "none",
+      "tags": [
+        "light"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
     }
   ]
 }

@@ -67,6 +67,8 @@ public sealed class MaterialDef
     public string Kind { get; set; } = "metal";       // metal | leather | wood | cloth | stone | dust | crystal | potion | bandage | herb | meat | fish | plant | dish | kit | practice
     /// <summary>Merchants keep it in stock.</summary>
     public bool Sold { get; set; }
+    /// <summary>Nobody buys it.</summary>
+    public bool Unsold { get; set; }
     /// <summary>Skysteel: gear made of it weighs nothing, and plate disturbs magic no more than mail.</summary>
     public bool Weightless { get; set; }
     /// <summary>Moonwood: a weapon made of it takes a mote off the spells of these aspects.</summary>
