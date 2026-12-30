@@ -46,7 +46,7 @@ public sealed partial class Mind
     // ---- blows ------------------------------------------------------------------------
 
     /// <summary>What a player did to it. It remembers that for a while, to choose whom it goes for.</summary>
-    public void Dealt(IRival by, double damage) => _hurtBy.Add((_around.Time, by, damage));
+    public void Dealt(IRival by, double damage) { _hurtBy.Add((_around.Time, by, damage)); if (Boss is { Fighting: true } b && damage > 0) b.Hurt(by, damage); }
 
     /// <summary>A blow landed on it.</summary>
     /// <param name="push">Meters it is thrown back. 0 is only the jolt of the blow.</param>
@@ -54,6 +54,7 @@ public sealed partial class Mind
     {
         _shoveWay = Space.Unit(Flat(At - from)); _shove = push > 0 ? MathF.Sqrt(2 * Slowing * push) : (step == 2 ? 4.5f : 1.8f) * (Bulk < 0.5f ? 1.2f : 1);
         _body.Flinch(0.45f);
+        if (Boss is { Fighting: true } && Foe.Alive) return;   // nothing it does stops for a blow
         if (!Foe.Alive) { Dies(false); _body.Falls(); if (Foe.GaveUp && Foe.Def.Surrenders) _body.Betrayed(); return; }
         if (Foe.GaveUp) return;   // it only flinches
         if (!Angry || Mood == Mood.Warn) { _hidden = false; _angered = true; Target = by; by.Provoked(Foe); Hunt(); }
@@ -71,7 +72,7 @@ public sealed partial class Mind
     }
 
     /// <summary>It lies down for good. A body that is struck again still goes on lying as long as it would have.</summary>
-    public void Dies(bool anew = true) { Mood = Mood.Dead; if (anew) _dead = 0; _timer = 0; Marked = false; Target = null; }
+    public void Dies(bool anew = true) { Boss?.Ends(); Mood = Mood.Dead; if (anew) _dead = 0; _timer = 0; Marked = false; Target = null; }
 
     /// <summary>A guard at the right moment throws its blade back.</summary>
     public void ThrownBack(bool far) { _shove = far ? 6 : 3; _shoveWay = -Facing; }
@@ -81,6 +82,7 @@ public sealed partial class Mind
     /// <param name="seconds">For how long in all. A skill's gets shorter the more often it is used, any other always holds the whole time.</param>
     public void Stagger(float ago = 0, float? seconds = null)
     {
+        if (Boss is { Fighting: true } b) { b.Hold((seconds ?? (float)_around.Content.Config.Assumed.LiveCombat.StaggerSeconds) * (float)Status.ControlOnTier.GetValueOrDefault(Foe.Def.Tier, 1)); return; }
         if (!Solid || Foe.GaveUp || Mood == Mood.Strike && !_struck && !_move.Melee) return;
         var left = Math.Max(0.05f, (seconds ?? (float)_around.Content.Config.Assumed.LiveCombat.StaggerSeconds) - ago); if (Mood == Mood.Stagger && !_held) left = Math.Max(left, _timer);   // a short one never ends a longer one early
         _held = false; Mood = Mood.Stagger; _timer = left; Marked = false; _body.Show(Kind.Daze, 0.03f, Kind.DazeSeconds / _timer);
@@ -116,12 +118,24 @@ public sealed partial class Mind
 
     private void Leave() { Mood = Mood.Gone; _dead = 0; Marked = false; }
 
+    private double StaysAway => _around.Content.Config.Spec.Sparing.StaysAwayDays * _around.DayMinutes * 60;
+
+    /// <summary>Seconds until it stands here again, if nobody hurries it. Null if it is here, or never comes back by itself.</summary>
+    public double? BackIn => Once ? null : Mood switch { Mood.Dead => 4 + _around.Returns(Kind) - _dead, Mood.Gone => StaysAway - _dead, _ => null };
+
+    /// <summary>It was beaten or let go before this world was woken, and nothing of it is left to see.</summary>
+    public void Miss(bool gone, double backIn)
+    {
+        Mood = gone ? Mood.Gone : Mood.Dead; if (gone) Foe.Spared = true; else Foe.Hp = 0;
+        _dead = (float)Math.Max(gone ? LeavesFor : 4 + Lingers, (gone ? StaysAway : 4 + _around.Returns(Kind)) - backIn); Marked = false; Target = null; _body.Shown = false;
+    }
+
     /// <summary>It runs, out of the ruin or away from the player, is lost from sight, and stays away for a while. In the dungeon it comes back when its room fills again.</summary>
     private void StepGone(float dt, Vector3 to, float gap)
     {
         _dead += dt; _body.Shown = _dead < LeavesFor && gap < Asleep;
         if (_body.Shown) { Run(_den is null ? -to : Flat(_den.Way(At, _den.Landing) - At), dt); _body.Settle(dt); }
-        if (_den is null && !Once && Herd < 0 && _dead > _around.Content.Config.Spec.Sparing.StaysAwayDays * _around.DayMinutes * 60) Reset();
+        if (_den is null && !Once && Herd < 0 && _dead > StaysAway) Reset();
     }
 
     private void Run(Vector3 way, float dt)
@@ -132,12 +146,12 @@ public sealed partial class Mind
 
     private void StepDead(float dt)
     {
-        _dead += dt; _shove = Space.Toward(_shove, 0, dt * 6);
+        _dead += Buried ? dt * _around.Haste(Kind) : dt; _shove = Space.Toward(_shove, 0, dt * 6);
         if (_dead < 1) Walk(_shoveWay * _shove * dt);
         if (Spirit) { Foe.Manifestation = Math.Max(0, Foe.Manifestation - dt * 90); Ghost(dt); if (_dead > 0.9f) _body.Shown = false; }
         if (_dead > 1.8f + Lingers) { _sink += dt * 0.35f; _body.Sink(_sink); }
         if (_dead > 4 + Lingers) _body.Shown = false;
-        if (_den is null && !Once && Herd < 0 && _dead > 4 + Kind.Returns) Reset();   // rooms refill on the dungeon's own terms
+        if (_den is null && !Once && Herd < 0 && _dead > 4 + _around.Returns(Kind)) Reset();   // rooms refill on the dungeon's own terms
         else _body.Settle(dt);
     }
 }

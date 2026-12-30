@@ -13,6 +13,10 @@ public abstract class Around
     public abstract IReadOnlyList<IRival> Rivals { get; }
     /// <summary>Real minutes in a day of the world.</summary>
     public virtual double DayMinutes => 0;
+    /// <summary>Seconds a beaten creature stays away.</summary>
+    public virtual double Returns(Kind kind) => kind.Returns;
+    /// <summary>How much faster that time passes, because many fight here.</summary>
+    public virtual float Haste(Kind kind) => 1;
     /// <summary>Steps are so long that what is left over of one has to count for the next. The game played alone has short ones, and leaves it out.</summary>
     public virtual bool Exact => false;
 
@@ -34,6 +38,10 @@ public abstract class Around
     /// <summary>Its blow lands. Here that is settled at once; a region first waits for what each player was doing.</summary>
     /// <param name="ago">Seconds since the moment it did.</param>
     public virtual void Lands(Mind mind, float ago) => mind.LandsNow();
+    /// <summary>A boss's blow lands on a player who stands in its mark. Null if nothing is known of it yet.</summary>
+    public virtual Blow? Strikes(Mind boss, IRival on, BossBlow blow) => on.Fight.BossStrikes(boss.Foe, blow);
+    /// <summary>A player stands in ground that a boss made bad.</summary>
+    public virtual void Burns(Mind boss, IRival on, double power) => on.Fight.BossGround(boss.Foe, power);
 }
 
 /// <summary>A player, as creatures see one.</summary>
@@ -55,6 +63,12 @@ public interface IRival
     void Engage(Foe foe) => Fight.Engage(foe);
     /// <summary>A blow of theirs made it go for them. Their own fight knows that already.</summary>
     void Provoked(Foe foe) { }
+    /// <summary>Something throws them so many meters that way.</summary>
+    void Thrown(Vector3 by) { }
+    /// <summary>Something draws them on a little, whatever they do.</summary>
+    void Drawn(Vector3 by) { }
+    /// <summary>They are suddenly somewhere else.</summary>
+    void Put(Vector3 at) { }
 }
 
 /// <summary>A companion at a player's side, as creatures see one.</summary>
@@ -129,6 +143,8 @@ public interface IBody
     /// <summary>It lets its blow go.</summary>
     /// <param name="prey">Whom it is meant for.</param>
     void Strikes(Move move, Vector3 prey) { }
+    /// <summary>A boss does this now: the name of one of its moves, or run, sign or open.</summary>
+    void Does(string what) { }
     /// <summary>A blow made it jump.</summary>
     void Flinch(float strength) { }
     /// <summary>It drops where it stands, unless it lies already.</summary>

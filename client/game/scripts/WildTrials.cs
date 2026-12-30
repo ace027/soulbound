@@ -28,7 +28,7 @@ public partial class Main
         foreach (var g in groups.GroupBy(g => g.Creature).OrderBy(g => g.Key, StringComparer.Ordinal).Select(k => k.First()))
         {
             await To(g, 45); var all = OfHerd(g.Number).ToList(); var low = all.Select(c => Math.Abs(c.Position.Y - _world.Height(c.Position.X, c.Position.Z))).DefaultIfEmpty(0).Max(); var off = all.Select(c => new Vector2(c.Position.X, c.Position.Z).DistanceTo(_world.Wide.Here(g.X, g.Z))).DefaultIfEmpty(0).Max();
-            Check($"{g.Count} {g.Creature}, level {g.Level}, {g.Area}: {all.Count} there, {off:0.0} m from their place, {low:0.00} m off the ground{string.Concat(all.Where(c => !c.Visible || c.Foe.Level != g.Level).Select(c => $", one {(c.Visible ? "seen" : "unseen")} at level {c.Foe.Level}, {c.Position.DistanceTo(_player.Position):0} m off, {c.Mind.Mood}"))}", all.Count == g.Count && all.All(c => c.Foe.Level == g.Level && c.Visible) && low < 0.6f && off < 16);
+            Check($"{g.Count} {g.Creature}, level {g.Level}, {g.Area}: {all.Count} there, {off:0.0} m from their place, {low:0.00} m off the ground{string.Concat(all.Where(c => !c.Visible || c.Foe.Level != g.Level).Select(c => $", one {(c.Visible ? "seen" : "unseen")} at level {c.Foe.Level}, {c.Position.DistanceTo(_player.Position):0} m off, {c.Mind.Mood}"))}", all.Count == g.Count && all.All(c => c.Foe.Level == g.Level && c.Visible) && (low < 0.6f || all[0].Kind.Swims) && off < 16);
         }
         var slow = _wakes.OrderByDescending(w => w.Took).ToList(); Check($"waking a group held up the game for {slow[slow.Count / 2].Took:0.0} ms in the middle and {slow[0].Took:0.0} ms at most: {string.Join(", ", slow.Take(8).Select(w => $"{w.Many} {w.Who} {w.Took:0.0}"))}", slow[0].Took < 25);
 

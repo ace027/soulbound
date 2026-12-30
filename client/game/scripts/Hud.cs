@@ -32,6 +32,8 @@ public partial class Hud : CanvasLayer
     private readonly Queue<(string Head, string Name, string How, string What)> _told = [];
     private VBoxContainer _ails = null!;
     private HBoxContainer _foeAils = null!;
+    /// <summary>Where the next part of a boss fight begins.</summary>
+    private readonly List<ColorRect> _foeLines = [];
     private PanelContainer _belt = null!;
     private Label _beltName = null!, _beltKey = null!;
     private Label _place = null!, _coin = null!, _broken = null!, _offer = null!;
@@ -92,7 +94,8 @@ public partial class Hud : CanvasLayer
         for (; n < _track.GetChildCount(); n++) ((Label)_track.GetChild(n)).Visible = false;
     }
 
-    public void Refresh(float dt, LiveCombat fight, Creature? foe)
+    /// <param name="boss">The fight of a boss, if the foe is one.</param>
+    public void Refresh(float dt, LiveCombat fight, Creature? foe, Soulbound.World.BossFight? boss = null)
     {
         var life = fight.Life; var stats = LifeEngine.Derive(life);
         var who = Ui("name_level", Evolution.Name(life), life.LifeLevel); _name.Text = Titles.Shown(life) is { } title ? Ui("title.name_level", who, _content.Name("title", title)) : who;
@@ -105,6 +108,7 @@ public partial class Hud : CanvasLayer
             var def = foe.Foe.Def;
             _foeName.Text = Ui("foe", foe.Named ?? _content.Name("creature", def.Id), Ui($"tier.{def.Tier}"), foe.Foe.Level);
             _foeTeaches.Text = (def.Teaches ?? def.TeachesHere) is { } t && fight.Life.CanLearn(t) ? Ui("teaches", _content.Name("skill", t)) : "";
+            foreach (var line in _foeLines) line.Visible = boss is not null; if (boss is not null) _foeTeaches.Text = boss.OpenFor > 0 ? Ui("boss.open_for", $"{Math.Ceiling(boss.OpenFor):0}") : Ui("boss.now", boss.Part);
             _foeHp.Set(foe.Foe.Hp / foe.Foe.MaxHp, dt); Fill(_foeAils, MarkLine(fight.MarkOn(foe.Foe)).Concat(fight.Ails(foe.Foe).Select(id => (id, $"{Marks.Sign(id)} {_content.Name("effect", id)}"))));
         }
         Fill(_ails, MarkLine(fight.MarkOnMe).Concat(fight.OwnAils.Select(a => (a.Effect, Ui("effect.left", $"{Marks.Sign(a.Effect)} {_content.Name("effect", a.Effect)}", _content.Text("effect", a.Effect, "now"), $"{Math.Ceiling(a.Seconds):0}")))));
@@ -204,9 +208,9 @@ public partial class Hud : CanvasLayer
         for (var i = 0; i < _slots.Count; i++)
         {
             var (slot, name, key, sign) = _slots[i]; var here = i < bar.Count; slot.Visible = here || i < FirstSet; if (!slot.Visible) continue;
-            var spell = here && fight.TakesMotes(bar[i]); var ready = here && fight.CanPay(bar[i]) && !fight.Resting(bar[i]); var aspect = spell ? _content.Skills[bar[i]].Aspect : null; sign.Aspect = aspect; sign.Visible = aspect is not null;
-            name.Text = here ? _content.Name("skill", bar[i]) : ""; name.Modulate = !ready ? Dim : spell ? Aspects.Tint(aspect) : Gold; var price = here ? $"{Math.Ceiling(fight.Price(bar[i])):0}" : "";
-            key.Text = !here ? KeyOf(i + 1) : bar[i] == fight.Learning ? Ui("key.learning", KeyOf(i + 1), $"{fight.CastsOf(bar[i]):0}", $"{fight.Toward(_content.Skills[bar[i]]).Need:0}") : Ui(spell ? "key.spell" : "key.skill", KeyOf(i + 1), price);
+            var item = here && LiveCombat.IsCharge(bar[i]) ? fight.ItemOf(bar[i]) : null; var skill = here ? fight.SkillOf(bar[i]) : ""; var spell = here && (item is not null || fight.TakesMotes(skill)); var ready = here && fight.CanPay(bar[i]) && !fight.Resting(bar[i]); var aspect = spell ? _content.Skills[skill].Aspect : null; sign.Aspect = aspect; sign.Visible = aspect is not null;
+            name.Text = here ? _content.Name("skill", skill) : ""; name.Modulate = !ready ? Dim : spell ? Aspects.Tint(aspect) : Gold; var price = here ? $"{Math.Ceiling(fight.Price(bar[i])):0}" : "";
+            key.Text = !here ? KeyOf(i + 1) : item?.In?.Weave is { } set ? item.Broken ? Ui("key.broken", KeyOf(i + 1)) : fight.ChargeWait > 0 && set.Charges >= 1 ? Ui("key.wait", KeyOf(i + 1), $"{Math.Ceiling(fight.ChargeWait):0}") : Ui("key.charges", KeyOf(i + 1), $"{Math.Floor(set.Charges + 1e-9):0}", set.Most) : bar[i] == fight.Learning ? Ui("key.learning", KeyOf(i + 1), $"{fight.CastsOf(bar[i]):0}", $"{fight.Toward(_content.Skills[bar[i]]).Need:0}") : Ui(spell ? "key.spell" : "key.skill", KeyOf(i + 1), price);
             slot.Modulate = new Color(1, 1, 1, ready ? 1 : here ? 0.75f : 0.4f);
         }
         // Long names must not push the row past the edges of the screen.
@@ -229,6 +233,7 @@ public partial class Hud : CanvasLayer
         if (fight.Handling is { } trap) { Doing(Ui(fight.Lifting ? "trap.lifting" : "trap.laying", _content.Name("material", trap.Material)), fight.HandlingShare); return; }
         if (fight.Work is { } work) { Doing(Ui("craft.at_work", work.Gear is { } g ? Things.Name(_content, g) : _content.Name("material", work.Makes)), fight.WorkShare(work)); return; }
         if (fight.Repairing is { } mended) { Doing(Ui("craft.repairing", Things.Name(_content, mended)), fight.RepairShare); return; }
+        if (fight.Enchanting is { } item) { Doing(Ui("enchant.at_work", Things.Name(_content, item)), fight.EnchantingShare); return; }
         void Doing(string words, double share) { _castBox.Visible = true; _castName.Text = words; _castName.Modulate = Gold; _castBar.Set(share, 9); }
         _castBox.Visible = fight.Casting && fight.CurrentTechnique!.Id == fight.Learning; if (!_castBox.Visible) return;
         _castName.Text = _content.Name("skill", fight.Learning!); _castName.Modulate = Aspects.Tint(_content.Skills[fight.Learning!].Aspect); _castBar.Set(fight.CastShare, 9);
@@ -304,6 +309,8 @@ public partial class Hud : CanvasLayer
     internal string Way => _wayText.Text;
 
     internal string Noticed => _notice.Text;
+    /// <summary>What was said last, for the tests.</summary>
+    internal string Told => _noticeAge < 2.6f ? _notice.Text : "";
     public void Notice(string key, params object[] with) { _notice.Text = Ui(key, with); _noticeAge = 0; }
     /// <summary>A reminder that a form can be taken.</summary>
     public void CanEvolve(bool can) => _readyBox.Visible = can;
@@ -399,6 +406,7 @@ public partial class Hud : CanvasLayer
     private void BuildFoe()
     {
         _foeName = Text(Title, 19, Ink); _foeTeaches = Text(Body, 13, Gold); _foeHp = new Bar(new Vector2(420, 10), Foe) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
+        for (var i = 1; i < 3; i++) { var line = new ColorRect { Color = Ink, Position = new Vector2(420 * i / 3f - 1, -2), Size = new Vector2(2, 14), Visible = false }; _foeHp.AddChild(line); _foeLines.Add(line); }
         _foeName.HorizontalAlignment = _foeTeaches.HorizontalAlignment = HorizontalAlignment.Center;
         _foeAils = Stack<HBoxContainer>(14); _foeAils.Alignment = BoxContainer.AlignmentMode.Center; _foeBox = Stack<VBoxContainer>(4, _foeName, _foeHp, _foeAils, _foeTeaches); Pin(_foeBox, 0.5f, 0, new Vector2(-230, 22), new Vector2(460, 70));
     }

@@ -1,6 +1,6 @@
 namespace Soulbound.Rules;
 
-// Items and Crafting tab, "Imbuing"; Numbers tab, "Crafting". Every number is in imbuing.json. Nothing in the played game or the simulator uses this yet.
+// Items and Crafting tab, "Imbuing"; Numbers tab, "Crafting". Every number is in imbuing.json. What is in an item is <see cref="Gear.In"/>. The simulator doesn't use this.
 
 public sealed class ImbuingSet
 {
@@ -27,6 +27,8 @@ public sealed class EnchantingRules
     public double WaitSeconds { get; set; }
     /// <summary>How long a leyline takes to fill an empty item.</summary>
     public double LeylineSeconds { get; set; }
+    /// <summary>How near to a leyline is on it.</summary>
+    public double LeylineMeters { get; set; }
 }
 
 public sealed class RuneRules
@@ -64,25 +66,44 @@ public sealed class SetWeave
     public double Charges { get; internal set; }
 }
 
-/// <summary>What was put into one item.</summary>
+/// <summary>What was put into one item. It goes wherever the item goes.</summary>
 public sealed class Imbued
 {
     public SetWeave? Weave { get; internal set; }
+    /// <summary>An item that holds a spell with all its charges, without the work. For test starts.</summary>
+    public static void Give(Gear g, string skill, string crystal, int most) => (g.In ??= new()).Weave = new() { Skill = skill, Crystal = crystal, Most = most, Charges = most };
     public List<string> Runes { get; } = [];
-}
+    /// <summary>For things that lie on the ground.</summary>
+    internal static Imbued Keep(Keeper k, Imbued? i)
+    {
+        i ??= new Imbued(); i.Weave = k.Maybe(i.Weave, w => { var skill = k.Text(w?.Skill!); var crystal = k.Text(w?.Crystal!); var most = k.It(w?.Most ?? 0); w ??= new SetWeave { Skill = skill, Crystal = crystal, Most = most }; w.Charges = k.It(w.Charges); return w; });
+        k.All(i.Runes); if (k.Loading) i.Known(k.Content); return i;
+    }
 
-/// <summary>What was put into which item. It stands beside <see cref="Gear"/>, so saved lives don't change. Whoever connects it saves it with the item, and hands it on when the item changes hands.</summary>
-public sealed class ImbuedItems
-{
-    private readonly Dictionary<Gear, Imbued> _by = new(ReferenceEqualityComparer.Instance);
-    public Imbued? Of(Gear? g) => g is null ? null : _by.GetValueOrDefault(g);
-    internal Imbued For(Gear g) => _by.TryGetValue(g, out var on) ? on : _by[g] = new();
-    /// <summary>The item is gone, or went to somebody else.</summary>
-    public Imbued? Remove(Gear g) => _by.Remove(g, out var on) ? on : null;
-    public void Add(Gear g, Imbued on) => _by[g] = on;
-    /// <summary>The runes this life has carved into items, and those for practice. Together they are the deed "carve 20 runes". Runes on a golem's own body are counted elsewhere.</summary>
-    public int Carved { get; set; }
-    public int Practiced { get; set; }
+    internal void Write(BinaryWriter w)
+    {
+        w.Write(Weave is not null); if (Weave is { } set) { w.Write(set.Skill); w.Write(set.Crystal); w.Write(set.Most); w.Write(set.Charges); }
+        w.Write(Runes.Count); foreach (var rune in Runes) w.Write(rune);
+    }
+    internal static Imbued Read(BinaryReader r)
+    {
+        var i = new Imbued(); if (r.ReadBoolean()) i.Weave = new SetWeave { Skill = r.ReadString(), Crystal = r.ReadString(), Most = r.ReadInt32(), Charges = r.ReadDouble() };
+        for (var n = r.ReadInt32(); n > 0; n--) i.Runes.Add(r.ReadString()); return i;
+    }
+
+    /// <summary>Whether the game still has everything it names, and its spell still has a weave.</summary>
+    internal void Known(ContentSet c)
+    {
+        if (Weave is { } set) { if (!c.Skills.ContainsKey(set.Skill) || c.WeaveOf(set.Skill) is null) throw new UnknownContentException(set.Skill); if (!c.Imbuing.Enchanting.Holds.ContainsKey(set.Crystal)) throw new UnknownContentException(set.Crystal); }
+        foreach (var rune in Runes) if (!c.Imbuing.Runes.Kinds.ContainsKey(rune)) throw new UnknownContentException(rune);
+    }
+
+    /// <summary>What it adds to the price of the item: its crystals, and the work.</summary>
+    public double Price(ContentSet c)
+    {
+        double Of(string crystal) => c.Imbuing.PriceTimes * Outfit.Price(c, c.Materials[crystal]);
+        return (Weave is { } set ? Of(set.Crystal) : 0) + Runes.Count * Of(c.Imbuing.Runes.Crystal);
+    }
 }
 
 /// <summary>What keeps a life from working on an item or using it.</summary>
@@ -95,7 +116,7 @@ public enum ImbueUse { Ready, NotHere, WrongItem, NotYours, TooStrong, NeedsSkil
 public sealed record Discharge(SkillDef Spell, HitPlan? Plan, CastEnd End, double Lands, double Backlash);
 
 /// <summary>Enchanting and runes for one life: the work, the charges, and what worn runes add.</summary>
-public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems items)
+public sealed class Imbuing(LifeState life, SkillGrowth growth)
 {
     public const string Blows = "blows", Spells = "spells", Flow = "flow", Armor = "armor", Speed = "speed", Noticed = "noticed", Health = "health", SpellsTaken = "spells_taken";
     public static readonly string[] Stats = [Blows, Spells, Flow, Armor, Speed, Noticed, Health, SpellsTaken];
@@ -103,9 +124,8 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
     private readonly ContentSet _c = life.Content;
     private EnchantingRules Rules => _c.Imbuing.Enchanting;
     private RuneRules Runes => _c.Imbuing.Runes;
-    private double _nextAt = double.NegativeInfinity;
-
-    public ImbuedItems Items => items;
+    /// <summary>The moment from which charges work again.</summary>
+    public double NextAt { get; set; } = double.NegativeInfinity;
 
     /// <summary>Where an item is worked on: the station its material belongs to.</summary>
     public string Station(Gear g) => Crafting.For(_c.Materials[g.Material].Kind).Station;
@@ -121,7 +141,7 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
     {
         if (!Mine(g)) return ImbueUse.NotHere;
         if (_c.Gear[g.Kind] is not { Natural: false } def || !Rules.Slots.Contains(def.Slot)) return ImbueUse.WrongItem;
-        if (!life.Skills.ContainsKey(spell) || _c.Skills[spell].Weave is not { } weave || Rules.NeverShapes.Contains(weave.Shape) || growth.Record.UsedUp.ContainsKey(spell)) return ImbueUse.NotYours;
+        if (!life.Skills.ContainsKey(spell) || _c.WeaveOf(spell) is not { } weave || Rules.NeverShapes.Contains(weave.Shape) || growth.Record.UsedUp.ContainsKey(spell)) return ImbueUse.NotYours;
         if (!growth.Works(spell)) return ImbueUse.Asleep;
         if (!Rules.Holds.TryGetValue(crystal, out var most) || weave.Power > most) return ImbueUse.TooStrong;
         if (!growth.Knows(Rules.Skill) && !Rules.Untaught.Contains(crystal)) return ImbueUse.NeedsSkill;
@@ -132,8 +152,8 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
     public ImbueUse Enchant(Gear g, string spell, string crystal)
     {
         if (CanEnchant(g, spell, crystal) is not ImbueUse.Ready and var why) return why;
-        Spend(crystal); var most = growth.Knows(Rules.Skill) ? Rules.Charges : Rules.ChargesUntaught;
-        items.For(g).Weave = new SetWeave { Skill = spell, Crystal = crystal, Most = most, Charges = most };
+        Spend(crystal); life.Bump(LiveCounters.ItemsInfused); var most = growth.Knows(Rules.Skill) ? Rules.Charges : Rules.ChargesUntaught;
+        (g.In ??= new()).Weave = new SetWeave { Skill = spell, Crystal = crystal, Most = most, Charges = most };
         return ImbueUse.Ready;
     }
 
@@ -144,12 +164,14 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
     public ImbueUse CanTrigger(Gear g, double now)
     {
         if (!Held(life.Belongings, g)) return ImbueUse.NotHere;
-        if (items.Of(g)?.Weave is not { } set) return ImbueUse.Empty;
-        return g.Broken ? ImbueUse.Broken : set.Charges < 1 - 1e-9 ? ImbueUse.Empty : now < _nextAt ? ImbueUse.Wait : ImbueUse.Ready;
+        if (g.In?.Weave is not { } set) return ImbueUse.Empty;
+        return g.Broken ? ImbueUse.Broken : set.Charges < 1 - 1e-9 ? ImbueUse.Empty : now < NextAt ? ImbueUse.Wait : ImbueUse.Ready;
     }
 
+    /// <summary>One charge less, and the wait begins.</summary>
+    internal SetWeave Spend(Gear g, double now) { var set = g.In!.Weave!; set.Charges = Math.Max(0, set.Charges - 1); NextAt = now + Rules.WaitSeconds; return set; }
     /// <summary>The cast from an item was interrupted, as any spell can be. The charge is kept, but the wait begins.</summary>
-    public void Interrupt(double now) => _nextAt = now + Rules.WaitSeconds;
+    public void Interrupt(double now) => NextAt = now + Rules.WaitSeconds;
 
     /// <summary>
     /// Use a charge at a moment in seconds, when its cast is done: it takes as long as the spell's own. Null if it can't be used. The spell has its own power, whatever the wielder's gear, runes and spell skills are, and it teaches no magic.
@@ -158,27 +180,27 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
     public Discharge? Trigger(Gear g, double now, Func<double> dice)
     {
         if (CanTrigger(g, now) != ImbueUse.Ready) return null;
-        var set = items.Of(g)!.Weave!; set.Charges = Math.Max(0, set.Charges - 1); _nextAt = now + Rules.WaitSeconds;
-        var spell = _c.Skills[set.Skill]; var weave = spell.Weave!; var end = _c.Magic.EndOf(_c.Magic.StabilityOf(weave), dice);
-        return new(spell, SkillPlans.Of(_c, spell), end, _c.Magic.Lands(end), _c.Magic.Backlash(life, weave.Power, end));
+        var set = Spend(g, now);
+        var spell = _c.Skills[set.Skill]; var weave = _c.WeaveOf(set.Skill)!; var end = _c.Magic.EndOf(_c.Magic.StabilityOf(weave), dice);
+        return new(spell, _c.GrownSpell(spell.Id)?.Hit ?? SkillPlans.Of(_c, spell), end, _c.Magic.Lands(end), _c.Magic.Backlash(life, weave.Power, end));
     }
 
     /// <summary>Stand on a leyline for some seconds: everything in the hands fills up at once.</summary>
     public void Rest(double seconds)
     {
         foreach (var g in new[] { life.Belongings?.Main, life.Belongings?.Off }.OfType<Gear>())
-            if (items.Of(g)?.Weave is { } set) set.Charges = Math.Min(set.Most, set.Charges + set.Most * seconds / Rules.LeylineSeconds);
+            if (g.In?.Weave is { } set) set.Charges = Math.Min(set.Most, set.Charges + set.Most * seconds / Rules.LeylineSeconds);
     }
 
     /// <summary>The motes that a caster gives for one charge. They don't have to know the weave.</summary>
-    public int MotesFor(Gear g) => items.Of(g)?.Weave is { } set ? _c.Skills[set.Skill].Weave!.Cost : 0;
+    public int MotesFor(Gear g) => g.In?.Weave is { } set ? _c.WeaveOf(set.Skill)!.Cost : 0;
 
     /// <summary>Fill one charge from a caster's own motes, in peace. The caller takes <see cref="MotesFor"/> of them if this is ready.</summary>
     public ImbueUse Refill(Gear g, double motes, bool atPeace)
     {
         if (!atPeace) return ImbueUse.NotNow;
         if (!Mine(g)) return ImbueUse.NotHere;
-        if (items.Of(g)?.Weave is not { } set) return ImbueUse.Empty;
+        if (g.In?.Weave is not { } set) return ImbueUse.Empty;
         if (set.Charges >= set.Most) return ImbueUse.Full;
         if (motes < MotesFor(g)) return ImbueUse.Lacking;
         set.Charges = Math.Min(set.Most, set.Charges + 1);
@@ -197,7 +219,7 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
     {
         if (!Mine(g) || !Runes.Kinds.ContainsKey(rune)) return ImbueUse.NotHere;
         if (Slots(g) == 0) return ImbueUse.WrongItem;
-        var on = items.Of(g)?.Runes ?? [];
+        var on = g.In?.Runes ?? [];
         if (on.Contains(rune)) return ImbueUse.AlreadyOn;
         if (instead is null ? on.Count >= Slots(g) : !on.Contains(instead)) return ImbueUse.NoSlot;
         return !Carves ? ImbueUse.NeedsSkill : !Smith && TooHard(Runes.Crystal) ? ImbueUse.TooHard : Has(Runes.Crystal) ? ImbueUse.Ready : ImbueUse.Lacking;
@@ -207,7 +229,7 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
     public ImbueUse Carve(Gear g, string rune, string? instead = null)
     {
         if (CanCarve(g, rune, instead) is not ImbueUse.Ready and var why) return why;
-        Spend(Runes.Crystal); var on = items.For(g).Runes; if (instead is not null) on.Remove(instead); on.Add(rune); items.Carved++;
+        Spend(Runes.Crystal); var on = (g.In ??= new()).Runes; if (instead is not null) on.Remove(instead); on.Add(rune); life.Bump(LiveCounters.RunesCarved);
         return ImbueUse.Ready;
     }
 
@@ -221,12 +243,12 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
     public ImbueUse Practice(string material)
     {
         if (CanPractice(material) is not ImbueUse.Ready and var why) return why;
-        Spend(Runes.Practice.Crystal); Spend(material); items.Practiced++;
+        Spend(Runes.Practice.Crystal); Spend(material); life.Bump(LiveCounters.RunesPracticed);
         return ImbueUse.Ready;
     }
 
     /// <summary>The runes that work for this life: those on what it wears that isn't broken, each kind once.</summary>
-    public IReadOnlySet<string> Worn => (life.Belongings?.Worn ?? []).Where(g => !g.Broken).SelectMany(g => items.Of(g)?.Runes ?? []).ToHashSet();
+    public IReadOnlySet<string> Worn => (life.Belongings?.Worn ?? []).Where(g => !g.Broken).SelectMany(g => g.In?.Runes ?? []).ToHashSet();
 
     /// <summary>What worn runes add to one of <see cref="Stats"/>.</summary>
     public double Adds(string stat) => Worn.Select(id => Runes.Kinds[id]).Where(r => r.Stat == stat).Sum(r => r.Adds);
@@ -240,15 +262,6 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
         var all = Outfit.Armor(life); var plain = (life.Belongings?.Worn ?? []).Where(g => !g.Broken).ToList();
         var worn = plain.Sum(g => _c.Gear[g.Kind].Armor * _c.Config.Spec.Items.Quality[g.Quality]);
         return all + Adds(Armor) * (worn >= all - 1e-9 ? plain.Sum(g => _c.Gear[g.Kind].Armor) : life.Race.BaseArmor);
-    }
-
-    // ---- what it is worth -----------------------------------------------------------------------
-
-    /// <summary>The price of a piece as new, with what was put into it.</summary>
-    public double Price(Gear g)
-    {
-        var on = items.Of(g); double Of(string crystal) => _c.Imbuing.PriceTimes * Outfit.Price(_c, _c.Materials[crystal]);
-        return Outfit.Price(_c, g) + (on?.Weave is { } set ? Of(set.Crystal) : 0) + (on?.Runes.Count ?? 0) * Of(Runes.Crystal);
     }
 
     internal static void Check(ContentSet c, List<string> errs)

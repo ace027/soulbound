@@ -372,6 +372,13 @@ public class ItemTests
     }
 
     [Fact]
+    public void OneThatHasPaidNotLongAgoLeavesNothingButStillCounts()
+    {
+        var f = With(Sword, suit: Jerkin); var foe = Endless(); foe.Hp = 0.1; foe.Spent = true; f.StartSwing(); f.SwingLands(foe); var end = f.Advance(0.01)!;
+        Assert.True(end.Loot.Empty); Assert.Equal(0, f.Life.Belongings!.Coin); Assert.Equal(1, end.Kills); Assert.True(end.Xp > 0); Assert.Contains(foe.Def.Id, f.Life.Distinct["species"]);
+    }
+
+    [Fact]
     public void TheDungeonsChestAndCoreHoldWhatTheTableSays()
     {
         var f = With(Sword); var (chest, _) = f.Plunder(core: false); Assert.Equal(30, chest.Coin); Assert.Equal(1, chest.Goods["shard"]); Assert.Equal(2, chest.Goods.Where(g => Content.Materials[g.Key].Grade is "common" or "fine").Sum(g => g.Value)); Assert.Equal(3, chest.Goods.Values.Sum());
@@ -429,7 +436,7 @@ public class ItemTests
             }
             Assert.Equal(by, b.Do(wish, out lies)); Assert.Equal(laid is null, lies is null); Assert.Equal(Saved(a), Saved(b)); if (by == ItemUse.Done) done[what] = done.GetValueOrDefault(what) + 1; if (hands.Next(20) == 0) foreach (var f in new[] { a, b }) if (f.Life.Belongings!.All.FirstOrDefault() is { } worn) worn.Condition = 0.5;
         }
-        Assert.Equal([ChoreKind.Kit], Enum.GetValues<ChoreKind>().Except(done.Keys));   // there is no repair kit in this bag
+        Assert.Equal([ChoreKind.Kit, ChoreKind.Fill, ChoreKind.Enchant], Enum.GetValues<ChoreKind>().Except(done.Keys));   // there is no repair kit in this bag, and no spell; for that see LiveImbuingTests
         // A wish about a bag that has changed since does nothing.
         var c = Rich(); var bow = Chore.With(ChoreKind.Drop, c.Life, c.Life.Belongings!.Bag[0]); Assert.Equal(ItemUse.Done, c.Do(bow, out _)); Assert.Equal(ItemUse.NotHere, c.Do(bow, out lies)); Assert.Null(lies); Assert.Equal(ItemUse.NotHere, c.Do(new(ChoreKind.Drop, "iron", 7), out _)); Assert.Equal(ItemUse.NotHere, c.Do(new(ChoreKind.Drop, "iron", -7), out _)); Assert.Equal(ItemUse.NotForSale, c.Do(new(ChoreKind.Buy, "crown/gold"), out _));
         static string Saved(LiveCombat f) { var room = new MemoryStream(); SavedLife.Write(f.Life, new BinaryWriter(room)); return Convert.ToHexString(room.ToArray()); }

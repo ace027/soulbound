@@ -130,7 +130,8 @@ Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and
 - **The two dragons that are no region's boss.** `WandererLand` picks the land of the world's one Young Dragon. The old dragon (`sleeper` in `areas.json`) has its nest in the wilds of the Ashlands, or in its outpost. It is as strong as a boss but `IsBoss` is false, so no deed about bosses may count it. It never attacks first, and it pays the same player only once in 36 in-game days, although another one settles there after 6.
 - **For the step that builds the Saltmarch:** the Drowned Leviathan's lair is a ring of wrecks and rocks with ground to stand on. A boat takes anyone there and back for a ferry's fee, from a jetty outside Gullhaven's gate, also those the town keeps out. Whoever has no coin is still brought back. The Sunken Temple can be entered and finished without swimming, because Dwarves can't.
 - **For the step that builds the choice of a birthplace:** the Riftlands go from level 9 around the haven to level 19 in the next area. The game must say so there, and people in the haven should point to the nearest road.
-- **Not built:** how the bosses and the old dragon fight, and what Silver, Bone and Void Glass do. The Bestiary names skills that some new creatures teach; those skills aren't in the data yet, so `teaches` is empty there.
+- **How bosses fight:** `data/bosses.json` has the numbers, `Bosses.cs` reads and checks them, `LiveBosses.cs` says what a blow may take from a player, and Soulbound.World/`BossFight.cs` runs the fight. `WorldLife` puts one in the middle of each lair. The numbers are approved first values; nothing there may be tuned to make a table look better.
+- **Not built:** what Silver, Bone and Void Glass do. The Bestiary names skills that some new creatures teach; those skills aren't in the data yet, so `teaches` is empty there.
 - **Hidden places** (`Secrets.cs`) are read from `data/private/secrets.json`, which git ignores. This repository is public, so never commit that file or say in code, tests, commits or pull requests what is in it. Everything runs without it, and a test fails if git ever tracks it.
 
 ## The validation gauntlet
@@ -176,13 +177,14 @@ Compounds and reactions work in the played game (`client/game/README.md`, "Marks
 - **Ask `LifeEngine.Knows`, never the list of skills,** when a rule, craft or deed wants to know whether a life has a skill: one that was used up is still known. Ask `Works` for a passive, because it may be asleep. `GrowthRecord` is saved with the life.
 - **In the simulator** a skill grows when its mastery and uses are enough. `--set growth-rank=1` also asks for the magic rank of the next tier, as the played game does, and `--set growth-keeps=1` lets a grown skill keep the levels of the old one for the rank.
 
-## Enchanting and runes (rules only)
+## Enchanting and runes
 
-Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/imbuing.json`.
+Enchanting is in the played game, see `client/game/README.md`. Runes are rules only. The simulator uses neither. The numbers are first values that nobody has played, in `data/imbuing.json`.
 
 - `Imbuing.cs`: one `Imbuing` for a life. `CanEnchant` and `Enchant` set a spell into an item, `CanTrigger` and `Trigger` use a charge, `Rest` and `Refill` fill it again, `CanCarve` and `Carve` put runes in. `Bucket` and `ArmorValue` add worn runes to what gear does.
 - A new rune is a line in `imbuing.json` and two texts. A new spell needs nothing: whatever has a `weave` can be set.
-- **For whoever connects this:** what is in an item stands in `ImbuedItems`, beside `Gear`, and has to be saved with it and handed on when it changes owner. `Price` replaces `Outfit.Price` for such items. The caller counts the work's minutes, takes the motes of a refill, calls `Interrupt` when a blow breaks the cast, and must not count a triggered charge for affinity, mastery or any deed but a plain kill. The skills Enchanting and Runecraft still need their entries in a skills file.
+- **In the played game** `LiveImbuing.cs` does it: `StartEnchanting` for the work, `RefillCharge` for the motes. What is in an item is in `Gear.In`, so it is saved with it and goes where it goes. In a shared world both are chores (`LiveChores.cs`), and the server says when the work is done.
+- **For whoever connects runes:** the skill Runecraft still needs its entry in a skills file.
 
 ## Golems (rules only)
 

@@ -51,13 +51,13 @@ internal readonly record struct Proud(int LifeLevel, int FormLevel, int Stage, s
 }
 
 /// <summary>
-/// Writes one soul down, always as it is newest and never two at once. The update thread only hands over bytes and looks whether they have arrived.
+/// Writes one soul or one world down, always as it is newest and never two at once. The update thread only hands over bytes and looks whether they have arrived.
 /// While the database is away it tries again and again, and <see cref="Behind"/> says for how long something has been waiting.
 /// </summary>
-internal sealed class Book(ISouls souls, HeldSoul held, TimeProvider time)
+internal sealed class Book<T>(Func<T, Task<bool>> keep, TimeProvider time) where T : class
 {
     private const double TryAgainAfter = 0.1;
-    private KeptSoul? _next, _now;
+    private T? _next, _now;
     private Task<bool>? _writing;
     private int _asked, _number;
     private double _nextSince, _nowSince, _again;
@@ -65,13 +65,13 @@ internal sealed class Book(ISouls souls, HeldSoul held, TimeProvider time)
     /// <summary>How many of the versions handed over are safe.</summary>
     public int Written { get; private set; }
     public bool Done => Written == _asked;
-    /// <summary>Somebody else has taken the soul, or the account is gone. Nothing from here counts any more.</summary>
+    /// <summary>Somebody else has taken it, or the account is gone. Nothing from here counts any more.</summary>
     public bool Lost { get; private set; }
     /// <summary>Seconds the oldest change has been waiting.</summary>
     public double Behind => Done || Lost ? 0 : time.Clock() - (_writing is null ? _nextSince : _nowSince);
 
-    /// <summary>Hand over the soul as it is now. Returns what <see cref="Written"/> has to reach for it to be safe.</summary>
-    public int Write(KeptSoul now) { if (_next is null) _nextSince = time.Clock(); _next = now; _asked++; Tend(); return _asked; }
+    /// <summary>Hand over what it is like now. Returns what <see cref="Written"/> has to reach for it to be safe.</summary>
+    public int Write(T now) { if (_next is null) _nextSince = time.Clock(); _next = now; _asked++; Tend(); return _asked; }
 
     public void Tend()
     {
@@ -82,9 +82,12 @@ internal sealed class Book(ISouls souls, HeldSoul held, TimeProvider time)
             else if (done.Result) Written = _number; else Lost = true;
         }
         if (_writing is not null || _next is null || Lost || time.Clock() < _again) return;
-        _now = _next; _next = null; _number = _asked; _nowSince = _nextSince; _writing = souls.Keep(held, _now);
+        _now = _next; _next = null; _number = _asked; _nowSince = _nextSince; _writing = keep(_now);
     }
 }
+
+/// <summary>A soul as it is to be written down, together with everything it has taken from the world that isn't safe yet.</summary>
+internal sealed record Page(KeptSoul Soul, IReadOnlyList<TakenThing> Taken);
 
 internal static class Clocks
 {

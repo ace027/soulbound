@@ -51,6 +51,10 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     public int You { get; private set; } = -1;
     /// <summary>The time on this player's screen, in the region's time.</summary>
     public double Time { get; private set; }
+    /// <summary>How old the world was when the region's time began.</summary>
+    public double Age { get; private set; }
+    /// <summary>The server signs this player out, because nothing was pressed for so long.</summary>
+    public bool SentOut { get; private set; }
     /// <summary>The server waits for this soul to say what it wants to be, see <see cref="Wish"/>.</summary>
     public bool Unborn { get; private set; }
     /// <summary>The server can't read this soul, because its data is older than the soul, for example. Nothing is lost.</summary>
@@ -94,7 +98,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         if (!Packets.Read(packet, (kind, r) =>
         {
             if (kind == PacketKind.Unborn) { var (fine, dealt) = Packets.ReadUnborn(r); if (Welcomed) return; Unborn = fine; Unreadable = !fine; Dealt = dealt ?? Dealt; return; }
-            if (kind == PacketKind.Welcome) { Unborn = Unreadable = false; var key = r.ReadUInt32(); You = r.ReadByte(); if (key != _key) Begin(key); return; }
+            if (kind == PacketKind.Welcome) { Unborn = Unreadable = false; var key = r.ReadUInt32(); You = r.ReadByte(); var age = r.ReadDouble(); Age = double.IsFinite(age) ? Math.Max(0, age) : 0; if (key != _key) Begin(key); return; }
             if (kind == PacketKind.Unknown) { if (r.ReadUInt32() == _key) _key = 0; return; }   // say hello again
             if (kind != PacketKind.State || r.ReadUInt32() != _key) return;
             var (sight, own, events) = Packets.ReadState(r);
@@ -108,7 +112,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>A connection begins. If there was one before, the server may have been started again since, and then its time and everything it counts begin anew.</summary>
     private void Begin(uint key)
     {
-        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); Traps.Clear(); Piles.Clear(); Picked.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; _fell = null; _offsets.Clear(); _first = _anew = true; foreach (var b in Beasts) b.Put = null;
+        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); Traps.Clear(); Piles.Clear(); Picked.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; _fell = null; _offsets.Clear(); SentOut = false; _first = _anew = true; foreach (var b in Beasts) b.Put = null;
     }
 
     /// <summary>Blows are shown as soon as they are heard of. Everything else waits for its turn, and a lost part of a life can take a while to come again.</summary>
@@ -150,6 +154,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
             // Things come in parts, one after the other. Only the last one is passed on, with all of them.
             if (e.Part == 0 || !_things.ContainsKey(e.Kind)) _things[e.Kind] = []; _things[e.Kind].AddRange(e.Bytes.Span); if (e.Part < e.Parts - 1) return; e = e with { Bytes = _things[e.Kind].ToArray() }; _things.Remove(e.Kind);
         }
+        if (e.Kind == EventKind.Idle) { SentOut = true; return; }
         if (e.Kind == EventKind.Soul) { Soul = e.Bytes.ToArray(); return; }
         if (e.Kind == EventKind.Over) { Over = Ended.Read(e.Bytes.ToArray()); Drawn = null; Fight = null; _newLife = null; Life = null; return; }
         if (e.Kind == EventKind.Drawn) { Drawn = Played.Drawn.Read(e.Bytes.ToArray()); return; }

@@ -24,7 +24,17 @@ public sealed class KeptSouls : ISouls
     public bool Pass() { foreach (var d in _due.Where(d => d.At <= Table.Now).ToList()) { _due.Remove(d); d.Done(); } return false; }
     public Task<Entered?> Look(ulong entry) => throw new NotSupportedException();
     public Task<HeldSoul?> Take(Entered who) => Later<HeldSoul?>(() => { var (_, kept, at) = All.GetValueOrDefault(who.Account, (0, new KeptSoul(), 0)); All[who.Account] = (++_hold, kept, at); return new(who.Account, _hold, kept); });
-    public Task<bool> Keep(HeldSoul held, KeptSoul now) => Later(() => { if (All[held.Account].Hold != held.Hold) return false; Writes++; All[held.Account] = (held.Hold, now, Table.Now); return true; });
+    public Task<bool> Keep(HeldSoul held, KeptSoul now, HeldWorld? from = null, IReadOnlyList<TakenThing>? taken = null) => Later(() =>
+    {
+        if (All[held.Account].Hold != held.Hold || from is not null && World!.Hold != from.Hold) return false;
+        Writes++; All[held.Account] = (held.Hold, now, Table.Now); if (from is not null) World = World! with { Finds = [.. World!.Finds.Where(f => !taken!.Any(t => t.Place == f.Place)), .. taken!] }; return true;
+    });
+
+    /// <summary>The one world there is. It is there at once, because a server waits for it before it begins.</summary>
+    public HeldWorld? World { get; private set; }
+    public int WorldWrites;
+    public Task<HeldWorld> TakeWorld(string name) => Task.FromResult(World = (World ?? new(name, 0, new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), null, [])) with { Hold = ++_hold });
+    public Task<bool> KeepWorld(HeldWorld held, byte[] state) => Later(() => { if (World!.Hold != held.Hold) return false; WorldWrites++; World = World with { State = state }; return true; });
 
     public SoulRecord Soul(Entered who) => SavedSoul.Read(Given.Content, All[who.Account].Kept.Soul!);
     public LifeState? Life(Entered who) => All.GetValueOrDefault(who.Account).Kept?.Life is { } bytes ? SavedGame.LifeFrom(Given.Content, bytes) : null;

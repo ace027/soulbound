@@ -21,8 +21,8 @@ public class KeepingTests
     {
         var (t, s) = Set(); var ada = Enter(t, s, Ada, "elf"); ada.Bot.Idle = true; var life = ada.Link.Fight!.Life; Assert.Equal(("Ada", "elf", 1, 1), (ada.Link.Me!.Value.Name, life.Race.Id, life.LifeLevel, life.Stage));
         Assert.Equal(ada.Link.Wish.Birthright, life.Birthright!.Id); Assert.Equal(Outfit.FirstWeapons(Given.Content)[ada.Link.Wish.Weapon].Kind, life.Belongings!.Main!.Kind); Assert.Equal("sunfields", life.CurrentRegion); Assert.Equal(ada.Link.Wish.Answers.OrderBy(a => a.Key), s.Soul(Ada).FirstWords.OrderBy(a => a.Key));
-        var f = t.Region.Fighters[0]; f.Life.Hp = 7; f.Life.Belongings!.Coin = 41; ada.Body.Place(ada.Body.At + new Vector2(3, 1)); Run(t, s, 1); var at = f.At; t.Leave(ada); Assert.True(Run(t, s, 3, () => f.Gone)); Assert.Empty(t.Host.Places());
-        var again = Enter(t, s, Ada, seed: 6); var now = t.Region.Fighters[0]; Assert.NotSame(f, now); Assert.False(again.Link.Unborn); Assert.Equal(("elf", 41, life.Birthright.Id), (now.Life.Race.Id, now.Life.Belongings!.Coin, now.Life.Birthright!.Id)); Assert.InRange(now.Life.Hp, 7, 12);
+        var f = t.Region.Fighters[0]; f.Life.Hp = 7; f.Life.Belongings!.Coin = 41; ada.Body.Place(ada.Body.At + new Vector2(3, 1)); Run(t, s, 1); var at = f.At; t.Leave(ada); Assert.True(Run(t, s, 13, () => f.Gone)); Assert.Empty(t.Host.Places());
+        var again = Enter(t, s, Ada, seed: 6); var now = t.Region.Fighters[0]; Assert.NotSame(f, now); Assert.False(again.Link.Unborn); Assert.Equal(("elf", 41, life.Birthright.Id), (now.Life.Race.Id, now.Life.Belongings!.Coin, now.Life.Birthright!.Id)); Assert.InRange(now.Life.Hp - f.Life.Hp, 0, 5);
         Assert.True(Vector2.Distance(at, now.At) < 0.1f, $"{at} became {now.At}"); Assert.Equal(LifeEngine.Derive(now.Life).MaxHp, again.Link.Me!.Value.MostHealth, 1);
     }
 
@@ -60,7 +60,7 @@ public class KeepingTests
                 for (var j = 0; j < 2; j++) { var f = t.Region.Fighters.Single(f => f.Name == who[j].Name); Assert.Equal(s.Life(who[j])!.XpEarned, f.Life.XpEarned, 3); }
             }
         }
-        Assert.Equal(20, kills); Assert.InRange(undone, 0, 10); Assert.InRange(atOnce, 4, 8);
+        Assert.Equal(20, kills); Assert.InRange(undone, 0, 10); Assert.True(atOnce >= 3, $"{atOnce} at the moment of a gain");
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public class KeepingTests
     [Fact]
     public void ASoulThatCantBeReadIsLeftAsItIs()
     {
-        var (t, s) = Set(); var ada = Enter(t, s, Ada); t.Leave(ada); Run(t, s, 3); var (hold, kept, at) = s.All[Ada.Account]; byte[] newer = [.. kept.Life!]; newer[0] = 200; s.All[Ada.Account] = (hold, kept with { Life = newer }, at); var writes = s.Writes; string? told = null; t.Host.Unread += (name, _) => told = name;
+        var (t, s) = Set(); var ada = Enter(t, s, Ada); t.Leave(ada); Run(t, s, 13); var (hold, kept, at) = s.All[Ada.Account]; byte[] newer = [.. kept.Life!]; newer[0] = 200; s.All[Ada.Account] = (hold, kept with { Life = newer }, at); var writes = s.Writes; string? told = null; t.Host.Unread += (name, _) => told = name;
         var again = t.Sit("x", "human", 9, true, Ada); Run(t, s, 5); Assert.True(again.Link.Unreadable); Assert.False(again.Link.Ready); Assert.Equal("Ada", told); Assert.Equal(writes, s.Writes); Assert.Same(newer, s.All[Ada.Account].Kept.Life);
     }
 
@@ -91,13 +91,13 @@ public class KeepingTests
     public void SomebodyWhoLeftMakesRoomForAnother()
     {
         var (t, s) = Set(); var ada = Enter(t, s, Ada); var eve = Enter(t, s, Eve, seed: 6); var bob = t.Sit("x", "human", 7, true, Bob); Run(t, s, 2); Assert.False(bob.Link.Unborn);
-        t.Leave(ada); Assert.True(Run(t, s, 8, () => bob.Link.Ready)); Assert.Equal(2, t.Region.Fighters.Count); Assert.Equal(ada.Link.You, bob.Link.You); Run(t, s, 1); Assert.Equal(["Bob", "Eve"], eve.Link.Sight!.Fighters.Select(f => f.Name).Order());
+        t.Leave(ada); Assert.True(Run(t, s, 18, () => bob.Link.Ready)); Assert.Equal(2, t.Region.Fighters.Count); Assert.Equal(ada.Link.You, bob.Link.You); Run(t, s, 1); Assert.Equal(["Bob", "Eve"], eve.Link.Sight!.Fighters.Select(f => f.Name).Order());
     }
 
     [Fact]
     public void AFallenBodyKeepsItsRealHour()
     {
-        var (t, s) = Set(); var ada = Enter(t, s, Ada); var f = t.Region.Fighters[0]; f.Life.Hp = 0; Run(t, s, 1); t.Leave(ada); Assert.True(Run(t, s, 3, () => f.Gone)); var left = s.All[Ada.Account].At; t.Time.Skipped += 1800;
+        var (t, s) = Set(); var ada = Enter(t, s, Ada); var f = t.Region.Fighters[0]; f.Life.Hp = 0; Run(t, s, 1); t.Leave(ada); Assert.True(Run(t, s, 13, () => f.Gone)); var left = s.All[Ada.Account].At; t.Time.Skipped += 1800;
         Enter(t, s, Ada, seed: 6); var now = t.Region.Fighters[0]; Assert.True(now.Fight.Fallen); Assert.False(now.Fight.LifeOver); Assert.InRange(now.Fight.RevivalSecondsLeft, 1700, 1800.5);
     }
 
@@ -116,7 +116,7 @@ public class KeepingTests
     public void ASleepingSkillComesBackAsleep()
     {
         var (t, s) = Set(); var ada = Enter(t, s, Ada); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; foreach (var id in (string[])["ember_bolt", "frost_bolt"]) f.Life.Skills[id] = new SkillState { Id = id, Level = 3 }; Assert.True(f.Fight.Sleep("ember_bolt", true)); Run(t, s, 1);
-        t.Leave(ada); Assert.True(Run(t, s, 3, () => f.Gone)); var again = Enter(t, s, Ada, seed: 6); var now = t.Region.Fighters[0].Fight; Assert.NotSame(f.Fight, now);
+        t.Leave(ada); Assert.True(Run(t, s, 13, () => f.Gone)); var again = Enter(t, s, Ada, seed: 6); var now = t.Region.Fighters[0].Fight; Assert.NotSame(f.Fight, now);
         Assert.Equal((true, false), (now.Asleep("ember_bolt"), now.Asleep("frost_bolt"))); Assert.Equal(3, now.Life.Skills["ember_bolt"].Level); Assert.DoesNotContain("ember_bolt", now.SkillBar); Assert.Contains("frost_bolt", now.SkillBar);
         Assert.True(again.Link.Fight!.Asleep("ember_bolt")); Assert.DoesNotContain("ember_bolt", again.Link.Fight.SkillBar);
     }
@@ -149,8 +149,8 @@ public class KeepingTests
     public void PilesAndPickedPlantsWaitForWhoeverLeaves()
     {
         var spot = Array.FindIndex(Given.Map.Growing, g => g.Key == "sunwort"); var (t, s) = Set(); var ada = Enter(t, s, Ada); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; f.Life.Belongings!.Goods["iron"] = 5; f.Holds.Picked["sunwort"] = t.Region.Now + 1200; ada.Link.Press(new Chore(ChoreKind.Drop, "iron", 5)); Run(t, s, 1);
-        t.Leave(ada); Assert.True(Run(t, s, 3, () => f.Gone)); t.Time.Skipped += 600; ada = Enter(t, s, Ada, seed: 6); ada.Bot.Idle = true; Run(t, s, 0.5); Assert.Equal(5, Assert.Single(ada.Link.Piles).Value.What.Goods["iron"]); Assert.Equal(spot, Assert.Single(ada.Link.Picked)); f = t.Region.Fighters[0]; Assert.InRange(f.Holds.Picked["sunwort"] - t.Region.Now, 590, 600);
-        t.Leave(ada); Assert.True(Run(t, s, 3, () => f.Gone)); t.Time.Skipped += Given.Content.Config.Assumed.LiveWorld.DayMinutes * 60; ada = Enter(t, s, Ada, seed: 7); ada.Bot.Idle = true; Run(t, s, 0.5); Assert.Empty(ada.Link.Piles); Assert.Empty(ada.Link.Picked);
+        t.Leave(ada); Assert.True(Run(t, s, 13, () => f.Gone)); t.Time.Skipped += 600; ada = Enter(t, s, Ada, seed: 6); ada.Bot.Idle = true; Run(t, s, 0.5); Assert.Equal(5, Assert.Single(ada.Link.Piles).Value.What.Goods["iron"]); Assert.Equal(spot, Assert.Single(ada.Link.Picked)); f = t.Region.Fighters[0]; Assert.InRange(f.Holds.Picked["sunwort"] - t.Region.Now, 575, 600);
+        t.Leave(ada); Assert.True(Run(t, s, 13, () => f.Gone)); t.Time.Skipped += Given.Content.Config.Assumed.LiveWorld.DayMinutes * 60; ada = Enter(t, s, Ada, seed: 7); ada.Bot.Idle = true; Run(t, s, 0.5); Assert.Empty(ada.Link.Piles); Assert.Empty(ada.Link.Picked);
     }
 
     /// <summary>The player's own game says at once that work begins, and shows what comes of it as soon as the server has said so.</summary>

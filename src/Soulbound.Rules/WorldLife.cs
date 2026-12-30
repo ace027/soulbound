@@ -19,6 +19,10 @@ public sealed class FillRules
     public double FromWalls { get; set; }
     /// <summary>Real minutes until a beaten group stands there again, by the tier of its kind.</summary>
     public Dictionary<string, double> ReturnMinutes { get; set; } = new();
+    /// <summary>With more players in an area than this, the time is divided by how many times more they are.</summary>
+    public double Crowd { get; set; }
+    /// <summary>But it is never shorter than this.</summary>
+    public Dictionary<string, double> ReturnMinutesAtLeast { get; set; } = new();
     /// <summary>But never while a player is this near.</summary>
     public double ReturnsUnseen { get; set; }
     /// <summary>One spot to gather for each square this wide.</summary>
@@ -37,12 +41,12 @@ public sealed record WorldGroup(int Number, string Creature, int Level, int Coun
 /// <param name="OneSpot">Its area has no other spot of it.</param>
 public sealed record WorldFind(int Number, string Material, bool OneSpot, string Land, string Area, double X, double Z);
 
-/// <summary>Who stands where in a world and what grows where, above ground. Towns, dungeons, bosses and the hand-made patch have their own people and things, so nothing is put there.</summary>
+/// <summary>Who stands where in a world and what grows where, above ground. Towns, dungeons and the hand-made patch have their own people and things, so nothing is put there, and a boss has its lair to itself.</summary>
 public sealed class WorldLife
 {
     /// <summary>What lives and grows in the Underdeep has numbers from this one on.</summary>
     public const int DeepNumbers = 10_000_000;
-    private const int Tries = 10, Extra = 1_000_000;
+    private const int Tries = 10, Extra = 1_000_000, Lairs = 2_000_000;
     private const double Climb = .7;   // what a body walks up, in meters for each meter
 
     private readonly ContentSet _c; private readonly WorldGround _g; private readonly FillRules _r; private readonly ulong _seed;
@@ -55,7 +59,16 @@ public sealed class WorldLife
     public IReadOnlyList<WorldFind> Finds => _finds;
 
     /// <summary>How long a beaten group stays away. Everything that brings one back asks here.</summary>
-    public static double ReturnsAfterMinutes(ContentSet c, string creature) => c.Areas.Rules.Fill.ReturnMinutes[c.Creatures[creature].Tier];
+    public static double ReturnsAfterMinutes(ContentSet c, string creature)
+    {
+        var tier = c.Creatures[creature].Tier; if (tier != "calamity") return c.Areas.Rules.Fill.ReturnMinutes[tier]; var nest = c.Areas.Rules.Sleeper; var lands = c.Lands;
+        return (creature == nest.Creature ? lands.Outposts.First(o => o.Id == nest.Outpost).ReturnsAfterDays ?? lands.Rules.BossReturnsAfterDays : lands.Rules.BossReturnsAfterDays) * c.Config.Assumed.LiveWorld.DayMinutes;
+    }
+
+    /// <summary>How long after a beaten one has given its coin and body the next gives the same player none. Zero for whatever stays away that long anyway.</summary>
+    public static double PaysAgainAfterMinutes(ContentSet c, string creature) => c.Areas.Rules.Sleeper is var nest && creature == nest.Creature ? nest.PaysAgainAfterDays * c.Config.Assumed.LiveWorld.DayMinutes : 0;
+    /// <summary>How many times faster it comes back while so many players are in its area. A boss takes its time.</summary>
+    public static double ReturnsFaster(ContentSet c, string creature, int players) { var r = c.Areas.Rules.Fill; var tier = c.Creatures[creature].Tier; if (tier == "calamity") return 1; return Math.Clamp(players / r.Crowd, 1, r.ReturnMinutes[tier] / r.ReturnMinutesAtLeast[tier]); }
 
     public WorldLife(ContentSet content, WorldGround ground)
     {
@@ -88,17 +101,20 @@ public sealed class WorldLife
         foreach (var (id, kinds) in living.OrderBy(k => k.Key, StringComparer.Ordinal)) foreach (var who in kinds) if (!Handmade(id) && !_groups.Exists(g => g.Area == id && g.Creature == who.Creature.Id)) Add(who, id);
         bool Here(string land) => world.Lands.Any(l => l.Id == land && !l.Below);
         var wanderer = Areas.WandererLand(_c, world.Facts); if (Here(wanderer.Id)) Add(Areas.Wanderer(_c, world.Facts), wanderer.Areas[(int)AreaKind.Wilds]);
-        var nest = _c.Areas.Rules.Sleeper; if (Here(nest.Land)) { var wilds = Areas.Of(_c, nest.Land, AreaKind.Wilds); Add(Areas.Living(_c, wilds).First(d => d.Creature.Id == nest.Creature), wilds.Id); }
+        var nest = _c.Areas.Rules.Sleeper; if (Here(nest.Land)) { var wilds = Areas.Of(_c, nest.Land, AreaKind.Wilds); Add(Areas.Living(_c, wilds).First(d => d.Creature.Id == nest.Creature), wilds.Id, _c.Bosses.ById[nest.Creature].Lair); }
         foreach (var post in _g.Places.Where(p => p.Kind == PlaceKind.Outpost))
         {
             var kinds = Areas.Living(_c, _c.Lands.Outposts.First(o => o.Id == post.Id));
             for (var i = 0; i < kinds.Count; i++)
             {
-                var number = _extra++; var spots = Enumerable.Range(0, 250).Select(t => (Far: post.Radius + 12 + t, Turn: Lean(number, t))).Select(s => (X: post.X + s.Turn.X * s.Far, Z: post.Z + s.Turn.Z * s.Far));
+                var number = _extra++; if (_c.Bosses.ById.ContainsKey(kinds[i].Creature.Id)) { Stand(number, kinds[i], post.Id, post.Land, .5, post.X, post.Z); continue; }   // the old dragon lies in the middle of its nest
+                var spots = Enumerable.Range(0, 250).Select(t => (Far: post.Radius + 12 + t, Turn: Lean(number, t))).Select(s => (X: post.X + s.Turn.X * s.Far, Z: post.Z + s.Turn.Z * s.Far));
                 var at = spots.Cast<(double X, double Z)?>().FirstOrDefault(s => _g.Standable(s!.Value.X, s.Value.Z) && !(_g.WayGap(s.Value.X, s.Value.Z) < 12) && !_groups.Exists(g => g.Area == post.Id && Off(g.X - s.Value.X, g.Z - s.Value.Z) < 24)); if (at is not { } a) continue;
                 Stand(number, kinds[i], post.Id, post.Land, .5, a.X, a.Z);
             }
         }
+        // and each Calamity in the middle of its lair, where nobody else lives. Those of the Underdeep come from below
+        var lairs = _g.Places.Where(p => p.Kind == PlaceKind.Boss && !_g.IsDeep(p.Z)).ToList(); for (var i = 0; i < lairs.Count; i++) Stand(Lairs + i, Areas.Living(_c, Areas.Of(_c, lairs[i].Id)).First(d => d.Creature.Tier == "calamity"), lairs[i].Id, lairs[i].Land, 1, lairs[i].X, lairs[i].Z);
     }
 
     /// <summary>The haven around the patch, which has all of its kinds there already.</summary>
@@ -140,10 +156,23 @@ public sealed class WorldLife
         _groups.Add(new(number, who.Creature.Id, who.LevelAt(outside), alone ? 1 : HowMany(_c, who.Creature, Draw("group.many", number, 0)), land, area, x, z));
     }
 
-    private void Add(Dweller who, string area)
+    /// <param name="lair">Meters around it on which it fights. They are dry and as level as its area allows.</param>
+    private void Add(Dweller who, string area, double lair = 0)
     {
-        var number = _extra++; if (Somewhere(number, area, (x, z, a) => Room(x, z, who.Creature, a) && !_groups.Exists(g => Off(g.X - x, g.Z - z) < 50)) is var (x, z, a)) Stand(number, who, area, _g.LandAt(x, z), a.Id == area ? Out(a, x, z) : 1, x, z);
+        var number = _extra++; bool Good(double x, double z, MapArea a) => Room(x, z, who.Creature, a) && !_groups.Exists(g => Off(g.X - x, g.Z - z) < 50);
+        (double, double, MapArea)? at = null; if (lair > 0) foreach (var most in (double[])[7, 14, 28]) at ??= Somewhere(number, area, (x, z, a) => Good(x, z, a) && Level(x, z, lair, most));
+        if ((at ?? Somewhere(number, area, Good)) is var (x, z, a)) Stand(number, who, area, _g.LandAt(x, z), a.Id == area ? Out(a, x, z) : 1, x, z);
     }
+
+    /// <summary>Whether all the ground around a spot is dry, and none of it more than so many meters above other ground there.</summary>
+    private bool Level(double x, double z, double radius, double most)
+    {
+        if (_g.RiverGap(x, z) < radius + 2) return false; double low = _g.Height(x, z), high = low;
+        for (var far = radius / 3; far < radius * 1.1; far += radius / 3) for (var i = 0; i < 12; i++) { var (sin, cos) = Compass[i]; double px = x + cos * far, pz = z + sin * far, h = _g.Height(px, pz); (low, high) = (Math.Min(low, h), Math.Max(high, h)); if (h < .3 || high - low > most || _g.Water(px, pz) is not null) return false; }
+        return true;
+    }
+    /// <summary>Twelve ways, a twelfth of a turn apart. Written out, so that every machine has the same.</summary>
+    private static readonly (double, double)[] Compass = [(0, 1), (.5, .866), (.866, .5), (1, 0), (.866, -.5), (.5, -.866), (0, -1), (-.5, -.866), (-.866, -.5), (-1, 0), (-.866, .5), (-.5, .866)];
 
     /// <summary>The land nearest to an area's own place, for one that has hardly any land of its own, such as the Leviathan's lair or a small harbor.</summary>
     private List<MapSpot> Around(string area)

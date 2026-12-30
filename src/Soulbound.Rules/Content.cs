@@ -193,6 +193,8 @@ public sealed class ContentSet
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SpellPlan?> _grown = new();
     /// <summary>What a spell does that another one grew into. Its numbers stand with the general skills. Null for any other skill.</summary>
     public SpellPlan? GrownSpell(string id) => _grown.GetOrAdd(id, _ => Skills[id] is { Category: "active", System: "magic", Weave: null, Tier: not "basic" } && GeneralSkills.ById.GetValueOrDefault(id) is { Weave: not null } def ? Rules.GeneralSkills.Spell(this, def) : null);
+    /// <summary>What a spell is woven from, whether its numbers stand with its skill or with the general skills. Null for one without a weave.</summary>
+    public Weave? WeaveOf(string id) => Skills[id].Weave ?? GrownSpell(id)?.Skill.Weave;
     /// <summary>The skills the simulator and the region server use.</summary>
     public IEnumerable<SkillDef> SimulatedSkills => Skills.Values.Where(s => !s.GameOnly);
     public required Dictionary<string, CreatureDef> Creatures { get; init; }
@@ -236,6 +238,8 @@ public sealed class ContentSet
     public required WillSet Will { get; init; }
     /// <summary>What golems are built of, and what they can do.</summary>
     public required GolemSet Golems { get; init; }
+    /// <summary>How each boss fights.</summary>
+    public required BossSet Bosses { get; init; }
     /// <summary>What the skills of races and their forms do.</summary>
     public required RaceSkillSet RaceSkills { get; init; }
     /// <summary>What the general skills do that the game doesn't have yet.</summary>
@@ -305,6 +309,7 @@ public sealed class ContentSet
         var imbuing = Read<ImbuingSet>("imbuing.json", f => f.SchemaVersion);
         var will = Read<WillSet>("will.json", f => f.SchemaVersion);
         var golems = Read<GolemSet>("golems.json", f => f.SchemaVersion);
+        var bosses = Read<BossSet>("bosses.json", f => f.SchemaVersion);
         var raceSkills = Read<RaceSkillSet>("race-skills.json", f => f.SchemaVersion);
         var generalSkills = Read<GeneralSkillSet>("general-skills.json", f => f.SchemaVersion);
         var gauntlet = Read<GauntletSet>("gauntlet.json", f => f.SchemaVersion);
@@ -336,6 +341,7 @@ public sealed class ContentSet
             Imbuing = imbuing,
             Will = will,
             Golems = golems,
+            Bosses = bosses,
             RaceSkills = raceSkills,
             GeneralSkills = generalSkills,
             Gauntlet = gauntlet,
@@ -436,6 +442,7 @@ public static class ContentValidator
         Soulbound.Rules.Imbuing.Check(c, errs);
         WillSet.Check(c, errs);
         Soulbound.Rules.Golems.Check(c, errs);
+        BossSet.Check(c, errs);
         Soulbound.Rules.RaceSkills.Check(c, errs);
         Soulbound.Rules.GeneralSkills.Check(c, errs);
         GauntletSet.Check(c, errs);
