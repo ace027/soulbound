@@ -231,6 +231,7 @@ public class WillTests
         arts.Surge(true, 100, 100, 20); Assert.Equal(36, arts.Carry(big, "three", 21)!.Power);   // half a meter is no full Surge
         var hot = new Weave { Core = [new() { Aspect = "fire", Count = 3, Energy = 4 }], Shape = "bolt" }; var plain = l.Content.Magic.StabilityOf(hot);
         Assert.True(plain < 1); Assert.Equal(plain, arts.StabilityOf(hot, 0.5), 6); Assert.Equal(plain + 0.18, arts.StabilityOf(hot, 0.6), 6);
+        Assert.Equal(plain + 0.12, arts.StabilityOf(hot, 0.5, steady: 2), 6); Assert.Equal(plain + 0.18, arts.StabilityOf(hot, 0.6, steady: 2), 6); Assert.Equal(plain + 0.18, arts.StabilityOf(hot, 0.6, steady: int.MaxValue), 6);   // it doesn't add to a skill's Control
         var hotter = new Weave { Core = [new() { Aspect = "fire", Count = 3, Energy = 5 }], Shape = "bolt" }; Assert.Equal(l.Content.Magic.StabilityOf(hotter), arts.StabilityOf(hotter, 0.6), 6);
     }
 }

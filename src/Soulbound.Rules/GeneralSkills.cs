@@ -88,6 +88,8 @@ public sealed class GeneralSkillDef : RaceSkillDef
     public double CastsFaster { get; set; }
     /// <summary>It weaves by hand while it walks and runs, but not while it dodges or jumps.</summary>
     public bool WeavesMoving { get; set; }
+    /// <summary>Control: so many motes of a weave can be one step hotter than is safe and cost no stability.</summary>
+    public int SteadyMotes { get; set; }
     public double MotesFaster { get; set; }
     public double CoreMore { get; set; }
     /// <summary>How much faster health and motes come back while it rests out of a fight. The most of its tier doesn't count for what never works in a fight and gives no coin, items or experience.</summary>

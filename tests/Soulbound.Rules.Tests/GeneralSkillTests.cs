@@ -244,6 +244,15 @@ public class GeneralSkillTests
     }
 
     [Fact]
+    public void ControlSteadiesMotesAtEnergyFour()
+    {
+        double Holds(One one, int hot, int energy = 4, int focus = 0, string? other = null) { var w = new Weave { Core = [new() { Aspect = "fire", Count = hot, Energy = energy }], Shape = "bolt" }; if (other is not null) w.Core.Add(new() { Aspect = other, Count = 2, Energy = 2 }); return Math.Round(C.Magic.StabilityOf(w, C.Magic.Steadies(w, one.Now.SteadyMotes(focus))), 9); }
+        var (none, focus, quick) = (With(), With("spell_focus"), Grown("spell_focus", "quick_cast")); Assert.Equal((0.82, 0.94, 1), (Holds(none, 3), Holds(focus, 3), Holds(quick, 3))); Assert.Equal((0.76, 0.88, 1), (Holds(none, 4), Holds(focus, 4), Holds(quick, 4)));
+        Assert.Equal((0.82, 0.82), (Holds(focus, 3, 5), Holds(quick, 3, 5))); Assert.Equal(1, Holds(focus, 3, focus: int.MaxValue)); Assert.Equal(0.94, Holds(focus, 3, focus: 1));   // the better one, never both
+        Assert.Equal(0.8, Holds(quick, 2, other: "water"));   // opposed pairs still cost
+    }
+
+    [Fact]
     public void AnotherAspectThanTheLastCostsLess()
     {
         var one = With("elemental_affinity").Now; Assert.Equal((5, 5, 4, 5), (one.Motes(6, ["fire"], "fire", 1) - 1, one.Motes(5, ["fire"]), one.Motes(5, ["fire", "wind"], "wind", 10), one.Motes(5, ["fire"], "wind", 11)));

@@ -120,6 +120,9 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
 
     /// <summary>How long a spell takes. What a race adds to it comes on top.</summary>
     public double CastSeconds(double anyone, IReadOnlyCollection<string> aspects) => anyone * (1 - Sum(s => s.CastsFaster)) + race.SpellsOf(aspects).Longer;
+    /// <summary>Its Control: how many motes of a weave cost no stability one step above the safe energy (<see cref="MagicSet.Steadies"/>). Whoever steadies them all gives <see cref="int.MaxValue"/>.</summary>
+    /// <param name="focus">What the focus in its hand steadies. The better one counts, never both.</param>
+    public int SteadyMotes(int focus = 0) => Math.Max(focus, Skills.Select(s => s.SteadyMotes).DefaultIfEmpty(0).Max());
     public bool WeavesMoving => Skills.Any(s => s.WeavesMoving);
     /// <summary>What a spell costs it, or other magic. Never under 1, and never under half.</summary>
     /// <param name="aspects">Those in its core, the strongest first.</param>
