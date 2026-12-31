@@ -40,8 +40,16 @@ public partial class Main
             if ((since += Beat) > 0.5f) { stuck = Off(_player.Position, last) < 0.8f ? stuck + since : Math.Max(0, stuck - 0.25f); last = _player.Position; since = 0; if (stuck > 0.9f && aside <= 0) { aside = 1.4f; side = -side; } }
             if ((aside -= Beat) > 0) way = way.Rotated(Vector3.Up, 1.7f * side); return new Intent { Move = way };
         }
+        // "--caster=3": a life that weaves. It takes up so many spells one after another, of those its rank allows, and is healed when it is nearly beaten. It stops at magic rank 2 (CASTER line).
+        var spells = (int)Number("--caster", 0); var helped = 0; var casts = 0; var points = new List<string>(); if (spells > 0) { _bolts.Hit += (_, _, _, _) => casts++; }
         while (t < held && !_fight.Fallen)
         {
+            if (spells > 0)
+            {
+                if (life.Hp < 0.3 * Full()) { life.Hp = Full(); helped++; }
+                if (_fight.AtPeace && _fight.Learning is null && beats % 60 == 0 && _fight.Weavable.Count(s => life.Skills.ContainsKey(s.Id)) < spells && _fight.Weavable.FirstOrDefault(s => !LifeEngine.Knows(life, s.Id) && _fight.MayWeave(s.Id)) is { } next) _fight.Weave(next.Id);
+                var now = LifeEngine.RankPoints(life, "magic"); while (points.Count < now) points.Add($"{t / 60:0.0}"); if (LifeEngine.Rank(life, "magic") >= 2) break;
+            }
             var me = _player.Position; below = Dungeon.Under(me); bot.Den = below ? _dungeon : null; var want = new Intent(); var seeks = false;
             var near = _creatures.Where(c => c.Solid && c.Visible && !c.Hidden && Mathf.Abs(c.Position.Y - me.Y) < 25).ToList();
             var scary = near.Where(c => !below && Strong(c) && (c.Angry || c.Hostile) && Off(c.Position, me) < (c.Angry ? 40 : 24)).MinBy(c => Off(c.Position, me));
@@ -70,12 +78,14 @@ public partial class Main
             }
             else if (prey.Count > 0) { var next = prey.MinBy(c => Off(c.Position, me))!; seeks = true; want = Walk(next.Position); if (Off(next.Position, me) < 1.6f + _fight.Reach + next.Bulk) want.Attack = true; if (stuck > 6) { fought.Add(next.Position); stuck = 0; } }
             else { seeks = true; if (goal is null || Off(goal.Value, me) < 4 || stuck > 6) { goal = Somewhere(); stuck = 0; } want = Walk(goal.Value); }
+            if (spells > 0 && want.Skill > 0 && _fight.SkillBar is var bar && want.Skill <= bar.Count && _fight.IsBolt(bar[want.Skill - 1]) && bar.Select((id, i) => (id, i)).Where(p => _fight.IsBolt(p.id) && _fight.CanPay(p.id)).OrderBy(p => p.id == _fight.Learning ? -1 : life.Skills.GetValueOrDefault(p.id)?.Points ?? 0).FirstOrDefault() is { id: not null } pick) want.Skill = pick.i + 1;   // the new one first, then the one practiced least
             Tick(Beat, want); t += Beat; if (seeks) searched += Beat; if (fighting) inFights += Beat; walked += below ? 0 : Math.Min(1, Off(_player.Position, before)); before = _player.Position; if (++beats % 6 == 0) await Frame();
         }
         if (fighting) said.Add($"{began:0}-{t:0}s {kinds}{(below ? $" room {room}" : "")} hp {health:0.00}>{Math.Max(0, life.Hp) / Full():0.00} {(_fight.Fallen ? "FELL" : "")}");
         var left = _creatures.Count(c => c.Room < 0 && c.Mind.Herd < 0 && !c.Kind.Townsfolk && c.Solid && c.Foe.Alive && !Strong(c)); var were = _creatures.Count(c => c.Room < 0 && c.Mind.Herd < 0 && !c.Kind.Townsfolk && !Strong(c));
         string List(IEnumerable<double> of) => string.Join(",", of.Select(g => $"{g:0.0}"));
         GD.Print($"EARLY {{\"race\":\"{life.Race.Id}\",\"seed\":{seed},\"world\":{_world.Wide?.Seed ?? 0},\"seconds\":{t:0},\"fell\":{(_fight.Fallen ? "true" : "false")},\"by\":\"{_fight.KilledBy ?? _fight.EndedBy}\",\"below\":{(below ? "true" : "false")},\"room\":{room},\"level\":{life.LifeLevel},\"fights\":{gaps.Count},\"over\":{won},\"gaps\":[{List(gaps)}],\"rests\":[{List(rests)}],\"searched\":{searched:0},\"rested\":{rested:0},\"infights\":{inFights:0},\"ran\":{runs:0},\"walked\":{walked:0},\"someoneInSight\":{seen / Math.Max(1, looks):0.000},\"stillThere\":{left},\"were\":{were},\"won\":{(room == 4 && !_dungeon.Guardian.Foe.Alive ? "true" : "false")},\"met\":\"{string.Join(" ", met.Order())}\",\"skills\":\"{string.Join(" ", life.Skills.Keys.Order())}\",\"deeds\":\"{string.Join(" ", life.Counters.Where(c => c.Value > 0).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{c.Key}={c.Value:0.#}"))}\",\"log\":\"{string.Join("; ", said)}\"}}");
+        if (spells > 0) GD.Print($"CASTER {{\"seed\":{seed},\"spells\":{spells},\"minutes\":{t / 60:0.0},\"rank\":{LifeEngine.Rank(life, "magic")},\"casts\":{casts},\"fights\":{won},\"helped\":{helped},\"level\":{life.LifeLevel},\"kinds\":{met.Count},\"points\":[{string.Join(",", points)}],\"mastery\":\"{string.Join(" ", life.Skills.Values.Where(x => _content.Skills[x.Id].System == "magic").Select(x => $"{x.Id}:{x.Level}:{x.Points:0}"))}\"}}");
         Closing.Quit(GetTree(), 0);
 
         async Task Frame() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }

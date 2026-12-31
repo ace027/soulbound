@@ -347,6 +347,16 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 - **A dish that lends** (Gourmet): a cooked dish the player eats also lends them one Basic skill that works by itself, at its first level, for as long as the meal works. It is one they have begun to earn in this life, that this world knows, and that they don't have yet. They pick it on the dish. It learns nothing and counts for no deed of its own, no fusion and no form, and the next dish ends it. Never one that touches coin, items or experience.
 - **Waits for the shared world:** treating another player, and a dish for a guest, who then has one of the cook's own skills.
 
+**Connected: magic (11).** Spell Focus, Mana Recovery, Meditation, Quick Cast, Mana Well, Elemental Affinity, Glacial Prison, Chain Lightning, Wind Walker, Mana Barrier and Shadow Step, in `LiveCasting.cs`, with their numbers in `assumed.casting`. What only the ground knows (where it is dim, what is in plain sight) is in the client's `Casting.cs`.
+
+- **A spell counts** toward Spell Focus and Elemental Affinity when it did something: it met a foe, healed a hurt body, or stood between the player and a foe in a fight. A cast into the air doesn't, and neither does a charge in an item.
+- **Running out of motes** counts when a spell in a fight leaves less than the cheapest one costs, three times an in-game day, and again only once the Core was more than half full.
+- **Resting** is for everybody: at a shrine, on a leyline, in one's own house or by the fire of one's camp. After 20 seconds it counts. A step, a press or a blow ends it, and it gives no safety. Motes come back twice as fast meanwhile, and so does health; a house and a camp's fire already speed up health, and there the better of the two counts. For Meditation (`calm_rests`) each place counts once an in-game day and four in all, and places within 100 m are one. For forms (`meditations`) every rest counts, up to 20 a day, and a shrine only the first time (`shrines_meditated`).
+- **A chain** arrives 0.15 s after the first hit and can set off a reaction, but jumps no further. It reaches whom an area would reach. Carried by a technique it doesn't jump.
+- **Mana Barrier** covers the player, companions and whoever is brought along. Two never add up: the stronger holds.
+- **Shadow Step** never leads through a shut door, into another room, a boss's fight or deep water, nor out of plain sight.
+- **Waits for the shared world:** resting, Shadow Step, the dash in the air, walking while a spell takes shape, and a barrier over other players. There Wind Walker dashes on the ground and Mana Barrier covers its caster.
+
 **What creatures leave behind** (`inflicts` in `assumed.liveCreatures`). The share of a blow given up for it is in `costs`. Of an effect that harms, that share is dealt over time, and it only begins on somebody who doesn't have it yet. Sleep and fear are on the shared control timer, only come with spells, which show a sign first, and a guard keeps them off. The Winter Fae Knight's sword is half plain (`plainBlows`), so Frost Heart doesn't make it harmless.
 
 **Learning.** A skill that works by itself gains 25 points for each in-game day of its own play in which it was of use (`passivePerDay`), beside 0.4 for each use. It was of use when:
@@ -383,6 +393,9 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 | Intimidation, Dread Aura | a threat worked, or a foe of about the player's own level was frightened |
 | Charm | somebody got a reason to like the player: a talk, a gift |
 | First Aid, Healer | a wound was treated |
+| Spell Focus, Mana Recovery, Quick Cast, Mana Well | a spell was paid for |
+| Elemental Affinity | a spell cost less after one of another aspect, or a reaction was set off |
+| Meditation | health or motes came back out of a fight |
 | the crafts and gathering | a piece of work that still taught something: at most the fourth of its kind in that land |
 
 What a use changes counts from the next moment on, so a dormant skill sleeps through one and then works.
@@ -395,7 +408,7 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 
 ## Conditions of the forms
 
-All 124 forms of the six playable races (Human, Elf, Dwarf, Beastfolk, Goblin, Slime) have their condition in `races.json`. 67 of them ask only for what the played game counts. The other 57 wait for a part of the game that isn't there yet, such as settlements, sieges or animal spirits, and the evolution page says that they can't be reached yet.
+All 124 forms of the six playable races (Human, Elf, Dwarf, Beastfolk, Goblin, Slime) have their condition in `races.json`. 78 of them ask only for what the played game counts. The other 46 wait for a part of the game that isn't there yet, such as settlements, sieges or animal spirits, and the evolution page says that they can't be reached yet.
 
 - **Oaths:** one counts as soon as it was kept for its days and, if it names a foe, that foe has fallen. The Still Master asks for the most days that one oath was kept.
 - **`FormDeeds` in `LiveDeeds.cs`** is the list: `Counted` and `CountedSets` are what the fight counts for forms, and `Waiting` names what nothing counts yet, with the part it waits for. A test compares it with the data, so a form can't ask for a word that is on neither.

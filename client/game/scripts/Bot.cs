@@ -23,7 +23,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     /// <summary>It goes the same way without seeing the weak spot, to tell what the skill does from what walking does.</summary>
     public bool Circles { get; set; } = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--circles") >= 0;
     private float _circles;
-    /// <summary>A caster without motes for a bolt runs around its foe until it has them, in place of striking. For measuring what a place gives a Hollow Core.</summary>
+    /// <summary>A caster without motes for a bolt runs around its foe until it has them, in place of striking. With Quick Cast it goes on while the next bolt takes shape. For measuring what a place gives a Hollow Core.</summary>
     public bool Roams { get; set; } = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--roams") >= 0;
     private static bool Dry(LiveCombat fight) { var bolts = false; foreach (var id in fight.SkillBar) if (fight.IsBolt(id)) { if (fight.CanPay(id)) return false; bolts = true; } return bolts; }
     private Vector3? Around(Player me, LiveCombat fight, Creature foe)
@@ -191,7 +191,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
             if (Retreat(fight, blow) is > 0 and var away) want = new Intent { Skill = away };
             return want;
         }
-        if (Roams && Dry(fight)) { want.Move = -to.Normalized().Rotated(Vector3.Up, gap < 9 ? 0.6f : 1.5f); want.Sprint = true; return want; }
+        if (Roams && (Dry(fight) || fight.CastsWalking)) { want.Move = -to.Normalized().Rotated(Vector3.Up, gap < 9 ? 0.6f : 1.5f); want.Sprint = true; return want; }
         _seen = null; want.Gift = Many(fight, gap) || Loads(fight, foe, gap); want.Skill = Skill(me, creatures, fight, foe, gap);
         if (gap > (fight.Range > 0 && me.Sees(foe) ? 12 : 1.55f + (float)fight.Reach) + foe.Bulk) { want.Move = Den is null && Deep is null ? to.Normalized() : Go(me, foe.Position).Move; want.Sprint = gap > 12; } else want.Attack = true;
         return want;
