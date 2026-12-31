@@ -57,6 +57,9 @@ public sealed class Keeper
         return Enum.IsDefined(value) ? value : throw new InvalidDataException($"{value} is no {typeof(T).Name}");
     }
 
+    /// <summary>A piece of gear. Only for parts whose version is that of the life.</summary>
+    public Gear It(Gear g) { if (_r is not null) return SavedLife.ReadGear(_r, (byte)_version); SavedLife.Write(_w!, g); return g; }
+
     /// <summary>A list, set or map, each item in turn and in its order.</summary>
     public void All<T>(ICollection<T> items, Func<T, T> each)
     {
@@ -99,7 +102,7 @@ public sealed class Keeper
         if (Since(12)) foe.Who = It(foe.Who);
         if (Since(13)) { foe.Person = It(foe.Person); foe.Side = It(foe.Side); foe.Patrol = It(foe.Patrol); }
         if (Since(15)) foe.Robbed = It(foe.Robbed);
-        if (Since(34)) { foe.Corroded = It(foe.Corroded); foe.Dulled = It(foe.Dulled); foe.WornUntil = It(foe.WornUntil); }
+        if (Since(35)) { foe.Corroded = It(foe.Corroded); foe.Dulled = It(foe.Dulled); foe.WornUntil = It(foe.WornUntil); }
         return foe;
     }
     /// <summary>A creature that must be there.</summary>

@@ -5,7 +5,8 @@ namespace Soulbound.World;
 /// <summary>
 /// The ground of a land with everything solid on it, and its water: where a foot stands, what is in the way, how deep it is. For whoever has no physics engine, such as a server. The game asks its engine instead, and "--map" checks that both say the same.
 /// </summary>
-public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid)
+/// <param name="ruin">The rooms under the old ruin, if they lie beside the land and not below it.</param>
+public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? ruin = null)
 {
     /// <summary>A slope steeper than this can't be stood on. It is how far up its face looks.</summary>
     public const float Steepest = 0.62f;
@@ -18,14 +19,14 @@ public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid)
     public Solids Solid => solid;
 
     /// <summary>The height of the bare ground.</summary>
-    public float Height(float x, float z) => wide is not null && !Patch.Holds(x, z) ? wide.Height(x, z) : patch.Height(x, z);
+    public float Height(float x, float z) => ruin?.Spans(x, z) == true ? ruin.Floor : wide is not null && !Patch.Holds(x, z) ? wide.Height(x, z) : patch.Height(x, z);
     public Vector3 On(Vector2 at) => new(at.X, Height(at.X, at.Y), at.Y);
     public Vector3 Normal(float x, float z) => Space.Unit(new(Height(x - 0.5f, z) - Height(x + 0.5f, z), 1, Height(x, z - 0.5f) - Height(x, z + 0.5f)));
 
     /// <summary>How high the water stands here, whether or not the ground is above it. Far below everything where there is none.</summary>
     public float Water(float x, float z)
     {
-        if (wide?.Water(x, z) is { } level) return level; var (gap, own) = patch.NearRiver(new(x, z)); return gap < Patch.RiverWidth + 6 ? own : -999;
+        if (ruin?.Spans(x, z) == true) return -999; if (wide?.Water(x, z) is { } level) return level; var (gap, own) = patch.NearRiver(new(x, z)); return gap < Patch.RiverWidth + 6 ? own : -999;
     }
 
     /// <summary>The height of the first thing to stand on at or below a point: a floor, a bridge, a rock, or the ground.</summary>

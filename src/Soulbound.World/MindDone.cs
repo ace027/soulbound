@@ -20,7 +20,7 @@ public sealed partial class Mind
     public void Forget() { if (!Solid) return; Foe.Hp = Foe.MaxHp; Foe.GaveUp = false; _body.Arm(true); if (_body.Feels) At = _home; Calm(); }
 
     /// <summary>A blow at somebody other than the player.</summary>
-    public void Swing(Vector3 at) { Yaw = Space.YawTo(at - At); _swinging = 0.55f; _body.Show(Kind.Moves[0].StrikeClip ?? Kind.Moves[0].WindClip, 0.05f); }
+    public void Swing(Vector3 at) { Yaw = Space.YawTo(at - At); _swinging = 0.55f; foreach (var r in _around.Rivals) if (r.Here && Space.LengthSquared(r.At - At) < 40 * 40) r.Fight.AimsAt(Foe, false); _body.Show(Kind.Moves[0].StrikeClip ?? Kind.Moves[0].WindClip, 0.05f); }
 
     /// <summary>Someone reached for the chest.</summary>
     public void Wake(IRival by)
@@ -57,6 +57,7 @@ public sealed partial class Mind
         if (Boss is { Fighting: true } && Foe.Alive) return;   // nothing it does stops for a blow
         if (!Foe.Alive) { Dies(false); _body.Falls(); if (Foe.GaveUp && Foe.Def.Surrenders) _body.Betrayed(); return; }
         if (Foe.GaveUp) return;   // it only flinches
+        if (_farShot is null && by.Fight.Powers.RangedMeters(0) > 0 && LostTo(by) && !OutOfReach(by)) { _farShot = by; _farUntil = _around.Time + _around.Content.Config.Assumed.LiveCombat.FarShotSeconds; }
         if (!Angry || Mood == Mood.Warn) { _hidden = false; _angered = true; Target = by; by.Provoked(Foe); Hunt(); }
         // It only flinches between attacks: a swing never cancels a blow that is already marked.
         if (_held && Held <= 0) _held = false;   // this blow woke it

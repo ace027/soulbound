@@ -41,6 +41,7 @@ public partial class Main
         for (var i = 0; i < 16; i++)
         {
             var turn = back + (i % 2 * 2 - 1) * ((i + 1) / 2) * Mathf.Tau / 16; var at = here + new Vector3(Mathf.Sin(turn), 0, Mathf.Cos(turn)) * (float)PatrolRules.FromMeters; var flat = new Vector2(at.X, at.Z);
+            if (_fight.Home is { } home && new Vector2(home.Stone.X, home.Stone.Y).DistanceTo(flat) < _content.Settlements.Tiers[0].ClaimMeters + 5) continue;   // nobody is sent into somebody's yard
             if (World.Within(at) == at && !_world.Safe(at) && _world.Free(flat, 1.5f) && _world.Water(at) < -900) return _world.On(at.X, at.Z);
         }
         return null;

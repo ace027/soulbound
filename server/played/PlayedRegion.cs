@@ -7,7 +7,7 @@ namespace Soulbound.Played;
 /// <summary>What has come to its end, see <see cref="EventKind.Stopped"/>. A rune is a carved one, and talk one that somebody didn't listen to.</summary>
 public enum Halt : byte { Gathering, Work, Repair, Spell, Rune, Talk, Theft }
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole, Order, Doors, Oath }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole, Order, Doors, Oath, Depths }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused. For <see cref="EventKind.Stopped"/>, what has come to its end, see <see cref="Halt"/>.</param>
@@ -76,6 +76,8 @@ public sealed class PlayedRegion
     /// <summary>People of the town who were struck, the guards who come for it, and the dead.</summary>
     public Assaults Assaults { get; }
     public Thefts Thefts { get; }
+    /// <summary>The dungeon under the old ruin. There is one for everybody.</summary>
+    public Depths Depths { get; }
     /// <summary>What the people here see of what players do.</summary>
     public Justice Justice { get; }
     private readonly WorldClock _clock;
@@ -95,7 +97,7 @@ public sealed class PlayedRegion
     /// <summary>Real minutes in a day of the world.</summary>
     internal double DayMinutes => Content.Config.Assumed.LiveWorld.DayMinutes;
     /// <summary>Whether it is dark there: at night, away from lamps and the shrine.</summary>
-    internal bool Dim(Vector3 at) => Night && Vector3.Distance(at, Map.Land.On(default)) >= 4 && !Array.Exists(Map.Lamps, l => Vector3.Distance(at, new(l.X, l.Y, l.Z)) < l.W);
+    internal bool Dim(Vector3 at) => Map.Under(at.Down()) ? Map.Ruin.Dim(at, Depths.Power) : Night && Vector3.Distance(at, Map.Land.On(default)) >= 4 && !Array.Exists(Map.Lamps, l => Vector3.Distance(at, new(l.X, l.Y, l.Z)) < l.W);
     public double Now => _steps * Seconds;
     public int Steps => _steps;
     public List<Beast> Beasts { get; } = [];
@@ -115,8 +117,9 @@ public sealed class PlayedRegion
         Ground = new Ground(this); _clock = new WorldClock(content.Config.Assumed.LiveWorld, WorldSeed);
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
         foreach (var q in map.QuestFoes) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(q.Kind), q.At, seed * 1009 + (ulong)Beasts.Count, q));
+        if (map.Door is not null) foreach (var d in Ruin.Dwellers) Beasts.Add(new Beast(this, Beasts.Count, d, seed * 1009 + (ulong)Beasts.Count));
         Companions = new(this); _minds.AddRange(Beasts.Select(b => b.Mind)); Companions.Begin(_minds); foreach (var m in _minds) { m.Others = _minds; m.Reset(); }
-        Snares = new(this); Grounds = new(this); Folk = new(this); Quests = new(this); Ways = new(this); Raids = new(this); Patrols = new(this); Justice = new(this); Assaults = new(this); Thefts = new(this); Others = new(this); Sworn = new(this);
+        Snares = new(this); Grounds = new(this); Folk = new(this); Quests = new(this); Ways = new(this); Raids = new(this); Patrols = new(this); Justice = new(this); Assaults = new(this); Thefts = new(this); Others = new(this); Sworn = new(this); Depths = new(this);
     }
 
     private readonly List<Mind> _minds = [];
@@ -154,6 +157,8 @@ public sealed class PlayedRegion
     private const string WillRank = "will-rank:";
     /// <summary>"ready:power_strike" gives that skill at its full mastery and used, ready to become another one.</summary>
     public const string Ripe = "ready:";
+    /// <summary>"only:blade_dance" gives that skill and takes every other one from the bar.</summary>
+    public const string Only = "only:";
     public LifeState NewLife(string race)
     {
         var life = LifeEngine.Create(Content, Content.Races[race], 0);
@@ -171,8 +176,9 @@ public sealed class PlayedRegion
             else if (id.StartsWith(Held) && Content.WeaveOf(id[Held.Length..]) is not null) { Imbued.Give(life.Belongings.Main!, id[Held.Length..], "crystal", Content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
             else if (id.StartsWith(TookForm) && Content.Imbuing.Runes.Forms.Contains(id[TookForm.Length..])) life.FormsTaken.Add(id[TookForm.Length..]);
             else if (id.StartsWith(Ripe) && Content.Skills.ContainsKey(id[Ripe.Length..])) { life.Skills[id[Ripe.Length..]] = new SkillState { Id = id[Ripe.Length..], Level = 10, Points = 1e6, UsesGroup = 1, LastUsedMinute = life.ClockMinutes }; life.Growth.Finishers[id[Ripe.Length..]] = 2; }
+            else if (id.StartsWith(Only) && Content.Skills.ContainsKey(id[Only.Length..])) { foreach (var other in life.Skills.Keys.Where(x => Content.Skills[x].Category == "active" && x != "parry").ToList()) life.Skills.Remove(other); life.Skills[id[Only.Length..]] = new SkillState { Id = id[Only.Length..], LastUsedMinute = life.ClockMinutes }; }
             else if (id.StartsWith(BegunWork) && Content.Recipes.TryGetValue(id[BegunWork.Length..], out var work)) life.Begun[work.Id] = Math.Max(0, work.Minutes * 60 - 8);
-            else throw new ArgumentException($"{id} is no skill, birthright, quest, material, thing to use, first weapon, \"held:\" with a spell, \"ready:\" with a skill, \"took:\" with a form that carves runes, \"begun:\" with a recipe or \"will-rank:\" with a number");
+            else throw new ArgumentException($"{id} is no skill, birthright, quest, material, thing to use, first weapon, \"held:\" with a spell, \"ready:\" or \"only:\" with a skill, \"took:\" with a form that carves runes, \"begun:\" with a recipe or \"will-rank:\" with a number");
         return life;
     }
 
@@ -199,7 +205,7 @@ public sealed class PlayedRegion
         // Whoever left the world for good has left their number too.
         var free = Fighters.FindIndex(o => o.Gone); var number = free < 0 ? Fighters.Count : free;
         var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + 1.5f * new Vector2(number % 4, -(number / 4)) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0) { Came = (byte)_came }; fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); fight.TellsApart = foe => (Beasts.Find(b => b.Foe == foe)?.Number ?? 0, f.Known); stay?.Hold(Content, f.Holds, Now, now);
-        if (free < 0) Fighters.Add(f); else Fighters[free] = f; Grounds.Joined(f); Companions.Joined(f); Quests.Joined(f); Raids.Joined(f); Justice.Joined(f); Patrols.Joined(f); Assaults.Joined(f); Thefts.Joined(f); Joined?.Invoke(f); return f;
+        if (free < 0) Fighters.Add(f); else Fighters[free] = f; Grounds.Joined(f); Companions.Joined(f); Quests.Joined(f); Raids.Joined(f); Justice.Joined(f); Patrols.Joined(f); Assaults.Joined(f); Thefts.Joined(f); Depths.Joined(f); Joined?.Invoke(f); return f;
     }
 
     /// <summary>Somebody whose body has left the world won't be back with this one: everything of theirs is written down.</summary>
@@ -221,7 +227,7 @@ public sealed class PlayedRegion
         _steps++;
         foreach (var b in Beasts) b.Step(Now, (float)Seconds);
         foreach (var f in Fighters) f.Catch(Now);
-        Companions.Step(); Snares.Step(); Grounds.Step(); Quests.Step(); Ways.Step(); Raids.Step(); Patrols.Step(); Assaults.Step(); Folk.Step(); Thefts.Step(); Justice.Step(); Others.Step(); Sworn.Step();
+        Depths.Step(); Companions.Step(); Snares.Step(); Grounds.Step(); Quests.Step(); Ways.Step(); Raids.Step(); Patrols.Step(); Assaults.Step(); Folk.Step(); Thefts.Step(); Justice.Step(); Others.Step(); Sworn.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
         foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves()) f.Leave();
@@ -303,7 +309,7 @@ public sealed class PlayedRegion
 
     private void Share(Beast b, Find left, bool byTown, Func<Fighter, double, double, int, Find?, EncounterSummary?> tell, Fighter? loads = null, string? chosen = null)
     {
-        var (hurt, paid, all) = Paid(b, byTown); if (b.Foe.Raids && !b.Foe.Alive) foreach (var (who, _) in paid) Raids.Kills(who);
+        var (hurt, paid, all) = Paid(b, byTown); if (b.Dwells && !b.Foe.Alive) Depths.Beaten(b, paid.Select(h => h.Who)); if (b.Foe.Raids && !b.Foe.Alive) foreach (var (who, _) in paid) Raids.Kills(who);
         var parts = paid.Select(_ => new Find()).ToList();
         // One of a quest's foes gives nothing to somebody who has had everything from it before.
         var get = parts.Where((_, i) => !paid[i].Who.Fight.Emptied(b.Foe)).ToList();

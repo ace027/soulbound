@@ -93,7 +93,7 @@ public static class Pvp
             var st = LifeEngine.Derive(s.Life);
             return new Fighter
             {
-                Side = s, St = st, Actives = ActivesOf(c, s.Life), Parry = s.Life.Skills.ContainsKey("parry"),
+                Side = s, St = st, Actives = ActivesOf(c, s.Life), Parry = LifeEngine.Parries(s.Life),
                 Mit = Formulas.Mitigation(spec.Combat, st.Armor, st.LevelFactor), Band = st.Spirit ? Formulas.SpiritBandFor(spec.Spirit, ac.SpiritFightManifestationPercent) : null,
                 Hp = Math.Min(s.Life.Hp, st.MaxHp), Motes = Math.Min(s.Life.Motes, st.MaxMotes), MaxWill = st.Resolve * spec.Will.MeterAtResolve100 / 100.0,
             };

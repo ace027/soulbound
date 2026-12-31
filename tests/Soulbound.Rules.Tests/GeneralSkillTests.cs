@@ -37,7 +37,7 @@ public class GeneralSkillTests
     {
         // Whoever builds one of these takes it off the list.
         Assert.Equal(["iron_stomach", "lie_sense", "climbing", "language_study", "performance", "scholarship", "polyglot", "chronicler", "kingmaker", "dungeon_heart"], C.GeneralSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id));
-        string[] uncounted = ["throwing", "shield_bash", "iron_stomach", "disease_resistance", "pin_down", "taunt", "spell_focus", "mana_recovery", "elemental_affinity",
+        string[] uncounted = ["iron_stomach", "disease_resistance", "spell_focus", "mana_recovery", "elemental_affinity",
             "lie_sense", "climbing", 
             "leadership", "language_study", "performance", "scholarship", "first_aid",
             "mimic", "blood_pact", "last_stand", "pacifists_grace", "reapers_mark", "shadow_puppeteer", "oathkeeper", "ghost_walk", "living_armory", "beast_tongue", "soul_sight", "pack_leader", "shapeshifter", "mirror_soul", "chronicler", "kingmaker", "golden_touch", "wraith_form", "lifebinder", "gamblers_luck", "weapon_saint", "iron_ascetic", "witchfire", "nightmare", "dungeon_heart", "many_faces", "spirit_bond"];
@@ -155,7 +155,7 @@ public class GeneralSkillTests
         var one = With("earthshaker", "blade_dance", "fortress", "assassinate", "perfect_parry", "rapid_fire"); TechniquePlan Plan(string id, string family = "foci") => one.Now.Technique(id, family)!;
         var slam = Plan("earthshaker"); Assert.Equal((16, 8.4, 5, 360, true, true), (slam.Will, Math.Round(slam.Power, 9), slam.Meters, slam.Degrees, slam.Everyone, slam.Staggers)); Assert.Equal(11, Plan("earthshaker", "heavy").Will);
         var spin = Plan("blade_dance"); Assert.Equal((3, 8.4, 2.1, 2.1), (spin.Hits, Math.Round(spin.Power, 9), Math.Round(spin.PerHit, 9), Math.Round(spin.Bleeds, 9))); Assert.Equal((3, 360), (spin.Meters, spin.Degrees));
-        var stand = Plan("fortress"); Assert.Equal((0, 4, 0.5, 2), (stand.Will, stand.WillPerSecond, stand.Wards, stand.SteadySeconds)); Assert.True(C.GeneralSkills.ById["fortress"].Immovable);
+        var stand = Plan("fortress"); Assert.Equal((0, 4, 0.6667, 2), (stand.Will, stand.WillPerSecond, stand.Wards, stand.SteadySeconds)); Assert.True(C.GeneralSkills.ById["fortress"].Immovable);
         Assert.Equal((16, 14), (Plan("assassinate").Will, Plan("assassinate").Power)); Assert.Null(one.Now.Technique("rapid_fire", "ranged")); Assert.Equal((16, 14, 5), (one.Now.Move("rapid_fire")!.Cost, one.Now.Move("rapid_fire")!.Each, C.GeneralSkills.ById["rapid_fire"].Hits));
     }
 

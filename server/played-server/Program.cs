@@ -19,6 +19,7 @@ using Soulbound.Server;
 // "--raid 45" makes the world so old that the first raid is there in 45 s.
 // "--hunted NAME" lets the Crown hunt this player. Their patrol sets out at once.
 // "--frail 0.3" leaves whoever of the town is attacked only that share of their health.
+// "--tended" makes everybody whole again whenever they run low, to see a long way through and not a fight.
 // "--weaken 20" leaves the first player 1 health at 20 s, to see a fall.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var map = Map.Load(); if (opts.GetValueOrDefault("at")?.Split(',').Select(float.Parse).ToArray() is [var x, var z]) map = map with { Start = new(x, z) };
@@ -60,6 +61,7 @@ var t = server.Run(() => !stop && (seconds <= 0 || region.Now < seconds), () =>
     if (ripe > 0 && region.Now >= ripe) { ripe = 0; foreach (var f in region.Fighters.ToList()) { f.Ripen(); region.Over(f, new EncounterSummary()); } }
     if (fell > 0 && region.Steps % (int)(fell / PlayedRegion.Seconds) == 0) foreach (var f in region.Fighters.ToList()) f.Fell();
     if (weaken > 0 && region.Now >= weaken && region.Fighters is [{ Fight.InFight: true } first, ..]) { first.Life.Hp = 1; weaken = 0; }
+    if (opts.ContainsKey("tended")) foreach (var f in region.Fighters) if (!f.Fight.Fallen && LifeEngine.Derive(f.Life).MaxHp is var full && f.Life.Hp < full * 0.6) f.Life.Hp = full;
     var now = region.Fighters.Count(f => f.Adrift && !f.Gone); if (now != adrift) Console.WriteLine($"{region.Now:0.0} s: {(now > adrift ? "somebody lost the connection" : "somebody is back")}"); adrift = now;
 });
 if (server.Host.WorldLost) Console.WriteLine("Another server has taken this world, so this one has stopped.");

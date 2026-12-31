@@ -30,7 +30,7 @@ public class SavedGameTests
             if (t == typeof(LaidTrap)) return new LaidTrap(_next % 2 == 0 ? "snare" : "spike_trap", _next + 0.1, _next + 0.2, _next + 0.3);
         if (t == typeof(Patch)) { var p = new Patch("magma", _next, _next + 0.1, _next + 0.2, _next + 0.3, _next + 0.4); p.Met.Add((Foe)Some(typeof(Foe))); return p; }
         if (t == typeof(Marks)) { var m = new Marks(); Fill(m, "_spent", "_lasting"); return m; }
-        if (t.Name is "LaterHit" or "WillWave") { var x = Activator.CreateInstance(t, true)!; Fill(x); if (t.GetField("Id") is { } id) id.SetValue(x, "tech:sweep:crush"); return x; }
+        if (t.Name is "LaterHit" or "WillWave" or "SkillArrow") { var x = Activator.CreateInstance(t, true)!; Fill(x); if (t.GetField("Id") is { } id) id.SetValue(x, "tech:sweep:crush"); return x; }
         if (t == typeof(SoulStory)) { var s = new SoulStory(); Fill(s); return s; } if (t == typeof(Dictionary<string, int>)) return new Dictionary<string, int> { ["text " + _next] = _next };
         if (t == typeof(SavedLuck)) return new SavedLuck((ulong)_next);
         if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3, Times = _next + 0.4, LandsIn = _next + 0.5, Charge = "text" };
@@ -104,7 +104,8 @@ public class SavedGameTests
     private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "Wading", "Stillness", "_repairing", "_setting", "_arts", "Shared", "_me", "Ground", "_witnessedPlayers",   // a fight shared with others belongs to a region, not to a save
         "_bossTook",   // what a boss took within the last second
         "_ambushed", "_named", "_giftLooked", "_way", "_gifts", "_giftsWith", "SwingThrewFor", "SwingWithstood", "StrikeThrew", "_leyTo", "_leyAt", "_struckBy", "_courtShown",
-        "_purer", "_called", "Kindred", "OathsInDanger", "Roofed", "AllyLeft", "Away", "StoodInFor"];   // _purer is worked out from the skills; what an ally called out is over within five seconds, and who stands nearby is told anew by the region, as are an ally in danger and a roof overhead; the oaths count their own seconds. The first of the line above is told from who fights (see below), the next two only say that the titles and the birthright were looked at since it began, _way is made from the life and has a test of its own below, _gifts too (MoreGiftsInPlayTests), the others are read the moment a swing or a strike lands, and a region shows the last one of that line anew with every update
+        "_purer", "_called", "Kindred", "OathsInDanger", "Roofed", "AllyLeft", "Away", "StoodInFor",
+        "HereAt", "_raising", "_pitching", "_pitchedAt"];   // hands stop building when the game is closed, and what is done stays done. Of the line above: _purer is worked out from the skills; what an ally called out is over within five seconds, and who stands nearby is told anew by the region, as are an ally in danger and a roof overhead; the oaths count their own seconds. The first of the line above is told from who fights (see below), the next two only say that the titles and the birthright were looked at since it began, _way is made from the life and has a test of its own below, _gifts too (MoreGiftsInPlayTests), the others are read the moment a swing or a strike lands, and a region shows the last one of that line anew with every update
 
     [Fact]
     public void EveryRunningPartOfAFightComesBack()
@@ -112,6 +113,8 @@ public class SavedGameTests
         var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice", "_courting"]); typeof(LiveCombat).GetField("_courting", Inside)!.SetValue(f, new Courtship(f.Life, ((Foe)typeof(LiveCombat).GetField("_courted", Inside)!.GetValue(f)!).Def) { Waited = 12.5 }); f.Dangers!.Advance(1e7, new("sunfields", 5)); Fill(f.Dangers, "_life", "_rng");   // the land throws the fight's own hazard dice, so they stay the same ones
         foreach (var (foe, ails) in (Dictionary<Foe, Ailing>)typeof(LiveCombat).GetField("_ailing", Inside)!.GetValue(f)!) { typeof(Foe).GetProperty("Ailing")!.SetValue(foe, ails); foe.Marks = (Marks)Some(typeof(Marks)); foe.Marks.Lit(ails, null); foe.Marks.Keep(ails); foreach (var it in ails.Running.Values) typeof(Ailment).GetProperty("Whose", Inside)!.SetValue(it, typeof(LiveCombat).GetField("_me", Inside)!.GetValue(f)); }   // a creature knows itself what it suffers from
         foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_shaken", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("ShakenUntil")!.SetValue(foe, until);
+        foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_warShaken", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("WarShakenUntil")!.SetValue(foe, until);
+        foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_taunted", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("TauntedUntil")!.SetValue(foe, until + 6);
         Real(f);
         foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_cowed", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("CowedUntil")!.SetValue(foe, until);
         var back = New(NewLife(), new Random(1));

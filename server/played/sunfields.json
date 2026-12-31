@@ -124,8 +124,10 @@
     { "id": "board", "at": [13, 6.788, 248.4] }
   ],
   "camps": [
-    { "at": [-150, 80], "snares": [[-143, 11.107, 78], [-150, 12.737, 73.5], [-141.5, 9.537, 88]] }
+    { "at": [-150, 80], "snares": [[-143, 11.107, 78], [-150, 12.737, 73.5], [-141.5, 9.537, 88]] },
+    { "at": [-1200, 0], "snares": [[-1200.8, -70, 6.6], [-1198.9, -70, 9.4]] }
   ],
+  "door": [-224.099, 22.03, 60.836, 1.065],
   "growing": [
     { "key": "sunwort", "material": "sunwort", "at": [34, 14.008, 44], "reach": 2.1 },
     { "key": "bluecap", "material": "bluecap", "at": [-95.813, 3.297, 152.973], "reach": 2.1 },
@@ -137,6 +139,7 @@
     { "key": "stonecress", "material": "stonecress", "at": [192.267, -1.32, 224.509], "reach": 2.1 },
     { "key": "dreambell", "material": "dreambell", "at": [-72.361, 8.945, 400.151], "reach": 2.1 },
     { "key": "wheelflower", "material": "wheelflower", "at": [-100, 5.094, 430], "reach": 2.1 },
+    { "key": "veilcap", "material": "veilcap", "at": [-1229.5, -70, 22.6], "reach": 2.1 },
     { "key": "iron.1", "material": "iron", "at": [-47.634, 16.428, -50.259], "reach": 2.1 },
     { "key": "iron.2", "material": "iron", "at": [192.649, 12.19, 48.622], "reach": 2.1 },
     { "key": "oak.1", "material": "oak", "at": [-115.265, 11.941, 15.501], "reach": 2.1 },

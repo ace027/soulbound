@@ -17,7 +17,7 @@ public sealed partial class LiveCombat
     /// <summary>Meters this weapon reaches past a sword.</summary>
     public double Reach => Life.Belongings is null ? 0 : Weapon.Reach;
     /// <summary>Meters its arrows fly, or 0.</summary>
-    public double Range => Life.Belongings is null ? 0 : Weapon.Range;
+    public double Range => Life.Belongings is null || Weapon.Range <= 0 ? 0 : Powers.RangedMeters(Weapon.Range);
 
     // ---- blows ---------------------------------------------------------------------
 
@@ -113,6 +113,9 @@ public sealed partial class LiveCombat
         if (found.Lesson is { } lesson) Life.AddDistinct(Crafting.Learned, lesson); if (!core && Life.Belongings is not null) GiftOpens(found, dungeon, grade);
         return (found, Take(found));
     }
+
+    /// <summary>What a shattered core leaves, for those who share it.</summary>
+    public Find CoreLeaves(string? grade = null) => Loot.Core(_c, grade ?? _c.Config.Assumed.LiveCreatures.CoreGrade);
 
     // ---- what is worn --------------------------------------------------------------------------
 

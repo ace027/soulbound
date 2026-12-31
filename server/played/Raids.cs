@@ -162,7 +162,7 @@ public sealed class RaidGround
     private void Settle(Fighter f, bool seen = false)
     {
         if (seen) _toHear.Add(f.Name); if (Now is not null || Over < 0 || f.Life.Quests.LastRaid >= Over || f.Gone || f.Over || f.Fight.LifeOver || !f.Fight.AtPeace && !f.Fight.Fallen) return;
-        var share = ShareOf(f.Name); var end = f.Fight.RaidOver(new Raid { Day = Over, ByAChampion = _mighty, Guards = _stood }, share >= 1, share, _killed.Contains(f.Name), f.Name == _heldBy); if (end.Earned is { } sum) _region.Grounds.Taught(f, sum);
+        var share = ShareOf(f.Name); var end = f.Fight.RaidOver(new Raid { Day = Over, ByAChampion = _mighty, Defenders = Content.Quests.Rules.Raids.Guards, Guards = _stood }, share >= 1, share, _killed.Contains(f.Name), f.Name == _heldBy); if (end.Earned is { } sum) _region.Grounds.Taught(f, sum);
         foreach (var q in f.Life.Quests.Held.Where(q => Quests.Def(f.Life, q).Raid && !Quests.Choosing(f.Life, q)).ToList()) f.Fight.NoLongerPossible(q);
         if (Over == Day) f.Life.Quests.Board.RemoveAll(id => Content.Quests.ById[id].Raid);
         _region.Tell(f, new Event(EventKind.Life, 0)); if (_toHear.Remove(f.Name) || end.Defended) Tell(f, RaidNews.Over, end.Defended ? 1 : 0);
@@ -218,7 +218,7 @@ public sealed class RaidGround
     {
         Rang = r.ReadInt32(); _further = r.ReadInt32(); _led = r.ReadBoolean(); Over = r.ReadInt32(); _mighty = r.ReadBoolean(); for (var n = r.ReadInt32(); n > 0; n--) { var name = r.ReadString(); for (var k = r.ReadInt32(); k > 0; k--) Adds(name, r.ReadInt32(), r.ReadDouble()); }
         foreach (var some in Named) for (var n = r.ReadInt32(); n > 0; n--) some.Add(r.ReadString()); _heldBy = r.ReadString(); _stood = new double[r.ReadInt32()]; for (var i = 0; i < _stood.Length; i++) _stood[i] = r.ReadDouble(); if (!r.ReadBoolean()) return;
-        Now = new Raid { Day = r.ReadInt32(), ByAChampion = r.ReadBoolean(), Guards = [.. Enumerable.Range(0, r.ReadInt32()).Select(_ => r.ReadDouble())] };
+        Now = new Raid { Day = r.ReadInt32(), ByAChampion = r.ReadBoolean(), Defenders = Content.Quests.Rules.Raids.Guards, Guards = [.. Enumerable.Range(0, r.ReadInt32()).Select(_ => r.ReadDouble())] };
         for (var n = r.ReadInt32(); n > 0; n--)
         {
             var kind = r.ReadString(); var at = new Vector2(r.ReadSingle(), r.ReadSingle()); var yaw = r.ReadSingle(); var hp = r.ReadDouble(); var stands = r.ReadBoolean(); if (_region.Comes(Kind.Of(kind), at, yaw, new(Errand.Raid)) is not { } b) continue;

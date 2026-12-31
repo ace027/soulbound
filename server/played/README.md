@@ -121,7 +121,6 @@ python3 server/played-server/run-errands-test.py --godot $GODOT
 What isn't right yet:
 
 - There are no townspeople here, so the stall outside the gate is always minded, and no price depends on what a player did to somebody.
-- Chests and the dungeon come with part 5.
 
 ## Evolving, falling, the Drift and the next birth
 
@@ -180,6 +179,7 @@ The named people are the same for everybody, and each player has an acquaintance
 - **Nobody is held up.** The person goes on with their day while somebody talks to them. Several players can talk to one person at once, and none of them hears the others.
 - **The skill bar, sleeping skills and new spells** are presses as well (`Arrange`, `Sleep`, `Weave`). The pages stay open meanwhile and show the life as the server tells it again.
 
+The errand `cries` lets two games fight side by side: one draws the foe off the other, and both are lifted by one war cry.
 The errand `talk` in `run-errands-test.py` lets two games talk to the same person at once, give a gift, move skills on the bar and take up a spell.
 
 What isn't right yet:
@@ -254,6 +254,19 @@ What such a deed does to a life is in the rules (`Patrols.cs`, `Attacks.cs`, `Th
 - **Nothing Rare lies in any of these places.** If that changes, it has to be there once for everybody, as with plants. A test says so.
 
 `PatrolTests.cs`, `AssaultTests.cs` and `TheftTests.cs` test each of these. In `run-errands-test.py`, two games stand up to soldiers together (`hunt`), one strikes the smith while the other watches (`strike`), and two rob the same stall and somebody's pocket (`steal`). The server's `--hunted NAME` puts a bounty on somebody, and `--frail 0.35` leaves people who are attacked that share of their health.
+
+## The dungeon
+
+There is one dungeon, and everybody shares it. Its walls, lamps and creatures are in `Soulbound.World/Ruin.cs`, for the server and the game played alone. `Depths.cs` decides what happens in it. For the server it lies far to the west on the map (`Map.Ruin`), because a place on the ground has only one height there. The games of players who join lay it there too (`Dungeon.BeApart`).
+
+- **The door** is a press (`Press.Delve`). In it goes only for somebody nobody fights. The way out is always open.
+- **The rooms** fill again once per day of the world, all with what lived there before, and never around somebody.
+- **The chest** is for each player their own, once per day of the world. Whoever comes later that day finds their own things in it.
+- **The core** can be shattered once, when the guardian has fallen. Its crystals go by luck, one after another, to those who did 20% to the guardian and are still down there, or to whoever breaks it if there is nobody like that. Then it is dark for everybody, and neither rooms nor the chest fill again, until it has grown back after 7 real days. In the game played alone it stays dark for the rest of the turning.
+- **Companions** follow the rule of the game played alone: one comes along, the other waits at the door. A person who walks along for a quest waits outside too, and no bounty patrol sets out for somebody below.
+- **A server that stops** keeps who lies there, what was refilled when, and whether the core is dark.
+
+`DepthsTests.cs` tests each of these. In the errand `delve`, two games go through every room, open the chest, wake the mimic, break the core and come out again.
 
 ## The map
 
@@ -356,6 +369,7 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 
 `Snares.cs` knows where traps lie and who stands on one. The player's own fight says what that does.
 
+- **Things that are thrown** (`Press.Take` with `Input.Thrown`, or the skill Throwing) are laid down by the region, for whoever threw them. A game only shows them flying.
 - **A trap works for whoever laid it.** What it catches is their blow and their fight. Only they can take it up, and it never closes under another player.
 - **The game asks, the server lays.** The bar for laying runs at once. The trap is there when the server says so, up to twice the delay later.
 - **Others' traps** are seen from 8 m, like the raiders'. A game is told of a raiders' snare only when its player comes that near, so a changed game can't show the rest. Of another player's trap it hears within 60 m, because it has to know it in time.
@@ -378,7 +392,6 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
 - The help on the screen and the belt still show keys that do nothing here, such as weaving a new spell.
 - A picture that takes longer than a second to draw counts as a lost connection. The body is taken up again right after.
-- Left out: the dungeon.
 - Test players aren't people. They guard on time or not by luck, and never plan together.
 
 ## What assumes one player

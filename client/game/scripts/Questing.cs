@@ -38,7 +38,7 @@ public partial class Main
         _fight.QuestMoved += q => { if (_talk is null) TellQuest(q); };
         _fight.QuestOver += OnQuestOver;
         _fight.QuestFoesLeave += (q, group, away) => { foreach (var c in FoesOf(q.Id, group)) if (away) c.SendOff(); else c.Provoke(); };
-        BeginErrands(); foreach (var q in _fight.Life.Quests.Held) PutFoes(q); if (_fight.Life.Quests.Raid is not null) PutRaiders(); BeginPatrols(); if (_fight.Life.Quests.BoardDay < 0) LookAtBoard();   // a life that comes back has its board, and the day is not known yet
+        BeginErrands(); BeginRaids(); foreach (var q in _fight.Life.Quests.Held) PutFoes(q); if (_fight.Life.Quests.Raid is not null) PutRaiders(); BeginPatrols(); if (_fight.Life.Quests.BoardDay < 0) LookAtBoard();   // a life that comes back has its board, and the day is not known yet
     }
 
     private IEnumerable<Creature> FoesOf(string quest, string? group = null) => _creatures.Where(c => c.Foe.ForQuest is { } mark && mark.StartsWith(group is null ? $"{quest}:" : $"{quest}:{group}:"));
@@ -174,7 +174,7 @@ public partial class Main
         var life = _fight.Life; foreach (var c in _leaving.ToList()) { c.Step(dt); if (!c.Visible) { _leaving.Remove(c); c.QueueFree(); } }
         // Those of a quest that is over go, but not out of the middle of a fight. Whoever was brought somewhere stays until nobody is looking.
         Dismiss(_creatures.Where(c => c.Foe.ForQuest is { } mark && Quests.Holds(life, mark[..mark.IndexOf(':')]) is null && !c.Angry && !c.Yields));
-        foreach (var p in _folk.All) if (p.Led is { } at && !p.Marches && !p.Back && !RaidRules.Guards.Contains(p.Def.Id) && life.Quests.Held.TrueForAll(q => Leads(q) != p)) { p.LedWalks = false; if (at.DistanceTo(_player.Position) > 62 || _world.Below is not null) p.Led = null; }
+        foreach (var p in _folk.All) if (p.Led is { } at && !p.Marches && !p.Back && !Answers(p.Def) && life.Quests.Held.TrueForAll(q => Leads(q) != p)) { p.LedWalks = false; if (at.DistanceTo(_player.Position) > 62 || _world.Below is not null) p.Led = null; }
         if (_world.Below is null) LookAtBoard(); var here = new Vector2(_player.Position.X, _player.Position.Z);
         foreach (var q in life.Quests.Held.ToList())
         {

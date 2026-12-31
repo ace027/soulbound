@@ -55,6 +55,8 @@ public sealed partial class GeneralSkillDef : RaceSkillDef
     /// <summary>Foes that hear it suffer this, and deal less for as long as its friends deal more.</summary>
     public RaceClang? Frightens { get; set; }
     public double FoesDealLess { get; set; }
+    /// <summary>The share of every blow that its stance takes off, where that is more than what its intents do.</summary>
+    public double Wards { get; set; }
     /// <summary>It can't move while this lasts.</summary>
     public bool Immovable { get; set; }
 
@@ -367,7 +369,7 @@ public static class GeneralSkills
     /// <summary>What one use of a technique from the catalog does and costs with this kind of weapon. Null for a skill that is none.</summary>
     public static TechniquePlan? Technique(ContentSet c, GeneralSkillDef s, string family, bool favorsAll = false)
     {
-        if (s.Technique is not { } t) return null; var plan = c.Will.Plan(c.Config.Spec.Will, t, family, s.Power, favorsAll); plan = plan with { Will = Math.Ceiling(plan.Will - 1e-9) };
+        if (s.Technique is not { } t) return null; var plan = c.Will.Plan(c.Config.Spec.Will, t, family, s.Power, favorsAll); plan = plan with { Will = Math.Ceiling(plan.Will - 1e-9), Wards = Math.Max(plan.Wards, s.Wards) };
         if (s.Unravels is { } far) plan = plan with { Meters = Math.Max(plan.Meters, far.Meters) };
         if (!s.Around) return plan;
         // All around, everyone takes the share that any area gives, unless its form has taken it off already.

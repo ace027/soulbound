@@ -9,6 +9,8 @@ public sealed class Seen(Kind kind, Foe foe)
     public Kind Kind { get; } = kind;
     /// <summary>The quest it stands there for. Such a one is only there while the server speaks of it.</summary>
     public QuestFoe? Quest { get; init; }
+    /// <summary>Its room in the dungeon, or -1.</summary>
+    public int Room { get; init; } = -1;
     /// <summary>What it came for, if it is only here for a while. Another one can have its place after it.</summary>
     public Visit? Came { get; init; }
     /// <summary>For one that came: how many had its place, so that nobody takes the next one for it.</summary>
@@ -140,11 +142,16 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     private static bool Urgent(Event e) => e.Kind is EventKind.Hit or EventKind.Blow or EventKind.Met;
 
     /// <summary>As many creatures as have a place for good.</summary>
-    private int Living => map.Creatures.Length + map.QuestFoes.Length;
+    private int Living => map.Creatures.Length + map.QuestFoes.Length + (map.Door is null ? 0 : Ruin.Dwellers.Count);
 
     private void Fill()
     {
-        while (Beasts.Count < Living) { var quest = Beasts.Count < map.Creatures.Length ? null : map.QuestFoes[Beasts.Count - map.Creatures.Length]; var home = quest is null ? map.Creatures[Beasts.Count] : new(quest.Kind, quest.At); var kind = Kind.Of(home.Kind); var foe = Combat.MakeFoe(content, content.Creatures[kind.Id], 1); foe.ForQuest = quest?.Mark; Beasts.Add(new Seen(kind, foe) { Quest = quest, View = new((byte)Beasts.Count, byte.MaxValue, quest is null ? Mood.Rest : Mood.Gone, home.At, default, 0, (float)foe.Hp, -1), At = home.At }); }
+        while (Beasts.Count < Living)
+        {
+            var n = Beasts.Count - map.Creatures.Length; var quest = n >= 0 && n < map.QuestFoes.Length ? map.QuestFoes[n] : null; var deep = n >= map.QuestFoes.Length ? Ruin.Dwellers[n - map.QuestFoes.Length] : default;
+            var home = deep.Kind is { } dweller ? new(dweller.Id, Map.Ruin.At(deep.At.X, deep.At.Z).Down()) : quest is null ? map.Creatures[Beasts.Count] : new(quest.Kind, quest.At); var kind = Kind.Of(home.Kind); var foe = Combat.MakeFoe(content, content.Creatures[kind.Id], 1); foe.ForQuest = quest?.Mark;
+            Beasts.Add(new Seen(kind, foe) { Quest = quest, Room = deep.Kind is null ? -1 : deep.Room, View = new((byte)Beasts.Count, byte.MaxValue, quest is null ? Mood.Rest : Mood.Gone, home.At, default, deep.Yaw * MathF.PI / 180, (float)foe.Hp, -1), At = home.At });
+        }
     }
 
     /// <summary>Somebody comes who doesn't live here.</summary>

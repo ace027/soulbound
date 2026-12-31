@@ -9,7 +9,13 @@
     "failed": -3, "broken": -10,
     "weight": 15, "taskWeight": 5, "promiseWeight": 5,
     "companionHealth": 100,
-    "raids": {"everyDays": 2, "championDays": 10, "count": [6, 10], "raider": "goblin_raider", "leader": "hobgoblin_captain", "leaderFromStage": 3, "championRaider": "skeleton", "champion": "death_knight", "bellMinutes": 5, "hours": [10, 17], "share": 0.5, "moreEach": 3, "most": 30, "partOfOne": 0.2, "guardTier": "elite", "guards": ["wenna_straik", "jory_latch", "maud_kersey", "ansel_tuck"]}
+    "raids": {"everyDays": 2, "championDays": 10, "count": [6, 10], "raider": "goblin_raider", "leader": "hobgoblin_captain", "leaderFromStage": 3, "championRaider": "skeleton", "champion": "death_knight", "bellMinutes": 5, "hours": [10, 17], "share": 0.5, "moreEach": 3, "most": 30, "partOfOne": 0.2, "guardTier": "elite", "guards": ["wenna_straik", "jory_latch", "maud_kersey", "ansel_tuck"],
+      "townGuards": ["captain", "guard_1", "guard_2", "guard_3", "guard_4", "guard_5", "guard_6"], "townDefenders": 4, "leaderFromTier": 3, "afterArrival": 60,
+      "townRaiders": {
+        "verdant_deep": {"raider": "goblin_raider", "leader": "hobgoblin_captain"}, "saltmarch": {"raider": "bandit", "leader": "hobgoblin_captain"}, "spire_peaks": {"raider": "goblin_raider", "leader": "hobgoblin_captain"},
+        "gloamfen": {"raider": "goblin_raider", "leader": "hobgoblin_captain"}, "hollow_barrows": {"raider": "skeleton", "leader": "wight"}, "frostreach": {"raider": "goblin_raider", "leader": "hobgoblin_captain"},
+        "shardwastes": {"raider": "bandit", "leader": "hobgoblin_captain"}, "ashlands": {"raider": "goblin_raider", "leader": "hobgoblin_captain"}, "underdeep": {"raider": "goblin_raider", "leader": "hobgoblin_captain"},
+        "riftlands": {"raider": "bandit", "leader": "hobgoblin_captain"}, "stormcrown": {"raider": "bandit", "leader": "hobgoblin_captain"}}}
   },
   "voices": [
     {"id": "road_raiders", "role": "raider", "traits": ["hasty", "sly", "brave"], "level": 3},

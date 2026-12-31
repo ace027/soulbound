@@ -616,6 +616,7 @@
             "shardChance",
             "secondUnitChance",
             "shardChanceWithSkill",
+            "rock",
             "skills"
           ],
           "properties": {
@@ -647,6 +648,15 @@
                 "minimum": 0,
                 "maximum": 1
               }
+            },
+            "rock": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
             },
             "skills": {
               "type": "object",

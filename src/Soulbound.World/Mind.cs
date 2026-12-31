@@ -144,7 +144,7 @@ public sealed partial class Mind
     private void Calm()
     {
         foreach (var r in _around.Rivals) r.Fight.Forgets(Foe);
-        Target = null; _noticed.Clear(); _hurtBy.Clear(); Wary = false; Mood = Mood.Rest; _angered = false; _springs = Foe.Def.Behavior == "ambusher"; _hidden = Kind.Hides; _timer = Luck.Between(3f, 8f); Marked = false; _body.Show(Kind.Rests[Luck.Between(0, Kind.Rests.Length - 1)], 0.3f);
+        Target = null; _farShot = null; _noticed.Clear(); _hurtBy.Clear(); Wary = false; Mood = Mood.Rest; _angered = false; _springs = Foe.Def.Behavior == "ambusher"; _hidden = Kind.Hides; _timer = Luck.Between(3f, 8f); Marked = false; _body.Show(Kind.Rests[Luck.Between(0, Kind.Rests.Length - 1)], 0.3f);
     }
 
     /// <summary>Everything about it that moves, so it goes on from the middle of whatever it was doing.</summary>
@@ -171,6 +171,8 @@ public sealed partial class Mind
 
     public void Step(float dt)
     {
+        Foe.Running = Mood is Mood.Home or Mood.Flee || Runs; _called = Boss is null && Foe.TauntedUntil > _around.Time ? Caller() : null;
+        if (_called is { } calls && Mood is not (Mood.WindUp or Mood.Strike) && (Target != calls || !Angry || Mood == Mood.Warn) && Solid && !Foe.GaveUp && !Foe.Spared) { GoesFor(calls); if (Mood is not (Mood.Hurt or Mood.Stagger or Mood.Open)) Hunt(); }
         if (Mood == Mood.Chase) _prey = Nearest(); else if (!Angry || _prey is { InTheWay: false } && Mood is not (Mood.WindUp or Mood.Strike)) _prey = null;
         _one = Closest(); if (_one is null && Boss is not { Fighting: true }) { if (Mood is not (Mood.Dead or Mood.Gone or Mood.Home)) { if (!Angry) return; GoHome(); } }
         var to = _one is null && _prey is null ? Vector3.Zero : Prey - At; var level = MathF.Abs(to.Y) < 12; to.Y = 0; var gap = level && _one is not null ? Space.Length(to) : 999;
@@ -284,10 +286,14 @@ public sealed partial class Mind
     /// <summary>Whom it goes for next: the nearest one it can get at.</summary>
     private IPet? Nearest()
     {
-        if (Pets.Count == 0 || Closest() is not { } one || one.Fight.Blinded(Foe)) return null; IPet? best = null; var near = one.Fight.Unseen ? Orders is { } other ? Space.Length(Flat(other - At)) : Kind.GiveUp : Space.Length(Flat(one.At - At)) - 0.3f;
+        if (Pets.Count == 0 || _called is not null || Closest() is not { } one || one.Fight.Blinded(Foe)) return null; IPet? best = null; var near = one.Fight.Unseen ? Orders is { } other ? Space.Length(Flat(other - At)) : Kind.GiveUp : Space.Length(Flat(one.At - At)) - 0.3f;
         for (var i = 0; i < Pets.Count; i++) if (Pets[i] is { InTheWay: true } b && b.Tamer.Fight == one.Fight && MathF.Abs(b.At.Y - At.Y) < 3 && Space.Length(Flat(b.At - At)) - b.Bulk is var far && far < near) { near = far; best = b; }
         return best;
     }
+
+    /// <summary>The player who taunts it, for as long as that holds.</summary>
+    private IRival? Caller() { foreach (var r in _around.Rivals) if (r.Fight.Taunts(Foe) && !LostTo(r)) return r; return null; }
+    private IRival? _called;
 
     private IRival? Courts() { foreach (var r in _around.Rivals) if (r.Fight.Courting == Foe) return r; return null; }
 
@@ -356,10 +362,14 @@ public sealed partial class Mind
     // ---- whom it goes for ----------------------------------------------------------------------
 
     private bool OutOfReach(IRival r) => !r.Here || (r.Down || Kind.Anywhere ? r.Down || Haven?.Invoke(r) == true : Kind.KeepsRoom && _den!.Room(r.At) != Room || (Kind.Townsfolk ? !_around.InTown(r.At) : _den is null && _around.Safe(r.At)));
-    private bool LostTo(IRival r) => OutOfReach(r) || Space.Length(Flat(r.At - At)) > Kind.GiveUp || Space.Length(Flat(r.At - _home)) > Kind.Leash;
+    private bool LostTo(IRival r) => OutOfReach(r) || (Space.Length(Flat(r.At - At)) > Kind.GiveUp || Space.Length(Flat(r.At - _home)) > Kind.Leash) && !(r == _farShot && _around.Time < _farUntil);
+    /// <summary>Somebody shot it from farther off than it hunts anyone. For a while it tries to get there, and then it goes home.</summary>
+    private IRival? _farShot;
+    private double _farUntil;
+    private float Ranges(IRival r) => Math.Max(Kind.Leash, (float)r.Fight.Powers.RangedMeters(0));
 
     /// <summary>Whether it could strike back at the player where they stand. A spell does nothing to one that couldn't, so nobody can wear it down from safe ground, from outside the room it keeps, or from a perch it can't come near.</summary>
-    public bool CanAnswer(IRival r) => Boss is { } b ? b.Within(r.At) : !OutOfReach(r) && Space.Length(Flat(r.At - _home)) <= Kind.Leash && (_body.Feels || Space.Length(Flat(_around.Clear(r.At, Bulk * 0.82f) - r.At)) < Longest);
+    public bool CanAnswer(IRival r) => Boss is { } b ? b.Within(r.At) : !OutOfReach(r) && Space.Length(Flat(r.At - _home)) <= Ranges(r) && (_body.Feels || Space.Length(Flat(_around.Clear(r.At, Bulk * 0.82f) - r.At)) < Longest);
     private float Longest { get { var far = 0f; foreach (var m in Kind.Moves) far = Math.Max(far, m.From); return far; } }
 
     /// <summary>What it makes of everyone near. True if that takes all its attention.</summary>
@@ -406,7 +416,7 @@ public sealed partial class Mind
     }
 
     /// <summary>After each blow of its own it looks around.</summary>
-    private void Consider() { if (Worst() is { } worst && worst != Target) GoesFor(worst); }
+    private void Consider() { if (_called is null && Worst() is { } worst && worst != Target) GoesFor(worst); }
 
     private void GoHome() { Mood = Mood.Home; _timer = 20; Marked = false; Target = null; }
     /// <summary>After a blow of its own: some run off before they come again.</summary>
@@ -443,6 +453,7 @@ public sealed partial class Mind
         _move = move; Mood = Mood.WindUp; _timer = _windUp = Winds(move); _impact = move.Impact; _struck = false; 
         if (_springs && _prey is null) { _springs = false; _body.Springs(_one!); }
         _body.Begins(move with { WindUp = _windUp }); Lay(); _body.Fill(0); Marked = true;
+        foreach (var r in _around.Rivals) if (r.Here && Space.LengthSquared(r.At - At) < 40 * 40) r.Fight.AimsAt(Foe, _prey is null && r == _one);
     }
 
     private void Lay() => Lay(_move.Under ? Prey : At, Yaw);

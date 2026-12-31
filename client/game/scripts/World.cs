@@ -56,6 +56,10 @@ public partial class World : Node3D
     public Footing? Footing { get; private set; }
     /// <summary>What stands in the towns of the seed around the player.</summary>
     public Towns? Towns { get; set; }
+    /// <summary>Houses that players have raised: no creature walks into one.</summary>
+    internal List<(Vector2 At, float Radius)> Houses { get; } = [];
+    /// <summary>Whether a place lies inside a house that is safe ground for whoever lives there.</summary>
+    internal Func<Vector3, bool>? AtHome { get; set; }
     /// <summary>What every town is built from, so that nothing is read twice.</summary>
     internal Masonry Masonry { get; } = new();
     /// <summary>The shrines, the old wayshrine first. A new life begins beside it.</summary>
@@ -109,7 +113,7 @@ public partial class World : Node3D
 
     // ---- asking about a place ---------------------------------------------------
 
-    public float Height(float x, float z) => Wide is not null && !Land.Holds(x, z) ? Wide.Height(x, z) : Land.Height(x, z);
+    public float Height(float x, float z) => Dungeon.Floor(x, z) ?? (Wide is not null && !Land.Holds(x, z) ? Wide.Height(x, z) : Land.Height(x, z));
     public Vector3 On(float x, float z) => new(x, Height(x, z), z);
     public Vector3 Normal(float x, float z) => new Vector3(Height(x - 1, z) - Height(x + 1, z), 2, Height(x, z - 1) - Height(x, z + 1)).Normalized();
 
@@ -121,7 +125,7 @@ public partial class World : Node3D
     }
 
     /// <summary>Ground wild creatures don't enter: the town, and a circle around each shrine.</summary>
-    public bool Safe(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius + 3 || new Vector2(p.X, p.Z).Length() < ShrineRadius || AtShrine(p) || Footing is not null && Wide!.There(p.X, p.Z) is var (x, z) && Footing.Safe(x, z);
+    public bool Safe(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius + 3 || new Vector2(p.X, p.Z).Length() < ShrineRadius || AtShrine(p) || AtHome?.Invoke(p) == true || Footing is not null && Wide!.There(p.X, p.Z) is var (x, z) && Footing.Safe(x, z);
     internal const float ShrineRadius = 8, DeepRadius = 5;
     /// <summary>On the ground around one of the seed's shrines, where nothing wild comes and every danger ends.</summary>
     public bool AtShrine(Vector3 p) { if (Wide is not null) foreach (var s in Wide.Shrines) if (s.DistanceTo(new Vector2(p.X, p.Z)) < ShrineRadius) return true; return false; }
@@ -152,14 +156,14 @@ public partial class World : Node3D
     }
 
     /// <summary>The same with a world around the patch: its rim is the end of the map.</summary>
-    public Vector3 Inside(Vector3 p) => Wide?.Inside(p) ?? Within(p);
+    public Vector3 Inside(Vector3 p) => Dungeon.Floor(p.X, p.Z) is not null ? p : Wide?.Inside(p) ?? Within(p);
 
     /// <summary>Keep a creature out of trees, rocks, buildings, the river and safe ground.</summary>
     public Vector3 Clear(Vector3 p, float radius)
     {
-        var at = new Vector2(p.X, p.Z); if (Footing is not null && at.DistanceTo(Land.Middle) > Land.PlayRadius) { var (x, z) = Wide!.There(p.X, p.Z); (x, z) = Footing.Clear(x, z, radius); at = Wide.Here(x, z); return new Vector3(at.X, p.Y, at.Y); }
+        var at = new Vector2(p.X, p.Z); if (Footing is not null && at.DistanceTo(Land.Middle) > Land.PlayRadius) { var (x, z) = Wide!.There(p.X, p.Z); (x, z) = Footing.Clear(x, z, radius); at = Wide.Here(x, z); foreach (var (house, r) in Houses) Out(house, r + radius); return new Vector3(at.X, p.Y, at.Y); }
         void Out(Vector2 center, float min) { var away = at - center; if (away.LengthSquared() < min * min) at = center + (away.LengthSquared() < 1e-6f ? Vector2.Right : away.Normalized()) * min; }
-        foreach (var (center, r) in _solid) Out(center, r + radius);
+        foreach (var (center, r) in _solid) Out(center, r + radius); foreach (var (house, r) in Houses) Out(house, r + radius);
         if (at.DistanceTo(Land.Deep) < 60) foreach (var p2 in DeepWater) Out(p2, DeepRadius + radius);
         Out(Land.Town, Land.TownRadius + 3 + radius); Out(Vector2.Zero, ShrineRadius + radius); if (Wide is not null) foreach (var s in Wide.Shrines) Out(s, ShrineRadius + radius);
         return Inside(new Vector3(at.X, p.Y, at.Y));

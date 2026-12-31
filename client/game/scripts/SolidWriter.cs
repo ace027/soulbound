@@ -20,8 +20,8 @@ public partial class Main
             var body = (StaticBody3D)node; if ((body.CollisionLayer & Feet.Ground) == 0) continue;
             foreach (var child in body.GetChildren())
             {
-                if (child is not CollisionShape3D { Shape: { } shape } at || shape is HeightMapShape3D || Dungeon.Under(at.GlobalPosition)) continue;
-                var stands = at.GlobalTransform;
+                if (child is not CollisionShape3D { Shape: { } shape } at || shape is HeightMapShape3D) continue;
+                var stands = at.GlobalTransform; if (Dungeon.Under(at.GlobalPosition)) stands.Origin += Dungeon.Apart;   // a server keeps the dungeon beside the land
                 if (shape is SphereShape3D ball) { rocks.Add(new(stands.Origin.Plain(), ball.Radius * stands.Basis.X.Length())); continue; }
                 if (shape is CylinderShape3D trunk) { trunks.Add(new((stands.Origin - Vector3.Up * trunk.Height / 2).Plain(), trunk.Radius, trunk.Height)); continue; }
                 var faces = shape switch { ConcavePolygonShape3D mesh => mesh.Data, BoxShape3D box => new BoxMesh { Size = box.Size }.GetFaces(), _ => throw new InvalidDataException($"{shape.GetType().Name} can't be written down yet") };

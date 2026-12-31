@@ -22,6 +22,8 @@ public partial class Main
         for (var i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);   // only then does the engine know what is solid
         static string N(float v) => MathF.Round(v, 3).ToString("0.###", CultureInfo.InvariantCulture);
         static string At(Vector2 p) => $"[{N(p.X)}, {N(p.Y)}]";
+        static string Space(Vector3 p) => $"[{N(p.X)}, {N(p.Y)}, {N(p.Z)}]";
+        static Vector3 There(Vector3 p) => Dungeon.Under(p) ? p + Dungeon.Apart : p;   // a server keeps the dungeon beside the land
         static string Text(string s) => $"\"{s}\"";
         var s = new StringBuilder("{\n");
         void Line(string name, string value) => s.Append($"  \"{name}\": {value},\n");
@@ -35,8 +37,9 @@ public partial class Main
         List("creatures", [.. _creatures.Where(c => c.Room < 0 && !c.Kind.Townsfolk).Select(c => $"{{ \"kind\": {Text(c.Kind.Id)}, \"at\": {At(new Vector2(c.Position.X, c.Position.Z))} }}")]);
         List("questFoes", [.. _content.Quests.Quests.SelectMany(q => q.Foes.SelectMany(g => Enumerable.Range(0, g.Count).Select(i => (Quest: q, Group: g, Number: i, At: FoeAt(g, i))))).Select(f => $"{{ \"quest\": {Text(f.Quest.Id)}, \"group\": {Text(f.Group.Id)}, \"number\": {f.Number}, \"kind\": {Text(f.Group.Creature)}, \"at\": {At(new Vector2(f.At.X, f.At.Z))}, \"yaw\": {N(f.Number * 2.1f)}, \"waits\": {(f.Group.Waits ? "true" : "false")} }}")]);
         List("spots", [.. QuestSpots.Keys.Select(id => (Id: id, At: SpotAt(id))).Append((Id: "board", At: _world.On(BoardAt.X, BoardAt.Y))).Select(p => $"{{ \"id\": {Text(p.Id)}, \"at\": [{N(p.At.X)}, {N(p.At.Y)}, {N(p.At.Z)}] }}")]);
-        List("camps", [$"{{ \"at\": {At(new Vector2(Wilds[0].X, Wilds[0].Z))}, \"snares\": [{string.Join(", ", _snares.Take(CampSnares.Length).Select(s => $"[{N((float)s.Trap.X)}, {N((float)s.Trap.Y)}, {N((float)s.Trap.Z)}]"))}] }}"]);
-        List("growing", [.. _growing.All.Where(g => g.Find < 0 && !Dungeon.Under(g.At)).Select(g => $"{{ \"key\": {Text(g.Key)}, \"material\": {Text(g.Material)}, \"at\": [{N(g.At.X)}, {N(g.At.Y)}, {N(g.At.Z)}], \"reach\": {N(g.Reach)} }}")]);
+        List("camps", [$"{{ \"at\": {At(new Vector2(Wilds[0].X, Wilds[0].Z))}, \"snares\": [{string.Join(", ", _snares.Take(CampSnares.Length).Select(s => $"[{N((float)s.Trap.X)}, {N((float)s.Trap.Y)}, {N((float)s.Trap.Z)}]"))}] }}", $"{{ \"at\": {At(new(There(_dungeon.GlobalPosition).X, There(_dungeon.GlobalPosition).Z))}, \"snares\": [{string.Join(", ", DoorSnares.Select(s => Space(There(_dungeon.GlobalPosition + new Vector3(s.X, 0, s.Y)))))}] }}"]);
+        Line("door", $"[{N(_dungeon.Door.X)}, {N(_dungeon.Door.Y)}, {N(_dungeon.Door.Z)}, {N(_dungeon.DoorYaw)}]");
+        List("growing", [.. _growing.All.Where(g => g.Find < 0).Select(g => $"{{ \"key\": {Text(g.Key)}, \"material\": {Text(g.Material)}, \"at\": {Space(There(g.At))}, \"reach\": {N(g.Reach)} }}")]);
         List("stations", [.. Stations.Places.Select(p => $"{{ \"id\": {Text(p.Id)}, \"at\": {At(p.At)} }}")]);
         List("stalls", [.. Town.Stalls.Select(p => $"{{ \"at\": {At(p)}, \"outside\": false }}"), $"{{ \"at\": {At(GateStall)}, \"outside\": true }}"]);
         List("wares", [.. _wares.All.Select(w => $"{{ \"id\": {Text(w.Place.Id)}, \"at\": [{N(w.At.X)}, {N(w.At.Y)}, {N(w.At.Z)}] }}")]);
