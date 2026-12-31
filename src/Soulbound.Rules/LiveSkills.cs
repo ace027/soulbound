@@ -152,15 +152,16 @@ public sealed partial class LiveCombat
     /// <summary>A heavy attack that lands counts toward Power Strike, once for each foe it hits.</summary>
     private void CountHeavy(Foe foe) { Life.Bump(LiveCounters.HeavyHits); Life.AddDistinct(LiveCounters.HeavyTargets, foe.Def.Id); }
 
-    /// <summary>The skills closest to being earned, the closest first. Only those with a deed to count, and only once a tenth of the way is done, or with Long Memory anything at all.</summary>
+    /// <summary>The skills closest to being earned, the closest first. Only those with a deed to count, and only once a tenth of the way is done, or with Long Memory anything at all. Skills of a past life come sooner with Echo of Ancestors, and Lucid Mind sees those about affinity too.</summary>
     public IReadOnlyList<(SkillDef Skill, double Have, double Need)> NearlyEarned(int most) =>
-        [.. _c.Skills.Values.Where(s => !LifeEngine.Knows(Life, s.Id) && Life.CanLearn(s) && (Learns(s) || s.Unlock?.Any(Counts) == true))   // meeting many kinds of foes is no deed to chase by itself
-            .Select(s => { var (have, need) = Toward(s); return (Skill: s, Have: have, Need: need); }).Where(n => n.Need > 0 && (Learns(n.Skill) || Gifts.Hints(n.Have, n.Need, 0.1))).OrderByDescending(n => Learns(n.Skill) ? 2 : n.Have / n.Need).Take(most)];
+        [.. _c.Skills.Values.Where(s => !LifeEngine.Knows(Life, s.Id) && Life.CanLearn(s) && (Learns(s) || s.Unlock?.Any(c => Counts(c) || SeesCounts && Feeling(c)) == true))   // meeting many kinds of foes is no deed to chase by itself
+            .Select(s => { var (have, need) = Toward(s); return (Skill: s, Have: have, Need: need); }).Where(n => n.Need > 0 && (Learns(n.Skill) || (SeesCounts ? n.Have > 0 : Gifts.Hints(n.Have, n.Need, TellsFrom(n.Skill))))).OrderByDescending(n => Learns(n.Skill) ? 2 : n.Have / n.Need).Take(most)];
 
     /// <summary>Whether the player is taking a lesson in it. How far that skill is, is always shown.</summary>
     public bool Learns(SkillDef s) => Life.Lesson?.Skill == s.Id;
 
     private static bool Counts(Clause c) => c.Counter is not null || c.AnyOf?.Any(Counts) == true;
+    private static bool Feeling(Clause c) => c is { Affinity: not null, CurrentGte: > 0 } || c.AnyOf?.Any(Feeling) == true;
 
     /// <summary>How far this life is toward a skill: the part of its rule that is furthest behind. What the fight still going adds is counted already, though it is only banked when it ends. Need is 0 for a rule that isn't about deeds.</summary>
     public (double Have, double Need) Toward(SkillDef skill)
@@ -179,7 +180,7 @@ public sealed partial class LiveCombat
     {
         if (clause.AnyOf is { } ways) return ways.Select(w => Toward(w, skill)).MaxBy(p => p.Need <= 0 ? 0 : p.Have / p.Need);
         if (clause is { Counter: { } counter, Gte: { } gte }) return (Math.Min(gte, Life.Counter(counter) + Lessons.More(Life, skill, counter) + ThisFight(counter)), gte);
-        if (Learns(skill) && clause is { Affinity: { } tag, CurrentGte: { } most }) { var need = most * (skill.Tier == "basic" ? 1 - Life.Race.BasicUnlockSpeedup : 1); return (Math.Min(need, Life.Current.GetValueOrDefault(tag) + Lessons.MoreAffinity(Life, skill, tag)), need); }
+        if ((Learns(skill) || SeesCounts) && clause is { Affinity: { } tag, CurrentGte: { } most }) { var need = most * (skill.Tier == "basic" ? 1 - Life.Race.BasicUnlockSpeedup : 1); return (Math.Min(need, Life.Current.GetValueOrDefault(tag) + Lessons.MoreAffinity(Life, skill, tag)), need); }
         return clause is { Distinct: { } set, DistinctGte: { } kinds } ? (Math.Min(kinds, Life.DistinctCount(set) + NewThisFight(set)), kinds) : (0, 0);
     }
 

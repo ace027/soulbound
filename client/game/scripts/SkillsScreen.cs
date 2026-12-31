@@ -42,7 +42,8 @@ public partial class SkillsScreen : CanvasLayer
     /// <summary>The Chronicle is asked about this skill.</summary>
     public event Action<string>? Asks;
     private bool _sure;
-    private const string Ready = "grow:"; internal const string Question = "ask:";
+    private const string Ready = "grow:"; internal const string Question = "ask:", Could = "could:";
+    private Prospect? Coming(string id) => id.StartsWith(Could) ? _fight.Prospects().FirstOrDefault(p => p.Skill.Id == id[Could.Length..]) : null;
     private const int MostQuestions = 6;
     private NextStep? Offered(string id) => id.StartsWith(Ready) ? _fight.Growth.Offers().Find(o => o.From == id[Ready.Length..]) : null;
     /// <summary>The buttons of the skills on the bar and on the open tab, by id.</summary>
@@ -164,7 +165,9 @@ public partial class SkillsScreen : CanvasLayer
         var own = Mine(_fight.Life.Skills.Keys.Where(id => !usable.Contains(id) && !_fight.Asleep(id))); var sleeps = Mine(_fight.Life.Skills.Keys.Where(_fight.Asleep));
         if (own.Count > 0) { _rows.AddChild(Ui.Header(Say("passive"), Hud.Gold)); _rows.AddChild(Flow(own.Select(id => Skill(id, low: true)))); }
         if (sleeps.Count > 0) { _rows.AddChild(Ui.Header(Say("asleep"), Hud.Gold)); _rows.AddChild(Flow(sleeps.Select(id => Skill(id, low: true)))); }
+        var could = _fight.Prospects().Where(p => Of(p.Skill.Id) == Tab).ToList();
         if (off.Count + held.Count + own.Count + sleeps.Count == 0) { var none = Ui.Para(Say(_fight.Life.Skills.Keys.Any(id => Of(id) == Tab) ? "tab_on_bar" : "tab_empty"), Hud.Dim, 14); none.CustomMinimumSize = new Vector2(_wide, 0); _rows.AddChild(none); }
+        if (could.Count > 0) { _rows.AddChild(Ui.Header(Say(_fight.SeesHidden ? "could.all" : "could"), Hud.Gold)); _rows.AddChild(Flow(could.Select(p => Later(p.Skill.Id)))); }
         if (_fight.Life.Skills.Count == 0) { _name.Text = Say("none"); _what.Text = Say("none_yet"); _how.Text = _mastery.Text = ""; Rest.Disabled = true; Hides.Visible = Carry.Visible = false; }
         foreach (var row in _top.GetChildren().Concat(_rows.GetChildren()).OfType<Container>()) Chain([.. row.GetChildren().OfType<Button>()]);
         if (focus is not null && !Open.ContainsKey(focus) && _fight.Life.Skills.ContainsKey(focus) && Of(focus) != Tab) { Tab = Of(focus); Lay(focus); return; }   // it left the bar, so it stands on its tab now
@@ -211,7 +214,7 @@ public partial class SkillsScreen : CanvasLayer
         var l = Ui.Centered(Hud.Strong, 12, Hud.Dim); l.Text = $"{place + 1}"; var p = new PanelContainer { CustomMinimumSize = new Vector2(OneWide, OneHigh), MouseFilter = Control.MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0.5f) }; p.AddThemeStyleboxOverride("panel", Ui.Box(Panel, Edge, 10, 12, 8)); p.AddChild(l); return p;
     }
 
-    /// <summary>Skills that could become one. What comes of it shows only if any life of this soul has had it.</summary>
+    /// <summary>Skills that could become one. What comes of it shows only if any life of this soul has had it, or to whoever sees what is hidden.</summary>
     private Button Fusion(FusionOffer o)
     {
         var id = $"fuse:{o.Link.To}"; var b = Ui.Button(Names(o.Spends, " + "), false, () => { Tell(id); Rest.GrabFocus(); }); b.CustomMinimumSize = new Vector2(298, 40); b.FocusEntered += () => Tell(id); b.MouseEntered += () => Tell(id); return Open[id] = b;
@@ -221,7 +224,7 @@ public partial class SkillsScreen : CanvasLayer
     /// <summary>What a fusion takes, before anybody says yes to it.</summary>
     private void TellFusion(string id, FusionOffer o)
     {
-        var known = _found.Contains(o.Link.To); if (_told != id) _sure = false; _told = id; Hides.Visible = Carry.Visible = false; _name.Text = Names(o.Spends, " + "); _what.Text = known ? Say("fusion.known", _content.Name("skill", o.Link.To), Hud.Now(_content, o.Link.To)) : Say("fusion.unknown");
+        var known = _fight.SeesHidden || _found.Contains(o.Link.To); if (_told != id) _sure = false; _told = id; Hides.Visible = Carry.Visible = false; _name.Text = Names(o.Spends, " + "); _what.Text = known ? Say("fusion.known", _content.Name("skill", o.Link.To), Hud.Now(_content, o.Link.To)) : Say("fusion.unknown");
         _how.Text = Say("fusion.takes", Names(o.Spends, ", ")) + (o.Closes.Count > 0 ? " " + Say("fusion.closes", Names(o.Closes, ", ")) : ""); Rest.Text = Say(_sure ? "fusion.sure" : "fusion.join"); Rest.Disabled = !_fight.AtPeace;
     }
 
@@ -286,6 +289,17 @@ public partial class SkillsScreen : CanvasLayer
     {
         var id = Question + skill; var b = Ui.Button(_content.Name("skill", skill), false, () => { Tell(id); Rest.GrabFocus(); }); b.CustomMinimumSize = new Vector2(196, 40); b.FocusEntered += () => Tell(id); b.MouseEntered += () => Tell(id); return Open[id] = b;
     }
+    /// <summary>A skill that this life could still earn, for whoever sees how far along it is.</summary>
+    private Button Later(string skill)
+    {
+        var id = Could + skill; var b = Ui.Button(_content.Name("skill", skill), false, () => Tell(id)); b.CustomMinimumSize = new Vector2(196, 36); b.FocusEntered += () => Tell(id); b.MouseEntered += () => Tell(id); return Open[id] = b;
+    }
+    private void TellLater(string id, Prospect p)
+    {
+        _told = id; Hides.Visible = Carry.Visible = false; _name.Text = _content.Name("skill", p.Skill.Id); _what.Text = Hud.Now(_content, p.Skill.Id); Rest.Disabled = true;
+        var counts = string.Join(", ", p.Parts.Select(x => x.Affinity is { } of ? Say("could.affinity", _content.Name("tag", of), $"{Math.Floor(x.Have):0}", $"{Math.Ceiling(x.Need):0}") : Say("could.part", $"{Math.Floor(x.Have):0}", $"{Math.Ceiling(x.Need):0}")));
+        _how.Text = $"{Hud.How(_content, p.Skill.Id)}." + (counts == "" ? "" : " " + Say("could.counts", counts));
+    }
     private void TellQuestion(string id)
     {
         if (_told != id) _sure = false; _told = id; Hides.Visible = Carry.Visible = false; _name.Text = _content.Name("skill", id[Question.Length..]); _what.Text = Say("ask.what"); _how.Text = Say("ask.once"); Rest.Text = Say(_sure ? "ask.sure" : "ask.do"); Rest.Disabled = !_fight.AtPeace;
@@ -300,16 +314,16 @@ public partial class SkillsScreen : CanvasLayer
 
     private void Tell(string id)
     {
-        _mastery.Text = "";   // only for a skill of the life itself, not for one that lies in an item or that could still come
+        Rest.Visible = !id.StartsWith(Could); _mastery.Text = "";   // only for a skill of the life itself, not for one that lies in an item or that could still come
         if (Together(id) is { } fuse) { TellFusion(id, fuse); return; }
-        if (Offered(id) is { } offer) { TellOffer(id, offer); return; } if (id.StartsWith(Question)) { TellQuestion(id); return; }
+        if (Offered(id) is { } offer) { TellOffer(id, offer); return; } if (id.StartsWith(Question)) { TellQuestion(id); return; } if (Coming(id) is { } later) { TellLater(id, later); return; }
         if (_fight.ItemOf(id) is { } item)
         {
             _told = id; Hides.Visible = Carry.Visible = false; _name.Text = $"{_content.Name("skill", _fight.SkillOf(id))}: {Things.Name(_content, item)}"; _what.Text = Hud.Now(_content, _fight.SkillOf(id)); _how.Text = Say("from_item", _content.Imbuing.Enchanting.WaitSeconds); Rest.Text = Say(_fight.Unplaced.Contains(id) ? "put_on" : "take_off"); Rest.Disabled = false; return;
         }
         if (WillPlaces.All.Contains(id)) { _told = id; Hides.Visible = Carry.Visible = false; _name.Text = _content.Name("skill", id); _what.Text = Hud.Now(_content, id); _how.Text = Say("place"); Rest.Text = Say(_fight.Unplaced.Contains(id) ? "put_on" : "take_off"); Rest.Disabled = false; return; }
         _name.Text = _content.Name("skill", id); _mastery.Text = Ui.Mastery(_content, _fight.Life, id); _what.Text = Hud.Now(_content, id); _told = id; Hides.Visible = _content.GeneralSkills.ById.GetValueOrDefault(id) is { } sense && (sense.SeesMagic > 0 || sense.Unveils is not null); Rest.Text = Say(_fight.Asleep(id) ? "wake" : "sleep"); Rest.Disabled = !_fight.Life.Skills.ContainsKey(id); Look(id);
-        _how.Text = _fight.Asleep(id) ? Say("asleep_now") : Next(id) ?? Hud.How(_content, id); TellCarry(id);
+        _how.Text = _fight.Asleep(id) ? Say("asleep_now") : Next(id) ?? Hud.How(_content, id); TellCarry(id); Hides.Visible = !Carry.Visible && (Hides.Visible || _fight.SensesByBody);
     }
 
     /// <summary>What a skill will become, why that and not another, and what is still missing. Null for one that never grows.</summary>

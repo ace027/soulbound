@@ -91,7 +91,7 @@ public partial class MapScreen : CanvasLayer
     internal string Side => string.Join(" | ", _side.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text));
     internal Sheet Paper => _sheet;
 
-    public void Setup(ContentSet content, WideLand land, Chart chart, LifeState life, Vector3 at, float yaw, string place, Journeys? journeys = null, IReadOnlyList<(double X, double Z)>? unknown = null, IReadOnlyList<(double In, Weather What)>? sky = null, IReadOnlyList<(string Name, double X, double Z)>? hunts = null, IReadOnlyList<((double X, double Z) From, (double X, double Z) To)>? leylines = null, MapHome? home = null)
+    public void Setup(ContentSet content, WideLand land, Chart chart, LifeState life, Vector3 at, float yaw, string place, Journeys? journeys = null, IReadOnlyList<(double X, double Z)>? unknown = null, IReadOnlyList<(double In, Weather What)>? sky = null, IReadOnlyList<(string Name, double X, double Z)>? hunts = null, IReadOnlyList<((double X, double Z) From, (double X, double Z) To)>? leylines = null, MapHome? home = null, IReadOnlyList<(int Day, double Hour, Weather What)>? stars = null)
     {
         _content = content; Layer = 4; Ui.Fill(this, new ColorRect { Color = new Color("05070d") with { A = 0.88f } }); var all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var here = land.There(at.X, at.Z); ShowsBelow = chart.Below is not null && land.IsDeep(at); leylines ??= []; Lay();
@@ -107,7 +107,12 @@ public partial class MapScreen : CanvasLayer
             _side.AddChild(Ui.Para(off < content.Settlements.Tiers[0].ClaimMeters ? Say("home_here", called) : Say("home_way", called, Ui.Word(content, $"way.{LifeMap.Compass(east, south)}"), Math.Max(1, Math.Round(off / content.Lands.Rules.Ground.MetersPerMinute))), Hud.Gold, 15));
         }
         if (journeys is not null) Offer(journeys);
-        if (sky is { Count: > 0 }) { _side.AddChild(Ui.Header(Say("weather"), Hud.Gold)); foreach (var (at_, what) in sky) _side.AddChild(Ui.Para(Say("weather_next", Math.Max(1, Math.Round(at_ / 60)), Ui.Word(content, $"weather.{what.ToString().ToLowerInvariant()}")), Hud.Ink, 15)); }
+        if (stars is { Count: > 0 })
+        {
+            _side.AddChild(Ui.Header(Say("stars"), Hud.Gold));
+            foreach (var day in stars.GroupBy(s => s.Day)) _side.AddChild(Ui.Para(Say($"stars.{Math.Min(day.Key, 2)}", string.Join(", ", day.Select(s => Say("stars.from", Ui.Word(content, $"weather.{s.What.ToString().ToLowerInvariant()}"), $"{(int)s.Hour:00}:{(int)(s.Hour % 1 * 60):00}"))), day.Key), Hud.Ink, 14));
+        }
+        else if (sky is { Count: > 0 }) { _side.AddChild(Ui.Header(Say("weather"), Hud.Gold)); foreach (var (at_, what) in sky) _side.AddChild(Ui.Para(Say("weather_next", Math.Max(1, Math.Round(at_ / 60)), Ui.Word(content, $"weather.{what.ToString().ToLowerInvariant()}")), Hud.Ink, 15)); }
         var signs = journeys is not null ? [] : chart.Map.Signs(life).GroupBy(s => s.From).OrderBy(g => (chart.At(g.Key.X, g.Key.Z) - chart.At(here.X, here.Z)).Length()).Take(3).ToList(); if (signs.Count > 0) _side.AddChild(Ui.Header(Say("roads"), Hud.Gold));
         foreach (var town in signs)
         {
