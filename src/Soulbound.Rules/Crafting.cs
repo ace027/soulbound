@@ -235,12 +235,15 @@ public static class Crafting
     }
 
     /// <summary>Throw the dice for one piece of work. They are only thrown where they could fall differently.</summary>
-    internal static string? Roll(LifeState l, Recipe r, Random rng)
+    internal static string? Roll(LifeState l, Recipe r, Random rng, double? oneLower = null)
     {
-        var ways = Chances(l, r); if (ways.Count == 1) return ways[0].Quality;
+        var ways = Chances(l, r, oneLower); if (ways.Count == 1) return ways[0].Quality;
         var at = rng.NextDouble(); foreach (var (quality, chance) in ways) if ((at -= chance) < 0) return quality;
         return ways[^1].Quality;
     }
+
+    /// <summary>The crafts in which safe work can come out one lower, so that a workshop is worth something, each with the station it is done at. A dish always turns out as well as its cook can make it.</summary>
+    public static IEnumerable<(string Craft, string Station)> ForWorkshops(ContentSet c) => Crafts.Select(craft => (craft, c.Recipes.Values.FirstOrDefault(r => r.Craft == craft && r.Luck && !r.Waits)?.Station)).Where(w => w.Station is not null).Select(w => (w.craft, w.Station!));
 
     /// <summary>What ruined work leaves: part of the materials, never the crystals.</summary>
     public static IEnumerable<(string Id, int Count)> Scrap(ContentSet c, Recipe r) => r.Takes.Where(t => c.Materials[t.Id].Kind != "crystal").Select(t => (t.Id, (int)Math.Floor(t.Count * c.Config.Spec.Items.RuinedScrapFraction + 1e-9))).Where(t => t.Item2 > 0);

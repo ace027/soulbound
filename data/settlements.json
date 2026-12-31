@@ -26,7 +26,7 @@
     {"id": "farm_plot", "tier": "homestead", "radius": 2.5, "takes": {"oak": 1, "fieldstone": 5}, "atMost": 2, "gives": {"grows": "plant", "beds": 4, "each": 3, "days": 2}},
     {"id": "garden", "tier": "homestead", "radius": 2, "takes": {"oak": 1, "fieldstone": 5}, "atMost": 1, "gives": {"grows": "herb", "beds": 2, "each": 2, "days": 3}},
     {"id": "beehive", "tier": "homestead", "radius": 1, "takes": {"oak": 1, "fieldstone": 2}, "atMost": 1, "gives": {"makes": "honey", "each": 1, "days": 1, "holds": 3}},
-    {"id": "pen", "tier": "homestead", "radius": 3.5, "takes": {"oak": 2, "fieldstone": 5}, "atMost": 1, "gives": {"feedsBeasts": true}},
+    {"id": "pen", "tier": "homestead", "radius": 3.5, "takes": {"oak": 2, "fieldstone": 5}, "atMost": 1, "gives": {"feedsBeasts": true, "beasts": 3}},
     {"id": "market_stall", "tier": "hamlet", "owned": true, "takes": {"oak": 2, "linen": 1}, "atMost": 1, "gives": {"offers": 10}},
     {"id": "notice_board", "tier": "hamlet", "takes": {"oak": 1}, "atMost": 1},
     {"id": "well", "tier": "hamlet", "takes": {"fieldstone": 20}, "atMost": 1},

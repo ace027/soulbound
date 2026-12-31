@@ -148,7 +148,7 @@ public sealed partial class LiveCombat
     private void AdvanceTaming(double seconds)
     {
         while (_hurtAt.Count > 0 && Time - _hurtAt.GetAt(0).Value >= Tames.CalmAfterHurtSeconds) _hurtAt.RemoveAt(0);
-        Pack.Advance(); var rests = !InFight && Time - Math.Max(_lastBlow, _beastHurtAt) >= Spec.Healing.RestAfterSeconds;
+        Pack.PenFeeds = Pen is { } pen && Works(pen); Pack.Advance(); foreach (var b in Pack.Penned) b.Health = Math.Min(1, b.Health + All.Pacing.RestHpRegenPerSecond * seconds); var rests = !InFight && Time - Math.Max(_lastBlow, _beastHurtAt) >= Spec.Healing.RestAfterSeconds;
         foreach (var b in Pack.All)   // a golem doesn't rest back to health
         {
             if (b.FellAt is not null) continue; if (InFight) b.MendsFor = 0;
