@@ -15,7 +15,7 @@ public partial class SkillsScreen : CanvasLayer
     private Control _all = null!;
     private VBoxContainer _rows = null!, _top = null!;
     private Container _place = null!;
-    private Label _name = null!, _what = null!, _how = null!;
+    private Label _name = null!, _what = null!, _how = null!, _mastery = null!;
     private float _age;
     private float _wide = 1224;
     private Control _card = null!;
@@ -55,6 +55,8 @@ public partial class SkillsScreen : CanvasLayer
     private string? _told;
     /// <summary>The words about it, for the tests.</summary>
     internal string Told => $"{_what.Text} {_how.Text}";
+    /// <summary>What it says about its mastery, for the tests.</summary>
+    internal string Mastery => _mastery.Text;
     /// <summary>What it says about the birthright, for the tests.</summary>
     internal string Birth { get; private set; } = "";
     /// <summary>What it says about the oaths, for the tests.</summary>
@@ -78,7 +80,8 @@ public partial class SkillsScreen : CanvasLayer
         Scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill }; Scroll.AddChild(room);
         var above = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; above.AddThemeConstantOverride("margin_left", 5); above.AddChild(_top); _place = Ui.Fill(_all, Hud.Stack<VBoxContainer>(6, above, Scroll)); _place.AnchorLeft = _place.AnchorRight = 0.5f; Across(612, -180);
         _name = Hud.Text(Hud.Title, 22, Hud.Ink); _what = Ui.Para("", new Color("dde3f0"), 15); _how = Ui.Para("", Hud.Dim, 13);
-        var card = Ui.Panel(_name, _what, _how); _card = card; card.CustomMinimumSize = new Vector2(940, 124); Ui.Pin(_all, card, 1, 1, new Vector2(-968, -150), new Vector2(940, 124));
+        _mastery = Hud.Text(Hud.Strong, 13, Hud.Gold); _name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; _mastery.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        var card = Ui.Panel(Hud.Stack<HBoxContainer>(12, _name, _mastery), _what, _how); _card = card; card.CustomMinimumSize = new Vector2(940, 124); Ui.Pin(_all, card, 1, 1, new Vector2(-968, -150), new Vector2(940, 124));
         Back = Ui.Button(Say("back"), false, Leave); Ui.Pin(_all, Back, 0, 1, new Vector2(28, -66), new Vector2(210, 42));
         Rest = Ui.Button(Say("sleep"), false, Sleep); Ui.Pin(_all, Rest, 0, 1, new Vector2(28, -118), new Vector2(210, 42));
         Carry = Ui.Button("", false, NextSpell); Ui.Pin(_all, Carry, 0, 1, new Vector2(28, -170), new Vector2(270, 42)); Carry.Visible = false;   // the place of the button for signs: no technique is a sense
@@ -162,7 +165,7 @@ public partial class SkillsScreen : CanvasLayer
         if (own.Count > 0) { _rows.AddChild(Ui.Header(Say("passive"), Hud.Gold)); _rows.AddChild(Flow(own.Select(id => Skill(id, low: true)))); }
         if (sleeps.Count > 0) { _rows.AddChild(Ui.Header(Say("asleep"), Hud.Gold)); _rows.AddChild(Flow(sleeps.Select(id => Skill(id, low: true)))); }
         if (off.Count + held.Count + own.Count + sleeps.Count == 0) { var none = Ui.Para(Say(_fight.Life.Skills.Keys.Any(id => Of(id) == Tab) ? "tab_on_bar" : "tab_empty"), Hud.Dim, 14); none.CustomMinimumSize = new Vector2(_wide, 0); _rows.AddChild(none); }
-        if (_fight.Life.Skills.Count == 0) { _name.Text = Say("none"); _what.Text = Say("none_yet"); _how.Text = ""; Rest.Disabled = true; Hides.Visible = Carry.Visible = false; }
+        if (_fight.Life.Skills.Count == 0) { _name.Text = Say("none"); _what.Text = Say("none_yet"); _how.Text = _mastery.Text = ""; Rest.Disabled = true; Hides.Visible = Carry.Visible = false; }
         foreach (var row in _top.GetChildren().Concat(_rows.GetChildren()).OfType<Container>()) Chain([.. row.GetChildren().OfType<Button>()]);
         if (focus is not null && !Open.ContainsKey(focus) && _fight.Life.Skills.ContainsKey(focus) && Of(focus) != Tab) { Tab = Of(focus); Lay(focus); return; }   // it left the bar, so it stands on its tab now
         (focus is not null && (Open.TryGetValue(focus, out var there) || Fixed.TryGetValue(focus, out there)) ? there : Open.Values.FirstOrDefault() ?? Back).GrabFocus();
@@ -297,6 +300,7 @@ public partial class SkillsScreen : CanvasLayer
 
     private void Tell(string id)
     {
+        _mastery.Text = "";   // only for a skill of the life itself, not for one that lies in an item or that could still come
         if (Together(id) is { } fuse) { TellFusion(id, fuse); return; }
         if (Offered(id) is { } offer) { TellOffer(id, offer); return; } if (id.StartsWith(Question)) { TellQuestion(id); return; }
         if (_fight.ItemOf(id) is { } item)
@@ -304,7 +308,7 @@ public partial class SkillsScreen : CanvasLayer
             _told = id; Hides.Visible = Carry.Visible = false; _name.Text = $"{_content.Name("skill", _fight.SkillOf(id))}: {Things.Name(_content, item)}"; _what.Text = Hud.Now(_content, _fight.SkillOf(id)); _how.Text = Say("from_item", _content.Imbuing.Enchanting.WaitSeconds); Rest.Text = Say(_fight.Unplaced.Contains(id) ? "put_on" : "take_off"); Rest.Disabled = false; return;
         }
         if (WillPlaces.All.Contains(id)) { _told = id; Hides.Visible = Carry.Visible = false; _name.Text = _content.Name("skill", id); _what.Text = Hud.Now(_content, id); _how.Text = Say("place"); Rest.Text = Say(_fight.Unplaced.Contains(id) ? "put_on" : "take_off"); Rest.Disabled = false; return; }
-        _name.Text = _content.Name("skill", id); _what.Text = Hud.Now(_content, id); _told = id; Hides.Visible = _content.GeneralSkills.ById.GetValueOrDefault(id) is { } sense && (sense.SeesMagic > 0 || sense.Unveils is not null); Rest.Text = Say(_fight.Asleep(id) ? "wake" : "sleep"); Rest.Disabled = !_fight.Life.Skills.ContainsKey(id); Look(id);
+        _name.Text = _content.Name("skill", id); _mastery.Text = Ui.Mastery(_content, _fight.Life, id); _what.Text = Hud.Now(_content, id); _told = id; Hides.Visible = _content.GeneralSkills.ById.GetValueOrDefault(id) is { } sense && (sense.SeesMagic > 0 || sense.Unveils is not null); Rest.Text = Say(_fight.Asleep(id) ? "wake" : "sleep"); Rest.Disabled = !_fight.Life.Skills.ContainsKey(id); Look(id);
         _how.Text = _fight.Asleep(id) ? Say("asleep_now") : Next(id) ?? Hud.How(_content, id); TellCarry(id);
     }
 

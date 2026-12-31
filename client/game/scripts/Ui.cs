@@ -12,6 +12,14 @@ internal static class Ui
 
     /// <summary>Behind a rank that a life hasn't earned itself: which skill of its soul gave it.</summary>
     public static string FromTheSoul(ContentSet c, LifeState life, string system) => LifeEngine.Rank(life, system) > Formulas.Rank(c.Config.Spec.Ranks, LifeEngine.RankPoints(life, system)) ? Word(c, "rank_of_the_soul", c.Name("skill", "twin_soul")) : "";
+    /// <summary>How far a skill is on its way to its next mastery. Empty for one the life doesn't have.</summary>
+    public static string Mastery(ContentSet c, LifeState life, string skill) => MasteryProgress.Of(life, skill) is not { } m ? "" : m.Need is { } need ? Word(c, "mastery", m.Level, m.Highest, $"{Math.Floor(m.Points + 1e-9):0}", $"{need:0}", m.Level + 1) : Word(c, "mastery_highest", m.Level);
+    /// <summary>Behind a rank: the mastery a life has in all, and what the next rank takes.</summary>
+    public static string TowardRank(ContentSet c, LifeState life, string system, int rank)
+    {
+        var p = RankProgress.Of(life, system, rank); if (p.Next is not { } next) return Word(c, "rank_last", p.Points);
+        return Word(c, p.TakesDeed ? "rank_deed" : "rank_next", p.Points, $"{p.Need:0}", next) + (life.Skills.Keys.Count(id => WillTechnique.IsBuilt(id) && c.Skills[id].System == system) > 3 ? Word(c, "rank_best_three") : "");
+    }
     public static string Word(ContentSet c, string key, params object[] with) => c.Strings.TryGetValue($"ui.{key}", out var s) ? with.Length > 0 ? string.Format(s, with) : s : key;
 
     public static T Fill<T>(Node parent, T child, float margin = 0) where T : Control

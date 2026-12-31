@@ -64,7 +64,7 @@ public partial class WillScreen : CanvasLayer
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.97f } });
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
-        var rank = fight.Arts.Rank; var where = Hud.Text(Hud.Body, 14, Hud.Dim); where.Text = Say("rank", rank, Say($"rank_name.{rank}")) + Ui.FromTheSoul(_content, fight.Life, "will"); Ui.Pin(_all, where, 0, 0, new Vector2(28, 62), new Vector2(600, 22));
+        var rank = fight.Arts.Rank; var where = Hud.Text(Hud.Body, 14, Hud.Dim); where.Text = Say("rank", rank, Say($"rank_name.{rank}")) + Ui.TowardRank(_content, life, "will", rank) + Ui.FromTheSoul(_content, fight.Life, "will"); Ui.Pin(_all, where, 0, 0, new Vector2(28, 62), new Vector2(600, 22));
         var intro = _intro = Hud.Text(Hud.Body, 14, new Color("dde3f0")); intro.Text = $"{Say("intro", _content.Will.SavedAfter)}\n{Say("meter")}"; intro.AutowrapMode = TextServer.AutowrapMode.WordSmart; Ui.Pin(_all, intro, 0, 0, new Vector2(28, 92), new Vector2(750, 60));
         _parts = Hud.Stack<VBoxContainer>(10); Ui.Pin(_all, _parts, 0, 0, new Vector2(28, 176), new Vector2(760, 420));
         _told = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; Ui.Pin(_all, _told, 1, 0, new Vector2(-448, 92), new Vector2(420, 500));
@@ -123,6 +123,7 @@ public partial class WillScreen : CanvasLayer
         if (_content.Will.Favors(_fight.WillFamily, t)) words.AddChild(Line(Say("cheaper"), Done, 13));
         if (_fight.Arts.Divided) words.AddChild(Line(Say("divided"), Warn, 13));
         words.AddChild(Line(may == WillUse.NoBody ? Say("no_body") : may == WillUse.Rank ? Say("needs_rank", _content.Will.RankFor(t)) : known ? Say("known") : trying ? Say("trying", landed, need) : landed > 0 ? Say("landed", landed, need) : Say("press"), may != WillUse.Ready ? Warn : known ? Done : Hud.Gold, 13));
+        if (known) words.AddChild(Line(Ui.Mastery(_content, _fight.Life, t.Id), Hud.Gold, 13));
         var card = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; card.AddThemeStyleboxOverride("panel", Ui.Box(known ? new Color("14251e") : Panel, known ? Done with { A = 0.7f } : trying ? Hud.Gold : Edge, 12, 15, 18, trying ? 2 : 1)); card.AddChild(words); _told.AddChild(card); card.Size = new Vector2(420, 0);
         Take.Text = Say(trying ? "stop" : "take"); Take.Disabled = may != WillUse.Ready || known;
     }
