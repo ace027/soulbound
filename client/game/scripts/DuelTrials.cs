@@ -19,21 +19,41 @@ public partial class Main
     {
         life.Counters["towns_defended"] = life.Counters["people_protected"] = 10;
         while (life.LifeLevel < level) { LifeEngine.GainXp(life, 25); if (life.LifeLevel < level) LifeEngine.Evolve(life, of => of.Find(f => f.Id is "hero" or "vanguard") ?? of[0]); }
+        Wear(life, grade);
+    }
+
+    private static void Wear(LifeState life, string grade)
+    {
         var metal = grade == "rare" ? "skysteel" : "steel"; var made = grade == "rare" ? "masterwork" : "fine"; Gear Of(string kind) => new() { Kind = kind, Material = metal, Quality = made, Condition = 1 };
-        life.Belongings!.Main = Of("sword"); life.Belongings.Suit = Of("plate");
+        life.Belongings!.Main = Of(Asked("--weapon") ?? "sword"); life.Belongings.Suit = Of("plate");
+    }
+
+    /// <summary>"--form=corrosion_slime" for a test player: it evolves until it is that form, on the shortest way there, whatever the forms ask for. "--form-skills=dissolve,acid_body": of the race skills only these work, "--form-skills=" none, to tell what they add. "--forest": the land counts as a forest. With "--hour=23" it stays that hour.</summary>
+    private static void Become(LifeState life, string id)
+    {
+        if (Asked("--form-skills") is { } only) life.Content.RaceSkills.Connected = only.Split(',', StringSplitOptions.RemoveEmptyEntries); if (OS.GetCmdlineUserArgs().Contains("--forest")) life.Content.Lands.Lands.Find(l => l.Id == "sunfields")!.Forest = true;
+        var way = new List<FormDef>(); for (var f = life.Race.Forms.Find(f => f.Id == id) ?? throw new ArgumentException($"{life.Race.Id} has no form {id}"); f is not null; f = life.Race.Forms.Find(p => f.From.Contains(p.Id))) way.Insert(0, f);
+        foreach (var form in way) { form.Rule = []; for (var n = 0; life.FormId != form.Id; n++) { if (n > 100000) throw new InvalidOperationException($"{form.Id} can't be reached"); LifeEngine.GainXp(life, 25); if (LifeEngine.EvolutionCandidates(life).Contains(form)) LifeEngine.Evolve(life, _ => form); } }
+        life.Hp = LifeEngine.Derive(life).MaxHp;
+    }
+
+    /// <summary>The same for the dungeon, whose foes are then as many levels higher as the life is.</summary>
+    private static void BecomeForDungeon(LifeState life, string id)
+    {
+        Become(life, id); var n = life.Content.Config.Assumed.LiveCreatures; var more = life.LifeLevel - TrainedLevel; n.RoomLevels = [.. n.RoomLevels.Select(l => l + more)]; n.GuardianLevel += more;
     }
 
     private async Task PlayDuels()
     {
         async Task Frame() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
-        var tries = int.Parse(Asked("--tries") ?? "20"); var field = new Vector3(60, 0, -40); var beats = 0; var skilled = OS.GetCmdlineUserArgs().Contains("--skilled"); var cutting = OS.GetCmdlineUserArgs().Contains("--cuts"); var gear = Asked("--gear"); var longest = float.Parse(Asked("--longest") ?? "180"); var good = OS.GetCmdlineUserArgs().Contains("--good"); var bold = OS.GetCmdlineUserArgs().Contains("--bold");
+        var tries = int.Parse(Asked("--tries") ?? "20"); var field = new Vector3(60, 0, -40); var beats = 0; var skilled = OS.GetCmdlineUserArgs().Contains("--skilled"); var cutting = OS.GetCmdlineUserArgs().Contains("--cuts"); var gear = Asked("--gear"); if (Asked("--hour") is { } hour) _world.Hold = new SkyNow(double.Parse(hour, System.Globalization.CultureInfo.InvariantCulture), Weather.Clear, Weather.Clear, 1); var longest = float.Parse(Asked("--longest") ?? "180"); var good = OS.GetCmdlineUserArgs().Contains("--good"); var bold = OS.GetCmdlineUserArgs().Contains("--bold");
         var kinds = Kind.Wild.Concat(Kind.All).Append(Kind.Deathknight).DistinctBy(k => k.Id).Where(k => !k.KeepsRoom && !k.Townsfolk && DuelLevels.ContainsKey(_content.Creatures[k.Id].Tier) && (_duels == "" ? _content.Creatures[k.Id].Tier != "calamity" : _duels!.Split(',').Contains(k.Id))).ToList();
         foreach (var kind in kinds)
         {
             var def = _content.Creatures[kind.Id]; if (cutting && def.Power != "magic") continue; var level = DuelLevels[def.Tier]; int won = 0; List<double> took = [], left = [], blows = []; _blows.Clear(); int held = 0, spells = 0, tried = 0, cuts = 0;
             for (var n = 0; n < tries; n++)
             {
-                _chance = new SavedLuck((ulong)(n + 1)); BeginLife(Awake(Holding(Asked("--gift")))); var life = _fight.Life; if (gear is null) LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(_content.Config.Spec.Levels, level) - life.FormXp); else Prepare(life, level, gear); life.Hp = LifeEngine.Derive(life).MaxHp;
+                _chance = new SavedLuck((ulong)(n + 1)); BeginLife(Awake(Holding(Asked("--gift")))); var life = _fight.Life; if (Asked("--form") is { } form) { Become(life, form); while (life.LifeLevel < level) LifeEngine.GainXp(life, 25); level = life.LifeLevel; if (gear is not null) Wear(life, gear); } else if (gear is null) LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(_content.Config.Spec.Levels, level) - life.FormXp); else Prepare(life, level, gear); life.Hp = LifeEngine.Derive(life).MaxHp;
                 foreach (var c in _creatures.ToList()) c.QueueFree(); _creatures.Clear(); await Frame(); Stand(_world.On(field.X, field.Z), 0); var foe = Spawn(kind, _world.On(field.X, field.Z + 9), Mathf.Pi, of: new WorldGroup(n, kind.Id, level, 1, "", "", 0, 0)); foe.Provoke();
                 var bot = new Bot((ulong)(n + 1), good: good, plain: !skilled, cuts: cutting); _bot = null; void Counts(Foe _) => cuts++; _fight.SpellCut += Counts; var casting = false; var swung = false; var t = 0f; var struck = 0; var used = _skillsUsed; var lost = 0.0; var spent = 0.0; var bound = 0f; var health = life.Hp; var before = foe.Foe.Hp;
                 while (t < longest && !_fight.Fallen && foe.Foe.Hp > 0 && !foe.Foe.GaveUp) { var does = bot.Think(_player, _creatures, _fight); if (bold) does.Guard = does.Dodge = false; var motes = _fight.Life.Motes; Tick(Beat, does); spent += Math.Max(0, motes - _fight.Life.Motes); t += Beat; if (_fight.Helpless) bound += Beat; if (foe.Foe.Casting && !casting) spells++; var now = _fight.CurrentTechnique is { } technique && _fight.FormOf(technique.Id)?.Plan.CutsSpells == true; if (now && !swung && (foe.Foe.Casting || casting)) { if (foe.Foe.Ailing is { } sick && sick.Controls >= _content.Config.Spec.Status.ControlShares.Length && _fight.Time < sick.ControlEnds + _content.Config.Spec.Status.ControlClearsSeconds) held++; else tried++; } swung = now; casting = foe.Foe.Casting; lost += Math.Max(0, health - _fight.Life.Hp); health = _fight.Life.Hp; if (foe.Foe.Hp < before - 0.01) { struck++; before = foe.Foe.Hp; } if (++beats % 8 == 0) await Frame(); }

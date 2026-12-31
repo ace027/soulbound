@@ -271,6 +271,8 @@ public sealed class PlayedRegion
 
     internal void Healed(Beast b) { _byTown.Remove(b); foreach (var key in _wounds.Keys.Where(k => k.Item1 == b).ToList()) _wounds.Remove(key); Journal.Add(new(Now, What.Healed, b.Number, b.Turn)); }
 
+    internal bool OthersHurt(Foe foe, Fighter but) => _wounds.Any(w => w.Key.Item1.Foe == foe && w.Key.Item2 != but && w.Value > 0);
+
     internal void Wounded(Beast b, Fighter by, double damage)
     {
         _wounds[(b, by)] = _wounds.GetValueOrDefault((b, by)) + damage; b.Mind.Dealt(by, damage); Journal.Add(new(Now, What.Hurt, b.Number, b.Turn, by.Number, damage)); if (b.Foe.Raids) Raids.Struck(b, by, damage);

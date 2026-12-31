@@ -34,7 +34,7 @@ public sealed partial class LiveCombat
 
     public double MaxMotes => LifeEngine.Derive(Life).MaxMotes;
     /// <summary>Motes drawn from the field each second. The density is that of the aspect cast last.</summary>
-    public double Flow => GiftFlow * (Outfit.Flow(Life) + Imbuing.Adds(Life, Imbuing.Flow)) * Spec.Mana.FlowMotesPerSecond * (_lastAspect is { } a ? Region.Aether.GetValueOrDefault(a, 1) : 1) * Stillness;
+    public double Flow => GiftFlow * (Outfit.Flow(Life) + Imbuing.Adds(Life, Imbuing.Flow)) * Spec.Mana.FlowMotesPerSecond * (_lastAspect is { } a ? Region.Aether.GetValueOrDefault(a, 1) : 1) * Stillness * Calm;
     /// <summary>A spell is taking shape and hasn't left the hand. A blow or a dodge ends it.</summary>
     public bool Casting => CurrentTechnique is { Landed: false } t && IsWoven(t.Id);
 
@@ -52,7 +52,7 @@ public sealed partial class LiveCombat
     /// <summary>What a skill costs, in motes or in Will. An item pays with a charge instead.</summary>
     public double Price(string id) => IsCharge(id) ? 0 : IsSpell(id) ? MoteCost(id) : id == ShadowMeld ? Sneaky.MeldMotes : id == GuardiansVow ? 0 : WillCost(id);
     public bool CanPay(string id) => IsCharge(id) ? ChargeUse(id) == ImbueUse.Ready : (TakesMotes(id) ? Life.Motes : Will) >= Price(id);
-    private void Pay(string id) { if (IsSpell(id)) { Life.Motes -= MoteCost(id); _lastAspect = _c.Skills[id].Aspect; GiftPaid(id); } else if (TakesMotes(id)) Life.Motes -= Price(id); else Will -= WillCost(id); }
+    private void Pay(string id) { if (IsSpell(id)) { Life.Motes -= MoteCost(id); _lastAspect = _c.Skills[id].Aspect; GiftPaid(id); } else if (TakesMotes(id)) Life.Motes -= Price(id); else { Will -= WillCost(id); _parriedAt = double.NegativeInfinity; } }
 
     /// <summary>The spells that can be woven by hand, those of a higher magic rank included. One that isn't offered yet is left out.</summary>
     public IReadOnlyList<SkillDef> Weavable => [.. _c.Skills.Values.Where(s => s is { GameOnly: true, Offered: true } && IsWoven(s.Id))];

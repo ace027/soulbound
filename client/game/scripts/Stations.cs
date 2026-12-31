@@ -31,11 +31,12 @@ public sealed partial class Stations : Node3D
     }
 
     /// <summary>One more place to work at.</summary>
-    public Station Put(string id, Vector3 at, float turn)
+    /// <param name="open">Whether one can work there. If not, it only stands there.</param>
+    public Station Put(string id, Vector3 at, float turn, bool open = true)
     {
         var look = new Node3D { Name = id }; AddChild(look); look.GlobalPosition = at; look.RotationDegrees = new Vector3(0, turn, 0); Shapes.Station(look, id);
         var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 }; Shape3D shape = id == Crafting.CookingFire ? new CylinderShape3D { Radius = 0.55f, Height = 1.6f } : new BoxShape3D { Size = new Vector3(id == Crafting.Forge ? 2.0f : 1.6f, 1.8f, 0.8f) };
-        body.AddChild(new CollisionShape3D { Shape = shape, Position = Vector3.Up * 0.8f }); look.AddChild(body); var station = new Station(id, look.GlobalPosition, look); _all.Add(station); return station;
+        body.AddChild(new CollisionShape3D { Shape = shape, Position = Vector3.Up * 0.8f }); look.AddChild(body); var station = new Station(id, look.GlobalPosition, look); if (open) _all.Add(station); return station;
     }
 
     /// <summary>Take one away again.</summary>

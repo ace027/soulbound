@@ -146,6 +146,7 @@
     {"id": "sunwort", "small": true, "kind": "deliver", "giver": "wren_addick",
       "steps": [{"ways": [{"id": "bring", "does": "hand", "with": "wren_addick", "material": "sunwort", "count": 5, "tags": ["exploration", "healing"]}]}]}
   ],
+  "bounties": {"days": 7, "most": 3, "nearest": 12, "coin": {"elite": 50, "champion": 175, "calamity": 300}, "hunters": "slayers_lodge", "more": 0.25, "notOf": ["people"]},
   "towns": {
     "_comment": "Quests and small tasks of the other towns. The seed fills them in: who holds the post, which creature of the land it is, which plant grows there and where it is. 'small' and 'big' are the lesser and the common creature that live around the haven, 'band' the people of the road below. A spot lies 'out' in the land, 'between' that and the town, or 'aside' of the straight way, and x and z are meters from there. 'notIn' names the lands where it makes no sense. Add new ones at the end, or places move in saved worlds.",
     "days": 7,
