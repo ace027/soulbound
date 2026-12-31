@@ -170,7 +170,7 @@ public sealed class WillArts(LifeState life, SkillGrowth growth, WillRecord reco
         get
         {
             var h = Rules.Hybrid; int magic = growth.Rank("magic"), will = Rank;
-            return !h.NeverDivided.Contains(life.Race.Id) && Math.Min(magic, will) >= h.DividedFromRank && Math.Min(magic, will) < h.UndividedRank;
+            return !h.NeverDivided.Contains(life.Race.Id) && life.Powers.Race.Divided && Math.Min(magic, will) >= h.DividedFromRank && Math.Min(magic, will) < h.UndividedRank;
         }
     }
     public bool Unison => growth.Works(Rules.Hybrid.UnisonSkill);

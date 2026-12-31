@@ -326,13 +326,19 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     }
 
     /// <summary>Log an affinity event and level on the XP it grants (Numbers tab: XP from every playstyle).</summary>
-    private void Event(BotAgent bot, string[] tags, string baseKey, double risk, string context, double outcome, int tier)
+    private double Event(BotAgent bot, string[] tags, string baseKey, double risk, string context, double outcome, int tier)
     {
         var kind = bot.LastAction ?? "other";
         bot.EventsBy[kind] = bot.EventsBy.GetValueOrDefault(kind) + 1;
         if (bot.Life.ContextsSeen.GetValueOrDefault(context) >= 3) bot.StaleBy[kind] = bot.StaleBy.GetValueOrDefault(kind) + 1;
         var ev = LifeEngine.AddEvent(bot.Life, tags, _cfg.Spec.Affinity.Base[baseKey], risk, context, outcome, tier);
-        LifeEngine.GainXp(bot.Life, ev.Xp);
+        LifeEngine.GainXp(bot.Life, ev.Xp); return ev.Weight;
+    }
+
+    /// <summary>Work that a craft learns from: the same event, and what it teaches the hands.</summary>
+    private void Work(BotAgent bot, string craft, string kind, string context, int tier)
+    {
+        var seen = bot.Life.ContextsSeen.GetValueOrDefault(context); var weight = Event(bot, TagsOf(kind), kind, WorkRisk(bot), context, _cfg.Spec.Affinity.Outcome.Success, tier); _world?.OnWork(bot, craft, weight, seen);   // the event counts without a shared world too
     }
 
     /// <summary>Numbers tab, "Tier for peaceful actions": working in a region above your stage adds +0.5 risk per tier above.</summary>
@@ -456,10 +462,10 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     {
         if (_world?.TakeCraftInputs(bot) == false) return Gather(bot, steered: false);   // nothing to work with: go and get some
         bot.LastAction = "craft";
-        var l = bot.Life; var s = _cfg.Spec.Affinity;
+        var l = bot.Life;
         l.Bump(Counters.Crafts);
         var recipe = PickWork(bot, _cfg.Assumed.Bots.RecipesPerRegion);
-        Event(bot, TagsOf("craft"), "craft", WorkRisk(bot), Formulas.Context("craft", $"recipe{recipe}", bot.Region), s.Outcome.Success, WorkEventTier(bot.Region, recipe));
+        Work(bot, "smithing", "craft", Formulas.Context("craft", $"recipe{recipe}", bot.Region), WorkEventTier(bot.Region, recipe));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
@@ -490,7 +496,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (_world?.TakeBrewInputs(bot) == false) return Gather(bot, steered: false);
         bot.LastAction = "brew";
         var recipe = PickWork(bot, _cfg.Assumed.Bots.RecipesPerRegion);
-        Event(bot, TagsOf("brew"), "brew", WorkRisk(bot), Formulas.Context("brew", $"recipe{recipe}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, WorkEventTier(bot.Region, recipe));
+        Work(bot, "alchemy", "brew", Formulas.Context("brew", $"recipe{recipe}", bot.Region), WorkEventTier(bot.Region, recipe));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
@@ -505,7 +511,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var node = wanted is null ? PickWork(bot, _cfg.Assumed.Bots.ResourcesPerRegion) : wanted[bot.Rng.Next(wanted.Count)];
         _world?.OnGather(bot, node, IsOre(node));
         LifeEngine.AbsorbMaterial(bot.Life, MaterialKind(bot.Region, node), WorkTier(bot.Region, node), IsOre(node));
-        Event(bot, TagsOf("gather"), "gather", WorkRisk(bot), Formulas.Context("gather", $"resource{node}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, WorkEventTier(bot.Region, node));
+        Work(bot, IsOre(node) ? "mining" : "herbalism", "gather", Formulas.Context("gather", $"resource{node}", bot.Region), WorkEventTier(bot.Region, node));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }

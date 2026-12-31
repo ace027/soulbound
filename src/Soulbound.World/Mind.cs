@@ -158,6 +158,7 @@ public sealed partial class Mind
         // A bolt's flight stretches its move, so the seconds are kept apart from which move it is.
         var move = k.It(MoveIndex); var seconds = k.It(_move.Seconds); var marked = k.It(Marked); var (at, yaw) = marked && !k.Loading ? (MarkAt, MarkYaw) : default; at = It(k, at); yaw = k.It(yaw);
         if (k.Since(12)) { var prey = -1; for (var i = 0; i < Pets.Count && prey < 0; i++) if (Pets[i] == _prey) prey = i; prey = k.It(prey); if (k.Loading) _prey = prey < 0 ? null : Pets[prey]; }
+        if (k.Since(37)) _lostFor = k.It(_lostFor);
         if (!k.Loading) return;
         _move = Kind.Moves[move]; if (_move.Seconds != seconds) _move = _move with { Seconds = seconds };
         _springs = Foe.Def.Behavior == "ambusher" && Mood is not (Mood.WindUp or Mood.Strike); _windUp = Mood == Mood.WindUp ? Math.Max(_move.WindUp, _timer) : _move.WindUp; Marked = marked; if (marked) Lay(at, yaw);
@@ -231,10 +232,11 @@ public sealed partial class Mind
                 want = GoFor(aim, dt);
                 break;
             case Mood.Chase when Lost:   // it lost the player: it stands and looks about, but its fight isn't over
+                if ((_lostFor += dt) >= _one!.Fight.LosesTrackAfter(Foe)) { GoHome(); break; }   // a beast finds no trail of some people
                 _timer = Math.Max(_timer, 2); Yaw = Space.Turn(Yaw, Yaw + MathF.Sin((float)_around.Time * 1.6f), 2.5f, dt); _body.Show(Kind.Stand, 0.2f);
                 break;
             case Mood.Chase:
-                if (LostTo(_one!) || !_one!.Fights(Foe) && _timer <= 0) { if (Other() is { } then) { GoesFor(then); Hunt(); } else GoHome(); break; }
+                _lostFor = 0; if (LostTo(_one!) || !_one!.Fights(Foe) && _timer <= 0) { if (Other() is { } then) { GoesFor(then); Hunt(); } else GoHome(); break; }
                 TurnToward(gap < 2.5f ? to : way, Kind.Turn, dt);
                 want = Chase(gap, to);
                 break;
@@ -283,6 +285,8 @@ public sealed partial class Mind
     }
 
     private Vector3 Prey => _prey?.At ?? _one!.At;
+    /// <summary>For how long it has seen nobody.</summary>
+    private double _lostFor;
     /// <summary>It sees nobody it could go for.</summary>
     private bool Lost => (_one ??= Closest()) is { } one && (_prey is null ? !one.Fight.Sees(Foe) : one.Fight.Blinded(Foe));
 
@@ -421,7 +425,7 @@ public sealed partial class Mind
     /// <summary>After each blow of its own it looks around.</summary>
     private void Consider() { if (_called is null && Worst() is { } worst && worst != Target) GoesFor(worst); }
 
-    private void GoHome() { Mood = Mood.Home; _timer = 20; Marked = false; Target = null; }
+    private void GoHome() { Mood = Mood.Home; _lostFor = 0; _timer = 20; Marked = false; Target = null; }
     /// <summary>After a blow of its own: some run off before they come again.</summary>
     private void GoesOn() { if (Kind.DrawsBack <= 0) { Hunt(); return; } Mood = Mood.Back; _timer = Kind.DrawsBack; Marked = false; }
     private void Hunt() { Mood = Mood.Chase; _timer = 6; Marked = false; }

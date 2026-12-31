@@ -134,6 +134,25 @@ public partial class Main
             for (var room = 0; room < 5; room++) for (var i = 0; i < 32; i++) await Charge(_dungeon.Middle(room) + new Vector3(1.5f, 0, room == 4 ? 4 : 0), Vector3.Back.Rotated(Vector3.Up, i * Mathf.Tau / 32), 1.6f, true);
             Check($"{runs} charges in the dungeon: {met} met a wall, {slips} went through", slips == 0 && met > 60);
         }
+        if (Wants("bodies"))
+        {
+            // Acid lies where a Venom Slime has gone in a fight, and what follows it is poisoned.
+            async System.Threading.Tasks.Task<Creature> Meets(string race, string form, float gap) { _race = race; await Again(); _fight.Life.FormsTaken.Add(form); _fight.Life.Hp = Full(); var foe = First(Kind.Boar); Stand(foe.Position + new Vector3(0, 0, -gap), 0); foe.Foe.Hp = 1e6; return foe; }
+            var boar = await Meets("slime", "venom_slime", 3); boar.Provoke(); var most = 0; var ill = false; await Run(8, () => new Intent { Move = -To(boar.Position) }, () => { most = Math.Max(most, _patchesSeen.Count(p => _fight.IsPool(p.Key))); ill |= _fight.Ails(boar.Foe).Contains("poison"); return false; }, heal: true);
+            boar.Forget(); _fight.Advance(20); await Run(0.2f); Check($"leaves up to {most} pools, poisons the boar behind {ill}, {_patchesSeen.Count} left after the fight", most >= 4 && ill && _patchesSeen.Count == 0);
+
+            // After a kill a Shadowblade is gone for three seconds.
+            boar = await Meets("goblin", "goblin_shadowblade", 2.5f); boar.Provoke(); await Run(0.3f, heal: true); _fight.Engage(boar.Foe); var small = new Foe { Def = _content.Creatures["dire_boar"], Level = 1, Lf = 1, Hp = 1, MaxHp = 1 }; _fight.Engage(small); while (_fight.StartSwing() is null) await Run(Beat, heal: true); _fight.SwingLands(small); _blows.Clear(); var gone = _fight.Unseen;
+            await Run(2.7f, heal: true); var none = _blows.Values.Sum(); var says = _hud.State; await Run(6, heal: true); Check($"vanishes {gone}: {none} blows in three seconds, {_blows.Values.Sum()} in the six after, \"{says}\"", gone && none == 0 && _blows.Values.Sum() > 0 && says.Contains("Unseen"));
+
+            // An arrow let go too far to the side, with and without the form for it.
+            var hits = new List<bool>(); foreach (var form in new[] { "wood_elf", "gale_archer" })
+            {
+                boar = await Meets("elf", form, 12); _fight.Life.Belongings!.Main = new Gear { Kind = "bow", Material = "oak", Quality = "standard", Condition = 1 }; await Run(0.2f); var hp = boar.Foe.Hp; var aside = To(boar.Position).Rotated(Vector3.Up, Mathf.DegToRad(40)); var once = false;
+                await Run(2.5f, () => { var shoots = !once; once = true; return new Intent { Aim = aside, Attack = shoots }; }); hits.Add(boar.Foe.Hp < hp);
+            }
+            Check($"an arrow aimed 40 degrees beside a boar hits it {hits[0]}, a Gale Archer's {hits[1]}", !hits[0] && hits[1]);
+        }
         GD.Print(bad == 0 ? "Every evolution works." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }
 

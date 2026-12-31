@@ -12,12 +12,13 @@ public static class FormDeeds
         ForestThreats = "forest_threats", ForestChampions = "forest_champions", FightsLed = "fights_led", PackChampions = "pack_champions", GreatBeastsAlone = "great_beasts_alone", GreatBeastsBarehanded = "great_beasts_barehanded",
         SpellsCast = "spells_cast", NightsUnderStars = "nights_under_stars", NightsUnderMoon = "nights_under_moon", DaysUnderground = "days_underground",
         Masterworks = "masterworks", RunedMasterworks = "runed_masterworks", RareForgings = "rare_forgings", LegendariesForged = "legendaries_forged", SalvageCrafts = "salvage_crafts",
-        CrystalsAbsorbed = "crystals_absorbed", SlimesMerged = "slimes_merged", GearDestroyed = "gear_destroyed", RiftAbsorbs = "rift_absorbs", BossesAbsorbed = "bosses_absorbed", OathDays = "oath_days";
+        CrystalsAbsorbed = "crystals_absorbed", SlimesMerged = "slimes_merged", GearDestroyed = "gear_destroyed", RiftAbsorbs = "rift_absorbs", BossesAbsorbed = "bosses_absorbed", OathDays = "oath_days",
+        FoesInfected = "foes_infected", SpellsReflected = "spells_reflected", GreatSpellsReflected = "great_spells_reflected", EscapesUnseen = "escapes_unseen";
     /// <summary>Different things: factions whose leader received this life while it was Honored, skills at the highest mastery, aspects cast, caves walked to the end, dungeons gone to the bottom of, hearts of a mountain, and who has helped to win a fight.</summary>
     public const string LoyalFactions = "loyal_factions", SkillsMastered = "skills_mastered", AspectsCast = "aspects_cast", CaveSystems = "cave_systems", DungeonDepths = "dungeon_depths", MountainHearts = "mountain_hearts", AlliesLed = "allies_led";
 
     public static readonly HashSet<string> Counted = [TownsSaved, TownsSavedGently, GatesHeld, LivesSaved, FactionsUnited, CalamityKills, KillsFromDark, Assassinations, GuardedAssassinations, RangedKillsMoving, LongKillsInWind, ForestThreats, ForestChampions,
-        FightsLed, PackChampions, GreatBeastsAlone, GreatBeastsBarehanded, SpellsCast, NightsUnderStars, NightsUnderMoon, DaysUnderground, RareForgings, SalvageCrafts, CrystalsAbsorbed, SlimesMerged, GearDestroyed, RiftAbsorbs, BossesAbsorbed, Counters.OathsFulfilled, OathDays];
+        FightsLed, PackChampions, GreatBeastsAlone, GreatBeastsBarehanded, SpellsCast, NightsUnderStars, NightsUnderMoon, DaysUnderground, Masterworks, RunedMasterworks, RareForgings, SalvageCrafts, CrystalsAbsorbed, SlimesMerged, GearDestroyed, RiftAbsorbs, BossesAbsorbed, Counters.OathsFulfilled, OathDays, FoesInfected, SpellsReflected, GreatSpellsReflected, EscapesUnseen];
     public static readonly HashSet<string> CountedSets = [LoyalFactions, SkillsMastered, AspectsCast, CaveSystems, DungeonDepths, MountainHearts, AlliesLed];
 
     /// <summary>
@@ -25,11 +26,11 @@ public static class FormDeeds
     /// </summary>
     public static readonly Dictionary<string, string> Waiting = new()
     {
-        [Counters.Heals] = "healing others", [Counters.Meditations] = "resting", [Counters.ShrinesMeditated] = "resting", ["spells_reflected"] = "spells sent back", ["great_spells_reflected"] = "spells sent back",
-        // These three are counted already, but smithing alone never aims above Fine work.
-        [Masterworks] = "the skill Master Smith", [RunedMasterworks] = "the skill Master Smith", [LegendariesForged] = "the skill Master Smith",
+        [Counters.Meditations] = "resting", [Counters.ShrinesMeditated] = "resting",
+        // This one is counted already, but no craft skill in the game aims above Masterwork.
+        [LegendariesForged] = "a craft skill above Master Smith",
         ["spirits_met"] = "animal spirits", ["spirits_bound"] = "animal spirits", ["great_spirits_met"] = "animal spirits", ["great_spirits_bound"] = "animal spirits", ["ancestors_met"] = "animal spirits", ["slept_in_mountain"] = "resting",
-        ["foes_infected"] = "race skills", ["people_fooled"] = "race skills", ["shapes_held"] = "race skills", ["foes_hexed"] = "race skills", ["cured_or_cursed"] = "race skills", ["sacred_totems"] = "race skills", ["escapes_unseen"] = "foes that lose sight of somebody",
+        ["people_fooled"] = "race skills", ["shapes_held"] = "race skills", ["foes_hexed"] = "race skills", ["cured_or_cursed"] = "race skills", ["sacred_totems"] = "race skills",
         ["full_moons_hunted"] = "the calendar", ["storms_at_leyline"] = "the calendar", ["celestial_events"] = "the calendar", ["events_foretold"] = "the calendar", ["rifts_entered"] = "rifts",
         ["weaves_designed"] = "weaves of one's own", ["compounds_woven"] = "weaves of one's own", ["raids_led"] = "parties", ["apprentices_taught"] = "apprentices", ["followers"] = "followers", ["factions_brokered"] = "quests between factions",
         ["armies_won"] = "armies", ["tribe_wars_won"] = "armies", ["sieges_defended"] = "sieges", ["sieges_broken"] = "sieges", ["siege_engines_built"] = "sieges", ["walls_dissolved"] = "sieges",
@@ -143,6 +144,12 @@ public sealed partial class LiveCombat
     {
         if (Mirrors) return; var d = Life.Deeds; if (d.Day != Today) { d.Day = Today; d.Today.Clear(); }
         if (d.Today.Add(who)) Life.Bump(FormDeeds.LivesSaved);
+    }
+    /// <summary>The player has treated the wound of somebody else. Each person counts once a day.</summary>
+    private void HealsPerson(string who)
+    {
+        if (Mirrors) return; var d = Life.Deeds; if (d.Day != Today) { d.Day = Today; d.Today.Clear(); }
+        if (d.Today.Add($"healed:{who}")) Life.Bump(Counters.Heals);
     }
 
     /// <summary>A word with somebody. The leader of a faction that honors this life gives it their loyalty.</summary>

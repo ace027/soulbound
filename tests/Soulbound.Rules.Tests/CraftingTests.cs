@@ -35,6 +35,7 @@ public class CraftingTests
     {
         foreach (var r in Content.Recipes.Values.Where(r => r.Gear is null && !Golems.Makes(r) && Content.Materials[r.Makes].Kind is not ("dish" or "claim")))   // a claim stone has a price of its own
         {
+            if (r.Mixes is { } two) { Assert.Equal(0.75 * (Outfit.Price(Content, Content.Materials[two.One.Makes]) + Outfit.Price(Content, Content.Materials[two.Other.Makes])), Outfit.Price(Content, Content.Materials[r.Makes]), 9); continue; }
             var cost = r.Takes.Sum(t => t.Count * Outfit.Price(Content, Content.Materials[t.Id])) / r.Count; var kind = Content.Materials[r.Makes].Kind;
             Assert.Equal(cost * (kind == "practice" ? 2.5 : 1.2), Outfit.Price(Content, Content.Materials[r.Makes]), 9);
         }
@@ -55,7 +56,7 @@ public class CraftingTests
     {
         var f = Ranked(Start(skills: "smithing"), 20); Has(f, ("steel", 8), ("iron", 4)); Assert.Equal(WorkUse.Ready, f.CanMake(R("sword:iron"))); Assert.Equal(WorkUse.Unknown, f.CanMake(R("sword:steel"))); Assert.Equal(WorkUse.Unknown, f.StartWork("sword:steel"));
         f.Life.AddDistinct(Crafting.Learned, "sword.fine"); Assert.Equal(WorkUse.Ready, f.CanMake(R("sword:steel"))); Assert.Equal(WorkUse.Unknown, f.CanMake(R("spear:steel")));
-        Assert.DoesNotContain(Content.Recipes.Values, r => r.Learn is null && r.Luck && r.Grade != "common" && !Golems.Makes(r));
+        Assert.DoesNotContain(Content.Recipes.Values, r => r.Learn is null && r.Luck && r.Grade != "common" && !Golems.Makes(r) && (r.Mixes is not { } two || two.One.Learn is null && two.Other.Learn is null));
     }
 
     [Fact]
@@ -248,7 +249,7 @@ public class CraftingTests
     {
         foreach (var (land, dangers) in Content.Config.Spec.Hazards.Regions)
         {
-            var with = Content.Materials.Values.Single(m => m.Plain is null && m.Use is { Days: > 0 } use && (use.Prepares ?? m.Id) == dangers.PreparedBy); Assert.True(with.Sold, land); Assert.Contains(Content.RecipeDefs, r => r.Makes == with.Id && r.Count == 3);
+            var with = Content.Materials.Values.Single(m => m.Plain is null && m.Mixed is null && m.Use is { Days: > 0 } use && (use.Prepares ?? m.Id) == dangers.PreparedBy); Assert.True(with.Sold, land); Assert.Contains(Content.RecipeDefs, r => r.Makes == with.Id && r.Count == 3);
             var f = Has(new LiveCombat(Content, Start().Life, Content.Regions["sunfields"], new SavedLuck(1), null, new SavedLuck(5)) { Outside = new Surroundings(land, 1) }, (with.Id, 1)); Assert.Equal(ItemUse.Done, f.Use(with.Id)); Wait(f, 1.05, 0.05); Assert.Equal(40, f.PreparedFor, 0.01);
         }
     }
@@ -331,10 +332,10 @@ public class CraftingTests
     // ---- taking apart and mending -----------------------------------------------------------------------------------
 
     [Fact]
-    public void SalvageGivesHalfAndAGoblinThreeQuarters()
+    public void SalvageGivesHalfAndAGoblinThreeQuartersAndOnePieceMore()
     {
         int Back(string race, string kind) { var f = Start(race); var g = new Gear { Kind = kind, Material = "iron", Condition = 0 }; f.Life.Belongings!.Bag.Add(g); Assert.Equal(ItemUse.Done, f.Salvage(g)); Assert.Empty(f.Life.Belongings.Bag); return Of(f, "iron"); }
-        Assert.Equal((2, 3, 1, 2, 4, 6), (Back("human", "sword"), Back("goblin", "sword"), Back("human", "shield"), Back("goblin", "shield"), Back("human", "plate"), Back("goblin", "plate")));
+        Assert.Equal((2, 4, 1, 3, 4, 7), (Back("human", "sword"), Back("goblin", "sword"), Back("human", "shield"), Back("goblin", "shield"), Back("human", "plate"), Back("goblin", "plate")));
         var s = Start(); var first = new Gear { Kind = "sword", Material = "iron", Starting = true }; s.Life.Belongings!.Bag.Add(first); Assert.Equal(ItemUse.NotForSale, s.Salvage(first)); s.Life.Belongings.Main = new Gear { Kind = "sword", Material = "iron" }; Assert.Equal(ItemUse.NotHere, s.Salvage(s.Life.Belongings.Main));
     }
 

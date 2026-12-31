@@ -307,8 +307,8 @@ public sealed class ContentSet
         var tags = Read<TagsFile>("tags.json", f => f.SchemaVersion);
         var birthrights = Read<BirthrightsFile>("birthrights.json", f => f.SchemaVersion);
         var titles = Read<TitlesFile>("titles.json", f => f.SchemaVersion);
-        var items = Read<ItemsFile>("items.json", f => f.SchemaVersion);
-        foreach (var (def, name, now) in Crafting.Follow(config, [.. items.Materials], items.Recipes, strings.Strings).ToList()) { items.Materials.Add(def); strings.Strings[$"material.{def.Id}.name"] = name; if (now is not null) strings.Strings[$"material.{def.Id}.now"] = now; }
+        var items = Read<ItemsFile>("items.json", f => f.SchemaVersion); var generalSkills = Read<GeneralSkillSet>("general-skills.json", f => f.SchemaVersion);
+        foreach (var (def, name, now) in Crafting.Follow(config, [.. items.Materials], items.Recipes, strings.Strings, generalSkills.Skills.Max(k => k.Mixes)).ToList()) { items.Materials.Add(def); strings.Strings[$"material.{def.Id}.name"] = name; if (now is not null) strings.Strings[$"material.{def.Id}.now"] = now; }
         var people = Read<PeopleSet>("people.json", f => f.SchemaVersion);
         var factions = Read<FactionSet>("factions.json", f => f.SchemaVersion);
         var quests = Read<QuestSet>("quests.json", f => f.SchemaVersion);
@@ -322,7 +322,6 @@ public sealed class ContentSet
         var golems = Read<GolemSet>("golems.json", f => f.SchemaVersion);
         var bosses = Read<BossSet>("bosses.json", f => f.SchemaVersion);
         var raceSkills = Read<RaceSkillSet>("race-skills.json", f => f.SchemaVersion);
-        var generalSkills = Read<GeneralSkillSet>("general-skills.json", f => f.SchemaVersion);
         var gauntlet = Read<GauntletSet>("gauntlet.json", f => f.SchemaVersion);
         var soul = Read<SoulSet>("soul.json", f => f.SchemaVersion);
         var oaths = Read<OathSet>("oaths.json", f => f.SchemaVersion);
@@ -519,7 +518,7 @@ public static class ContentValidator
         string[] Parts(SkillDef s) =>
         [
             s.System, s.Aspect ?? "", s.Target, s.Power?.ToString("0.##") ?? "", string.Join(",", s.Tags.OrderBy(x => x)), c.Text("skill", s.Id, "effect"),
-            s.Unlock is null ? "" : System.Text.Json.JsonSerializer.Serialize(s.Unlock),   // meaning: how it is earned
+            s.Unlock is null ? string.Join(",", c.Growth.Evolutions.Where(e => e.To == s.Id).Select(e => e.From)) : System.Text.Json.JsonSerializer.Serialize(s.Unlock),   // meaning: how it is earned, or what it grows from
         ];
         for (var i = 0; i < list.Count; i++)
             for (var j = i + 1; j < list.Count; j++)

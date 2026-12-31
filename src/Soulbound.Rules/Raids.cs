@@ -214,7 +214,7 @@ public sealed partial class LiveCombat
     {
         if (raid is null || Fallen) return QuestUse.NotNow;
         var bandage = _c.Materials.Values.First(m => m.Kind == "bandage"); if (raid.Guards[guard] is >= 1 or < 0) return QuestUse.NotHere; if ((Life.Belongings?.Goods.GetValueOrDefault(bandage.Id) ?? 0) < 1) return QuestUse.NotEnough;
-        Spend(Life.Belongings!, bandage.Id, 1); if (raid.Guards[guard] < FormWords.HealedBelow) SavesLife(raid.Defenders[guard]); var by = Math.Min(bandage.Use!.Health, 1 - raid.Guards[guard]); raid.Guards[guard] += by; var worth = by * Raids.GuardsHealth(_c, raid, guard); if (Shared is not null) Shared.ForTheTown += worth; else raid.ByPlayer += worth; return QuestUse.Done;
+        Spend(Life.Belongings!, bandage.Id, 1); if (raid.Guards[guard] < FormWords.HealedBelow) SavesLife(raid.Defenders[guard]); var by = Math.Min(bandage.Use!.Health, 1 - raid.Guards[guard]); if (by >= Dealings.WoundShare - 1e-9) HealsPerson(raid.Defenders[guard]); raid.Guards[guard] += by; var worth = by * Raids.GuardsHealth(_c, raid, guard); if (Shared is not null) Shared.ForTheTown += worth; else raid.ByPlayer += worth; return QuestUse.Done;
     }
 
     /// <summary>The player stopped a raider's blow.</summary>

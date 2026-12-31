@@ -3,7 +3,7 @@ using static Soulbound.Rules.Tests.TestData;
 namespace Soulbound.Rules.Tests;
 
 /// <summary>What the skills of the playable races' forms do in a played fight. Each is held against the same life without its form, with the same dice.</summary>
-public class LiveRaceTests
+public partial class LiveRaceTests
 {
     private static LiveCombat Start(string race, string? form = null, string[]? skills = null, int seed = 3, bool night = false, string land = "sunfields")
     {
@@ -22,11 +22,11 @@ public class LiveRaceTests
     [Fact]
     public void OnlyALifeThatIsPlayedHasThem()
     {
-        Assert.Equal(20, Content.RaceSkills.Connected.Length); Assert.All(Content.RaceSkills.Connected, id => Assert.Null(Content.RaceSkills.ById[id].Waits));
+        Assert.Equal(40, Content.RaceSkills.Connected.Length); Assert.All(Content.RaceSkills.Connected, id => Assert.Null(Content.RaceSkills.ById[id].Waits));
         var l = LifeEngine.Create(Content, Content.Races["human"], 0); l.FormsTaken.Add("exemplar"); var before = LifeEngine.Derive(l); Assert.Empty(l.Powers.Race.Skills);
         _ = new LiveCombat(Content, l, Content.Regions["sunfields"], new Random(1)); var after = LifeEngine.Derive(l); Assert.Equal((1.2, 1.2), (Math.Round(after.MaxHp / before.MaxHp, 9), Math.Round(after.Resolve / before.Resolve, 9)));
         // Each form says on its page what works.
-        foreach (var id in Content.RaceSkills.Connected) { var now = Content.Strings.GetValueOrDefault($"form.{Content.RaceSkills.ById[id].Form}.now"); Assert.NotNull(now); Assert.DoesNotContain("nothing here", now); }
+        foreach (var id in Content.RaceSkills.Connected) { var s = Content.RaceSkills.ById[id]; var now = Content.Strings.GetValueOrDefault(s.Form is null ? $"race.{s.Race}.now" : $"form.{s.Form}.now"); Assert.NotNull(now); Assert.DoesNotContain("nothing here", now); Assert.DoesNotContain(" yet", now); }
     }
 
     // ---- Human ---------------------------------------------------------------------------------------

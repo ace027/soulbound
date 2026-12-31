@@ -80,8 +80,8 @@ public partial class Main
     /// <summary>Stand-ins: a glowing ring for ground that burns, a pale ball for a cloud. The name was said when it began.</summary>
     private Node3D Lies(Patch p)
     {
-        var trail = _fight.IsTrail(p); var what = trail ? null : _content.Magic.Reactions.Kinds[p.Reaction]; var tint = trail ? Aspects.Tint(_content.Skills[p.Reaction].Aspect) : Marks.Reaction(p.Reaction); var cloud = what?.CloudSeconds > 0;
-        var meters = (float)(what is null ? _content.Config.Assumed.LiveCombat.TrailMeters : cloud ? what.CloudMeters : what.Meters); var all = new Node3D();
+        var trail = _fight.IsTrail(p); var pool = _fight.IsPool(p) ? _content.RaceSkills.ById[p.Reaction].Leaves : null; var what = trail || pool is not null ? null : _content.Magic.Reactions.Kinds[p.Reaction]; var tint = pool is not null ? Marks.Tint(pool.Status) : trail ? Aspects.Tint(_content.Skills[p.Reaction].Aspect) : Marks.Reaction(p.Reaction); var cloud = what?.CloudSeconds > 0;
+        var meters = (float)(pool is not null ? pool.Meters / 2 : what is null ? _content.Config.Assumed.LiveCombat.TrailMeters : cloud ? what.CloudMeters : what.Meters); var all = new Node3D();
         StandardMaterial3D Thin(float a) => new() { AlbedoColor = tint with { A = a }, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
         MeshInstance3D Part(Mesh m, float a, float up) { var part = new MeshInstance3D { Mesh = m, MaterialOverride = Thin(a), Position = Vector3.Up * up, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; all.AddChild(part); return part; }
         Part(new TorusMesh { InnerRadius = meters - 0.12f, OuterRadius = meters, Rings = 48, RingSegments = 6 }, 0.9f, 0.12f);

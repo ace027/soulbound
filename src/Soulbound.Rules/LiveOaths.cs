@@ -75,7 +75,7 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>Food and spells are fine, and so is what only gives motes or strength.</summary>
-    private bool OathStops(UseDef use) => use.Meal is null && !OnFoes(use) && (use.Health > 0 || use.Ends.Any(_own.Has)) && HeldBack(OathAct.HealingItem, false);
+    private bool OathStops(UseDef use) => use.Meal is null && !OnFoes(use) && use.Each.Any(u => u.Health > 0 || u.Ends.Any(_own.Has)) && HeldBack(OathAct.HealingItem, false);
 
     /// <summary>This life struck somebody down: with a blow, a spell, what that left behind, a trap or a companion.</summary>
     private void OathKills(Foe foe, bool byHand) { if (!Vows.Any || Mirrors) return; Broken(Vows.Killed(foe.Def)); if (byHand && !Armed && foe.Person is null) OathCounts(OathCount.UnarmedKill); }

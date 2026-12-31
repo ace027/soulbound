@@ -9,6 +9,15 @@ public class LiveOathTests
     private static readonly OathSet Set = Content.Oaths;
     private sealed class Place : IWhereabouts { public (double X, double Y, double Z) Me { get; set; } public (double X, double Y, double Z) At(Foe foe) => default; public IEnumerable<Foe> Near((double X, double Y, double Z) place, double meters) => []; }
     private sealed record Told(List<string> Warned, List<string> Broken, List<string> Learned);
+    /// <summary>Treating a wound costs Will, so it is a technique, and what a potion does besides counts too.</summary>
+    [Fact]
+    public void AWeaversHandAndAMixedPotionBreakAnOath()
+    {
+        var (f, told) = Play(["weavers_oath"], ["first_aid"]); var foe = new Foe { Def = Content.Creatures["dire_boar"], Level = 1, Lf = 1, Hp = 1e9, MaxHp = 1e9, NextAttack = 1e9 }; f.Engage(foe); f.FillWill(); f.Life.Hp = 5; Assert.Equal(SkillUse.Oath, f.StartSkill("first_aid", [])); Assert.Null(f.Treating); Assert.Equal(["weavers_oath"], told.Warned);
+        var (body, warned) = Play(["iron_body"]); var mix = Crafting.Mix(Content, "swiftness", "healing_draught")!.Makes; var first = Content.Materials[mix].Mixed!.Value.One; body.Life.Belongings!.Goods[mix] = 1; body.Life.Hp = 5; Assert.Equal(ItemUse.Oath, body.Use(mix)); Assert.Single(warned.Warned); Assert.NotNull(first);
+        var both = Crafting.Mix(Content, "swiftness", "iron_skin_tonic")!.Makes; body.Life.Belongings.Goods[both] = 1; Assert.Equal(ItemUse.Done, body.Use(both));
+    }
+
     private static (LiveCombat F, Told Told) Play(string[] oaths, string[]? skills = null, string? chosen = null, SharedFight? shared = null, Gear? main = null)
     {
         var l = NewLife(); l.CurrentRegion = "sunfields"; l.Belongings = new Belongings { Main = main }; foreach (var id in skills ?? []) l.Skills[id] = new SkillState { Id = id };

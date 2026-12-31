@@ -126,7 +126,7 @@ public sealed class Hazards
     }
 
     /// <summary>Weatherborn ignores heat, cold and storm, and some skills a hazard of their own.</summary>
-    public static bool Ignores(LifeState l, string hazard) => l.Powers.Shrugs(hazard) || l.Birthright?.Id == "weatherborn" && l.Content.Config.Spec.Hazards.Kinds[hazard].Weather;
+    public static bool Ignores(LifeState l, string hazard) => l.Powers.Shrugs(hazard) || l.Played && l.Powers.Race.FreeOf(hazard) || l.Birthright?.Id == "weatherborn" && l.Content.Config.Spec.Hazards.Kinds[hazard].Weather;
 
     /// <summary>The share of maximum HP it costs this life.</summary>
     public static double Share(LifeState l, string hazard, int dangerTier)
@@ -146,7 +146,7 @@ public sealed class Hazards
     }
 
     /// <summary>The share of maximum HP that lava takes in this time. The burn comes on top.</summary>
-    public double Scorch(double seconds) => seconds * Spec.LavaPerSecond * Resisted("fire_resistance");
+    public double Scorch(double seconds) => _life.Played && _life.Powers.Race.FreeOf("lava") ? 0 : seconds * Spec.LavaPerSecond * Resisted("fire_resistance");
 
     private double Resisted(string skill) => LifeEngine.IsActive(_life, skill) ? Spec.ResistanceMultiplier : 1;
 

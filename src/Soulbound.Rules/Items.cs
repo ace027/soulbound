@@ -80,6 +80,8 @@ public sealed class MaterialDef
     /// <summary>How well it was made, for things that can be made better or worse, and the id of the one as good as its materials aim for. See <see cref="Crafting.Variant"/>.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public string? Quality { get; internal set; }
     [System.Text.Json.Serialization.JsonIgnore] public string? Plain { get; internal set; }
+    /// <summary>The two potions that are brewed as one in it. Null for everything else.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public (string One, string Other)? Mixed { get; internal set; }
     /// <summary>What it does for whoever takes it. Null for everything that is only made into something else.</summary>
     public UseDef? Use { get; set; }
 }
@@ -242,8 +244,9 @@ public static class Outfit
         return OwnBody(l) ? Math.Max(edge, Natural(l)) : edge;
     }
 
-    /// <summary>How much better a piece does what it does for whoever made it and has carried it for days, with a Living Workshop: a weapon's damage, armor's protection.</summary>
-    public static double Better(LifeState l, Gear g) => l.Birthright?.Id == "living_workshop" && !g.Broken && l.GiftRecord.Pieces.Find(p => ReferenceEquals(p.Piece, g)) is { Level: > 0 and var level } ? 1 + l.Content.Birthrights["living_workshop"].Values["perLevel"] * level : 1;
+    /// <summary>How much better a piece does what it does for whoever made it: a weapon's damage, armor's protection. A Living Workshop gives that to one that was carried for days, Living Metal to every one. The better of the two counts.</summary>
+    public static double Better(LifeState l, Gear g) => Math.Max(Workshop(l, g), g is { By: Maker.Self, Broken: false } && l.Played ? l.Powers.Race.OwnGear : 1);
+    private static double Workshop(LifeState l, Gear g) => l.Birthright?.Id == "living_workshop" && !g.Broken && l.GiftRecord.Pieces.Find(p => ReferenceEquals(p.Piece, g)) is { Level: > 0 and var level } ? 1 + l.Content.Birthrights["living_workshop"].Values["perLevel"] * level : 1;
 
     private static IEnumerable<Gear> Held(LifeState l) => l.Belongings is { } own ? new[] { own.Main, own.Off }.OfType<Gear>().Where(g => !g.Broken) : [];
     private static IEnumerable<Gear> Foci(LifeState l, string aspect) => Held(l).Where(g => l.Content.Gear[g.Kind].Focus && g.Aspect == aspect);

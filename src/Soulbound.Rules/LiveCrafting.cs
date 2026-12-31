@@ -59,8 +59,9 @@ public sealed partial class LiveCombat
     /// <summary>One piece of peaceful work: the same event as in the simulator, and practice for the skill it belongs to, weighted as the affinity is.</summary>
     private void Teach(EncounterSummary sum, string action, string what, double weight, int tier, bool well, string? skill)
     {
-        var ev = LifeEngine.AddEvent(Life, action is "enchant" or "carve" ? [.. All.Bots.ActionTags["craft"], "magic"] : All.Bots.ActionTags[action == "gather" ? "gather" : "craft"], weight, Formulas.WorkRisk(Spec.Affinity.Risk, Region.DangerTier, Life.Stage), Formulas.Context(action, what, Region.Id), well ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure, tier);
-        if (skill is not null) LifeEngine.Practice(Life, skill, ev.Weight);
+        var context = Formulas.Context(action, what, Region.Id); var teaches = Formulas.Novelty(Life.ContextsSeen.GetValueOrDefault(context)) >= Dealings.WorkTeaches;
+        var ev = LifeEngine.AddEvent(Life, action is "enchant" or "carve" ? [.. All.Bots.ActionTags["craft"], "magic"] : All.Bots.ActionTags[action == "gather" ? "gather" : "craft"], weight, Formulas.WorkRisk(Spec.Affinity.Risk, Region.DangerTier, Life.Stage), context, well ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure, tier);
+        if (skill is not null) { if (teaches) LearnsToday(skill); LifeEngine.Practice(Life, skill, ev.Weight); }
         sum.Xp = ev.Xp; sum.LevelsGained = LifeEngine.GainXp(Life, ev.Xp); sum.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life));
     }
 
@@ -122,6 +123,7 @@ public sealed partial class LiveCombat
         else if (Golems.Makes(r)) { var made = Pack.Golems.Stands(r.Takes[0].Id, r.Makes == "golem_mount", quality); Life.Bump(LiveCounters.GolemsBuilt); GolemStands?.Invoke(made); }
         else if (r.Gear is { } like) got.Gear.Add(new Gear { Kind = like.Kind, Material = like.Material, Aspect = like.Aspect, Quality = quality, By = Maker.Self });
         else got.Add(Crafting.Variant(_c.Materials[r.Makes], quality), r.Count);
+        if (got.Gear is [var forged]) ComesWithARune(forged, r);
         // It was made of what the player carried, so it is never too heavy.
         var own = Life.Belongings!; foreach (var (id, count) in got.Goods) own.Goods[id] = own.Goods.GetValueOrDefault(id) + count; own.Bag.AddRange(got.Gear); GiftMakes(r, quality, got.Gear.FirstOrDefault());
 
@@ -132,7 +134,7 @@ public sealed partial class LiveCombat
             else if (r.Craft == Crafting.Cooking) { Cooks(r.Id, r.Count); Life.AddDistinct(Crafting.Dishes, Crafting.DishKind(r.Takes[0].Id, r.Takes[1].Id)); }
             else if (r.Craft is { } craft and not Crafting.Trapping && !Golems.Makes(r)) Life.Bump(craft switch { Crafting.Smithing => LiveCounters.ItemsForged, Crafting.Tailoring => LiveCounters.GarmentsMade, _ => LiveCounters.WoodenMade });
         }
-        var skill = Crafting.Skill(Life, r) is { } its && Life.Skills.ContainsKey(its) ? its : null; var weight = r.Craft == Crafting.Alchemy ? Spec.Affinity.Base["brew"] : Spec.Affinity.Base["craft"];
+        var skill = Crafting.Skill(Life, r) is { } its ? Crafting.SkillIn(Life, its) : null; var weight = r.Craft == Crafting.Alchemy ? Spec.Affinity.Base["brew"] : Spec.Affinity.Base["craft"];
         Teach(sum, r.Craft == Crafting.Alchemy ? "brew" : "craft", r.Id, weight * (r.Minutes <= 1 ? s.ShortWork : 1), TierOf(r.Grade), quality is not null, skill);
         Made?.Invoke(new Finished(r, quality, got, sum));
     }
@@ -166,22 +168,27 @@ public sealed partial class LiveCombat
 
     private string? _boost;
     private double _boostUntil, _boostBy;
+    /// <summary>The second effect of two potions brewed as one.</summary>
+    private string? _also;
+    private double _alsoUntil, _alsoBy;
     private readonly Dictionary<Foe, double> _lost = [];
 
-    /// <summary>The potion effect at work: "speed", "armor" or "unseen". Never more than one.</summary>
+    /// <summary>The potion effect at work: "speed", "armor" or "unseen". Never more than one, unless one potion has two.</summary>
     public string? Boost => Time < _boostUntil ? _boost : null;
+    /// <summary>Every potion effect at work, and for how long.</summary>
+    public IEnumerable<(string What, double For)> Boosts { get { if (Boost is { } one) yield return (one, _boostUntil - Time); if (_also is { } two && Time < _alsoUntil) yield return (two, _alsoUntil - Time); } }
     public double BoostFor => Math.Max(0, _boostUntil - Time);
-    private double BoostOf(string what) => Boost == what ? _boostBy : 0;
+    private double BoostOf(string what) => Boost == what ? _boostBy : _also == what && Time < _alsoUntil ? _alsoBy : 0;
 
     /// <summary>No creature sees the player, until this wears off or the player does harm.</summary>
-    public bool Unseen => Boost == "unseen";
+    public bool Unseen => Boost == "unseen" || _also == "unseen" && Time < _alsoUntil || Vanished;
     /// <summary>Whether a creature still sees the player. One that doesn't neither strikes nor follows, but its fight isn't over.</summary>
     public bool Sees(Foe foe) => !Unseen && !Blinded(foe);
     /// <summary>Smoke hides everybody from it, companions too.</summary>
     public bool Blinded(Foe foe) => _lost.TryGetValue(foe, out var until) && Time < until;
     /// <summary>Somebody else's smoke is around it.</summary>
     public void Blind(Foe foe, double seconds) => _lost[foe] = Math.Max(_lost.GetValueOrDefault(foe), Time + seconds);
-    private void DoesHarm() { if (Unseen) _boostUntil = Time; }
+    private void DoesHarm() { if (Boost == "unseen") _boostUntil = Time; if (_also == "unseen") _alsoUntil = Math.Min(_alsoUntil, Time); _vanishedUntil = Math.Min(_vanishedUntil, Time); }
 
     /// <summary>What a potion's effect needs around the player, or nothing.</summary>
     private static bool OnFoes(UseDef use) => use.Boost is "smoke" or "sleep";
@@ -190,6 +197,7 @@ public sealed partial class LiveCombat
     {
         if (use.Boost == "smoke") foreach (var foe in near) { _lost[foe] = Time + use.Lasts; foe.NextAttack = Math.Max(foe.NextAttack, Time + use.Lasts); }
         else if (use.Boost == "sleep") { DoesHarm(); if (near.Count > 0) Inflict(near[0], "sleep", longer: use.Lasts / Status.Effects["sleep"].Seconds); }
+        else if (_boost is not null) { _also = use.Boost; _alsoBy = use.Strength * helps; _alsoUntil = Time + Lasts(use.Lasts); }
         else { _boost = use.Boost; _boostBy = use.Strength * helps; _boostUntil = Time + Lasts(use.Lasts); }
     }
 
@@ -197,7 +205,7 @@ public sealed partial class LiveCombat
     {
         foreach (var foe in _lost.Where(l => Time >= l.Value || !l.Key.Alive).Select(l => l.Key).ToList()) _lost.Remove(foe);
         // Hiding ends no fight: the time in which no foe sees the player doesn't count as time without a blow.
-        if (InFight && _foes.Exists(f => f.Fights) && _foes.TrueForAll(f => !f.Fights || !Sees(f))) _lastBlow = Math.Max(_lastBlow, _fightStart) + seconds;
+        if (InFight && _foes.Exists(f => f.Fights) && _foes.TrueForAll(f => !f.Fights || !Sees(f))) { _lastBlow = Math.Max(_lastBlow, _fightStart) + seconds; _slipped = true; }
         if (Life.Meal is { } meal && Life.PlayMinutes >= meal.UntilMinute) { Life.Meal = null; WithinLimits(); }
         foreach (var by in Life.Prepared.Where(p => Life.PlayMinutes >= p.Value).Select(p => p.Key).ToList()) Life.Prepared.Remove(by);
     }

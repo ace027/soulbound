@@ -44,9 +44,9 @@ public partial class ReachableDeedsTests
         var f = Start(); f.Life.Skills["ember_bolt"] = new SkillState { Id = "ember_bolt" }; f.Life.Motes = 9; Assert.Equal(SkillUse.Started, f.StartSkill("ember_bolt", [])); Bolt? bolt = null; for (var i = 0; i < 400 && bolt is null; i++) { f.Advance(0.01); bolt = f.Release(); } Assert.NotNull(bolt); return f.Life;
     }
 
-    private static LifeState Forge()
+    private static LifeState Forge(bool master = false)
     {
-        var f = Start(); foreach (var id in new[] { "smithing", "mining", "herbalism", "fishing", "cooking", "alchemy" }) f.Life.Skills[id] = new SkillState { Id = id, Level = 10 }; f.Life.AddDistinct(Crafting.Learned, Content.Recipes["sword:skysteel"].Learn!);
+        var f = Start(); foreach (var id in new[] { "smithing", "mining", "herbalism", "fishing", "cooking", "alchemy" }) f.Life.Skills[id] = new SkillState { Id = id, Level = 10 }; f.Life.AddDistinct(Crafting.Learned, Content.Recipes["sword:skysteel"].Learn!); if (master) { f.Life.Skills.Remove("smithing"); f.Life.Growth.UsedUp["smithing"] = new(10, "master_smith"); f.Life.Skills["master_smith"] = new SkillState { Id = "master_smith" }; }
         foreach (var (id, count) in Content.Recipes["sword:skysteel"].Takes) f.Life.Belongings!.Goods[id] = count; Assert.Equal(WorkUse.Ready, f.StartWork("sword:skysteel")); for (var t = 0; t < 300; t++) f.Advance(1); return f.Life;
     }
 
@@ -175,7 +175,14 @@ public partial class ReachableDeedsTests
         Assert.Equal(["fire"], Cast().DistinctItems(FormDeeds.AspectsCast)!);
     }
 
-    /// <summary>No smith gets there before Master Smith is in the game, so the work is only told here.</summary>
+    /// <summary>A guard is dressed in the middle of a raid.</summary>
+    private static LifeState Dressed()
+    {
+        var (f, raid, foes) = ChampionsRaid(1000); f.Life.Belongings!.Goods["bandage"] = 9; while (raid.Guards[0] > 0.6) f.StrikesGuard(foes[^1], 0); for (var i = 0; i < 2; i++) { raid.Guards[0] = 0.5; Assert.Equal(QuestUse.Done, f.DressWounds(0)); }
+        Assert.Equal(1, f.Life.Counter(Counters.Heals)); return f.Life;   // the same one counts once a day
+    }
+
+    /// <summary>What Master Smith can't reach is only told here.</summary>
     [Fact]
     public void AMasterworkIsForgedAndMayCarryARune()
     {

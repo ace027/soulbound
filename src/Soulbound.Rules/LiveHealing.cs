@@ -52,7 +52,7 @@ public sealed partial class LiveCombat
         if (use.Prepares == Light && LitFor > 0) { PutOut(); return ItemUse.Done; }   // that torch is done, and no new one is spent
         if (use.Potion && PotionReadyIn > 0) return ItemUse.NotYet;
         IReadOnlyList<Foe> around = OnFoes(use) && near is not null ? [.. near(use.Meters).Where(f => f.Fights)] : [];
-        if (OnFoes(use) ? around.Count == 0 : !Needs(use)) return ItemUse.NoNeed; if (OathStops(use)) return ItemUse.Oath;
+        if (OnFoes(use) ? around.Count == 0 : !use.Each.Any(Needs)) return ItemUse.NoNeed; if (OathStops(use)) return ItemUse.Oath;
         StopGathering(); LowerGuard(); CurrentSwing = null;
         if (use.Seconds <= 0) { Take(id, use, around); return ItemUse.Done; }
         _taking = id; _takenAt = _busyUntil = Time + use.Seconds;
@@ -62,8 +62,8 @@ public sealed partial class LiveCombat
     /// <summary>Awakened, a Stubborn Heart can still use one thing while it lies fallen, such as a cloud of smoke. Nothing that heals: only a revival brings anybody back.</summary>
     private ItemUse UseDown(string id, UseDef use, Func<double, IReadOnlyList<Foe>>? near)
     {
-        if (_way.CrawlSpeed <= 0 || LifeOver) return ItemUse.NotNow; if (use.Health > 0 || use.Revives > 0 || use.Meal is not null) return ItemUse.NoHelp;
-        IReadOnlyList<Foe> around = OnFoes(use) && near is not null ? [.. near(use.Meters).Where(f => f.Fights)] : []; if (OnFoes(use) ? around.Count == 0 : use.Boost is null && use.Motes <= 0) return ItemUse.NoNeed;
+        if (_way.CrawlSpeed <= 0 || LifeOver) return ItemUse.NotNow; if (use.Each.Any(u => u.Health > 0 || u.Revives > 0 || u.Meal is not null)) return ItemUse.NoHelp;
+        IReadOnlyList<Foe> around = OnFoes(use) && near is not null ? [.. near(use.Meters).Where(f => f.Fights)] : []; if (OnFoes(use) ? around.Count == 0 : use.Each.All(u => u.Boost is null && u.Motes <= 0)) return ItemUse.NoNeed;
         if (!_way.UsesWhileDown(id)) return ItemUse.NotYet; Take(id, use, around); return ItemUse.Done;
     }
 
@@ -76,15 +76,20 @@ public sealed partial class LiveCombat
 
     private void Take(string id, UseDef use, IReadOnlyList<Foe>? near = null)
     {
-        Spend(Life.Belongings!, id, 1); if (use.Potion) _potionReadyAt = Time + Spec.Healing.PotionWaitSeconds;
-        var stats = LifeEngine.Derive(Life); var helps = Works(use); Cure(use.Ends);
-        if (use.Meal is { } meal) { if (_c.Materials[id].Use is null) EatsRaw(id); else { Food.Eat(Life, meal, use.Strength); Eats(_c.Materials[id].Plain ?? id); } WithinLimits(); } else if (use.Boost is not null) Begin(use, helps, near ?? []); else if (use.Days > 0) Life.Prepared[use.Prepares ?? _c.Materials[id].Plain ?? id] = Life.PlayMinutes + use.Days * Spec.Time.InGameDayRealMinutes;
-        if (use.Health <= 0 && use.Motes <= 0) { Took?.Invoke(id); return; }
-        if (use.Over > 0) MendOver(use.Health * helps * stats.MaxHp, use.Over, use.OnlyInPeace); else Heal(use.Health * helps * stats.MaxHp);
-        if (!Gifts.Hollow) Life.Motes = Math.Min(stats.MaxMotes, Life.Motes + use.Motes * helps * stats.MaxMotes); Took?.Invoke(id);
+        Spend(Life.Belongings!, id, 1); if (use.Potion) _potionReadyAt = Time + Spec.Healing.PotionWaitSeconds; if (!OnFoes(use) && use.Each.Any(u => u.Boost is not null)) (_boost, _also) = (null, null);   // one potion at a time works for a while
+        foreach (var part in use.Each) Works(id, part, near); Took?.Invoke(id);
     }
 
-    private void StopTaking() { StopGathering(); if (_taking is null) return; _taking = null; _busyUntil = Time; }
+    private void Works(string id, UseDef use, IReadOnlyList<Foe>? near)
+    {
+        var stats = LifeEngine.Derive(Life); var helps = Works(use); var stanched = use.Ends.Contains(Bleeding) && _own.Has(Bleeding); Cure(use.Ends); CountsAsWound(use.Health * helps * stats.MaxHp, stanched);
+        if (use.Meal is { } meal) { if (_c.Materials[id].Use is null) EatsRaw(id); else { Food.Eat(Life, meal, use.Strength); Eats(_c.Materials[id].Plain ?? id); } Powers.Eats(IsDish(id) ? Lending : null); WithinLimits(); } else if (use.Boost is not null) Begin(use, helps, near ?? []); else if (use.Days > 0) Life.Prepared[use.Prepares ?? _c.Materials[id].Plain ?? id] = Life.PlayMinutes + use.Days * Spec.Time.InGameDayRealMinutes;
+        if (use.Health <= 0 && use.Motes <= 0) return;
+        if (use.Over > 0) MendOver(use.Health * helps * stats.MaxHp, use.Over, use.OnlyInPeace); else Heal(use.Health * helps * stats.MaxHp);
+        if (!Gifts.Hollow) Life.Motes = Math.Min(stats.MaxMotes, Life.Motes + use.Motes * helps * stats.MaxMotes);
+    }
+
+    private void StopTaking() { StopGathering(); StopTreating(); if (_taking is null) return; _taking = null; _busyUntil = Time; }
 
     // ---- health ----------------------------------------------------------------------------
 
@@ -114,6 +119,6 @@ public sealed partial class LiveCombat
     private void MendSelf(SkillDef spell, double times, bool fromItem)
     {
         var amount = HealingOf(times * spell.Power!.Value * PowerOfSpell(spell, fromItem, heals: true)); Used(spell.Id, fromItem);
-        if (Mirrors) return; if (Life.Race.Category == "undead") Life.Hp = Math.Max(Math.Min(1, Life.Hp), Life.Hp - amount); else Heal(amount);
+        if (Mirrors) return; if (Life.Race.Category == "undead") Life.Hp = Math.Max(Math.Min(1, Life.Hp), Life.Hp - amount); else { CountsAsWound(amount, false); Heal(amount); }
     }
 }

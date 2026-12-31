@@ -110,7 +110,7 @@ public sealed partial class LiveCombat
             }
             k.All(_patches, p =>
             {
-                var id = k.Text(p?.Reaction!); var trail = !k.Content.Magic.Reactions.Kinds.ContainsKey(id); if (k.Loading && trail && !(k.Content.Skills.ContainsKey(id) && LeavesTrail(id))) throw new UnknownContentException(id);
+                var id = k.Text(p?.Reaction!); var pool = k.Content.RaceSkills.ById.GetValueOrDefault(id) is { Leaves: not null }; var trail = !pool && !k.Content.Magic.Reactions.Kinds.ContainsKey(id); if (k.Loading && trail && !(k.Content.Skills.ContainsKey(id) && LeavesTrail(id))) throw new UnknownContentException(id);
                 var x = k.It(p?.X ?? 0); var y = k.It(p?.Y ?? 0); var z = k.It(p?.Z ?? 0); var until = k.It(p?.Until ?? 0); var power = k.It(p?.Power ?? 0); p ??= new Patch(id, x, y, z, until, power, trail ? _trailMet : null); k.All(p.Met, k.Who); return p;
             });
         }
@@ -126,6 +126,8 @@ public sealed partial class LiveCombat
         if (k.Since(33)) KeepDeeds(k);
         if (k.Since(34)) KeepActives(k);
         if (k.Since(35)) KeepRace(k);
+        if (k.Since(36)) { KeepTreating(k); KeepLending(k); }
+        if (k.Since(37)) KeepMoreRace(k);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
@@ -203,7 +205,7 @@ public sealed partial class LiveCombat
     /// </summary>
     public void Alone()
     {
-        StopHandling(); StopEnchanting(); CurrentSwing = null; CurrentTechnique = null; Guarding = false; _taking = null; _gathering = _work = null; _foragedAt = null; _repairing = null; _workLeft = 0; _busyUntil = Math.Min(_busyUntil, Time);
+        StopHandling(); StopEnchanting(); CurrentSwing = null; CurrentTechnique = null; Guarding = false; _taking = null; _treating = null; _treats = null; _gathering = _work = null; _foragedAt = null; _repairing = null; _workLeft = 0; _busyUntil = Math.Min(_busyUntil, Time);
         _foes.Clear(); _patches.Clear(); _trail = null; _trailUntil = 0; _trailAt = null; _trailMet = []; _result = new(); _later.Clear(); _wave = null; _cowed.Clear(); _stance = null; _ambushed = _windSpent = _instinctUsed = false; _bonusUsed.Clear(); Shared?.Clear();
         _ailing.Clear(); _shaken.Clear(); _warShaken.Clear(); _arrows.Clear(); DrawsAfterFight(); _watches.Clear(); _provoked.Clear(); _hurtAt.Clear(); _lost.Clear(); _gaveUp.Clear(); _wronged.Clear(); _snared.Clear(); _cameForMe.Clear(); _unwarned.Clear(); _taughtByTrap.Clear(); _lessons.Clear(); _unseen.Forget();
         _lastStriker = _duel = _caught = _courted = _purse = null; Marked = null; _courting = null; _robbing = null; _pocket = null; Alarmed = false; GeneralAlone(); GiftsAlone(); DeedsAlone(); RaceAfterFight(); foreach (var a in _own.Running.Values) { a.By = null; }

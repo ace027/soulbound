@@ -51,7 +51,8 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
         if (reacts && Mix(fight, foe, gap, me) is > 0 and var mixed) return mixed;
         int Runners(string id) { var n = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < fight.ReachOf(id) && fight.Frightens(id, c.Foe)) n++; return n; }
-        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && !Waits(fight, bar[i], angry) && !Carried(fight, bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : fight.IsCry(bar[i]) ? bar[i] != "taunt" && !(bar[i] == "battle_cry" && Has(bar, "war_cry")) && angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.IsShout(bar[i]) ? Runners(bar[i]) is > 1 || Runners(bar[i]) > 0 && Hurt(fight, 0.6) : fight.SkillOf(bar[i]) switch
+        var tends = false; if (Hurt(fight, 0.6)) foreach (var id in bar) tends |= fight.Treats(id) && !fight.Resting(id);   // a hand on the wound first: no blow takes the Will it needs
+        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && !Waits(fight, bar[i], angry) && !Carried(fight, bar[i]) && !(tends && !fight.Treats(bar[i]) && !fight.IsSpell(bar[i])) && (fight.Treats(bar[i]) ? !fight.Resting(bar[i]) && Hurt(fight, 0.6) : fight.Mends(bar[i]) ? Hurt(fight, 0.6) : fight.IsCry(bar[i]) ? bar[i] != "taunt" && !(bar[i] == "battle_cry" && Has(bar, "war_cry")) && angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.IsShout(bar[i]) ? Runners(bar[i]) is > 1 || Runners(bar[i]) > 0 && Hurt(fight, 0.6) : fight.SkillOf(bar[i]) switch
         {
             "tactical_retreat" => false,   // only from a blow, below
             "gust_step" => false,          // it has nowhere to be
@@ -169,7 +170,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         var life = fight.Life;
         if (!careless && !fight.InFight && Hurt(fight, 0.8))   // catch a breath first, and mend if it can
         {
-            for (var i = 0; i < fight.SkillBar.Count; i++) if (fight.Mends(fight.SkillBar[i]) && fight.CanPay(fight.SkillBar[i])) want.Skill = i + 1;
+            for (var i = 0; i < fight.SkillBar.Count; i++) if ((fight.Mends(fight.SkillBar[i]) || fight.Treats(fight.SkillBar[i]) && !fight.Resting(fight.SkillBar[i])) && fight.CanPay(fight.SkillBar[i])) want.Skill = i + 1;
             return want;
         }
         if (sneaks && !fight.InFight && !foe.Angry) return Creep(me, creatures, fight, foe);

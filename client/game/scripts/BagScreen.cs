@@ -91,13 +91,14 @@ public partial class BagScreen : CanvasLayer
     internal string? Refused { get; private set; }
     /// <summary>The line under the heading.</summary>
     internal string Intro { get; private set; } = "";
+    internal string What => _what.Text;
     private string Say(string key, params object[] with) => Ui.Word(_content, $"bag.{key}", with);
     /// <summary>What the last meal still does, or when hunger comes.</summary>
-    private string? Fed() => Life.Meal is { } m && Life.PlayMinutes < m.UntilMinute ? Say($"meal.{m.What}", Short(m.Share * 100), $"{Math.Ceiling(m.UntilMinute - Life.PlayMinutes):0}") : !Food.GetsHungry(Life) ? null : Food.Hungry(Life) ? Ui.Word(_content, "food.hungry") : Say("hungry_in", $"{Math.Ceiling(Food.HungryIn(Life)):0}");
+    private string? Fed() => Life.Meal is { } m && Life.PlayMinutes < m.UntilMinute ? Say($"meal.{m.What}", Short(m.Share * 100), $"{Math.Ceiling(m.UntilMinute - Life.PlayMinutes):0}") + (Life.Powers.Lent is { } lent ? Say("meal.lent", _content.Name("skill", lent.Skill)) : "") : !Food.GetsHungry(Life) ? null : Food.Hungry(Life) ? Ui.Word(_content, "food.hungry") : Say("hungry_in", $"{Math.Ceiling(Food.HungryIn(Life)):0}");
     /// <summary>What was drunk against the dangers of this land.</summary>
     private string? Prepared() => _fight.PreparedFor is > 0 and var left ? Say("prepared", $"{Math.Ceiling(left):0}") : null;
     private string Shop(string key, params object[] with) => Ui.Word(_content, $"shop.{key}", with);
-    private static string Short(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    internal static string Short(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     public void Step(float dt) { _age += dt; _all.Modulate = new Color(1, 1, 1, Mathf.Clamp(_age * 5, 0, 1)); }
 
     /// <summary>One step back: first from the thing that was pressed, then out of the page.</summary>
@@ -166,7 +167,7 @@ public partial class BagScreen : CanvasLayer
     private void Tell(Thing t)
     {
         _name.Text = t.Material is { } m ? Things.Name(_content, m, t.Count) : t.Gear is { } g ? Things.Full(_content, g) : Named(t);
-        (_what.Text, _facts.Text) = t.Gear is { } piece ? Things.Tell(Life, piece) : t.Material is { } id ? Things.Tell(_content, id) : ("", ""); if (_fight.Gifts.Appraises && Things.Worth(_content, t.Gear, t.Material) is { } worth) _facts.Text = _facts.Text == "" ? worth : $"{_facts.Text}   ·   {worth}"; _answer.Text = "";
+        (_what.Text, _facts.Text) = t.Gear is { } piece ? Things.Tell(Life, piece) : t.Material is { } id ? Things.Tell(_content, id) : ("", ""); if (t.Material is { } trap && t.Where != Lies.Stock && _fight.BoltFor(trap) is { } bolt) _what.Text += " " + Say("trap_bolt", _content.Name("skill", bolt)); if (t.Material is { } dish && t.Where == Lies.Goods && _fight.IsDish(dish) && _fight.Powers.LendsToTheCook) _what.Text += " " + (_fight.Lending is { } lends ? Say("lends.now", _content.Name("skill", lends)) : Say("lends.none")); if (_fight.Gifts.Appraises && Things.Worth(_content, t.Gear, t.Material) is { } worth) _facts.Text = _facts.Text == "" ? worth : $"{_facts.Text}   ·   {worth}"; _answer.Text = "";
         if (t.Gear is { } its && _fight.Gifts.Known(its) is { Level: > 0 } known) { if (known.Name is { } called) _name.Text = called; _what.Text = Say("grown", Things.Full(_content, its), known.Level) + " " + _what.Text; }
         if (_fight.Gifts.SeesMaker && t.Gear is { } made) _what.Text += " " + Ui.Word(_content, $"thing.by.{made.By.ToString().ToLowerInvariant()}");
     }
@@ -194,7 +195,7 @@ public partial class BagScreen : CanvasLayer
                 if (gear!.Condition < 1) Add("repair", Shop("repair", Merchant.RepairCost(Life, gear)), () => With(ChoreKind.Mend));
             }
         }
-        else if (t.Material is { } id) { if (_content.Materials[id].Use is { Trap: true }) Add("lay", Say("lay"), () => { Closed?.Invoke(); return Lays?.Invoke(id) ?? ItemUse.NotNow; }); else if (_fight.UseOf(id) is { Revives: 0 } use && _content.Materials[id].Kind != "kit") Add("use", Say(use.Meal is null ? "use" : "eat"), () => Uses(id)); if (_fight.ToThrow == id || _fight.CanBeThrown(id)) Add("throw", Say(_fight.ToThrow == id ? "throw_not" : "throw"), () => Throws(id)); if (Builds is { } builds && (id == "claim_stone" || _content.Settlements.Camp.Takes.ContainsKey(id))) Add(id == "claim_stone" ? "claim" : "camp", Say(id == "claim_stone" ? "claim" : "camp"), () => { Closed?.Invoke(); return builds(id); }); Add("drop", Say("drop"), () => Does(new(ChoreKind.Drop, id))); if (t.Count > 1) Add("drop_all", Say("drop_all"), () => Does(new(ChoreKind.Drop, id, t.Count))); }
+        else if (t.Material is { } id) { if (_content.Materials[id].Use is { Trap: true }) Add("lay", Say("lay"), () => { Closed?.Invoke(); return Lays?.Invoke(id) ?? ItemUse.NotNow; }); else if (_fight.UseOf(id) is { Revives: 0 } use && _content.Materials[id].Kind != "kit") Add("use", Say(use.Meal is null ? "use" : "eat"), () => Uses(id)); if (_fight.ToThrow == id || _fight.CanBeThrown(id)) Add("throw", Say(_fight.ToThrow == id ? "throw_not" : "throw"), () => Throws(id)); if (Builds is { } builds && (id == "claim_stone" || _content.Settlements.Camp.Takes.ContainsKey(id))) Add(id == "claim_stone" ? "claim" : "camp", Say(id == "claim_stone" ? "claim" : "camp"), () => { Closed?.Invoke(); return builds(id); }); if (_fight.IsDish(id) && _fight.Shared is null && _fight.Lendable is { Count: > 1 } lendable && _fight.Lending is { } picked) Add("lends", Say("lends"), () => { _fight.PickToLend(lendable[(lendable.ToList().IndexOf(picked) + 1) % lendable.Count]); return ItemUse.Done; }); Add("drop", Say("drop"), () => Does(new(ChoreKind.Drop, id))); if (t.Count > 1) Add("drop_all", Say("drop_all"), () => Does(new(ChoreKind.Drop, id, t.Count))); }
         else if (t.Where == Lies.Bag)
         {
             var def = _content.Gear[gear!.Kind]; if (Outfit.CanHold(Life)) Add("wear", Say("wear"), () => With(ChoreKind.Wear));

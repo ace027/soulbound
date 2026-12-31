@@ -122,6 +122,7 @@ static void ApplySettings(GameConfig c, string? text)
             case "growth-keeps": c.Assumed.Trials.GrowthKeepsRank = value == "1"; break;
             case "mastery-region": c.Assumed.Trials.MasteryForgetsRegion = value == "0"; break;
             case "champion-return": c.Assumed.Trials.ChampionReturnMinutes = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "work-teaches": c.Assumed.People.WorkTeaches = value == "0" ? 2 : c.Assumed.People.WorkTeaches; break;
             case "creature-coin": foreach (var tier in c.Spec.Economy.CreatureCoin.Keys.ToList()) c.Spec.Economy.CreatureCoin[tier] *= double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "lets-go": c.Assumed.Bots.LetsGoChance = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             default: throw new ArgumentException($"unknown setting '{part}'");

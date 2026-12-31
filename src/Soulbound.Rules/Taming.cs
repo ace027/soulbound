@@ -122,6 +122,8 @@ public sealed class TamedBeast : Follower
     /// <summary>A bandage works for so much longer, and gives this share of its health a second.</summary>
     public double MendsFor { get; internal set; }
     internal double Mends { get; set; }
+    /// <summary>It goes on in a fight: a healer's hand, no bandage.</summary>
+    internal bool MendsInAFight { get; set; }
 }
 
 /// <summary>The beasts that follow one life. They go wild when it ends.</summary>

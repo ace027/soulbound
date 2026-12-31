@@ -374,6 +374,39 @@
       "unlock": null,
       "source": "designer",
       "target": "single"
+    },
+    {
+      "id": "first_aid",
+      "number": 80,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "mercy"
+      ],
+      "unlock": [
+        {
+          "counter": "wounds_treated",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single",
+      "power": 6
+    },
+    {
+      "id": "healer",
+      "number": 130,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "mercy"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single",
+      "power": 12
     }
   ]
 }

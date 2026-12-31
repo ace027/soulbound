@@ -113,6 +113,8 @@ public sealed class Recipe
     public int Rank { get; init; } = 1;
     public bool OnlyWithSkill { get; init; }
     public bool Waits { get; init; }
+    /// <summary>Two potions brewed as one. Whoever makes it knows both, and has the skill for it.</summary>
+    public (Recipe One, Recipe Other)? Mixes { get; init; }
 }
 
 /// <summary>What keeps a life from a piece of work.</summary>
@@ -139,20 +141,43 @@ public static class Crafting
     /// <summary>What a dish counts as, whichever of the two went in first.</summary>
     public static string DishKind(string first, string second) => string.CompareOrdinal(first, second) < 0 ? $"{first}+{second}" : $"{second}+{first}";
 
-    /// <summary>The goods that follow from the data: made things in every quality, and a dish for every two ingredients.</summary>
-    internal static IEnumerable<(MaterialDef Def, string Name, string? Now)> Follow(GameConfig config, List<MaterialDef> listed, List<RecipeDef> recipes, Dictionary<string, string> strings)
+    /// <summary>Two potions that go together, brewed as one: two that are drunk or two that are thrown, never two that fill the same thing, and never one that revives. Each has this part of its strength, and what only prepares or ends something stays whole. The pair is worth the same part of both prices.</summary>
+    private static IEnumerable<(MaterialDef Mix, RecipeDef One, RecipeDef Other)> Pairs(SpecConfig s, Dictionary<string, MaterialDef> all, List<RecipeDef> recipes, double share)
+    {
+        var potions = share <= 0 ? [] : recipes.Where(r => r is { Craft: Alchemy, Luck: true, Waits: false } && all.GetValueOrDefault(r.Makes)?.Use is { Potion: true, Revives: 0 }).ToList(); double Price(MaterialDef m) => m.Price ?? s.Items.GradePrices[m.Grade];
+        for (var i = 0; i < potions.Count; i++) for (var k = i + 1; k < potions.Count; k++)
+        {
+            var (a, b) = (all[potions[i].Makes], all[potions[k].Makes]); var (one, other) = (a.Use!, b.Use!); if (one.Meters > 0 != other.Meters > 0 || one.Health > 0 && other.Health > 0 || one.Motes > 0 && other.Motes > 0) continue;
+            UseDef Part(MaterialDef m) { var u = m.Use!; if (u is not { Days: > 0 } and not { Ends.Length: > 0 }) return u.Times(share); u = u.Times(1); if (u.Days > 0) u.Prepares ??= m.Id; return u; }
+            yield return (new MaterialDef { Id = MixId(a.Id, b.Id), Grade = a.Grade, Kind = a.Kind, Price = share * (Price(a) + Price(b)), Mixed = (a.Id, b.Id), Use = Part(a).With(Part(b)) }, potions[i], potions[k]);
+        }
+    }
+    public static string MixId(string first, string second) => $"mix+{first}+{second}";
+    /// <summary>The recipe for these two potions as one, whichever is named first, or null if they don't go together.</summary>
+    public static Recipe? Mix(ContentSet c, string one, string other) => c.Recipes.GetValueOrDefault(MixId(one, other)) ?? c.Recipes.GetValueOrDefault(MixId(other, one));
+
+    /// <summary>The goods that follow from the data: made things in every quality, two potions as one, and a dish for every two ingredients.</summary>
+    /// <param name="mixes">What part of its strength each of two potions keeps, for whoever can brew them as one. 0 if nobody can.</param>
+    internal static IEnumerable<(MaterialDef Def, string Name, string? Now)> Follow(GameConfig config, List<MaterialDef> listed, List<RecipeDef> recipes, Dictionary<string, string> strings, double mixes)
     {
         var s = config.Spec; var all = listed.ToDictionary(m => m.Id); string Name(string id) => strings.GetValueOrDefault($"material.{id}.name", id); string Say(string key, params object[] with) => string.Format(strings.GetValueOrDefault(key, "{0} {1}"), with);
-        foreach (var r in recipes.Where(r => r.Luck && all.ContainsKey(r.Makes)))
+        var pairs = Pairs(s, all, recipes, mixes).ToList();   // from what the data says, before the best quality of each changes it
+        IEnumerable<(MaterialDef, string, string?)> Qualities(MaterialDef plain, string grade, string named, string? now)
         {
-            var plain = all[r.Makes]; var aim = s.Items.GradeAims[GradeOf(r.Takes.Keys.Select(id => all[id]))]; plain.Quality = aim; var ranks = s.Items.Quality.Keys.ToList(); var use = plain.Use;   // the data says what a Standard one does
+            var aim = s.Items.GradeAims[grade]; plain.Quality = aim; var ranks = s.Items.Quality.Keys.ToList(); var use = plain.Use;   // the data says what a Standard one does
             foreach (var (quality, by) in s.Items.Quality)
             {
                 if (quality == aim) { plain.Use = use?.Times(by); continue; }
                 var off = ranks.IndexOf(quality) - ranks.IndexOf(aim);
-                yield return (new MaterialDef { Id = $"{plain.Id}~{quality}", Grade = plain.Grade, Kind = plain.Kind, Quality = quality, Plain = plain.Id, Price = (plain.Price ?? s.Items.GradePrices[plain.Grade]) * Math.Pow(off < 0 ? s.Items.PriceOneLower : s.Items.PriceOneHigher, Math.Abs(off)), Use = use?.Times(by) },
-                    Say("ui.item.quality", strings.GetValueOrDefault($"quality.{quality}.name", quality), Name(plain.Id)), strings.GetValueOrDefault($"material.{plain.Id}.now"));
+                yield return (new MaterialDef { Id = $"{plain.Id}~{quality}", Grade = plain.Grade, Kind = plain.Kind, Quality = quality, Plain = plain.Id, Mixed = plain.Mixed, Price = (plain.Price ?? s.Items.GradePrices[plain.Grade]) * Math.Pow(off < 0 ? s.Items.PriceOneLower : s.Items.PriceOneHigher, Math.Abs(off)), Use = use?.Times(by) },
+                    Say("ui.item.quality", strings.GetValueOrDefault($"quality.{quality}.name", quality), named), now);
             }
+        }
+        foreach (var r in recipes.Where(r => r.Luck && all.ContainsKey(r.Makes))) foreach (var made in Qualities(all[r.Makes], GradeOf(r.Takes.Keys.Select(id => all[id])), Name(r.Makes), strings.GetValueOrDefault($"material.{r.Makes}.now"))) yield return made;
+        foreach (var (mix, one, other) in pairs)
+        {
+            var named = Say("ui.item.mix", Name(one.Makes), Name(other.Makes)); var better = Qualities(mix, GradeOf(one.Takes.Keys.Concat(other.Takes.Keys).Select(id => all[id])), named, null).ToList();
+            yield return (mix, named, null); foreach (var made in better) yield return made;
         }
         string Short(string id) => strings.GetValueOrDefault($"material.{id}.short", Name(id)); var foods = listed.Where(IsFood).ToList();
         foreach (var first in foods) foreach (var second in foods.Where(f => f != first)) foreach (var crude in new[] { false, true })
@@ -187,6 +212,11 @@ public static class Crafting
                 var parts = takes.Select(t => (c.Materials[t.Key], t.Value)).OrderBy(t => t.Item1.Kind == "crystal").ToList(); var main = GradeOf(parts.Select(p => p.Item1));
                 all.Add(new Recipe { Id = id, Craft = r.Craft, Station = r.Station, Makes = r.Makes, Count = r.Count, Minutes = r.Minutes, Luck = r.Luck, Rank = r.Rank, OnlyWithSkill = r.OnlyWithSkill, Waits = r.Waits, Grade = main, Learn = r.Luck && main != "common" ? Lesson(r.Makes, main) : null, Takes = [.. parts.Select(p => (p.Item1.Id, p.Value))] });
             }
+        foreach (var m in c.Materials.Values.Where(m => m is { Plain: null, Mixed: not null }))
+        {
+            var (one, other) = (all.Find(r => r.Id == m.Mixed!.Value.One)!, all.Find(r => r.Id == m.Mixed!.Value.Other)!); var takes = one.Takes.Concat(other.Takes).GroupBy(t => t.Id).Select(g => (Def: c.Materials[g.Key], Count: g.Sum(t => t.Count))).OrderBy(t => t.Def.Kind == "crystal").ToList();
+            all.Add(new Recipe { Id = m.Id, Craft = Alchemy, Station = one.Station, Makes = m.Id, Count = Math.Min(one.Count, other.Count), Minutes = Math.Max(one.Minutes, other.Minutes), Luck = true, Mixes = (one, other), Grade = GradeOf(takes.Select(t => t.Def)), Takes = [.. takes.Select(t => (t.Def.Id, t.Count))] });
+        }
         var foods = c.Materials.Values.Where(IsFood).ToList();
         foreach (var first in foods) foreach (var second in foods.Where(f => f != first))
             all.Add(new Recipe { Id = DishId(first.Id, second.Id), Craft = Cooking, Station = CookingFire, Makes = DishId(first.Id, second.Id), Minutes = s.Food.CookMinutes, Grade = "food", Takes = [(first.Id, 1), (second.Id, 1)] });
@@ -197,14 +227,17 @@ public static class Crafting
     private static string Lesson(string what, string grade) => $"{what}.{grade}";
     /// <summary>Everything a recipe found in a chest of this grade could teach this life.</summary>
     public static List<string> Lessons(LifeState l, string grade) => [.. l.Content.Recipes.Values.Where(r => !r.Waits && !r.Daring && r.Grade == grade && r.Learn is not null && !l.HasMet(Learned, r.Learn)).Select(r => r.Learn!).Distinct()];
-    public static bool Knows(LifeState l, Recipe r) => !r.Waits && (r.Learn is null || l.HasMet(Learned, r.Learn)) && (!r.OnlyWithSkill || Skill(l, r) is not null);
+    public static bool Knows(LifeState l, Recipe r) => !r.Waits && (r.Learn is null || l.HasMet(Learned, r.Learn)) && (!r.OnlyWithSkill || Skill(l, r) is not null) && (r.Mixes is not { } two || l.Powers.Mixes(two.One.Makes, two.Other.Makes) is not null && Knows(l, two.One) && Knows(l, two.Other));
     /// <summary>The skill this life has for it, one that was used up for another included: it still counts for crafts. For golems the better of two.</summary>
-    public static string? Skill(LifeState l, Recipe r) => r.Craft is not { } craft ? null : Golems.Makes(r) ? l.Content.Golems.Skills.LastOrDefault(id => LifeEngine.Knows(l, id)) : LifeEngine.Knows(l, craft) ? craft : null;
+    public static string? Skill(LifeState l, Recipe r) => r.Craft is not { } craft ? null : Golems.Makes(r) ? l.Content.Golems.Skills.LastOrDefault(id => LifeEngine.Knows(l, id)) : SkillIn(l, craft) ?? (LifeEngine.Knows(l, craft) ? craft : null);
+
+    /// <summary>The skill this life works a craft with: the one named after it, or what that has grown into. Null without one.</summary>
+    public static string? SkillIn(LifeState l, string craft) { var id = craft; while (!l.Skills.ContainsKey(id)) if (l.Growth.UsedUp.TryGetValue(id, out var used)) id = used.Into; else return null; return id; }
 
     // ---- how good it gets ------------------------------------------------------------------
 
-    /// <summary>Total mastery of the craft skills a life owns, and the rank that comes of it.</summary>
-    public static int RankPoints(LifeState l) { var sum = 0; foreach (var s in l.Skills.Values) if (l.Content.Skills[s.Id].Category == "craft") sum += s.Level; foreach (var (id, used) in l.Growth.UsedUp) if (l.Content.Skills[id].Category == "craft") sum += used.Mastery; return sum; }
+    /// <summary>Total mastery of the craft skills a life owns, with what they had learned before they grew into others, and the rank that comes of it.</summary>
+    public static int RankPoints(LifeState l) { var sum = 0; foreach (var s in l.Skills.Values) if (l.Content.Skills[s.Id].Category == "craft") sum += s.Level; foreach (var (id, used) in l.Growth.UsedUp) if (l.Content.Skills.GetValueOrDefault(id)?.Category == "craft") sum += used.Mastery; return sum; }
     public static int Rank(LifeState l) => Formulas.Rank(l.Content.Config.Spec.Ranks, RankPoints(l));
 
     /// <summary>How far the hardest part of the work is above this rank, and how many units of that there are.</summary>
@@ -252,7 +285,7 @@ public static class Crafting
     /// <summary>Whether this life can work at a station that isn't there: a Dwarf's Deep Forge stands wherever they do.</summary>
     public static bool Anywhere(LifeState l, string station) => station == Forge && l.Race.LockedSkill.Id == "deep_forge" && l.Belongings is not null;
 
-    public static int Salvage(LifeState l, Gear g) { var s = l.Content.Config.Spec.Crafting; return (int)Math.Floor(l.Content.Gear[g.Kind].Units * s.SalvageByRace.GetValueOrDefault(l.Race.Id, s.Salvage) + 1e-9); }
+    public static int Salvage(LifeState l, Gear g) { var s = l.Content.Config.Spec.Crafting; var units = l.Content.Gear[g.Kind].Units; return l.Powers.Race.Salvages((int)Math.Floor(units * s.SalvageByRace.GetValueOrDefault(l.Race.Id, s.Salvage) + 1e-9), units); }
 
     /// <summary>The kit that mends a piece: one of the grade of its material.</summary>
     public static MaterialDef? Kit(ContentSet c, Gear g) => c.Materials.Values.FirstOrDefault(m => m.Kind == "kit" && m.Grade == c.Materials[g.Material].Grade);

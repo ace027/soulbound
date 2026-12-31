@@ -22,6 +22,8 @@ public partial class WeavingScreen : CanvasLayer
     internal Button Other { get; private set; } = null!;
     public void Turn() => Turned?.Invoke();
     private Control _told = null!;
+    /// <summary>What is said about the rank, for the tests.</summary>
+    internal string Where { get; private set; } = "";
     /// <summary>Every spell on the page, also those that are known, being learned or still out of reach.</summary>
     internal Dictionary<string, Button> Pieces { get; } = [];
     /// <summary>What is said about the chosen spell, for the tests.</summary>
@@ -36,7 +38,7 @@ public partial class WeavingScreen : CanvasLayer
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.97f } });
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
-        var rank = LifeEngine.Rank(life, "magic"); var where = Hud.Text(Hud.Body, 14, Hud.Dim); where.Text = Say("rank", rank, Say($"rank_name.{rank}")) + Ui.FromTheSoul(content, life, "magic"); Ui.Pin(_all, where, 0, 0, new Vector2(28, 62), new Vector2(600, 22));
+        var rank = LifeEngine.Rank(life, "magic"); var where = Hud.Text(Hud.Body, 14, Hud.Dim); where.Text = Say("rank", rank, Say($"rank_name.{rank}")) + Ui.TowardRank(content, life, "magic", rank) + Ui.FromTheSoul(content, life, "magic"); Where = where.Text; Ui.Pin(_all, where, 0, 0, new Vector2(28, 62), new Vector2(600, 22));
         var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = $"{Say("intro")}\n{Say("keep")}\n{Say("marks", $"{content.Magic.Reactions.MarkSeconds:0}")}"; Ui.Pin(_all, intro, 0, 0, new Vector2(28, 92), new Vector2(780, 70)); intro.AutowrapMode = TextServer.AutowrapMode.WordSmart; intro.AddThemeFontSizeOverride("font_size", 14);
 
         var grid = new GridContainer { Columns = 3, MouseFilter = Control.MouseFilterEnum.Ignore }; grid.AddThemeConstantOverride("h_separation", 10); grid.AddThemeConstantOverride("v_separation", 10); foreach (var spell in fight.Weavable.OrderBy(s => fight.RankToWeave(s.Id))) grid.AddChild(Piece(spell));
@@ -60,7 +62,7 @@ public partial class WeavingScreen : CanvasLayer
         var said = Hud.Text(Hud.Body, 14, Hud.Ink); said.Text = words; return Hud.Stack<HBoxContainer>(10, signs, said);
     }
 
-    private string State(SkillDef spell) => _fight.Life.Skills.ContainsKey(spell.Id) ? Say("known") : !_fight.MayWeave(spell.Id) ? Say("needs_rank", _fight.RankToWeave(spell.Id)) : _fight.Learning == spell.Id ? Say("learning") : _fight.CastsOf(spell.Id) is > 0 and var casts ? Say("progress", $"{casts:0}", $"{_fight.Toward(spell).Need:0}") : _content.Name("aspect", spell.Aspect!);
+    private string State(SkillDef spell) => _fight.Life.Skills.TryGetValue(spell.Id, out var has) ? Say("known_at", has.Level) : !_fight.MayWeave(spell.Id) ? Say("needs_rank", _fight.RankToWeave(spell.Id)) : _fight.Learning == spell.Id ? Say("learning") : _fight.CastsOf(spell.Id) is > 0 and var casts ? Say("progress", $"{casts:0}", $"{_fight.Toward(spell).Need:0}") : _content.Name("aspect", spell.Aspect!);
 
     /// <summary>One spell in the list. Looking at it tells more, pressing it takes it up.</summary>
     private Button Piece(SkillDef spell)
@@ -102,6 +104,7 @@ public partial class WeavingScreen : CanvasLayer
         var words = Hud.Stack<VBoxContainer>(11, new Glyph(aspect, 54), Hud.Stack<VBoxContainer>(0, name, kind), motes, what, facts, risk, pips);
         if (_fight.Arts.Divided) { var torn = Ui.Para(Ui.Word(_content, "will.divided"), new Color("ffb36b"), 13); torn.CustomMinimumSize = new Vector2(380, 0); words.AddChild(torn); }
         if (_fight.Clashing(spell.Id)) { var clash = Ui.Para(Say("clash"), new Color("ffb36b"), 13); clash.CustomMinimumSize = new Vector2(380, 0); words.AddChild(clash); }
+        if (known) { var grown = Hud.Text(Hud.Strong, 13, Hud.Gold); grown.Text = Ui.Mastery(_content, _fight.Life, spell.Id); words.AddChild(grown); }
         if (!known) { var next = Hud.Text(Hud.Strong, 13, Hud.Gold); next.Text = !_fight.MayWeave(spell.Id) ? Say("needs_rank", _fight.RankToWeave(spell.Id)) : learning ? Say("learning") : Say("press"); words.AddChild(next); }
         var card = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.Fill }; card.AddThemeStyleboxOverride("panel", Ui.Box(known ? new Color("14251e") : Panel, known ? Done with { A = 0.7f } : learning ? Hud.Gold : tint with { A = 0.45f }, 12, 15, 18, learning ? 2 : 1)); card.AddChild(words); return card;
     }

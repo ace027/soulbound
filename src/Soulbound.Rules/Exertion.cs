@@ -135,7 +135,7 @@ public static class Water
     private static SwimmingSpec Spec(LifeState l) => l.Content.Config.Spec.Moving.Swimming;
 
     /// <summary>Constructs, Undead and Spirits need no air, and neither does anyone with Water Breathing. The Homunculus is the one Construct that does.</summary>
-    public static bool Breathes(LifeState l) => !LifeEngine.IsActive(l, "water_breathing") && NeedsAir(l) && !(l.Birthright?.Id == "deep_lungs" && l.GiftRecord.Awakened);
+    public static bool Breathes(LifeState l) => !LifeEngine.IsActive(l, "water_breathing") && NeedsAir(l) && !(l.Played && l.Powers.Race.Body.Drowns == false) && !(l.Birthright?.Id == "deep_lungs" && l.GiftRecord.Awakened);
     private static bool NeedsAir(LifeState l) => NeedsAir(l.Race);
     internal static bool NeedsAir(RaceDef race) => race.Category is not ("construct" or "undead" or "spirit") || race.Id == "homunculus";
 
@@ -148,7 +148,7 @@ public static class Water
     /// <summary>How fast it crosses water, as a share of the running speed.</summary>
     public static double Speed(LifeState l, bool fast)
     {
-        var s = Spec(l); if (Sinks(l)) return s.BottomSpeed;
+        var s = Spec(l); if (Sinks(l)) return l.Played && l.Powers.Race.Wades ? 1 : s.BottomSpeed;
         var bonus = (LifeEngine.IsActive(l, "swimming") ? s.SkillSpeedBonus : 0) + (l.Birthright?.Id == "deep_lungs" ? s.DeepLungsSpeedBonus : 0);
         return (fast ? s.FastSpeed : s.Speed) * (1 + bonus);
     }

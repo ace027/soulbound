@@ -43,7 +43,7 @@ public sealed partial class LiveCombat
         if (a.Begin(Status, effect, FoesTime, power, stacks, longer * (def.Control ? Status.ControlOnTier.GetValueOrDefault(foe.Def.Tier, 1) : 1), length: seconds, whose: _me) <= 0) return false;
         if (Shared is not null && anew) a.Running[effect].Since = FoesTime;
         if (def.Helpless) foe.NextAttack = Math.Max(foe.NextAttack, a.Running[effect].Until + (Shared?.Ahead ?? 0));
-        Struck?.Invoke(foe, effect);
+        if (effect is "poison" or "rot") CountInfected(foe); Struck?.Invoke(foe, effect);
         return true;
     }
 

@@ -16,10 +16,19 @@ public sealed class GearState
     public int Ore { get; set; }
     public int Plants { get; set; }
     public HashSet<string> PlantKinds { get; } = [];
+    public int Brewed { get; set; }
+    /// <summary>What each craft has learned, once its deed is done. Smithing goes on in Master Smith when it is at its best, and keeps what it had.</summary>
+    public Dictionary<string, CraftLearned> Crafts { get; } = [];
+    /// <summary>The life level and the play hour at which a Masterwork piece was first made, or -1.</summary>
+    public int MasterworkMadeAtLevel { get; set; } = -1;
+    public double MasterSmithAt { get; set; } = -1;
 }
 
+/// <summary>The points of one craft, the last in-game day whose work taught it more, and the mastery of what it has grown from.</summary>
+public sealed class CraftLearned { public double Points { get; set; } public int Day { get; set; } = -1; public int Level { get; set; } public bool Grown { get; set; } }
+
 /// <summary>One finished life: when it first wore a piece of each quality (-1 = never), and in how many of its fights something it wore was broken.</summary>
-public sealed record GearLife(string Personality, string RaceId, int Stage, double PlayHours, double FineAt, double MasterworkAt, double LegendaryAt, int Fights, int FightsBroken, int Kits);
+public sealed record GearLife(string Personality, string RaceId, int Stage, double PlayHours, double FineAt, double MasterworkAt, double LegendaryAt, int Fights, int FightsBroken, int Kits, int LifeLevel = 0, int MasterworkMadeAtLevel = -1, double MasterSmithAt = -1);
 
 /// <summary>
 /// Gear, loot and crafting in the shared world ("--off gear" leaves them out). What is assumed: assumed.sharedWorld.gear, and that bots
@@ -67,11 +76,26 @@ public sealed partial class SharedWorld
         if (own.Suit is { } suit) suit.Condition = Math.Max(0, suit.Condition - fight.DamageTaken / (100 * ItemRules.ArmorHealthPerPercent * st.MaxHp));
     }
 
+    /// <summary>Whether the deed of a craft is done.</summary>
+    private static bool Can(GearState g, string craft) => craft switch { "mining" => g.Ore > 200, "herbalism" => g.Plants > 50 && g.PlantKinds.Count >= 10, "smithing" => g.Forged > 20, _ => g.Brewed > 20 };
+
+    /// <summary>
+    /// What a piece of work teaches the craft it belongs to, as in the played game: its own weight, and once for each in-game day of play as much as a passive learns, if the same work was seen seldom enough to teach something still.
+    /// </summary>
+    public void OnWork(BotAgent bot, string craft, double weight, int seen)
+    {
+        if (!On.Economy || !On.Gear) return; var g = bot.World.Gear; if (craft == "alchemy") g.Brewed++; if (!Can(g, craft)) return;
+        var l = bot.Life; if (!g.Crafts.TryGetValue(craft, out var c)) g.Crafts[craft] = c = new(); var day = (int)(l.PlayMinutes / _c.Config.Spec.Time.InGameDayRealMinutes);
+        c.Points += weight * l.DepthMultiplier; if (day != c.Day && Formulas.Novelty(seen) >= _c.Config.Assumed.People.WorkTeaches) { c.Day = day; c.Points += _c.Config.Spec.Mastery.PassivePerDay * l.DepthMultiplier; }
+        c.Level = Formulas.MasteryLevel(_c.Config.Spec.Mastery, c.Points); if (craft == "smithing" && !c.Grown && c.Level >= 10) { c.Grown = true; c.Points = 0; c.Level = 1; g.MasterSmithAt = l.PlayMinutes / 60; }
+    }
+    private int CraftRank(GearState g) => Formulas.Rank(_c.Config.Spec.Ranks, g.Crafts.Values.Sum(c => c.Level + (c.Grown ? 10 : 0)));
+
     /// <summary>One unit of gathering: three minutes, most of them the way there.</summary>
     private void Pick(BotAgent bot, int node, bool ore)
     {
         var w = bot.World; var g = w.Gear; var rules = _c.Config.Spec.Gathering; bool skilled;
-        if (ore) { g.Ore++; skilled = g.Ore > 200; } else { g.Plants++; g.PlantKinds.Add($"{bot.Region}:{node}"); skilled = g.Plants > 50 && g.PlantKinds.Count >= 10; }   // the deeds of Mining and Herbalism
+        if (ore) { g.Ore++; skilled = Can(g, "mining"); } else { g.Plants++; g.PlantKinds.Add($"{bot.Region}:{node}"); skilled = Can(g, "herbalism"); }
         w.Wallet[Good.Material] += skilled && w.Rng.NextDouble() < rules.SecondUnitChance ? 2 : 1;
         if (w.Rng.NextDouble() < (ore && skilled ? rules.ShardChanceWithSkill["ore"] : rules.ShardChance)) w.Wallet[Good.Shard]++;
     }
@@ -83,13 +107,20 @@ public sealed partial class SharedWorld
         var worked = Math.Min(purse[Good.Material], (int)(_c.Config.Assumed.Pacing.CraftSeconds / 60 / s.MinutesPerUnit)); purse[Good.Material] -= worked; purse.WeaponSteps += worked;
         while (purse.WeaponSteps >= units)
         {
-            purse.WeaponSteps -= units; g.Forged++; var roll = w.Rng.NextDouble(); var skilled = g.Forged > 20;   // the deed of Smithing
+            purse.WeaponSteps -= units; g.Forged++; var roll = w.Rng.NextDouble(); var skilled = Can(g, "smithing"); var rank = CraftRank(g); var master = g.Crafts.GetValueOrDefault("smithing")?.Grown == true;
             string? quality = !skilled ? Crafting.Lowest : roll < s.Safe.AsAimed ? "standard" : Crafting.Lowest;
-            // A smith without anything better puts one Fine unit into their own sword, and may ruin it.
-            if (skilled && Outfit.CanHold(bot.Life) && bot.Life.Belongings!.Main?.Quality is not ("fine" or "masterwork" or "legendary") && g.Units.GetValueOrDefault("fine") > 0)
+            // A Master Smith of rank 2 puts one Rare unit into their own sword, as if they had learned how, and of rank 3 does it without a risk.
+            if (master && rank >= 2 && Outfit.CanHold(bot.Life) && bot.Life.Belongings!.Main?.Quality is not ("masterwork" or "legendary") && g.Units.GetValueOrDefault("rare") > 0)
+            {
+                g.Units["rare"]--;
+                quality = rank >= 3 ? roll < s.Safe.AsAimed ? "masterwork" : "fine" : roll < s.Risky.Ruined ? null : roll < s.Risky.Ruined + s.Risky.TwoLower ? "standard" : roll < s.Risky.Ruined + s.Risky.TwoLower + s.Risky.OneLower ? "fine" : "masterwork";
+                if (quality == "masterwork" && g.MasterworkMadeAtLevel < 0) g.MasterworkMadeAtLevel = bot.Life.LifeLevel;
+            }
+            // A smith without anything better puts one Fine unit into their own sword, and may ruin it until rank 2.
+            else if (skilled && Outfit.CanHold(bot.Life) && bot.Life.Belongings!.Main?.Quality is not ("fine" or "masterwork" or "legendary") && g.Units.GetValueOrDefault("fine") > 0)
             {
                 g.Units["fine"]--;
-                quality = roll < s.Risky.Ruined ? null : roll < s.Risky.Ruined + s.Risky.TwoLower ? Crafting.Lowest : roll < s.Risky.Ruined + s.Risky.TwoLower + s.Risky.OneLower ? "standard" : "fine";
+                quality = rank >= 2 ? roll < s.Safe.AsAimed ? "fine" : "standard" : roll < s.Risky.Ruined ? null : roll < s.Risky.Ruined + s.Risky.TwoLower ? Crafting.Lowest : roll < s.Risky.Ruined + s.Risky.TwoLower + s.Risky.OneLower ? "standard" : "fine";
             }
             if (quality is null) { purse[Good.Material] += (int)Math.Floor((units - 1) * ItemRules.RuinedScrapFraction); continue; }
             if (quality == "standard") purse[Good.Weapon]++; else Take(bot, new Gear { Kind = "sword", Material = metal, Quality = quality });
@@ -118,7 +149,7 @@ public sealed partial class SharedWorld
         own.Bag.Clear();
         foreach (var (grade, n) in w.Gear.Units.Where(u => u.Value > 0).ToList())
         {
-            var keep = grade == "fine" && bot.P.CraftWeight >= 0.1 && own.Main?.Quality is "crude" or "standard" ? 1 : 0; if (n <= keep) continue;
+            var keep = grade == "fine" && bot.P.CraftWeight >= 0.1 && own.Main?.Quality is "crude" or "standard" || grade == "rare" && own.Main?.Quality is not ("masterwork" or "legendary") && w.Gear.Crafts.GetValueOrDefault("smithing")?.Grown == true ? 1 : 0; if (n <= keep) continue;
             EarnFrom(bot, (n - keep) * Math.Max(1, Math.Floor(ItemRules.GradePrices[grade] * _c.Config.Spec.Economy.SellToNpcFraction + 1e-9)), grade == "food" ? "meat" : "materials and crystals"); w.Gear.Units[grade] = keep;
         }
     }
@@ -140,6 +171,8 @@ public static class GearReport
             var hours = g.Sum(b => b.World.PlayMinutesByStage.Sum()) / 60; var own = g.SelectMany(b => b.World.GearLives).ToList();
             line($"| {g.Key} | {string.Join(" | ", Sources.Select(s => Num.F(g.Sum(b => b.World.CoinFrom.GetValueOrDefault(s)) / Math.Max(1, hours))))} | {Share(own.Sum(l => l.FightsBroken), own.Sum(l => l.Fights))} |");
         }
+        line(""); line("| Playstyle | Lives of an hour or more | Became a Master Smith | Half of them within hours | Made a Masterwork sword | Of these before life level 25 |"); line("|---|---|---|---|---|---|");
+        foreach (var g in lives.Where(l => l.PlayHours >= 1).GroupBy(l => l.Personality).OrderBy(g => g.Key)) { var smiths = g.Where(l => l.MasterSmithAt >= 0).Select(l => l.MasterSmithAt).Order().ToList(); var made = g.Count(l => l.MasterworkMadeAtLevel >= 0); line($"| {g.Key} | {g.Count()} | {Share(smiths.Count, g.Count())} | {(smiths.Count > 0 ? Num.F(smiths[smiths.Count / 2]) : "–")} | {Share(made, g.Count())} | {Share(g.Count(l => l.MasterworkMadeAtLevel is >= 0 and < 25), g.Count())} |"); }
         line(""); foreach (var q in Qualities) { var had = lives.Where(l => At(l, q) >= 0).Select(l => At(l, q)).Order().ToList(); line($"Lives that ever wore a {q} piece: {Share(had.Count, lives.Count)}{(had.Count > 0 ? $", half of them within {Num.F(had[had.Count / 2])} hours of play" : "")}."); line(""); }
     }
 

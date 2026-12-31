@@ -316,11 +316,17 @@ public sealed partial class GeneralPowers(LifeState life, GrowthRecord growth, R
 
     /// <summary>The skills that a dish of this cook can lend. The cook picks one for each dish.</summary>
     public IEnumerable<string> MealsLend => Skills.Any(s => s.MealsLend) ? GeneralSkills.Awake(life, growth).Where(GeneralSkills.Lends).Select(s => s.Id) : [];
+    /// <summary>Whether the dishes this one eats lend them something as well.</summary>
+    public bool LendsToTheCook => Skills.Any(s => s.MealsLend);
     /// <summary>What the last dish has lent, and until when on the life's clock. It counts for no deed, no fusion and no form, and never grows.</summary>
     public (string Skill, double Until)? Lent { get; private set; }
     /// <summary>It has eaten a dish. Whatever the one before has lent is gone.</summary>
-    public void Eats(string? lends) => Lent = lends is null || !_c.GeneralSkills.ById.TryGetValue(lends, out var s) || !GeneralSkills.Lends(s) ? null : (lends, life.ClockMinutes + _c.Config.Spec.Food.LastsDays * _c.Config.Spec.Time.InGameDayRealMinutes);
+    public void Eats(string? lends) => Lends(lends, life.ClockMinutes + _c.Config.Spec.Food.LastsDays * _c.Config.Spec.Time.InGameDayRealMinutes);
+    /// <summary>The same, until a moment that is already known: after a save, and as the server tells it.</summary>
+    public void Lends(string? skill, double until) => Lent = skill is null || until <= life.ClockMinutes || !_c.GeneralSkills.ById.TryGetValue(skill, out var s) || !GeneralSkills.Lends(s) ? null : (skill, until);
 
+    /// <summary>How many shards a bolt in a trap costs, or 0 for whoever can't put one in.</summary>
+    public int BoltShards => All(s => s.TrapsCast).FirstOrDefault()?.Shards ?? 0;
     /// <summary>What a trap of this maker does with a bolt in it, besides holding whoever steps on it. Null without the skill, or for a spell that is no bolt it knows.</summary>
     public HitPlan? TrapBolt(string bolt)
     {

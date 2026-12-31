@@ -62,7 +62,7 @@ public partial class Main
         if (_world.Below is not null || _world.Safe(_player.Position) || Haven(_player.Position)) { Over("patrol.gone"); return; }
         // Whoever sees the player tells the others.
         if (foes.Exists(c => c.Angry && _fight.Sees(c.Foe))) { _lastSeen = _player.Position; _unseenFor = _lookAgain = 0; _looks = 0; foreach (var c in foes) if (c.Foe.Fights && !c.Angry && c.Position.DistanceTo(_player.Position) < 30) c.Provoke(); }
-        else if ((_unseenFor += dt) >= PatrolRules.GiveUpSeconds) { Over("patrol.gone"); return; }
+        else if ((_unseenFor += dt) >= PatrolRules.GiveUpSeconds * _fight.HuntedFor) { Over("patrol.gone"); return; }
         else if (_unseenFor >= _lookAgain && foes.Exists(c => c.Foe.Fights && c.Position.DistanceTo(_lastSeen) < LooksAround + 6)) { _lookAgain = _unseenFor + 9; _looks++; }
         var around = _looks == 0 ? _lastSeen : _lastSeen + new Vector3(Mathf.Sin(_looks * 2.4f), 0, Mathf.Cos(_looks * 2.4f)) * LooksAround; foreach (var c in foes) c.Orders = c.Foe.Fights ? around : null;
 
@@ -74,7 +74,7 @@ public partial class Main
     {
         if (_link is not null) return PatrolNoteTogether();
         if (_fight.Life.Patrol is not { } patrol) return null; var left = Hunters.Count(c => c.Foe.Fights);
-        return (Ui.Word(_content, "patrol.name", _content.Name("faction", patrol.Faction)), _unseenFor <= 0 ? Ui.Word(_content, "patrol.seen", left) : Ui.Word(_content, "patrol.looking", left, Math.Ceiling(PatrolRules.GiveUpSeconds - _unseenFor)));
+        return (Ui.Word(_content, "patrol.name", _content.Name("faction", patrol.Faction)), _unseenFor <= 0 ? Ui.Word(_content, "patrol.seen", left) : Ui.Word(_content, "patrol.looking", left, Math.Max(1, Math.Ceiling(PatrolRules.GiveUpSeconds * _fight.HuntedFor - _unseenFor))));
     }
 
     private void KeepPatrol(Keeper k) { _lastSeen = k.It(_lastSeen); _unseenFor = k.It(_unseenFor); _lookAgain = k.It(_lookAgain); _looks = k.It(_looks); }

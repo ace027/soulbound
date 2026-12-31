@@ -111,10 +111,10 @@ public sealed partial class LiveCombat
         if (Mirrors) return;   // the region says what lies there
         _patches.RemoveAll(p => Time >= p.Until || Fallen);
         if (Ground is null) return;
-        DropTrail();
+        DropTrail(); LeavesPools();
         foreach (var p in _patches.ToList())
         {
-            if (IsTrail(p)) { StepsIn(p); continue; }
+            if (IsPool(p)) continue; if (IsTrail(p)) { StepsIn(p); continue; }
             var what = Marks.Plan(_c, p.Reaction, p.Power);
             var cloud = what.Def.CloudSeconds > 0;
             foreach (var who in Near((p.X, p.Y, p.Z), cloud ? what.Def.CloudMeters : what.Def.Meters).ToList())
@@ -136,7 +136,7 @@ public sealed partial class LiveCombat
         if (Fallen || AspectOf(foe) is not { } aspect) return;
         if (_myMarks.Hit(_c, _own, aspect, PowerOf(foe), Time) is not { } what) return;
         Reacted?.Invoke(null, what.Id); _myMarks.Ends(_own, what);
-        if (what.Def.Erases) { _boostUntil = Math.Min(_boostUntil, Time); _mendUntil = Math.Min(_mendUntil, Time); _wardUntil = Math.Min(_wardUntil, Time); }
+        if (what.Def.Erases) { _boostUntil = Math.Min(_boostUntil, Time); _alsoUntil = Math.Min(_alsoUntil, Time); _mendUntil = Math.Min(_mendUntil, Time); _wardUntil = Math.Min(_wardUntil, Time); }
         foreach (var s in what.Statuses) { var before = _own.Running.GetValueOrDefault(s.Status); if (Suffer(s.Status, s.Power, s.Stacks, foe, s.Seconds) && s.Status == "burn") _myMarks.Lit(_own, before); }
         if (what.Damage > 0) Linger(what.Id, what.Damage, foe);
     }

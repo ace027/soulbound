@@ -141,7 +141,7 @@ public sealed partial class LiveCombat
     /// <summary>Nothing reaches the player for a moment after a retreat.</summary>
     public bool Untouchable => Time < _untouchableUntil;
     /// <summary>Whether a skill has to wait before it can be used again.</summary>
-    public bool Resting(string id) => id == TacticalRetreat && RetreatReadyIn > 0 || id == GustStep && Time < _gustReadyAt || id == WillPlaces.Surge && SurgeNow().Use == WillUse.Wait;
+    public bool Resting(string id) => id == TacticalRetreat && RetreatReadyIn > 0 || id == GustStep && Time < _gustReadyAt || id == WillPlaces.Surge && SurgeNow().Use == WillUse.Wait || _treatAgainAt.GetValueOrDefault(id) > Time;
     /// <summary>Seconds until the player can retreat again.</summary>
     public double RetreatReadyIn => Math.Max(0, _retreatReadyAt - Time);
 
@@ -223,6 +223,7 @@ public static partial class TechniqueCards
             ["trail"] = s.Tracks?.Seconds ?? 0, ["ahead"] = s.Tracks?.Meters ?? 0, ["signs"] = s.HazardSignSeconds, ["changes"] = s.WeatherAhead, ["far"] = s.RangedMeters, ["map"] = s.MapMeters, ["looking"] = s.Forages?.Seconds ?? 0,
             ["cheaper"] = s.BuysCheaper, ["asks"] = s.Persuades?.Requests ?? 0, ["lies"] = s.Persuades?.Lies ?? 0, ["threats"] = s.Persuades?.Threats ?? 0, ["trust"] = s.TrustFaster, ["cows"] = (s.Frightens ?? s.Clang)?.Meters ?? 0, ["runs"] = (s.Frightens ?? s.Clang)?.Seconds ?? 0,
             ["talks"] = s.TalksDown?.Seconds ?? 0, ["hears"] = s.TalksDown?.Meters ?? 0, ["waits"] = s.TalksDown?.WaitSeconds ?? 0,
+            ["treats"] = s.Heals ? c.Config.Assumed.People.TreatSeconds : 0, ["hands"] = s.Heals ? s.Meters : 0, ["rests"] = s.RestSeconds, ["keeps"] = s.Mixes, ["bolt"] = s.TrapsCast?.Power ?? 0, ["shards"] = s.TrapsCast?.Shards ?? 0, ["over"] = s.HealsOver ? c.Config.Spec.Healing.OverTimeSeconds : 0,
         };
         return all.Where(n => n.Value > 0).ToDictionary();
     }

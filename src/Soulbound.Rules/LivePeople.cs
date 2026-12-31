@@ -8,6 +8,11 @@ public sealed class PeopleAssumed
     public int TradesPerDay { get; set; } = 10;
     /// <summary>How many requests that worked count in an in-game day, for each way of asking: a plain word, a lie, a threat.</summary>
     public int WonPerDay { get; set; } = 5;
+    /// <summary>How long First Aid takes, and from what share of the health given back a wound counts as treated.</summary>
+    public double TreatSeconds { get; set; } = 1.5;
+    public double WoundShare { get; set; } = 0.1;
+    /// <summary>How new a piece of work still has to be to teach its craft for the day: 1 is the first of its kind, 0.25 the fourth.</summary>
+    public double WorkTeaches { get; set; } = 0.25;
 }
 
 /// <summary>
