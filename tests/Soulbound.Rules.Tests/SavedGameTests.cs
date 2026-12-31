@@ -56,7 +56,8 @@ public class SavedGameTests
     internal void FillPack(Pack pack)
     {
         foreach (var kind in new[] { "forest_wolf", "dire_boar" }) { var b = new TamedBeast { Who = "text " + ++_next, Kind = kind }; Fill(b, "Who", "Kind"); ((List<TamedBeast>)pack.Companions).Add(b); }
-        var mount = new TamedBeast { Who = "mount", Kind = "cave_bear" }; Fill(mount, "Who", "Kind"); typeof(Pack).GetProperty("Mount")!.SetValue(pack, mount); Fill(pack, "_life", "_companions", "Mount", "_golems");
+        var mount = new TamedBeast { Who = "mount", Kind = "cave_bear" }; Fill(mount, "Who", "Kind"); typeof(Pack).GetProperty("Mount")!.SetValue(pack, mount); Fill(pack, "_life", "_companions", "Mount", "_golems", "_penned", "PenFeeds");
+        var stays = new TamedBeast { Who = "text " + ++_next, Kind = "dire_boar" }; Fill(stays, "Who", "Kind"); ((List<TamedBeast>)pack.Penned).Add(stays);   // whether the pen feeds is the home's to say, and isn't saved
     }
 
     /// <summary>What names something of the content has to name something real, or the save is refused.</summary>
