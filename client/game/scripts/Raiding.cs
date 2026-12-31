@@ -71,7 +71,7 @@ public partial class Main
 
     private void StepRaid(float dt)
     {
-        var life = _fight.Life; var day = WorldDay; var hour = _world.Sky.Hour;
+        var life = _fight.Life; var day = RaidDay; var hour = _world.Sky.Hour;
         if (life.Quests.Raid is not { } raid)
         {
             foreach (var c in Raiders.Where(c => !c.Angry).ToList()) Dismiss([c]);
@@ -110,7 +110,7 @@ public partial class Main
 
     private void EndRaid(List<Creature> foes)
     {
-        var (away, town) = (_fight.Life.Quests.Raid!.Missed, _fight.Life.Quests.Raid.Town); var end = _fight.EndRaid(foes.ConvertAll(c => c.Foe))!; if (town == People.TownHome) _raidOver = WorldDay; Dismiss(foes);
+        var (away, town) = (_fight.Life.Quests.Raid!.Missed, _fight.Life.Quests.Raid.Town); var end = _fight.EndRaid(foes.ConvertAll(c => c.Foe))!; if (town == People.TownHome) _raidOver = RaidDay; Dismiss(foes);
         _hud.Tell(end.Defended ? RaidWord("raid.defended") : Ui.Word(_content, "raid.held")); GD.Print($"The raid is over: defended {end.Defended}, share {end.Share:0.00}{(away ? ", away for some of it" : "")}{(_fight.Fallen ? ", fallen" : "")}."); if (end.Earned is { } earned) OnGained(earned);
         if (town == People.TownHome) TooLate();
         if (Playing) Save(Now(), wait: true);
@@ -166,7 +166,7 @@ public partial class Main
     private (string Name, string What)? RaidNote()
     {
         if (_link is not null) return RaidNoteTogether();
-        if (_fight.Life.Quests.Raid is not { } raid) { return _bellTown is { } town && _field.Town == town && Rang(town, WorldDay) && LastRaidOn(town) < WorldDay ? (RaidWord("raid.name"), RaidWord("raid.comes", RaidIn(Raids.Hour(_content, _world.Seed, town, WorldDay) - _world.Sky.Hour))) : null; }
+        if (_fight.Life.Quests.Raid is not { } raid) { return _bellTown is { } town && _field.Town == town && Rang(town, RaidDay) && LastRaidOn(town) < RaidDay ? (RaidWord("raid.name"), RaidWord("raid.comes", RaidIn(Raids.Hour(_content, _world.Seed, town, RaidDay) - _world.Sky.Hour))) : null; }
         var share = _fight.RaidShare(Raiders.Select(c => c.Foe)); return (RaidWord("raid.name"), Ui.Word(_content, "raid.left", Raiders.Count(c => c.Foe.Alive)) + "  ·  " + (raid.Missed ? Ui.Word(_content, "raid.missed") : Ui.Word(_content, "raid.share", Math.Min(100, Math.Floor(share / RaidRules.Share * 100)))));
     }
 }

@@ -85,7 +85,9 @@ public partial class Main
 
     /// <summary>The day of the world, from its age alone: everybody in it has the same.</summary>
     private int WorldDay => (int)Math.Floor((_world.Age / (_world.Days.DayMinutes * 60) * WorldClock.Hours + _world.Days.StartHour) / WorldClock.Hours);
-    private void LookAtBoard() => Quests.Board(_fight.Life, _world.Seed, WorldDay, Raids.On(_content, WorldDay) && _fight.Life.Quests.LastRaid < WorldDay);
+    /// <summary>The day raids and patrols go by: as many in an hour of play for whoever sleeps as for whoever doesn't. See <see cref="Raids.DayAt"/>.</summary>
+    private int RaidDay => Raids.DayAt(_world.Days, _world.Age, _world.Slept);
+    private void LookAtBoard() => Quests.Board(_fight.Life, _world.Seed, WorldDay, Raids.On(_content, RaidDay) && _fight.Life.Quests.LastRaid < RaidDay);
 
     private static readonly Vector2 BoardAt = Land.Town + new Vector2(-7.0f, -13.6f);
     private (string Word, Action Use)? OfferBoard() => (_bot is null || _errand is not null) && _fight.AtPeace && _player.Position.DistanceTo(_world.On(BoardAt.X, BoardAt.Y)) < 4 && new Vector2(_player.Position.X, _player.Position.Z).DistanceTo(BoardAt) is var gap && gap < SpotReach && !(_folk.Near(_player.Position) is { } who && who.Position.DistanceTo(_player.Position) < gap) ? ("quest.board", () => OpenQuests(QuestScreen.Shows.Board)) : null;

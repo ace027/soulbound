@@ -21,6 +21,7 @@ public class LiveOathTests
     private static (LiveCombat F, Told Told) Play(string[] oaths, string[]? skills = null, string? chosen = null, SharedFight? shared = null, Gear? main = null)
     {
         var l = NewLife(); l.CurrentRegion = "sunfields"; l.Belongings = new Belongings { Main = main }; foreach (var id in skills ?? []) l.Skills[id] = new SkillState { Id = id };
+        if (chosen is not null && Content.Creatures.ContainsKey(chosen)) { var soul = new SoulRecord(); SoulQuests.Note(soul.Story, SoulTally.KilledBy, chosen); l.BelongTo(soul); }
         foreach (var o in oaths) Assert.Equal(OathRefusal.None, l.Vows.Swear(o, true, Set.ById[o].Chooses is null ? null : chosen));
         var f = new LiveCombat(Content, l, Content.Regions["sunfields"], new Random(1)) { Shared = shared }; l.Hp = LifeEngine.Derive(l).MaxHp; l.Motes = LifeEngine.Derive(l).MaxMotes;
         var told = new Told([], [], []); f.OathWarned += told.Warned.Add; f.OathBroken += told.Broken.Add; f.Learned += told.Learned.AddRange; return (f, told);
@@ -219,7 +220,7 @@ public class LiveOathTests
     public void WhatWaitsCanNotBeSworn()
     {
         var (f, _) = Play([]); Assert.Equal(OathRefusal.Waits, f.Swear("lone_road")); Assert.Equal(OathRefusal.Waits, f.Swear("shield_oath")); Assert.Equal(OathRefusal.None, Play([], shared: new SharedFight()).F.Swear("shield_oath")); Assert.Equal(OathRefusal.Waits, Play([], shared: new SharedFight()).F.Swear("beggars_oath")); Assert.Equal(OathRefusal.Choose, f.Swear("one_flame")); Assert.Equal(OathRefusal.Choose, f.Swear("one_flame", "water")); Assert.Equal(OathRefusal.None, Play([], ["tide_bolt"]).F.Swear("one_flame", "water"));
-        var (busy, _) = Play([]); busy.Engage(Foe()); Assert.Equal(OathRefusal.NotFree, busy.Swear("open_hand")); Assert.Equal((11, 10), (Oaths.Offered(Content, false).Count(), Oaths.Offered(Content, true).Count()));
+        var (busy, _) = Play([]); busy.Engage(Foe()); Assert.Equal(OathRefusal.NotFree, busy.Swear("open_hand")); Assert.Equal((13, 10), (Oaths.Offered(Content, false).Count(), Oaths.Offered(Content, true).Count()));
     }
 
     [Fact]

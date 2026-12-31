@@ -578,6 +578,17 @@
       "seconds": 5,
       "visitMeters": 4
     },
+    "sleep": {
+      "_comment": "Numbers tab, Sleeping. First values. An inn takes 5 coin, a camp and one's own house nothing. One can sleep again after 20 minutes of play awake, and not with an enemy within 40 m. Morning is 6:00 and dusk 18:30. The dark lasts about five seconds.",
+      "innCoin": 5,
+      "againAfterMinutes": 20,
+      "enemyMeters": 40,
+      "morning": 6,
+      "dusk": 18.5,
+      "darkSeconds": 5,
+      "never": ["undead", "spirit", "construct"],
+      "neverWith": ["vigil"]
+    },
     "boats": {
       "_comment": "Numbers tab, Ferries, and the boat to the Leviathan's lair. First values, not yet played: five coin into a box at the jetty, and about one real minute on deck. The way back from the lair is part of the fare.",
       "coin": 5,

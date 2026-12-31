@@ -109,7 +109,7 @@ public class OriginsInPlayTests
         var potion = Content.Materials.Values.First(m => m.Use is { Potion: true, Lasts: > 0 }); var f = Start("brewers_instinct", true, shared: new SharedFight()); Assert.Equal(potion.Use!.Lasts, f.UseOf(potion.Id)!.Lasts); Assert.False(f.Holds("brewers_instinct")); Assert.False(Start("momentum", shared: new SharedFight()).Gifts.Rests);
         // An oath is kept there, and neither helps nor can be broken.
         var one = Start(oath: "beggars_oath"); var told = new List<string>(); var l = one.Life; Assert.True(l.Vows.Any); var there = On(l, new SharedFight()); there.OathWarned += told.Add; there.OathBroken += told.Add; l.Belongings!.Coin = 900; Assert.True(l.Vows.Rests(l.Vows.Kept.Single())); there.Advance(0.1); for (var d = 0; d < 3; d++) { l.PlayMinutes += SoulQuests.DayMinutes(Content); there.Advance(0.1); }
-        Assert.Empty(told); Assert.Single(l.Vows.Kept); Assert.False(l.Oathbreaker); Assert.DoesNotContain(Oaths.Offered(Content, true), o => o.AloneOnly); Assert.Equal(2, Oaths.Offered(Content, false).Count(o => o.AloneOnly));
+        Assert.Empty(told); Assert.Single(l.Vows.Kept); Assert.False(l.Oathbreaker); Assert.DoesNotContain(Oaths.Offered(Content, true), o => o.AloneOnly); Assert.Equal(4, Oaths.Offered(Content, false).Count(o => o.AloneOnly));
         // Back in a world of its own it counts from the next evening on.
         var home = On(l); home.OathWarned += told.Add; home.Advance(0.1); Assert.Empty(told); l.PlayMinutes += SoulQuests.DayMinutes(Content); home.Advance(0.1); Assert.Equal(["beggars_oath"], told);
     }

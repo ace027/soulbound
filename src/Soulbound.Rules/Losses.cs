@@ -51,14 +51,14 @@ public static class Losses
     public static string? Unheard(LifeState l, string post) => Gone(l, post) is { Many: > 0 and var n, Last.Words: LastWords.Lost } ? Key(post, n - 1) : null;
 
     /// <summary>They lost somebody close to them a short while ago, and have no work to give.</summary>
-    public static bool Mourns(LifeState l, PersonDef p) => p.Close.Any(id => l.Dead.TryGetValue(id, out var d) && l.WorldMinutes - d.Minute < MourningMinutes(l));
+    public static bool Mourns(LifeState l, PersonDef p) => p.Close.Any(id => l.Dead.TryGetValue(id, out var d) && l.Since(d.Minute) < MourningMinutes(l));
     public static double MourningMinutes(LifeState l) => l.Content.People.Rules.MourningDays * l.Content.Config.Spec.Time.InGameDayRealMinutes;
 
     /// <summary>How many people close to them they know this life has killed.</summary>
     public static int Blamed(LifeState l, PersonDef p) => l.Dead.Count(d => p.Close.Contains(d.Key) && KnownTo(l, d.Key, d.Value, p));
 
     /// <summary>Whether word of who did it has reached this person. Whoever saw it knows at once; to others it travels like any news.</summary>
-    internal static bool KnownTo(LifeState l, string dead, Death d, PersonDef p) => d.Mine && d.Saw.Count > 0 && (d.Saw.Contains(p.Id) || l.WorldMinutes - d.Minute >= People.NewsDays(l.Content, l.Content.People.ById[Post(dead)], p) * l.Content.Config.Spec.Time.InGameDayRealMinutes);
+    internal static bool KnownTo(LifeState l, string dead, Death d, PersonDef p) => d.Mine && d.Saw.Count > 0 && (d.Saw.Contains(p.Id) || l.Since(d.Minute) >= People.NewsDays(l.Content, l.Content.People.ById[Post(dead)], p) * l.Content.Config.Spec.Time.InGameDayRealMinutes);
 
     /// <summary>Whoever the last words are for: those close to the dead, or the gravekeeper if nobody is left.</summary>
     public static bool Hears(LifeState l, PersonDef p, string dead)

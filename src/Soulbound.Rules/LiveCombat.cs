@@ -356,7 +356,7 @@ public sealed partial class LiveCombat
     private void Join(Foe foe, bool attacks = false)
     {
         if (_foes.Contains(foe)) return;
-        if (!attacks) Betrays(foe);
+        if (!attacks) Betrays(foe); if (foe.Def.IsBoss) Life.AddDistinct(Counters.BossesMet, foe.Def.Id);
         if (_foes.Count == 0)
         {
             var hp = Life.Hp / LifeEngine.Derive(Life).MaxHp;

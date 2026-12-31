@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 29;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what skills have grown into, 17 the general skills that world knows and what skills have to remember, 18 what was put into its things, 19 its oaths and what its birthright remembers, 20 the time it was away, 21 what it learned of Battle Will, 22 the spells that techniques carry, 23 its golems, 24 who made its things, 25 its four bars and the skills that were looked at, 26 what the deeds of forms need, 27 what the skills of the playable races have to remember, and which oaths were counted, 28 its camp and its home, 29 the beasts in its pen
+    public const byte Format = 30;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what skills have grown into, 17 the general skills that world knows and what skills have to remember, 18 what was put into its things, 19 its oaths and what its birthright remembers, 20 the time it was away, 21 what it learned of Battle Will, 22 the spells that techniques carry, 23 its golems, 24 who made its things, 25 its four bars and the skills that were looked at, 26 what the deeds of forms need, 27 what the skills of the playable races have to remember, and which oaths were counted, 28 its camp and its home, 29 the beasts in its pen, 30 the nights it slept through
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -57,6 +57,7 @@ public static class SavedLife
         var deeds = Keeper.Save(l.Content, Format, l.Deeds.Keep); w.Write(deeds.Length); w.Write(deeds);
         var skills = Keeper.Save(l.Content, Format, l.SkillRecord.Keep); w.Write(skills.Length); w.Write(skills);
         var homes = Keeper.Save(l.Content, Format, l.Homes.Keep); w.Write(homes.Length); w.Write(homes);
+        w.Write(l.SleptMinutes); w.Write(l.WokeAt is not null); if (l.WokeAt is { } woke) w.Write(woke); w.Write(l.OathRecord.NewLandAt is not null); if (l.OathRecord.NewLandAt is { } land) w.Write(land); w.Write(l.Nights.Count); foreach (var n in l.Nights) { w.Write(n.At); w.Write(n.Minutes); }
     }
 
     private static void Write(BinaryWriter w, Dictionary<string, double> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }
@@ -195,6 +196,8 @@ public static class SavedLife
         Keeper.Load(c, r.ReadBytes(r.ReadInt32()), format, l.SkillRecord.Keep);
         if (format < 28) return l;
         Keeper.Load(c, r.ReadBytes(r.ReadInt32()), format, l.Homes.Keep);
+        if (format < 30) return l;
+        l.SleptMinutes = r.ReadDouble(); if (r.ReadBoolean()) l.WokeAt = r.ReadDouble(); if (r.ReadBoolean()) l.OathRecord.NewLandAt = r.ReadDouble(); for (var n = r.ReadInt32(); n > 0; n--) l.Nights.Add(new(r.ReadDouble(), r.ReadDouble()));
         return l;
     }
 

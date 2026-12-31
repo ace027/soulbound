@@ -307,6 +307,20 @@ Only for whoever plays alone, in the world of a seed. The shared world follows l
 - **How long it takes:** a claim stone and everything a homestead can have need 62 Fieldstone, which is about 21 rocks: 5 minutes at a run, and 14 minutes of building, beside the coin.
 - `LiveHomes.cs` in the rules holds what it costs and gives, `BuildGround.cs` in `Soulbound.World` where the land allows it, `Homes.cs` and `HomeScreen.cs` the game's side. The numbers are in `data/settlements.json`, the buildings are plain stand-ins.
 
+## Sleeping
+
+Only for whoever plays alone.
+
+- **A bed** is the tent of one's camp, the bed of one's own house while its upkeep is paid, or a room at an inn for 5 coin: ask the innkeeper of a town that is open to you. The page asks until when: the morning (6:00) or dusk (18:30).
+- **A night** gives full health and Core, unless a land's lingering harm, a wound or a draining piece of gear keeps even a long rest from filling them. It cures nothing and gives nothing else. The screen is dark for about five seconds.
+- **Nothing comes sooner through sleep.** Only the hour, the weather, the day of the townspeople, news and mourning move on. Everything that gives something or takes a trouble away waits for time awake: talks, gifts, quests, trader's stock, fines, hunger, plants, honey, upkeep, creatures and finds that return, oaths. Raids and patrols come as often in an hour of play as without sleep, at their usual hours. A night slept through isn't a night spent outside.
+- **Not now:** in a fight, with a foe that has noticed you or an enemy within 40 m, once the bell has rung, while a quest runs against the clock, or within 20 minutes of play since the last time. The page says which.
+- **The bell** of the town you sleep in or beside wakes you when it rings.
+- **Bodies that never sleep** (undead, spirits, constructs) wait instead. It does the same, but it is no sleep, so the two oaths about sleeping aren't for them.
+- Two clocks: `World.Age` is the time awake, and `World.Slept` the nights, kept with the life. Only what follows the sky asks for `World.Now`, the two together. In the rules `LifeState.WorldMinutes` stays awake, and `LifeState.Since` counts the nights too.
+- **For the shared world, later:** its clock can't jump for one player. There a night will be a minute of lying down, for health, Core and the oaths. Nothing of that is built.
+- `Sleep.cs` holds the rules, `Beds.cs` and `SleepScreen.cs` the game's side. The numbers are in `data/config.json`, under `sleep`. `--sleep` tries all of it.
+
 ## Status effects and healing
 
 - **Fifteen effects** are in `spec.status` in `data/config.json`, for creatures and players alike. A skill or a creature names the one it causes with `inflicts` in its data, and pays for it out of its power. Control effects (heavy slow, bind, blind, sleep, fear, stun) last 100%, 50%, 25% and then not at all, until 15 seconds pass without one. A Champion shakes them off in half the time. A stagger by a skill or a technique is on the same timer: 1.2, 0.6, 0.3 seconds, then "Stands firm", on a Champion too (`Ailing.Stagger`). A parry, a broken guard and a weapon's last blow always hold for the whole time and don't count.
@@ -492,6 +506,8 @@ Only for whoever plays alone, in the world of a seed. The shared world follows l
 - **The Skills page** tells for each oath how long it has been kept, and the Drift which ones were kept to the end.
 - **The Hunter's Oath** (alone only): meat and fish count that the player killed or caught, also by a companion or a trap, and dishes made of nothing else. The bag says how many are one's own, and the cooking page warns before a dish that would break the oath. Drinks aren't food.
 - **The Beggar's Oath** (alone only): when a day of the life's own play ends, it may have 50 coin at most, and no claim. A camp is no home. People take coin as a gift: 20, 50 or all of it, once a day each. It can't be sworn while a home or a plot is claimed.
+- **The Wanderer's Oath** (alone only) breaks by sleeping a second time in a land in this life, also in one slept in before the oath. Its bonus lasts 3 days of play after a night in a land that is new to the life, and then rests until the next one. It counts as kept to the end only with nights in two new lands since it was sworn.
+- **The Vengeance Oath** (alone only) names one foe: a boss this life has fought, or a kind that ended one of the soul's lives. It has to be Elite or stronger, live in this world, and be at most 5 levels below the life, both when it is named and when it falls. Sleeping before that breaks it, and after a day the life rests only half as fast. Once the foe has fallen, it asks and gives nothing more. The soul remembers which of its lives were avenged.
 - `--oaths` swears, is warned, breaks, saves, falls and is born again with an oath, and prints what worked. `--oath-shots=FOLDER` saves pictures. `run-errands-test.py --only oaths` does the same at a wayshrine of the server.
 
 ## Evolution and places to find
@@ -593,6 +609,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--mending`: tries every effect on both sides, the four skills that cause one, the belt, draughts, bandages, rest and Mend. `--mending-shots=FOLDER` saves pictures.
 - `--crafting`: takes something at every spot, works at every station, eats, takes apart, mends, and uses the new potions. `--crafting-shots=FOLDER` saves pictures of the spots (by material), the stations and their pages, for example `--only=forge,forge-page`.
 - `--homes`: picks up stones, puts up a camp, claims ground, raises everything a home can have, lives, works and plants there, leaves a beast in the pen, looks at the map, lets the upkeep run out, closes and opens the game in between, and prints what worked. `--home-shots=FOLDER` saves pictures, `--only=NAME,NAME` some of them.
+- `--sleep`: sleeps in a tent, in a house and at an inn, is woken by the bell, swears and breaks the two oaths about sleeping, waits as a Skeleton, and prints what worked. `--sleep-shots=FOLDER` saves pictures, `--only=NAME,NAME` some of them.
 - `--gather-hours=3`: someone who only gathers, for that many hours, with nobody in the way. Prints units, walking and waiting. `--sprint`, or `--with=herbalism,mining` for the skills.
 - Without a graphics card, pictures of pages and of the HUD are much faster with `--rendering-method gl_compatibility --rendering-driver opengl3` before the `--`. The ground isn't drawn there.
 - `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.

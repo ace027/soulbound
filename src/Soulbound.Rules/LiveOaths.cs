@@ -92,7 +92,7 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>This life struck somebody down: with a blow, a spell, what that left behind, a trap or a companion.</summary>
-    private void OathKills(Foe foe, bool byHand) { if (!Vows.Any || Mirrors) return; Broken(Vows.Killed(foe.Def)); if (byHand && !Armed && foe.Person is null) OathCounts(OathCount.UnarmedKill); }
+    private void OathKills(Foe foe, bool byHand) { if (!Vows.Any || Mirrors) return; Broken(Vows.Killed(foe.Def, level: foe.Level)); if (byHand && !Armed && foe.Person is null) OathCounts(OathCount.UnarmedKill); }
 
     /// <summary>A person or a soldier has died whom this life had struck in the same fight, by somebody else's last blow. It has killed them just as much.</summary>
     private void OathShares(CreatureDef who) { if (Vows.Any && !Mirrors) Broken(Vows.Killed(who)); }

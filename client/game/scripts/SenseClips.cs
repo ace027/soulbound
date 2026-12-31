@@ -60,7 +60,7 @@ public partial class Main
     /// <summary>The map, with the next changes of the weather beside it.</summary>
     private async Task SenseMap(float seconds)
     {
-        In(FirstWorld); Quiet(); Teach(_fight.Life, "weather_sense"); Stand(_world.On(3, 6), 0.4f); await Drawn(); await Prepare(0.6f); while (_fight.SkyAhead(_world.Clock, _world.Age).ToList() is var sky && (_world.Sky.Night || sky.Select(w => w.What).Append(_world.Sky.Now).Distinct().Count() < 3)) _world.Age += 60; OpenMap(); if (_map is null) throw new InvalidOperationException("The map didn't open."); if (GetWindow().Size.X < GetWindow().Size.Y) { Enlarge(600); _map.MakeUpright(); } await Prepare(0.2f); GD.Print(_map.Side); await Film(seconds, _ => { });
+        In(FirstWorld); Quiet(); Teach(_fight.Life, "weather_sense"); Stand(_world.On(3, 6), 0.4f); await Drawn(); await Prepare(0.6f); while (_fight.SkyAhead(_world.Clock, _world.Now).ToList() is var sky && (_world.Sky.Night || sky.Select(w => w.What).Append(_world.Sky.Now).Distinct().Count() < 3)) _world.Age += 60; OpenMap(); if (_map is null) throw new InvalidOperationException("The map didn't open."); if (GetWindow().Size.X < GetWindow().Size.Y) { Enlarge(600); _map.MakeUpright(); } await Prepare(0.2f); GD.Print(_map.Side); await Film(seconds, _ => { });
     }
 
     /// <summary>Towards a snare that lies in the grass, until its sign shows.</summary>

@@ -20,6 +20,9 @@ internal static class SavedStory
         soul.Story.CountedLives = soul.Lives; soul.Story.Known.UnionWith(soul.Codex.Where(id => !c.RaceSkills.ById.ContainsKey(id)));
     }
 
+    /// <summary>What ended a soul's lives has been counted only since there is a vengeance to swear. Of an older soul, only the last is known.</summary>
+    internal static void KnowsKiller(ContentSet c, SoulRecord soul) { if (soul.LastKiller is { } killer && c.Creatures.ContainsKey(killer) && soul.Story.CountedLives >= soul.Lives && !soul.Story.Tally.ContainsKey(SoulTally.KilledBy)) SoulQuests.Note(soul.Story, SoulTally.KilledBy, killer); }
+
     /// <summary>What a life remembers for its oaths and its birthright.</summary>
     public static void Keep(Keeper k, LifeState l)
     {

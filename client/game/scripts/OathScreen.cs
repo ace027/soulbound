@@ -19,7 +19,7 @@ public static class OathWords
     {
         var on = def.Tags.Select(t => t switch { "any" => Say(c, "any"), "aspects" => Say(c, "aspects"), "chosen" => chosen is null ? Say(c, "chosen") : Chosen(c, def, chosen), "foe" => Say(c, "foe"), _ => c.Name("tag", t) })
             .Concat(def.Intents.Select(i => i == "any" ? Say(c, "techniques") : Say(c, "intent", c.Name("intent", i)))).ToList();
-        return Say(c, "gives", $"{def.Bonus * 100:0}", string.Join(", ", on));
+        return Say(c, "gives", $"{def.Bonus * 100:0}", string.Join(", ", on)) + (def.NewLandDays is { } days ? ". " + Say(c, "gives.new_land", $"{days:0.#}") : "");
     }
 
     /// <summary>What it opens, and how far that is once it has been sworn.</summary>
@@ -33,7 +33,14 @@ public static class OathWords
     public static string Kept(ContentSet c, Oaths of, SwornOath o)
     {
         var def = c.Oaths.ById[o.Id]; var days = of.DaysKept(o);
-        return string.Join(" ", [$"{NameOf(c, o)}:", Say(c, days < 1 ? "kept_today" : "kept", $"{Math.Floor(days):0}"), Breaks(c, o.Id) + ".", Gives(c, def, o.Chosen) + ".", Opens(c, def, o, days) + (o.Warned ? $". {Say(c, "was_warned")}." : "."), .. of.Rests(o) ? [Say(c, "rests")] : Array.Empty<string>()]);
+        return string.Join(" ", [$"{NameOf(c, o)}:", Say(c, days < 1 ? "kept_today" : "kept", $"{Math.Floor(days):0}"), Breaks(c, o.Id) + ".", Gives(c, def, o.Chosen) + ".", .. How(c, of, o), Opens(c, def, o, days) + (o.Warned ? $". {Say(c, "was_warned")}." : "."), .. of.Rests(o) ? [Say(c, "rests")] : Array.Empty<string>()]);
+    }
+    /// <summary>How it stands with one that hangs on nights or on a foe.</summary>
+    public static IEnumerable<string> How(ContentSet c, Oaths of, SwornOath o)
+    {
+        var def = c.Oaths.ById[o.Id]; if (of.Rests(o)) yield break;
+        if (of.NewLandLeft(o) is { } left) yield return left > 0 ? Say(c, "new_land.left", $"{left:0.0}") : Say(c, "new_land.rests"); if (def.NewLands > 0) yield return Say(c, "new_land.count", o.Count, def.NewLands);
+        if (def.Chooses != "foe") yield break; if (o.Fulfilled) yield return Say(c, "foe.fallen"); else if (def.WearyAfterDays is { } days && of.DaysKept(o) >= days) yield return Say(c, "foe.weary");
     }
     public static string Breaks(ContentSet c, string id) => Say(c, "breaks", c.Text("oath", id, "broken"));
 
@@ -41,7 +48,7 @@ public static class OathWords
     {
         OathRefusal.Full => Say(c, "refused.full"), OathRefusal.Oathbreaker => Say(c, "refused.oathbreaker"), OathRefusal.CostsNothing => Say(c, "refused.costs_nothing"),
         OathRefusal.NotWithAnother => Say(c, "refused.not_with", string.Join(", ", of.Kept.Where(o => c.Oaths.ById[id].NotWith.Contains(o.Id)).Select(o => Name(c, o.Id)))), OathRefusal.Waits => c.Strings.TryGetValue($"oath.{id}.waits", out var waits) ? waits : Say(c, c.Oaths.ById[id].AloneOnly ? "refused.only_alone" : "refused.alone"), OathRefusal.HasAHome => Say(c, "refused.has_home"),
-        OathRefusal.FirstLife => Say(c, "refused.first_life"), OathRefusal.Choose when c.Oaths.ById[id].Chooses == "aspect" => Say(c, "refused.no_spell"), _ => Say(c, "refused.not_now"),
+        OathRefusal.FirstLife => Say(c, "refused.first_life"), OathRefusal.Choose when c.Oaths.ById[id].Chooses == "aspect" => Say(c, "refused.no_spell"), OathRefusal.Choose when c.Oaths.ById[id].Chooses == "foe" => Say(c, "refused.no_foe", c.Oaths.ById[id].LevelsBelow), _ => Say(c, "refused.not_now"),
     };
 }
 
@@ -68,7 +75,7 @@ public partial class OathScreen : CanvasLayer
     private Label _told = null!;
     private ScrollContainer _scroll = null!;
     private Control _intro = null!;
-    private string? _aspect, _sure, _waits;
+    private string? _aspect, _foe, _sure, _waits;
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"oath.{key}", with);
 
@@ -85,7 +92,12 @@ public partial class OathScreen : CanvasLayer
     /// <summary>The life has come back from the server.</summary>
     internal void Take(LiveCombat fight) { if (_life == fight.Life) return; _life = fight.Life; if (_waits is null) Lay(null); }
 
-    private OathRefusal Refusal(OathDef o) => !Oaths.Offered(_content, Others).Contains(o) ? OathRefusal.Waits : _life.Vows.CanSwear(o.Id, _birth, o.Chooses is null ? null : _aspect ?? _life.Vows.Aspects(_birth).FirstOrDefault(), firstLife: _birth && _life.Soul is { Lives: 0 });
+    private OathRefusal Refusal(OathDef o) => !Oaths.Offered(_content, Others).Contains(o) ? OathRefusal.Waits : _life.Vows.CanSwear(o.Id, _birth, Chosen(o) ?? Names(o).FirstOrDefault(), firstLife: _birth && _life.Soul is { Lives: 0 });
+
+    /// <summary>What an oath can name: aspects, or foes.</summary>
+    private IReadOnlyList<string> Names(OathDef o) => o.Chooses switch { "aspect" => [.. _life.Vows.Aspects(_birth)], "foe" => _life.Vows.Foes(o.Id), _ => [] };
+    /// <summary>What was picked for it.</summary>
+    private string? Chosen(OathDef o) => o.Chooses switch { "aspect" => _aspect, "foe" => _foe, _ => null };
 
     private void Lay(string? focus)
     {
@@ -104,12 +116,13 @@ public partial class OathScreen : CanvasLayer
         var head = Hud.Text(Hud.Title, 18, ink); head.Text = held is null ? OathWords.Name(_content, o.Id) : OathWords.NameOf(_content, held); head.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         List<Control> rows = [head, Ui.Para(_content.Text("oath", o.Id, "vow"), new Color("dde3f0"), 15)]; var told = new List<string> { head.Text };
         void Line(string text, Color color) { rows.Add(Ui.Para(text, color, 13)); told.Add(text); }
-        Line(OathWords.Breaks(_content, o.Id), new Color("e0a49a")); Line(OathWords.Gives(_content, o, held?.Chosen ?? (_sure == o.Id ? _aspect : null)), new Color("a9d6b4")); Line(OathWords.Opens(_content, o, held, held is null ? 0 : _life.Vows.DaysKept(held)), new Color("a9c4ff"));
+        Line(OathWords.Breaks(_content, o.Id), new Color("e0a49a")); Line(OathWords.Gives(_content, o, held?.Chosen ?? (_sure == o.Id ? Chosen(o) : null)), new Color("a9d6b4")); Line(OathWords.Opens(_content, o, held, held is null ? 0 : _life.Vows.DaysKept(held)), new Color("a9c4ff"));
+        if (held is not null) foreach (var line in OathWords.How(_content, _life.Vows, held)) Line(line, Hud.Dim);
         // The two together leave a fight against people only one way out.
         if (can && Hard(o.Id) is { } other && _life.Vows.Kept.Any(s => s.Id == other)) Line(Say("hard_together", OathWords.Name(_content, other)), Hud.Gold);
         if (held is not null) { if (_birth) rows.Add(Pressed(o.Id, Say("take_back"), false, () => { _life.Vows.TakeBack(o.Id); _told.Text = ""; Changed?.Invoke(); Lay(o.Id); })); else Line(Say(_life.Vows.Rests(held) ? "rests" : "sworn"), Hud.Gold); }
         else if (!can) Line(OathWords.Refused(_content, _life.Vows, o.Id, refused), Hud.Dim);
-        else if (o.Chooses is "aspect" && _sure != o.Id) rows.Add(Aspects_(o));
+        else if (o.Chooses is not null && _sure != o.Id) rows.Add(Named(o));
         else rows.Add(Pressed(o.Id, Say(_birth ? "swear" : _sure == o.Id ? "sure" : "swear"), _sure == o.Id, () => Press(o, null)));
         var panel = Ui.Panel([.. rows]); panel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; panel.CustomMinimumSize = new Vector2(400, 0); if (!can && held is null) panel.Modulate = new Color(1, 1, 1, 0.75f); Rows.Add(string.Join(" | ", told)); return panel;
     }
@@ -118,21 +131,21 @@ public partial class OathScreen : CanvasLayer
 
     private Button Pressed(string id, string text, bool gold, Action does) { var b = Ui.Button(text, gold, does); b.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin; b.Disabled = _waits is not null; Choices[id] = b; return b; }
 
-    /// <summary>One button for each aspect it can name: any before the birth, later those of the spells this life knows.</summary>
-    private Control Aspects_(OathDef o)
+    /// <summary>One button for each aspect it can name, any before the birth and later those of the spells this life knows, or for each foe.</summary>
+    private Control Named(OathDef o)
     {
         var row = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; row.AddThemeConstantOverride("h_separation", 6); row.AddThemeConstantOverride("v_separation", 6);
-        foreach (var aspect in _life.Vows.Aspects(_birth))
+        foreach (var name in Names(o))
         {
-            var b = new Button { Text = _content.Name("tag", aspect), MouseDefaultCursorShape = Control.CursorShape.PointingHand, Disabled = _waits is not null }; b.AddThemeFontOverride("font", Hud.Strong); b.AddThemeFontSizeOverride("font_size", 13); b.AddThemeColorOverride("font_color", Aspects.Tint(aspect));
-            b.AddThemeStyleboxOverride("normal", Ui.Box(new Color("0e1322"), new Color("3a4566"), 8, 12, 6)); foreach (var state in new[] { "hover", "pressed" }) b.AddThemeStyleboxOverride(state, Ui.Box(new Color("1a2236"), Hud.Gold, 8, 12, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(8)); b.Pressed += () => Press(o, aspect); Choices[$"{o.Id}:{aspect}"] = b; row.AddChild(b);
+            var b = new Button { Text = _content.Name(o.Chooses == "foe" ? "creature" : "tag", name), MouseDefaultCursorShape = Control.CursorShape.PointingHand, Disabled = _waits is not null }; b.AddThemeFontOverride("font", Hud.Strong); b.AddThemeFontSizeOverride("font_size", 13); b.AddThemeColorOverride("font_color", o.Chooses == "foe" ? Hud.Ink : Aspects.Tint(name));
+            b.AddThemeStyleboxOverride("normal", Ui.Box(new Color("0e1322"), new Color("3a4566"), 8, 12, 6)); foreach (var state in new[] { "hover", "pressed" }) b.AddThemeStyleboxOverride(state, Ui.Box(new Color("1a2236"), Hud.Gold, 8, 12, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(8)); b.Pressed += () => Press(o, name); Choices[$"{o.Id}:{name}"] = b; row.AddChild(b);
         }
         return row;
     }
 
-    private void Press(OathDef o, string? aspect)
+    private void Press(OathDef o, string? name)
     {
-        if (_waits is not null) return; if (aspect is not null) _aspect = aspect; var chosen = o.Chooses is null ? null : _aspect;
+        if (_waits is not null) return; if (name is not null) { if (o.Chooses == "foe") _foe = name; else _aspect = name; } var chosen = Chosen(o);
         if (_birth) { if (_life.Vows.Swear(o.Id, true, chosen) == OathRefusal.None) Changed?.Invoke(); Lay(o.Id); return; }
         if (_sure != o.Id) { _sure = o.Id; _told.Text = Say("final"); Lay(o.Id); return; }
         _waits = o.Id; if (Swears(o.Id, chosen) is { } came) Answered(came); else Lay(null);

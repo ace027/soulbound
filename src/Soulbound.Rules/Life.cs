@@ -32,6 +32,14 @@ public sealed class LifeState
     public double AwayMinutes { get; set; }
     /// <summary>The world's time, for everything that goes on without the body: mourning, news, a fine's day outside the gate, and whatever is allowed once a day.</summary>
     public double WorldMinutes => ClockMinutes + AwayMinutes;
+    /// <summary>The nights it has slept through, in minutes of the world. Nothing that pays, heals, grows or comes back counts them: only the hour, news and mourning do. See <see cref="Sleeping"/>.</summary>
+    public double SleptMinutes { get; internal set; }
+    /// <summary>The minute of play at which it last woke.</summary>
+    public double? WokeAt { get; internal set; }
+    /// <summary>The last nights: when, in <see cref="WorldMinutes"/>, and how long.</summary>
+    internal List<SleptNight> Nights { get; } = [];
+    /// <summary>How long ago something was by the world's calendar, slept nights included. <paramref name="until"/>: up to when, if not now.</summary>
+    public double Since(double minute, double? until = null) { var end = until ?? WorldMinutes; var sum = end - minute; foreach (var n in Nights) if (n.At >= minute && n.At <= end) sum += n.Minutes; return sum; }
     public double PlayMinutes { get; set; }
     public double BornClockMinutes { get; set; }
     public Tally Current { get; } = new();

@@ -393,7 +393,7 @@ public static class Counters
 
     public static readonly HashSet<string> All = typeof(Counters).GetFields().Where(f => f.IsLiteral && !f.Name.EndsWith("Set")).Select(f => (string)f.GetRawConstantValue()!).ToHashSet();
     /// <summary>Two sets that hold one thing each and that no rule reads: the element a life was born with, and the kind of creature that ended the last one.</summary>
-    public const string ElementSet = "element", KillerSet = "last_killer";
+    public const string ElementSet = "element", KillerSet = "last_killer", BossesMet = "bosses_met";
     /// <summary>The people who have forgiven this life, so that nobody counts twice.</summary>
     public const string ForgaveSet = "forgave";
     public static readonly HashSet<string> DistinctSets = ["species", "damage_sources", "materials"];
@@ -459,7 +459,7 @@ public static class ContentValidator
         Soulbound.Rules.GeneralSkills.Check(c, errs);
         GauntletSet.Check(c, errs);
         SoulQuests.Check(c, errs);
-        Soulbound.Rules.Oaths.Check(c, errs);
+        Soulbound.Rules.Oaths.Check(c, errs); Sleeping.Check(c, errs);
         SettlementBook.Check(c, errs);
         GiftAwakening.Check(c, errs);
         return new ValidationResult(errs, warns);
