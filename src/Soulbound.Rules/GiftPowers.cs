@@ -16,7 +16,9 @@ public sealed partial class GiftPowers(LifeState life, GiftAwakening gift, Gener
     private double _handsUntil = double.NegativeInfinity, _handsReadyAt = double.NegativeInfinity; private bool _whole, _wholeUsed;
     private readonly HashSet<string> _pressed = [];
 
-    private bool Is(string birthright) => life.Birthright?.Id == birthright;
+    private bool Is(string birthright) => life.Birthright?.Id == birthright && !Rests;
+    /// <summary>Its birthright sleeps, because it is among others and the shared world doesn't know this one yet.</summary>
+    public bool Rests => life.AmongOthers && life.Birthright is { } b && _c.Birthrights[b.Id].AloneOnly;
     private bool Woke(string birthright) => gift.Record.Awakened && Is(birthright);
     private BirthrightDef Mine => _c.Birthrights[life.Birthright!.Id];
     private double V(string name) => Mine.Values[name];

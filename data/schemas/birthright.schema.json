@@ -132,6 +132,9 @@
           "needsPast": {
             "type": "boolean"
           },
+          "aloneOnly": {
+            "type": "boolean"
+          },
           "needsOthers": {
             "type": "boolean"
           },

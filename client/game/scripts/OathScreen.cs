@@ -33,14 +33,14 @@ public static class OathWords
     public static string Kept(ContentSet c, Oaths of, SwornOath o)
     {
         var def = c.Oaths.ById[o.Id]; var days = of.DaysKept(o);
-        return string.Join(" ", [$"{NameOf(c, o)}:", Say(c, days < 1 ? "kept_today" : "kept", $"{Math.Floor(days):0}"), Breaks(c, o.Id) + ".", Gives(c, def, o.Chosen) + ".", Opens(c, def, o, days) + (o.Warned ? $". {Say(c, "was_warned")}" : ".")]);
+        return string.Join(" ", [$"{NameOf(c, o)}:", Say(c, days < 1 ? "kept_today" : "kept", $"{Math.Floor(days):0}"), Breaks(c, o.Id) + ".", Gives(c, def, o.Chosen) + ".", Opens(c, def, o, days) + (o.Warned ? $". {Say(c, "was_warned")}." : "."), .. of.Rests(o) ? [Say(c, "rests")] : Array.Empty<string>()]);
     }
     public static string Breaks(ContentSet c, string id) => Say(c, "breaks", c.Text("oath", id, "broken"));
 
     public static string Refused(ContentSet c, Oaths of, string id, OathRefusal why) => why switch
     {
         OathRefusal.Full => Say(c, "refused.full"), OathRefusal.Oathbreaker => Say(c, "refused.oathbreaker"), OathRefusal.CostsNothing => Say(c, "refused.costs_nothing"),
-        OathRefusal.NotWithAnother => Say(c, "refused.not_with", string.Join(", ", of.Kept.Where(o => c.Oaths.ById[id].NotWith.Contains(o.Id)).Select(o => Name(c, o.Id)))), OathRefusal.Waits => c.Strings.TryGetValue($"oath.{id}.waits", out var waits) ? waits : Say(c, "refused.alone"),
+        OathRefusal.NotWithAnother => Say(c, "refused.not_with", string.Join(", ", of.Kept.Where(o => c.Oaths.ById[id].NotWith.Contains(o.Id)).Select(o => Name(c, o.Id)))), OathRefusal.Waits => c.Strings.TryGetValue($"oath.{id}.waits", out var waits) ? waits : Say(c, c.Oaths.ById[id].AloneOnly ? "refused.only_alone" : "refused.alone"), OathRefusal.HasAHome => Say(c, "refused.has_home"),
         OathRefusal.FirstLife => Say(c, "refused.first_life"), OathRefusal.Choose when c.Oaths.ById[id].Chooses == "aspect" => Say(c, "refused.no_spell"), _ => Say(c, "refused.not_now"),
     };
 }
@@ -107,7 +107,7 @@ public partial class OathScreen : CanvasLayer
         Line(OathWords.Breaks(_content, o.Id), new Color("e0a49a")); Line(OathWords.Gives(_content, o, held?.Chosen ?? (_sure == o.Id ? _aspect : null)), new Color("a9d6b4")); Line(OathWords.Opens(_content, o, held, held is null ? 0 : _life.Vows.DaysKept(held)), new Color("a9c4ff"));
         // The two together leave a fight against people only one way out.
         if (can && Hard(o.Id) is { } other && _life.Vows.Kept.Any(s => s.Id == other)) Line(Say("hard_together", OathWords.Name(_content, other)), Hud.Gold);
-        if (held is not null) { if (_birth) rows.Add(Pressed(o.Id, Say("take_back"), false, () => { _life.Vows.TakeBack(o.Id); _told.Text = ""; Changed?.Invoke(); Lay(o.Id); })); else Line(Say("sworn"), Hud.Gold); }
+        if (held is not null) { if (_birth) rows.Add(Pressed(o.Id, Say("take_back"), false, () => { _life.Vows.TakeBack(o.Id); _told.Text = ""; Changed?.Invoke(); Lay(o.Id); })); else Line(Say(_life.Vows.Rests(held) ? "rests" : "sworn"), Hud.Gold); }
         else if (!can) Line(OathWords.Refused(_content, _life.Vows, o.Id, refused), Hud.Dim);
         else if (o.Chooses is "aspect" && _sure != o.Id) rows.Add(Aspects_(o));
         else rows.Add(Pressed(o.Id, Say(_birth ? "swear" : _sure == o.Id ? "sure" : "swear"), _sure == o.Id, () => Press(o, null)));

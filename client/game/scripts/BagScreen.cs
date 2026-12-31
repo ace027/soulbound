@@ -168,6 +168,11 @@ public partial class BagScreen : CanvasLayer
     {
         _name.Text = t.Material is { } m ? Things.Name(_content, m, t.Count) : t.Gear is { } g ? Things.Full(_content, g) : Named(t);
         (_what.Text, _facts.Text) = t.Gear is { } piece ? Things.Tell(Life, piece) : t.Material is { } id ? Things.Tell(_content, id) : ("", ""); if (t.Material is { } trap && t.Where != Lies.Stock && _fight.BoltFor(trap) is { } bolt) _what.Text += " " + Say("trap_bolt", _content.Name("skill", bolt)); if (t.Material is { } dish && t.Where == Lies.Goods && _fight.IsDish(dish) && _fight.Powers.LendsToTheCook) _what.Text += " " + (_fight.Lending is { } lends ? Say("lends.now", _content.Name("skill", lends)) : Say("lends.none")); if (_fight.Gifts.Appraises && Things.Worth(_content, t.Gear, t.Material) is { } worth) _facts.Text = _facts.Text == "" ? worth : $"{_facts.Text}   ·   {worth}"; _answer.Text = "";
+        if (t.Material is { } own && t.Where == Lies.Goods)
+        {
+            if (_fight.Vows.Kept.Any(o => _content.Oaths.ById[o.Id].BrokenBy == OathAct.AteOther) && (_content.Materials[own].Kind is "meat" or "fish" || _fight.IsDish(own))) _what.Text += " " + Say("hunted", _fight.HasHunted(own));
+            if (_fight.HasVita(own) is > 0 and var vita) _what.Text += " " + Say("vita", vita, $"{(_fight.Gifts.Vita - 1) * 100:0}");
+        }
         if (t.Gear is { } its && _fight.Gifts.Known(its) is { Level: > 0 } known) { if (known.Name is { } called) _name.Text = called; _what.Text = Say("grown", Things.Full(_content, its), known.Level) + " " + _what.Text; }
         if (_fight.Gifts.SeesMaker && t.Gear is { } made) _what.Text += " " + Ui.Word(_content, $"thing.by.{made.By.ToString().ToLowerInvariant()}");
     }

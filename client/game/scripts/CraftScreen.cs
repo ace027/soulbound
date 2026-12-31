@@ -161,6 +161,8 @@ public partial class CraftScreen : CanvasLayer
         foreach (var on in new Container[] { _parts, _ways }) foreach (var old in on.GetChildren()) { on.RemoveChild(old); old.QueueFree(); }
         _name.Text = r is null ? Say("nothing_picked") : Named(r); _time.Text = r is null ? "" : Say("time", FallenScreen.Clock(r.Minutes * 60).TrimStart('0')); if (r is null) return;
         foreach (var (id, count) in r.Takes) { var have = Own.Goods.GetValueOrDefault(id); var line = Hud.Text(Hud.Strong, 14, have >= count ? Hud.Ink : new Color("ff9d7a")); line.Text = Say(have >= count ? "part" : "part_lacks", _content.Name("material", id), count, have); _parts.AddChild(line); }
+        if (_fight.OathAgainstDish(r) is { } oath) _ways.AddChild(Ui.Para(Say("oath", OathWords.Name(_content, oath)), new Color("ffb36b"), 14));
+        if (_fight.CarriesVita(r)) _ways.AddChild(Ui.Para(Say("vita"), Hud.Gold, 14));
         if (_fight.CanMake(r) is WorkUse.TooHard) { _ways.AddChild(Ui.Para(Why(WorkUse.TooHard), new Color("ffb36b"), 14)); return; }
         var ways = _fight.Chances(r).ToList(); if (ways.Exists(w => w.Quality is null)) _ways.AddChild(Ui.Para(Say("risky"), new Color("ffb36b"), 14));
         foreach (var (quality, chance) in ways) _ways.AddChild(Ui.Para(Say("way", $"{chance * 100:0}", quality is null ? Say("ruin") : Gives(r, quality)), quality is null ? Hud.Dim : Hud.Ink, 14));

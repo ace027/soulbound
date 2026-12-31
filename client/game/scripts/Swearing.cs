@@ -16,7 +16,7 @@ public partial class Main
 
     private void BeginOaths()
     {
-        _fight.OathWarned += id => { _hud.Notice(_content.Oaths.ById[id].BrokenBy == OathAct.Retreat ? "oath.warned_left" : "oath.warned", OathWords.Name(_content, id)); _effects.Ring(_player.Position + Vector3.Up, 1.8f, Vow, 0.6f, 0); _player.Flash(Vow, 0.5f); GD.Print($"Warned: {id}."); };
+        _fight.OathWarned += id => { _hud.Notice(_content.Oaths.ById[id].BrokenBy switch { OathAct.Retreat => "oath.warned_left", OathAct.Owned => "oath.warned_owned", _ => "oath.warned" }, OathWords.Name(_content, id)); _effects.Ring(_player.Position + Vector3.Up, 1.8f, Vow, 0.6f, 0); _player.Flash(Vow, 0.5f); GD.Print($"Warned: {id}."); };
         _fight.OathBroken += id => { _hud.Notice("oath.broken", OathWords.Name(_content, id)); _effects.Ring(_player.Position + Vector3.Up, 2.8f, Shattered, 0.9f, 0); _player.Flash(Shattered, 0.9f); _effects.Shake = Math.Max(_effects.Shake, 0.5f); GD.Print($"Broken: {id}."); };
         _fight.HeldThere += (act, of) => _link?.Press(Played.Press.Held, skill: string.Join('|', of.Prepend(act)));
     }

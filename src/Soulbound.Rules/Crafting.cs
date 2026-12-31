@@ -227,7 +227,7 @@ public static class Crafting
     private static string Lesson(string what, string grade) => $"{what}.{grade}";
     /// <summary>Everything a recipe found in a chest of this grade could teach this life.</summary>
     public static List<string> Lessons(LifeState l, string grade) => [.. l.Content.Recipes.Values.Where(r => !r.Waits && !r.Daring && r.Grade == grade && r.Learn is not null && !l.HasMet(Learned, r.Learn)).Select(r => r.Learn!).Distinct()];
-    public static bool Knows(LifeState l, Recipe r) => !r.Waits && (r.Learn is null || l.HasMet(Learned, r.Learn)) && (!r.OnlyWithSkill || Skill(l, r) is not null) && (r.Mixes is not { } two || l.Powers.Mixes(two.One.Makes, two.Other.Makes) is not null && Knows(l, two.One) && Knows(l, two.Other));
+    public static bool Knows(LifeState l, Recipe r) => !r.Waits && (r.Learn is null || l.HasMet(Learned, r.Learn)) && (!r.OnlyWithSkill || Skill(l, r) is not null) && (r.Mixes is not { } two || GiftPowers.MayMix(l, two.One.Makes, two.Other.Makes) && Knows(l, two.One) && Knows(l, two.Other));
     /// <summary>The skill this life has for it, one that was used up for another included: it still counts for crafts. For golems the better of two.</summary>
     public static string? Skill(LifeState l, Recipe r) => r.Craft is not { } craft ? null : Golems.Makes(r) ? l.Content.Golems.Skills.LastOrDefault(id => LifeEngine.Knows(l, id)) : SkillIn(l, craft) ?? (LifeEngine.Knows(l, craft) ? craft : null);
 

@@ -46,7 +46,7 @@ public sealed class SharedFight
 public sealed partial class LiveCombat
 {
     /// <summary>Null for a game played alone.</summary>
-    public SharedFight? Shared { get; init; }
+    public SharedFight? Shared { get; init { field = value; Life.AmongOthers = value is not null; } }
 
     /// <summary>Whether this foe has to do with this player at all. Soldiers who came for a bounty, and people in a fight, only have to do with those they are after and those who struck them.</summary>
     public bool Concerns(Foe foe) => Shared is not { } shared || !foe.Patrol && foe.Person is null || shared.After.Contains(foe);

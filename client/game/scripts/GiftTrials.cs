@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Godot;
 using Soulbound.Rules;
+using Soulbound.World;
 
 namespace Soulbound.Game;
 
@@ -244,8 +245,34 @@ public partial class Main
                     Knows("ember_bolt"); await Open(60, 40, 0); await Run(0.2f); await Casts("ember_bolt"); await Run(2); var there = _fight.Life.Motes; Stand(_world.On(75, 40), 0); await Run(0.2f); var fresh = _fight.Life.Motes; Stand(_world.On(60, 40), 0); await Run(0.2f);
                     Check($"{there:0} motes where it wove, {fresh:0} 15 m further, {_fight.Life.Motes:0} back there, of a Core of {_fight.MaxMotes:0}", fresh - there > 4.5 && Math.Abs(_fight.Life.Motes - there) < 1e-6); break;
                 }
+                case "brewers_instinct":
+                    await Open(60, 40, 0); foreach (var id in new[] { "healing_draught", "swiftness" }) await Brews(id); var drink = _content.Materials["swiftness"].Use!; Check($"two kinds are brewed: {_fight.Awakening.Done} of {_fight.Awakening.Needed}, and swiftness lasts {_fight.UseOf("swiftness")!.Lasts:0} s and not {drink.Lasts:0}", _fight.Awakening.Done == 2 && Math.Abs(_fight.UseOf("swiftness")!.Lasts - 1.25 * drink.Lasts) < 1e-6); break;
+                case "green_thumb":
+                {
+                    if (await Garden() is not { } bed) break; var beds = _content.Settlements.Buildings.First(b => b.Id == "garden").Gives!; Passes(beds.Days / 2); var ripe = _fight.Ripe(bed); var had = Bags("sunwort"); var use = _fight.Harvest(bed); await Run(0.2f);
+                    Check($"{ripe} beds are ripe after half the time and give {Bags("sunwort") - had}: {use}, {_fight.Awakening.Done} of {_fight.Awakening.Needed}", ripe == 2 && Bags("sunwort") - had == 2 * (beds.Each + 1) && _fight.Awakening.Done == 2 * (beds.Each + 1) && stirred == def.Id && _fight.HasVita("sunwort") == 0); break;
+                }
+                case "hearthkeeper":
+                    if (!await Camps()) break; await Run(70, until: () => stirred != ""); Check($"rest is {_fight.RestTimes} times as fast by the fire, and a minute there is a day of {_fight.Awakening.Done} of {_fight.Awakening.Needed}", _fight.RestTimes == 3 && stirred == def.Id && _fight.Awakening.Done == 1);
+                    OpenSkills(); Check($"the page says how: {_skills!.Birth}", _skills.Birth.Contains(_content.Text("birthright", def.Id, "deed")) && Ui.Spilling(_skills).Count == 0); _skills.Close(); break;
                 default: Check("has no trial", false); break;
             }
+        }
+        int Bags(string id) => _fight.Life.Belongings!.Goods.GetValueOrDefault(id);
+        void Passes(double days) { for (var t = days * SoulQuests.DayMinutes(_content) * 60 + 5; t > 0; t -= 5) _fight.Advance(5); }
+        async System.Threading.Tasks.Task Brews(string id) { var r = _content.Recipes[id]; _fight.Life.Belongings!.Goods.Clear(); for (var i = 0; i < 30 && Bags(id) == 0; i++) { foreach (var (what, count) in r.Takes) _fight.Life.Belongings!.Goods[what] = count; _fight.StartWork(id); _fight.Advance(r.Minutes * 60 + 1); await Run(0.1f); } }
+        async System.Threading.Tasks.Task<bool> Camps()
+        {
+            await Open(60, 40, 0); await Run(0.2f); if (!_fight.CanBuild) { GD.Print("     homes need the world of a seed"); return false; }
+            _fight.Life.Belongings!.Goods["oak"] = 2; var use = _fight.Pitch(_fight.HereAt!.Value, 0); _buildAt = _player.Position; await Run(6, until: () => _fight.Camp is not null); Check($"a camp stands: {use}", _fight.Camp is not null); return _fight.Camp is not null;
+        }
+        async System.Threading.Tasks.Task<Building?> Garden()
+        {
+            await Open(60, 40, 0); if (!_fight.CanBuild) { GD.Print("     homes need the world of a seed"); return null; }
+            var own = _fight.Life.Belongings!; foreach (var (id, n) in new[] { ("claim_stone", 1), ("oak", 20), ("fieldstone", 30), ("sunwort", 2) }) own.Goods[id] = n; own.Coin = 100;
+            var at = Enumerable.Range(0, 2601).Select(i => new Vector2(-1000 + i % 51 * 40, -800 + i / 51 * 40)).Where(p => Ground.Claim(new(p.X, p.Y)) == NoGround.None).MinBy(p => p.Length()); await Open(at.X, at.Y, 0); await Run(0.3f);
+            var claim = _fight.PlantStone(at.Plain()); if (_fight.SetSite("garden", at.Plain() + new System.Numerics.Vector2(8, 0), 0) is not { } site) { Check($"a claim: {claim}", false); return null; }
+            _fight.Raise(site); for (var i = 0; i < 60 && _fight.Home!.Buildings.Count == 0; i++) _fight.Advance(5); _fight.PayUpkeep(6); var bed = _fight.Home!.Buildings.FirstOrDefault(); if (bed is not null) _fight.Plant(bed, "sunwort", 2); Check($"a garden at {at} with {bed?.Beds.Count} beds", bed?.Beds.Count == 2); return bed;
         }
         void Knows(string spell) { _fight.Life.Skills[spell] = new SkillState { Id = spell, LastUsedMinute = _fight.Life.ClockMinutes }; }
         bool Shows(SenseKind kind) => _sensed.Any(x => x.Kind == kind);
@@ -265,6 +292,22 @@ public partial class Main
             await Run(12);
             Check($"awakens once everything is done: {_hud.Unlocked}", _fight.GiftAwake && _hud.Unlocked.Contains(_content.Text("birthright", "momentum", "awakened"))); OpenSkills(); Check($"and the page says so: {_skills!.Birth}", _skills.Birth.Contains("awakened")); _skills.Close();
             BeginLife(Holding("momentum")); await Run(0.1f); OpenSkills(); Check($"before that: {_skills!.Birth}", _skills.Birth.Contains("0 of 10") && Ui.Spilling(_skills).Count == 0); _skills.Close();
+        }
+        if (await Awake("hearthkeeper") && await Camps())
+        {
+            await Run(1); var there = _player.Position; var near = _creatures.First(c => c.Kind == Kind.Boar && c.Room < 0); void Puts(Vector3 at) { near.Reset(); near.MoveTo(at + new Vector3(0, 0, 4)); near.Forget(); }
+            Puts(there); await Run(12, until: () => near.Angry); Check($"by its own fire a boar 4 m away doesn't find it: hidden {_fight.HiddenAtHome}", !near.Angry && _fight.HiddenAtHome);
+            var off = there + new Vector3(25, 0, 0); await Open(off.X, off.Z, 0); Puts(_player.Position); await Run(12, until: () => near.Angry); Check("away from it one does", near.Angry); await Run(1); Stand(there, 0); await Run(0.2f); Check($"and then the fire hides nobody: {_fight.HiddenAtHome}", !_fight.HiddenAtHome); near.Forget();
+        }
+        if (await Awake("green_thumb") && await Garden() is { } grown)
+        {
+            Passes(1.5); _fight.Harvest(grown); await Run(0.2f); OpenBag(); var herb = _bag!.Open.Find(o => o.Name.StartsWith(_content.Name("material", "sunwort"))); herb.On.EmitSignal(BaseButton.SignalName.Pressed); await Frame(); Check($"what it grew carries Vita: {_fight.HasVita("sunwort")}, \"{_bag.What}\"", _fight.HasVita("sunwort") == Bags("sunwort") && _bag.What.Contains("Vita") && Ui.Spilling(_bag).Count == 0); CloseBag();
+        }
+        if (await Awake("brewers_instinct"))
+        {
+            var table = _stations.All.First(x => x.Id == Crafting.BrewingTable); var front = table.At + table.Look.GlobalBasis.Z.Normalized() * 1.6f; await Open(front.X, front.Z, Mathf.Atan2(table.At.X - front.X, table.At.Z - front.Z)); foreach (var (id, n) in new[] { ("sunwort", 1), ("swiftgrass", 1), ("shard", 2) }) _fight.Life.Belongings!.Goods[id] = n;
+            OpenCraft(table); await Frame(); _craft!.Open.Find(o => o.What.Id == "healing_draught").On.EmitSignal(BaseButton.SignalName.Pressed); await Frame(); var with = _craft.Actions.GetValueOrDefault("with"); with?.EmitSignal(BaseButton.SignalName.Pressed); await Frame(); var mix = Crafting.Mix(_content, "healing_draught", "swiftness")!; var both = _craft.Open.Find(o => o.What.Id == mix.Id).On;
+            both?.EmitSignal(BaseButton.SignalName.Pressed); await Frame(); Check($"it can brew two as one: {_fight.CanMake(mix)}", with is not null && both is not null && _fight.CanMake(mix) is WorkUse.Ready); CloseCraft();
         }
         if (only is null || only.Contains("page"))
         {
