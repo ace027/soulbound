@@ -54,7 +54,7 @@ public partial class Main
     /// <summary>A reaction, or a spark that jumped, hurt somebody.</summary>
     private void OnBurst(Foe foe, string what, double damage)
     {
-        if (_creatures.Find(c => c.Foe == foe) is not { } on) return;
+        if (_creatures.Find(c => c.Foe == foe) is not { } on) return; if (what == "chain") { Jumps(on, damage); return; }
         var tint = _content.Skills.TryGetValue(what, out var spell) ? Aspects.Tint(spell.Aspect) : Marks.Reaction(what); _effects.Number(on.Middle + Vector3.Up * (on.Bulk + 0.3f), $"{Math.Max(1, damage):0}", tint, 0.85f); _effects.Sparks(on.Middle, Vector3.Up, tint, 12, 4); if (!on.Told) on.Hurt(_player.Position, 0);
     }
 

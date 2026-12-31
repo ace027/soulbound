@@ -214,7 +214,7 @@ public partial class Player : Actor
         _held.Imbue(_fight.WeaponImbued); if (_held.Show(_fight.Life, armed)) _effects.Glint(HandPosition());
         if (_fight.InFight) _drawn = 2.5f;
 
-        var crawls = Down ? (float)_fight.CrawlSpeed : 0; var move = Down && crawls <= 0 ? Vector3.Zero : want.Move.LimitLength(1); var dive = want.Dive; var firm = _grounded || _fight.Afloat;
+        var crawls = Down ? (float)_fight.CrawlSpeed : 0; var move = Down && crawls <= 0 ? Vector3.Zero : want.Move.LimitLength(1); var dive = want.Dive; var firm = _grounded || _fight.Afloat; _fight.Aloft = !firm;
         Closer = false; if (_fight.Helpless && !Down) { LetGo(); want = default; move = Flight(); }   // stunned, asleep or afraid: the body does what it does
         if (!Down)
         {
@@ -230,7 +230,7 @@ public partial class Player : Actor
             if (want.Heavy && !_fight.HeavyHeld) { _wantHeavy = 0.28f; _wantSwing = 0; }
             if (want.Skill > 0) { _wantSkill = 0.28f; _slot = want.Skill; }
             if (want.Dodge && _grounded && _fight.StartDodge()) { BreakOff(); StartDodge(move); Tell(Press.Dodge); }
-            else if (_wantSkill > 0 && firm && _dodge <= 0 && _leap <= 0 && UseSkill(move)) { }
+            else if (_wantSkill > 0 && (firm || WorksAloft) && _dodge <= 0 && _leap <= 0 && UseSkill(move)) { }
             else if (_wantSwing > 0 && firm && _dodge <= 0 && _fight.StartSwing() is { } swing) { StartSwing(swing, move); Line?.Press(Press.Swing, Input.Of(swing)); }
             else if (_fight.HeavyHeld) { if (!want.Heavy && !want.Hold && !want.Guard) LetHeavyGo(move); }
             else if ((_wantHeavy > 0 || _holding >= HoldsFor && _wantSwing <= 0) && firm && _dodge <= 0 && _leap <= 0 && !want.Guard && !_vowed) DrawHeavy();
@@ -261,7 +261,8 @@ public partial class Player : Actor
         else if (_fight.Deep && move.LengthSquared() > 0.01f) { speed = move * Run * (float)(_fight.WaterSpeed(want.Sprint && _fight.SwimFast(dt)) * _fight.MoveMultiplier); TurnToward(YawTo(move), 8, dt); }
         else if (move.LengthSquared() > 0.01f) { want.Sprint = want.Sprint && _fight.Sprint(dt); speed = move * (want.Sprint ? Sprint * (float)_fight.SprintMultiplier : _fight.Sneaking ? Run * (float)_fight.SneakSpeed : Run) * (float)_fight.MoveMultiplier; TurnToward(YawTo(move), 13, dt); }
 
-        if (_leap <= 0 && _dodge <= 0 && (Attacking || _fight.Guarding || Tends)) speed *= (float)_fight.Freedom;   // running counts it already
+        if (Glides && _fight.GlideMeters is { } forward) speed = speed.LimitLength((float)forward);
+        if (_leap <= 0 && _dodge <= 0 && !_fight.CastsWalking && (Attacking || _fight.Guarding || Tends)) speed *= (float)_fight.Freedom;   // running counts it already
 
         var ease = Down ? 20 : _dodge > 0 || Attacking ? 40 : _grounded ? 14 : 3.5f;
         _velocity = _velocity.Lerp(speed, 1 - Mathf.Exp(-ease * dt));
@@ -307,7 +308,7 @@ public partial class Player : Actor
     /// <summary>In the air with the jump key held: a glide brakes the fall, and a wall beside the way carries a runner level for a moment. Either way the fall that counts begins anew.</summary>
     private void HoldsUp(Vector3 at, Vector3 move, Intent want, float dt)
     {
-        var was = OnWall; OnWall = Glides = false; if (!want.Holds || Down || _air > 0 || _dodge > 0 || _leap > 0 || Attacking || _fight.Helpless) return;
+        var was = OnWall; OnWall = Glides = false; var dashes = _leap > 0 && _fight.GlideMeters is not null; if (dashes) _air = Mathf.Min(_air, 0); if (!want.Holds && !dashes || Down || _air > 0 || _dodge > 0 || _leap > 0 && !dashes || Attacking || _fight.Helpless) return;
         if (_fight.GlideFalls is { } falls) { if (_air < -falls) _air = Mathf.Min((float)-falls, _air + (GlideBrakes + Gravity) * dt); Glides = _air >= -falls * 1.2; return; }
         if (_clung >= _fight.WallSeconds || move.LengthSquared() < 0.25f || WallBeside(at, move.Normalized()) is not { } wall) return;
         if (!was) _effects.Dust(at + wall * -0.3f, 5); _clung += dt; _air = 0; OnWall = true;
@@ -449,14 +450,16 @@ public partial class Player : Actor
             var how = _fight.StartSkill(bar[_slot - 1], []); if (how == SkillUse.Busy) return false; _wantSkill = 0; if (how != SkillUse.Started) { Refused?.Invoke(how); return false; }
             _drawn = 2.5f; Tell(Press.Skill, null, bar[_slot - 1]); return true;
         }
-        var place = bar[_slot - 1]; var id = _fight.SkillOf(place); var cry = _fight.IsCry(id); var flare = _fight.IsFlare(id); var shout = _fight.IsShout(id); var meters = (float)_fight.ReachOf(id);
+        var place = bar[_slot - 1]; var id = _fight.SkillOf(place); var shade = id == "shadow_step" ? _fight.ShadowAt : null; var cry = _fight.IsCry(id); var flare = _fight.IsFlare(id); var shout = _fight.IsShout(id); var meters = (float)_fight.ReachOf(id);
         var tends = _fight.Treats(place); var target = cry || flare || shout || tends ? null : _fight.IsWave(id) ? Aimed(StrikeFrom + (float)(_fight.StartsFarther(id) + _fight.ReachesFarther(id))) : Nearest(StrikeFrom + (float)_fight.StartsFarther(id), seen: true);
         var reached = new List<Creature>();
         if (target is not null) reached.Add(target); else if (cry || flare || shout) foreach (var c in Creatures) if (c.Solid && !c.Hidden && _fight.Concerns(c.Foe) && (c.Angry || (!cry || LiveCombat.Provokes(id)) && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);
         var woven = _fight.IsWoven(id); var leaps = _fight.LeapMeters(id) is > 0; var use = _fight.StartSkill(place, reached.ConvertAll(c => c.Foe));
         if (use == SkillUse.Busy) return false;   // a press just before the last swing ends still counts
         _wantSkill = 0; if (use != SkillUse.Started) { Refused?.Invoke(use); return false; }
-        _wantSwing = 0; _drawn = 2.5f; _swing = null; _swingDone = true; _guardShown = false; Tell(Press.Skill, target, place);
+        _wantSwing = 0; _drawn = 2.5f; _swing = null; _swingDone = true; _guardShown = false; Tell(Press.Skill, target, place, shade is { } dim ? new((float)dim.X, 0, (float)dim.Z) : default);
+        if (shade is not null) { _busy = (float)_fight.CastSeconds("shadow_meld"); Show("land", 0.04f); return true; }
+        if (_fight.IsBarrier(id)) { _busy = (float)_fight.CastSeconds("mana_shield"); Show("guard", 0.08f); return true; }
         if (tends) { _busy = 0; return true; }
         if (leaps) { Leap(id, move); return true; }
         if (id == "mana_shield") { _busy = (float)_fight.CastSeconds(id); Show("guard", 0.08f); Shielded?.Invoke(); return true; }
@@ -471,6 +474,9 @@ public partial class Player : Actor
         _look = Quick(StrikeLook.Of(_strike!)); if (_look.False is { } trick) Show(trick.Clip, 0.05f, 0.10f / trick.Seconds); else Show(_look.Clip, 0.06f, _look.TopOfClip / _look.Wind); Flash(tint, 0.45f);
         return true;
     }
+
+    /// <summary>What was asked for can be done in the air.</summary>
+    private bool WorksAloft => _fight.SkillBar is var bar && _slot > 0 && _slot <= bar.Count && _fight.WorksAloft(_fight.SkillOf(bar[_slot - 1]));
 
     /// <summary>With Eagle Eye and a bow the guard button looks closer instead, as long as no foe is near enough to strike.</summary>
     private bool LooksFar() { if (_fight.Range <= 0 || !_fight.Powers.Zooms) return false; foreach (var c in Creatures) if (c.Solid && !c.Hidden && (c.Angry || c.Hostile) && c.Position.DistanceTo(Position) - c.Bulk < 5) return false; return true; }
@@ -531,7 +537,7 @@ public partial class Player : Actor
             var ready = _fight.CastShare >= 1 - 1e-6; if (move.LengthSquared() > 0.01f) TurnToward(YawTo(move), 8, dt); _fight.Release();
             if (ready && !_fight.Casting) { Tell(Press.Loose); var done = _cast.Id; _cast = null; _busy = 0.2f; _guardShown = false; Mended?.Invoke(done); return Vector3.Zero; }
         }
-        if (_target is { } t && (!IsInstanceValid(t) || !t.Solid)) _target = Aimed(BoltMeters);
+        if (_target is { } t && (!IsInstanceValid(t) || !t.Solid)) _target = Aimed(FliesFar(_cast.Id));
         var way = _target is { } foe ? foe.Position - Position : _aim != Vector3.Zero ? _aim : Facing; if (!mends) TurnToward(YawTo(way), 12, dt);
         if (!mends && _fight.Release() is { } bolt)
         {
@@ -543,7 +549,7 @@ public partial class Player : Actor
         }
         if (!_fight.Casting) { BreakOff(); return Vector3.Zero; }
         if ((int)(_castAge / 0.1f) != (int)(before / 0.1f) || before == 0) _effects.Gather(HandPosition(), (0.5f + 0.9f * (float)_fight.CastShare) * Tall, tint);
-        return move * Shuffle;
+        return move * (_fight.CastsWalking ? Run * (float)_fight.MoveMultiplier : Shuffle);
     }
 
     /// <summary>A point at chest height above the ground ahead, so a spell thrown at nobody follows the slope.</summary>
@@ -552,12 +558,12 @@ public partial class Player : Actor
     /// <summary>A spell takes shape in the hand: one from the bar, or one that Spell Thief gives back.</summary>
     internal void Weaves(string id)
     {
-        _cast = _fight.CurrentTechnique; _castAge = 0; _strike = null; _busy = 0; _wantSwing = 0; _drawn = 2.5f; _swing = null; _swingDone = true; _target = _fight.Mends(id) ? null : Aimed(BoltMeters);
+        _cast = _fight.CurrentTechnique; _castAge = 0; _strike = null; _busy = 0; _wantSwing = 0; _drawn = 2.5f; _swing = null; _swingDone = true; _target = _fight.Mends(id) ? null : Aimed(FliesFar(id));
         if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero && !_fight.Mends(id)) Yaw = YawTo(_aim); Show("guard", 0.12f);
     }
     private void BreakOff() { if (_cast is null) return; _cast = null; _guardShown = false; BrokeOff?.Invoke(); }
 
-    private float BoltMeters => (float)_fight.Life.Content.Config.Assumed.LiveCombat.BoltMeters;
+    private float FliesFar(string id) => (float)_fight.FliesFar(id);
 
     /// <summary>Who a spell or an arrow is meant for: the foe closest to where the view points, or simply the closest one.</summary>
     /// <param name="curves">By how many degrees more it may turn on its way.</param>

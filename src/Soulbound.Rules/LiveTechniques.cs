@@ -141,13 +141,13 @@ public sealed partial class LiveCombat
     /// <summary>Nothing reaches the player for a moment after a retreat.</summary>
     public bool Untouchable => Time < _untouchableUntil;
     /// <summary>Whether a skill has to wait before it can be used again.</summary>
-    public bool Resting(string id) => id == TacticalRetreat && RetreatReadyIn > 0 || id == GustStep && Time < _gustReadyAt || id == WillPlaces.Surge && SurgeNow().Use == WillUse.Wait || _treatAgainAt.GetValueOrDefault(id) > Time;
+    public bool Resting(string id) => id == TacticalRetreat && RetreatReadyIn > 0 || id is GustStep or WindWalker && Time < _gustReadyAt || id == ShadowStep && Time < _stepReadyAt || id == WillPlaces.Surge && SurgeNow().Use == WillUse.Wait || _treatAgainAt.GetValueOrDefault(id) > Time;
     /// <summary>Seconds until the player can retreat again.</summary>
     public double RetreatReadyIn => Math.Max(0, _retreatReadyAt - Time);
 
     /// <summary>How far a skill carries the player, or 0 if it doesn't. The caller knows the ground.</summary>
-    public double LeapMeters(string id) => Number(SkillOf(id), "meters", 0);
-    public double LeapSeconds(string id) => Number(id, "seconds");
+    public double LeapMeters(string id) => SkillOf(id) == WindWalker ? Wind.Meters : Number(SkillOf(id), "meters", 0);
+    public double LeapSeconds(string id) => Number(id == WindWalker ? GustStep : id, "seconds");
     public double CastSeconds(string id) => Number(id, "seconds");
 
     /// <summary>Leave the fight's reach at once, even in the middle of a swing. The caller moves the player.</summary>
@@ -168,13 +168,13 @@ public sealed partial class LiveCombat
     // ---- Gust Step -------------------------------------------------------------------
 
     /// <summary>A dash on a gust of wind. It is no dodge: a blow that reaches the player still lands. The caller moves the player.</summary>
-    private SkillUse Gust()
+    private SkillUse Gust(string id)
     {
         if (Stuck || Rooted || Dodging || Time < _busyUntil) return SkillUse.Busy;
-        if (Resting(GustStep)) return SkillUse.NotReady;
-        if (!CanPay(GustStep)) return SkillUse.NotEnoughMotes; if (OathStopsWeave(GustStep)) return SkillUse.Oath;
-        LowerGuard(); Pay(GustStep); CurrentSwing = null; if (ComesApart(GustStep)) return SkillUse.CameApart; OathWeaves(GustStep, true); CountUse(GustStep);
-        _busyUntil = Time + Number(GustStep, "seconds"); _gustReadyAt = Time + Live.DodgeCooldownSeconds;   // no oftener than a dodge
+        if (Resting(id) || Aloft && !WorksAloft(id)) return SkillUse.NotReady;
+        if (!CanPay(id)) return SkillUse.NotEnoughMotes; if (OathStopsWeave(id)) return SkillUse.Oath;
+        LowerGuard(); Pay(id); CurrentSwing = null; if (ComesApart(id)) return SkillUse.CameApart; OathWeaves(id, true); CountUse(id); Dashed(id);
+        _busyUntil = Time + LeapSeconds(id); _gustReadyAt = Time + Live.DodgeCooldownSeconds;   // no oftener than a dodge
         return SkillUse.Started;
     }
 
@@ -189,7 +189,7 @@ public sealed partial class LiveCombat
         if (Stuck || Dodging || Time < _busyUntil) return SkillUse.Busy;
         if (!CanPay(ManaShield)) return SkillUse.NotEnoughMotes; if (OathStopsWeave(ManaShield)) return SkillUse.Oath;
         LowerGuard(); Pay(ManaShield); CurrentSwing = null; if (ComesApart(ManaShield)) return SkillUse.CameApart; OathWeaves(ManaShield, true); CountUse(ManaShield);
-        _busyUntil = Time + Number(ManaShield, "seconds"); _shieldUntil = Time + Lasts(Number(ManaShield, "lastsSeconds"));   // again renews it, and never adds up
+        if (InFight) SpellWorked(ManaShield); _busyUntil = Time + Number(ManaShield, "seconds"); _shieldUntil = Time + Lasts(Number(ManaShield, "lastsSeconds"));   // again renews it, and never adds up
         return SkillUse.Started;
     }
 
@@ -209,7 +209,7 @@ public static partial class TechniqueCards
 {
     [GeneratedRegex(@"\{(\w+)(%?)\}")] private static partial Regex Named();
 
-    private static double Price(ContentSet c, SkillDef s) => s.Id == "shadow_meld" ? c.Config.Spec.Stealth.MeldMotes : s.System == "magic" ? Formulas.MoteCost(c.Config.Spec, c.Config.Assumed, s.Power ?? 0) : Math.Ceiling(Formulas.WillCost(c.Config.Spec.Will, s.Power ?? 0));
+    private static double Price(ContentSet c, SkillDef s) => s.Id == "shadow_meld" ? c.Config.Spec.Stealth.MeldMotes : c.GeneralSkills.ById.GetValueOrDefault(s.Id) is { Costs: > 0 and var set } ? set : s.System == "magic" ? Formulas.MoteCost(c.Config.Spec, c.Config.Assumed, s.Power ?? 0) : Math.Ceiling(Formulas.WillCost(c.Config.Spec.Will, s.Power ?? 0));
 
     /// <summary>What general-skills.json says of a skill that works by itself, by the names that its card uses.</summary>
     private static Dictionary<string, double> Numbers(ContentSet c, GeneralSkillDef s)
@@ -224,6 +224,7 @@ public static partial class TechniqueCards
             ["cheaper"] = s.BuysCheaper, ["asks"] = s.Persuades?.Requests ?? 0, ["lies"] = s.Persuades?.Lies ?? 0, ["threats"] = s.Persuades?.Threats ?? 0, ["trust"] = s.TrustFaster, ["cows"] = (s.Frightens ?? s.Clang)?.Meters ?? 0, ["runs"] = (s.Frightens ?? s.Clang)?.Seconds ?? 0,
             ["talks"] = s.TalksDown?.Seconds ?? 0, ["hears"] = s.TalksDown?.Meters ?? 0, ["waits"] = s.TalksDown?.WaitSeconds ?? 0,
             ["treats"] = s.Heals ? c.Config.Assumed.People.TreatSeconds : 0, ["hands"] = s.Heals ? s.Meters : 0, ["rests"] = s.RestSeconds, ["keeps"] = s.Mixes, ["bolt"] = s.TrapsCast?.Power ?? 0, ["shards"] = s.TrapsCast?.Shards ?? 0, ["over"] = s.HealsOver ? c.Config.Spec.Healing.OverTimeSeconds : 0,
+            ["casts"] = s.CastsFaster, ["steadies"] = s.SteadyMotes, ["motes"] = s.MotesFaster, ["calms"] = s.RestsFaster, ["core"] = s.CoreMore, ["within"] = s.Combo?.Seconds ?? 0, ["saves"] = s.Combo?.Motes ?? 0, ["reactions"] = s.Combo?.Reactions ?? 0,
         };
         return all.Where(n => n.Value > 0).ToDictionary();
     }
@@ -232,7 +233,7 @@ public static partial class TechniqueCards
     public static string? Text(ContentSet c, string skill)
     {
         if (!c.Strings.TryGetValue($"skill.{skill}.now", out var text)) return null;
-        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers)) { if (c.GeneralSkills.ById.GetValueOrDefault(skill) is not { } general || general.Kind == "active" && c.Skills.GetValueOrDefault(skill)?.System != "will") return null; numbers = Numbers(c, general); if (general.Kind == "active") foreach (var (name, n) in ByHand(c, general)) numbers[name] = n; }
+        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers)) { if (c.GeneralSkills.ById.GetValueOrDefault(skill) is not { } general || general.Kind == "active" && general.Costs <= 0 && c.Skills.GetValueOrDefault(skill)?.System != "will") return null; numbers = Numbers(c, general); if (general.Kind == "active") foreach (var (name, n) in ByHand(c, general)) numbers[name] = n; }
         if (skill == "shadow_meld") numbers = new(numbers) { ["lasts"] = c.Config.Spec.Stealth.MeldSeconds, ["meters"] = c.Config.Spec.Stealth.LeastMeters };   // the spec's own numbers
         if (skill == "swimming") numbers = new(numbers) { ["faster"] = c.Config.Spec.Moving.Swimming.SkillSpeedBonus };
         if (skill == Theft.Lockpicking) numbers = new(numbers) { ["seconds"] = c.Factions.Rules.Theft.LockSecondsWithSkill, ["without"] = c.Factions.Rules.Theft.LockSeconds };

@@ -1406,7 +1406,7 @@
         "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged", "social", "mercy", "trade", "honesty", "cruelty", "crafting", "dark", "earth", "ice", "lightning", "null", "poison", "wind", "growth", "life", "healing", "night", "sound"],
         "counters": ["kills", "spares", "night_spares", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits", "towns_defended", "rare_materials", "ore_absorbs", "thefts_unseen", "regions_visited", "people_protected", "caves_explored", "champion_kills", "fights_won", "melee_fights_won",
           "promises_kept", "unarmed_kills", "runes_carved", "towns_saved", "towns_saved_gently", "gates_held", "lives_saved", "factions_united", "calamity_kills", "kills_from_dark", "assassinations", "guarded_assassinations", "ranged_kills_moving", "long_kills_in_wind", "forest_threats", "forest_champions", "fights_led",
-          "pack_champions", "great_beasts_alone", "great_beasts_barehanded", "spells_cast", "nights_under_stars", "nights_under_moon", "days_underground", "rare_forgings", "masterworks", "runed_masterworks", "heals", "salvage_crafts", "crystals_absorbed", "slimes_merged", "gear_destroyed", "rift_absorbs", "bosses_absorbed", "oaths_fulfilled", "oath_days", "foes_infected", "spells_reflected", "great_spells_reflected", "escapes_unseen"],
+          "pack_champions", "great_beasts_alone", "great_beasts_barehanded", "spells_cast", "nights_under_stars", "nights_under_moon", "days_underground", "rare_forgings", "masterworks", "runed_masterworks", "heals", "salvage_crafts", "crystals_absorbed", "slimes_merged", "gear_destroyed", "rift_absorbs", "bosses_absorbed", "oaths_fulfilled", "oath_days", "foes_infected", "spells_reflected", "great_spells_reflected", "escapes_unseen", "meditations", "shrines_meditated"],
         "distinct": { "species": 61, "materials": 32, "loyal_factions": 7, "skills_mastered": 50, "aspects_cast": 8, "cave_systems": 9, "dungeon_depths": 18, "mountain_hearts": 1, "allies_led": 9 }
       }
     },
@@ -1459,6 +1459,17 @@
       "treatSeconds": 1.5,
       "woundShare": 0.1,
       "workTeaches": 0.25
+    },
+    "casting": {
+      "_comment": "Casting and resting in the played game: what counts toward the magic skills of the catalog, how long a rest is and what it gives. The simulator reads none of this. First values, nobody has played them.",
+      "spellsPerAspect": 50,
+      "dryPerDay": 3,
+      "restSeconds": 20,
+      "restsPerDay": 4,
+      "meditationsPerDay": 20,
+      "restApartMeters": 100,
+      "restTimes": 2,
+      "chainSeconds": 0.15
     },
     "liveCreatures": {
       "_comment": "Creatures and the dungeon in the client. The simulator reads none of this. The bands and the pace of Manifestation are the spec's; where a wisp rests and strikes, the grade of the dungeon's core, its levels and how hard its guardian hits are first guesses.",

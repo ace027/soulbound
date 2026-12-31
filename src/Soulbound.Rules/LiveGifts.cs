@@ -133,7 +133,7 @@ public sealed partial class LiveCombat
     public void StandsAt(string land, double height, double highest) { if (_way.OnTop(height, highest)) GiftDid("featherstep", land); }
 
     /// <summary>How fast the body glides down, in meters a second, or null if it can't.</summary>
-    public double? GlideFalls => Fallen || Riding || Overloaded ? null : _way.GlideFalls;
+    public double? GlideFalls => Fallen || Riding || Overloaded ? null : _way.GlideFalls ?? WindFalls;
     /// <summary>For how long it runs along a wall.</summary>
     public double WallSeconds => Fallen || Riding || Overloaded ? 0 : _way.WallSeconds;
     /// <summary>How fast a fallen body crawls.</summary>

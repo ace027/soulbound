@@ -30,7 +30,7 @@ public class SavedGameTests
             if (t == typeof(LaidTrap)) return new LaidTrap(_next % 2 == 0 ? "snare" : "spike_trap", _next + 0.1, _next + 0.2, _next + 0.3);
         if (t == typeof(Patch)) { var p = new Patch("magma", _next, _next + 0.1, _next + 0.2, _next + 0.3, _next + 0.4); p.Met.Add((Foe)Some(typeof(Foe))); return p; }
         if (t == typeof(Marks)) { var m = new Marks(); Fill(m, "_spent", "_lasting"); return m; }
-        if (t.Name is "LaterHit" or "WillWave" or "SkillArrow") { var x = Activator.CreateInstance(t, true)!; Fill(x); if (t.GetField("Id") is { } id) id.SetValue(x, "tech:sweep:crush"); return x; }
+        if (t.Name is "LaterHit" or "WillWave" or "SkillArrow" or "Arc") { var x = Activator.CreateInstance(t, true)!; Fill(x); if (t.GetField("Id") is { } id) id.SetValue(x, "tech:sweep:crush"); return x; }
         if (t == typeof(SoulStory)) { var s = new SoulStory(); Fill(s); return s; } if (t == typeof(Dictionary<string, int>)) return new Dictionary<string, int> { ["text " + _next] = _next };
         if (t == typeof(SavedLuck)) return new SavedLuck((ulong)_next);
         if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3, Times = _next + 0.4, LandsIn = _next + 0.5, Charge = "text" };
@@ -104,7 +104,7 @@ public class SavedGameTests
     /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair, and the one being enchanted, is saved by its place among the player's things: see CraftingTests and LiveImbuingTests. What <see cref="WillArts"/> runs is in LiveWillTests.</summary>
     private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "Wading", "Stillness", "_repairing", "_setting", "_arts", "Shared", "_me", "Ground", "_witnessedPlayers",   // a fight shared with others belongs to a region, not to a save
         "_bossTook",   // what a boss took within the last second
-        "_ambushed", "_named", "_giftLooked", "_way", "_gifts", "_giftsWith", "SwingThrewFor", "SwingWithstood", "StrikeThrew", "_leyTo", "_leyAt", "_struckBy", "_courtShown",
+        "_ambushed", "_named", "_giftLooked", "_way", "_gifts", "_giftsWith", "SwingThrewFor", "SwingWithstood", "StrikeThrew", "ShadowAt", "_leyTo", "_leyAt", "_struckBy", "_courtShown",
         "_purer", "_called", "Kindred", "OathsInDanger", "Roofed", "AllyLeft", "Away", "StoodInFor", "_treats",
         "HereAt", "_raising", "_pitching", "_pitchedAt"];   // hands stop building when the game is closed, and what is done stays done. _treats is somebody else, whom a save doesn't hold. Of the line above: _purer is worked out from the skills; what an ally called out is over within five seconds, and who stands nearby is told anew by the region, as are an ally in danger and a roof overhead; the oaths count their own seconds. The first of the line above is told from who fights (see below), the next two only say that the titles and the birthright were looked at since it began, _way is made from the life and has a test of its own below, _gifts too (MoreGiftsInPlayTests), the others are read the moment a swing or a strike lands, and a region shows the last one of that line anew with every update
 

@@ -1161,6 +1161,13 @@
       "unlock": null,
       "source": "designer",
       "target": "single"
-    }
+    },
+    {"id": "spell_focus", "number": 33, "tier": "basic", "category": "passive", "system": "none", "tags": ["magic"], "unlock": [{"counter": "spells_that_worked", "gte": 200}], "source": "designer", "target": "single"},
+    {"id": "mana_recovery", "number": 34, "tier": "basic", "category": "passive", "system": "none", "tags": ["magic"], "unlock": [{"counter": "motes_run_out", "gte": 20}], "source": "designer", "target": "single"},
+    {"id": "meditation", "number": 78, "tier": "basic", "category": "passive", "system": "none", "tags": ["magic"], "unlock": [{"counter": "calm_rests", "gte": 20}], "source": "designer", "target": "single"},
+    {"id": "shadow_step", "number": 88, "tier": "advanced", "category": "active", "system": "none", "tags": ["dark", "stealth"], "power": 0, "unlock": null, "source": "designer", "target": "single"},
+    {"id": "quick_cast", "number": 108, "tier": "advanced", "category": "passive", "system": "none", "tags": ["magic"], "unlock": null, "source": "designer", "target": "single"},
+    {"id": "mana_well", "number": 109, "tier": "advanced", "category": "passive", "system": "none", "tags": ["magic"], "unlock": null, "source": "designer", "target": "single"},
+    {"id": "elemental_affinity", "number": 135, "tier": "advanced", "category": "passive", "system": "none", "tags": ["magic"], "unlock": [{"distinct": "aspects_used", "distinctGte": 4}], "source": "designer", "target": "single"}
   ]
 }

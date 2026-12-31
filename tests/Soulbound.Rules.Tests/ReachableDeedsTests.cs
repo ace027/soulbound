@@ -76,9 +76,11 @@ public partial class ReachableDeedsTests
         [Counters.OathsFulfilled] = () => Swears(), [FormDeeds.OathDays] = () => Swears(),
         [FormDeeds.FoesInfected] = () => { var f = Start(); Assert.True(f.Inflict(Weak("dire_boar"), "poison", 1)); return f.Life; },
         [FormDeeds.SpellsReflected] = () => ParriesASpell("battlemage"), [FormDeeds.GreatSpellsReflected] = () => ParriesASpell(Content.Creatures.Values.First(c => c.Tier is "champion" && c.Power != "will").Id),
-        [FormDeeds.EscapesUnseen] = () => { var f = Start(); var foe = Weak("dire_boar"); f.Engage(foe); f.Blind(foe, 5); for (var i = 0; i < 400 && f.InFight; i++) f.Advance(0.05); return f.Life; }
+        [FormDeeds.EscapesUnseen] = () => { var f = Start(); var foe = Weak("dire_boar"); f.Engage(foe); f.Blind(foe, 5); for (var i = 0; i < 400 && f.InFight; i++) f.Advance(0.05); return f.Life; },
+        [Counters.Meditations] = Rests, [Counters.ShrinesMeditated] = Rests
     };
     private static LifeState ParriesASpell(string from) { var f = Start(); var foe = Weak(from); f.Engage(foe); while (f.Time < foe.NextAttack - 0.05) f.Advance(0.05); f.RaiseGuard(); f.Advance(0.06); Assert.Equal(BlowOutcome.Parried, f.FoeStrikes(foe, true, melee: false)!.Value.Outcome); return f.Life; }
+    private static LifeState Rests() { var f = Start(); f.Shrine = LiveCombat.Wayshrine; Assert.True(f.Rest()); f.Advance(Config.Assumed.Casting.RestSeconds + 0.1); return f.Life; }
     private static LifeState Swears() { var f = Start(); Assert.Equal(OathRefusal.None, f.Life.Vows.Swear("open_hand", true)); f.Life.PlayMinutes += Content.Oaths.KeptDays * SoulQuests.DayMinutes(Content); f.Advance(0.1); return f.Life; }
     private static LifeState Spare(bool night)
     {
@@ -131,7 +133,7 @@ public partial class ReachableDeedsTests
 
     [Theory]
     [InlineData("human", "vanguard", true)] [InlineData("human", "exemplar", true)] [InlineData("elf", "ranger", true)] [InlineData("dwarf", "deep_delver", true)] [InlineData("slime", "acid_slime", true)] [InlineData("slime", "mimic_slime", true)]
-    [InlineData("human", "seeker", false)] [InlineData("human", "ascetic", false)] [InlineData("human", "saint", false)] [InlineData("human", "blessed", false)]
+    [InlineData("human", "seeker", true)] [InlineData("human", "ascetic", true)] [InlineData("human", "saint", true)] [InlineData("human", "blessed", true)]
     [InlineData("elf", "windrunner", true)] [InlineData("elf", "gale_archer", true)] [InlineData("elf", "warden", true)] [InlineData("elf", "nightblade", true)] [InlineData("elf", "shadow_blade", true)] [InlineData("elf", "spellwright", false)]
     [InlineData("human", "legend", true)] [InlineData("human", "envoy", false)] [InlineData("human", "regent", false)] [InlineData("dwarf", "rune_adept", true)] [InlineData("dwarf", "forge_master", true)] [InlineData("slime", "quartz_slime", true)] [InlineData("slime", "gem_slime", true)]
     public void TheseFormsCountAsReachable(string race, string form, bool open) => Assert.Equal(open, Evolution.CanBeReached(Content, Content.Races[race], Content.Races[race].Forms.Single(f => f.Id == form)));

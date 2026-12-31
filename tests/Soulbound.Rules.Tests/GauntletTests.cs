@@ -10,7 +10,7 @@ public class GauntletTests
     /// <summary>The checks beside the catalog without its rarest skills. Those are spells of the dark too, and a proposal so close to one of them is that skill.</summary>
     private static readonly Gauntlet Common = Without(s => s.Tier is not ("basic" or "advanced"));
     /// <summary>And without the three dark bolts of the game, because a plain bolt of the dark is one of them.</summary>
-    private static Gauntlet Without(Predicate<GeneralSkillDef> which) { var c = ContentSet.Load(DataDir); foreach (var id in new[] { "umbra_bolt", "necrotic_bolt", "poison_bolt" }) c.Skills.Remove(id); c.GeneralSkills.Skills = [.. c.GeneralSkills.Skills.Where(s => !which(s))]; return new(c); }
+    private static Gauntlet Without(Predicate<GeneralSkillDef> which) { var c = ContentSet.Load(DataDir); foreach (var id in new[] { "umbra_bolt", "necrotic_bolt", "poison_bolt" }) c.Skills.Remove(id); foreach (var s in c.GeneralSkills.Skills) if (which(s)) c.Skills.Remove(s.Id); c.GeneralSkills.Skills = [.. c.GeneralSkills.Skills.Where(s => !which(s))]; return new(c); }
 
     private static Dossier Life(string race, params (string Tag, double Affinity)[] known) => new()
     {

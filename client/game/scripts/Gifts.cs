@@ -90,6 +90,9 @@ public sealed partial class Gifts : Node3D
     }
 
     /// <summary>Where the player has been: the only way back a birthright may take.</summary>
+    /// <summary>Something else put the player in another place: the way there wasn't walked.</summary>
+    internal void Forget() { _path.Clear(); Remember(); }
+
     private void Remember()
     {
         if (_fight.GiftRemembers is not (> 0 and var back)) return;

@@ -43,7 +43,7 @@ public sealed partial class LiveCombat
     public SpellPlan? Grown(string id) => _c.GrownSpell(SkillOf(id));
 
     /// <summary>It bursts from its caster over everyone near: Light Flare, and what it grows into.</summary>
-    public bool IsFlare(string id) => SkillOf(id) == LightFlare || Grown(id)?.Skill is { Trail: null, Meters: 0, AreaMeters: > 0 };
+    public bool IsFlare(string id) => SkillOf(id) == LightFlare || Grown(id) is { Gives: 0, Skill: { Trail: null, Meters: 0, AreaMeters: > 0 } };
     /// <summary>It lies where its caster runs.</summary>
     public bool LeavesTrail(string id) => Grown(id)?.Skill.Trail is not null;
 
@@ -56,14 +56,18 @@ public sealed partial class LiveCombat
     /// <summary>A picture of a spell that somebody else let go. It does nothing.</summary>
     public Bolt Seen(string id) => Loose(id, 0);
 
-    private Bolt Loose(string id, double times) => new(_c.Skills[id]) { Times = times, Through = Grown(id)?.Skill.Through == true, AreaMeters = Grown(id)?.Skill.AreaMeters ?? 0 };
+    /// <summary>How far a spell flies once it has left the hand.</summary>
+    public double FliesFar(string id) => Loose(id, 1).Meters;
+    private Bolt Loose(string id, double times) => new(_c.Skills[id]) { Times = times, Through = Grown(id)?.Skill.Through == true, AreaMeters = Grown(id)?.Skill.AreaMeters ?? 0, Meters = BoltReach(id) };
+    /// <summary>How far such a bolt flies.</summary>
+    public double BoltReach(string id) => Grown(id)?.Skill.Meters ?? Live.BoltMeters;
 
     /// <summary>A bolt with an area met no foe, but a wall or the end of its way. It bursts there. Returns whether it did.</summary>
     public bool BoltEnds(Bolt bolt, (double X, double Y, double Z) place)
     {
         if (Fallen || bolt.Landed || bolt.AreaMeters <= 0 || Ground is null) return false;
         bolt.Landed = true; if (GoesWide(_own)) return true;
-        if (Spreads(bolt, place, PlanOf(bolt.Spell), PowerOfSpell(bolt.Spell, bolt.FromItem) * bolt.Times) > 0) { MagicDone(bolt.FromItem); Used(bolt.Spell.Id, bolt.FromItem); }
+        if (Spreads(bolt, place, PlanOf(bolt.Spell), PowerOfSpell(bolt.Spell, bolt.FromItem) * bolt.Times) > 0) { MagicDone(bolt.FromItem); Used(bolt.Spell.Id, bolt.FromItem); SpellWorked(bolt.Spell.Id, bolt.FromItem); }
         return true;
     }
 
@@ -110,7 +114,7 @@ public sealed partial class LiveCombat
     {
         foreach (var foe in Near((p.X, p.Y, p.Z), Live.TrailMeters).Where(f => !p.Met.Contains(f)).ToList())
         {
-            p.Met.Add(foe); Join(foe); DoesHarm(); MagicDone(_trailFromItem); var plan = PlanOf(_c.Skills[p.Reaction]); var damage = 0.0;
+            p.Met.Add(foe); Join(foe); DoesHarm(); MagicDone(_trailFromItem); if (p.Met.Count == 1) SpellWorked(p.Reaction, _trailFromItem); var plan = PlanOf(_c.Skills[p.Reaction]); var damage = 0.0;
             if (plan.AtOnce > 1e-9) { damage = Deal(foe, plan.AtOnce * p.Power * plan.Against(foe.Def.Tags), 0, physical: false); Burst?.Invoke(foe, p.Reaction, damage); }
             SpellTouches(foe, plan, p.Power, damage);
         }

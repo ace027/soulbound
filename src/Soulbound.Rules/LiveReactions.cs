@@ -52,19 +52,13 @@ public sealed partial class LiveCombat
 
     /// <summary>A spell's hit has landed: do what its data says besides the damage, then let its aspect meet the mark that is there.</summary>
     /// <param name="times">What the caster's things and an overload make of its power.</param>
-    private void SpellTouches(Foe foe, HitPlan plan, double times, double damage)
+    private void SpellTouches(Foe foe, HitPlan plan, double times, double damage, bool jumps = true)
     {
         if (foe.Fights) foreach (var s in plan.Statuses) Inflict(foe, s.Status, s.Power * times, s.Stacks, seconds: s.Seconds);
         if (plan.Drains > 0) Heal(damage * plan.Drains);
-        if (plan.Jumps > 0 && Ground is { } ground)
-        {
-            var struck = new HashSet<Foe> { foe }; var from = foe;
-            for (var i = 0; i < plan.Jumps && Near(ground.At(from), plan.JumpMeters).FirstOrDefault(f => !struck.Contains(f)) is { } next; i++)
-            { struck.Add(next); Join(next); Bursts(next, "chain", plan.AtOnce * plan.JumpShare * times); from = next; }
-        }
+        if (plan.Jumps > 0 && jumps) Arcs(foe, plan, times);
         if (foe.Spared || foe.GaveUp) return;
-        if ((foe.Marks ??= new()).Hit(_c, foe.Ailing ??= new(), plan.Mark, plan.Total * times, FoesTime) is { } reaction) React(foe, reaction, plan.Total * times);
-        _ailing.TryAdd(foe, foe.Ailing);
+        MarksIt(foe, plan.Mark, plan.Total * times);
     }
 
     /// <summary>What a reaction does, to the one that was hit and to whoever stands near.</summary>

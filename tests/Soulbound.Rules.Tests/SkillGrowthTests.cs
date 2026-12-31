@@ -66,10 +66,10 @@ public class SkillGrowthTests
     [InlineData(30, 5, 5, "flame_burst")] [InlineData(5, 30, 5, "searing_lance")] [InlineData(5, 5, 30, "ember_trail")]
     public void ASkillGrowsAlongItsUseOnceMasteryAndRankAreThere(int group, int single, int fleeing, string into)
     {
-        var (l, g) = Life(TestData.Content, ("ember_touch", 9), ("frost_grip", 10)); var s = l.Skills["ember_touch"]; (s.UsesGroup, s.UsesSingle, s.UsesFleeing) = (group, single, fleeing);
+        var (l, g) = Life(TestData.Content, ("ember_touch", 9), ("tide_bolt", 10)); var s = l.Skills["ember_touch"]; (s.UsesGroup, s.UsesSingle, s.UsesFleeing) = (group, single, fleeing);
         Assert.Equal(new NextStep("ember_touch", into, Waits.Mastery, 2), g.Next("ember_touch")); s.Level = 10; Assert.Equal(Waits.Nothing, g.Next("ember_touch")!.Waits);
-        l.Skills["frost_grip"].Level = 9; Assert.Equal(Waits.Rank, g.Next("ember_touch")!.Waits); Assert.Empty(g.Evolve()); Assert.True(g.Knows("ember_touch"));   // 19 points, and Advanced needs 20
-        l.Skills["frost_grip"].Level = 10; Assert.Equal([into], g.Evolve()); Assert.Equal(1, l.Skills[into].Level); Assert.False(l.Skills.ContainsKey("ember_touch")); Assert.Equal(1, l.SkillsUnlocked);
+        l.Skills["tide_bolt"].Level = 9; Assert.Equal(Waits.Rank, g.Next("ember_touch")!.Waits); Assert.Empty(g.Evolve()); Assert.True(g.Knows("ember_touch"));   // 19 points, and Advanced needs 20
+        l.Skills["tide_bolt"].Level = 10; Assert.Equal([into], g.Evolve()); Assert.Equal(1, l.Skills[into].Level); Assert.False(l.Skills.ContainsKey("ember_touch")); Assert.Equal(1, l.SkillsUnlocked);
         Assert.Equal((21, 2), (g.RankPoints("magic"), g.Rank("magic")));   // growing costs no rank
         // Earned once more, it doesn't grow again, and doesn't count twice.
         l.Skills["ember_touch"] = new SkillState { Id = "ember_touch", Level = 10, UsesSingle = 9 }; Assert.Equal(Waits.UsedUp, g.Next("ember_touch")!.Waits); Assert.Empty(g.Evolve()); Assert.Equal(21, g.RankPoints("magic"));
@@ -81,7 +81,7 @@ public class SkillGrowthTests
         var (l, g) = Life(With(("earthshaker", "will", null), ("executioner", "will", null), ("endless_maw", "none", null), ("iron_body", "none", null)), ("power_strike", 10), ("mana_shield", 10), ("tactical_retreat", 10), ("devourer", 10), ("stone_skin", 10));
         l.Skills["power_strike"].UsesSingle = 50; Assert.Equal(Waits.Usage, g.Next("power_strike")!.Waits);   // neither on groups nor as a finisher
         l.Skills["power_strike"].UsesGroup = 3; g.Record.Finishers["power_strike"] = 4; Assert.Equal(("executioner", Waits.Choice), (g.Next("power_strike")!.To, g.Next("power_strike")!.Waits));
-        Assert.Equal(Waits.NotBuilt, g.Next("mana_shield")!.Waits); Assert.Equal(Waits.Deed, g.Next("devourer")!.Waits); Assert.Null(g.Next("pain_tolerance"));
+        Assert.Equal(Waits.Rank, g.Next("mana_shield")!.Waits); Assert.Equal(Waits.NotBuilt, Life(TestData.Content, ("devourer", 10)).Growth.Next("devourer")!.Waits); Assert.Equal(Waits.Deed, g.Next("devourer")!.Waits); Assert.Null(g.Next("pain_tolerance"));
         Assert.Equal(0, g.Next("stone_skin")!.RankNeeded); Assert.Equal(["iron_body"], g.Evolve()); Assert.Equal("executioner", g.Agree("power_strike", true));   // a skill of no system has no gate
     }
 

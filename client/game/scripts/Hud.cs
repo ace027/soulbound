@@ -281,6 +281,7 @@ public partial class Hud : CanvasLayer
         if (fight.Foraging) { Doing(Ui("gather.now.forage"), fight.ForagingShare); return; }
         if (Stealing is { } theft) { Doing(theft, fight.StealingShare); return; }
         if (fight.LeyTo is { } shrine) { Doing(Ui("ley.going", Main.ShrineName(_content, shrine)), fight.LeyShare); return; }
+        if (fight.Resting()) { Doing(Ui("rest.going"), fight.RestShare); return; }
         if (fight.Handling is { } trap) { Doing(Ui(fight.Lifting ? "trap.lifting" : "trap.laying", _content.Name("material", trap.Material)), fight.HandlingShare); return; }
         if (fight.Work is { } work) { Doing(Ui("craft.at_work", work.Gear is { } g ? Things.Name(_content, g) : _content.Name("material", work.Makes)), fight.WorkShare(work)); return; }
         if (fight.Repairing is { } mended) { Doing(Ui("craft.repairing", Things.Name(_content, mended)), fight.RepairShare); return; }
@@ -338,7 +339,7 @@ public partial class Hud : CanvasLayer
         if (WillWords.Now(content, skill) is { } built) return built; if (TechniqueCards.Text(content, skill) is { } filled) return filled;
         if (!content.Strings.TryGetValue($"skill.{skill}.now", out var now)) return content.Text("skill", skill, "effect");
         if (content.GrownSpell(skill) is { } grown)
-            return string.Format(now, grown.Skill.Meters, grown.Skill.AreaMeters, content.Config.Spec.Status.Effects["burn"].Seconds, grown.Motes, $"{grown.Behind * 100:0}", grown.Skill.Trail?.Seconds ?? 0, grown.Statuses.FirstOrDefault(s => s.Status == "blind")?.Seconds ?? 0, grown.Hit.SmiteTimes);
+            return string.Format(now, grown.Skill.Meters, grown.Skill.AreaMeters, content.Config.Spec.Status.Effects["burn"].Seconds, grown.Motes, $"{grown.Behind * 100:0}", grown.Skill.Trail?.Seconds ?? 0, grown.Statuses.FirstOrDefault(s => s.Status == "blind")?.Seconds ?? 0, grown.Hit.SmiteTimes, grown.Statuses.FirstOrDefault()?.Seconds ?? 0, grown.Hit.JumpMeters, $"{grown.Hit.JumpShare * 100:0}", content.Config.Spec.Status.ShieldSeconds, $"{grown.Gives * content.Config.Spec.Status.ShieldPerPower:0}");
         var live = content.Config.Assumed.LiveCombat; var ails = content.Config.Spec.Status.Effects; var def = content.Skills[skill]; string Percent(double by) => $"{Math.Abs(by - 1) * 100:0}";
         var price = def.System == "magic" ? def.Weave?.Cost ?? Formulas.MoteCost(content.Config.Spec, content.Config.Assumed, def.Power ?? 0) : Formulas.WillCost(content.Config.Spec.Will, def.Power ?? 0);
         return string.Format(now, Percent(live.BattleCryFoeDamage), Percent(live.BattleCryOwnDamage), live.BattleCryLastsSeconds, $"{Math.Ceiling(price):0}", ails["burn"].Seconds, live.PushMeters,

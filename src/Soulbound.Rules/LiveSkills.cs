@@ -64,7 +64,7 @@ public sealed partial class LiveCombat
     /// <summary>A foe that lost its nerve to a Battle Cry hits softer until the cry fades.</summary>
     public bool Shaken(Foe foe) => foe.ShakenUntil > FoesTime;
 
-    private bool WorksHere(string id) => IsStrike(id) || Treats(id) || IsWoven(id) || IsFlare(id) || LeavesTrail(id) || IsStance(id) || IsCry(id) || IsShout(id) || id is TacticalRetreat or GustStep or ManaShield or ShadowMeld or GuardiansVow;
+    private bool WorksHere(string id) => IsStrike(id) || Treats(id) || IsWoven(id) || IsFlare(id) || LeavesTrail(id) || IsStance(id) || IsCry(id) || IsShout(id) || IsBarrier(id) || id is TacticalRetreat or GustStep or WindWalker or ManaShield or ShadowMeld or ShadowStep or GuardiansVow;
     /// <summary>A blow by hand: a technique, or a spell that works by touch.</summary>
     private bool IsStrike(string id) => _c.Skills[id] is { Category: "active", Power: > 0, Target: not "area" } s && (s.System == "will" || s.System == "magic" && s.Tags.Contains("melee")) && !Treats(id);
     public double WillCost(string id) => PriceOfWill(id);
@@ -83,7 +83,9 @@ public sealed partial class LiveCombat
         if (Deep && (LeapMeters(id) > 0 || WeaponUseless && _c.Skills[id].System == "will" && IsStrike(id))) return SkillUse.InWater;   // a leap needs ground under the feet
         if (Treats(id)) return Treat(id);
         if (id == TacticalRetreat) return Retreat();
-        if (id == GustStep) return Gust();
+        if (id is GustStep or WindWalker) return Gust(id);
+        if (id == ShadowStep) return StepsThrough();
+        if (IsBarrier(id)) return RaiseBarrier(id, charge);
         if (id == ManaShield) return RaiseShield();
         if (id == ShadowMeld) return Meld();
         if (id == GuardiansVow) return SpeakVow();
@@ -120,14 +122,14 @@ public sealed partial class LiveCombat
         var fromItem = strike.Charge is not null; var skill = _c.Skills[strike.Id]; var with = IsSpell(strike.Id) ? Bound.Alone : Binds(strike.Id, skill.Power!.Value); if (Fallen) return 0; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? PowerOfSpell(skill, fromItem) * strike.Times : with.Scale); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
         var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, pierces: IgnoresArmor(strike.Id) ? 1 : 0, offFace: offFace, critical: strike.Critical, skilled: spell ? 0 : Skilled); strike.Critical = CriticalBlow;
         Used(strike.Id, fromItem, !foe.Alive); if (spell) SpellTouches(foe, SkillPlans.Of(_c, skill)!, power / skill.Power!.Value, damage); else Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
-        if (spell) MagicDone(fromItem); if (Staggers(strike.Id)) StrikeThrew = Throw(foe); if (!spell && WillNumbers.Skills.TryGetValue(strike.Id, out var made) && _arts.WillFromArmor(PlanOf(made)) is > 0 and var more) AddWill(more); if (!spell) CountImbued(foe);
+        if (spell) { MagicDone(fromItem); SpellWorked(strike.Id, fromItem); } if (Staggers(strike.Id)) StrikeThrew = Throw(foe); if (!spell && WillNumbers.Skills.TryGetValue(strike.Id, out var made) && _arts.WillFromArmor(PlanOf(made)) is > 0 and var more) AddWill(more); if (!spell) CountImbued(foe);
         return damage + (spell ? 0 : GiftRepeats(foe, power * AtOnce(skill) * critical, IgnoresArmor(strike.Id) ? 1 : 0)) + SpellLands(foe, with, 1, true);
     }
 
     /// <summary>Light bursts from the player over everyone near.</summary>
     private void Flare(string id, IReadOnlyList<Foe> foes, double times, bool fromItem)
     {
-        var skill = _c.Skills[id]; times *= PowerOfSpell(skill, fromItem); var plan = PlanOf(skill); var each = Grown(id) is null ? skill.Power!.Value : plan.AtOnce; Used(id, fromItem); if (Mirrors) return;
+        var skill = _c.Skills[id]; times *= PowerOfSpell(skill, fromItem); var plan = PlanOf(skill); var each = Grown(id) is null ? skill.Power!.Value : plan.AtOnce; Used(id, fromItem); if (Mirrors) return; if (foes.Count > 0) SpellWorked(id, fromItem);
         foreach (var foe in foes) { Join(foe); MagicDone(fromItem); if (GoesWide(_own)) continue; var damage = Deal(foe, each * times * plan.Against(foe.Def.Tags), foe == foes[0] ? 1 : 0, physical: false); Flared?.Invoke(foe, damage); SpellTouches(foe, plan, times, damage); }
     }
     /// <summary>A flare hurt a foe.</summary>

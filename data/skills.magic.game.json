@@ -193,6 +193,10 @@
       "unlock": null,
       "source": "designer",
       "target": "area"
-    }
+    },
+    {"id": "glacial_prison", "number": 84, "tier": "advanced", "category": "active", "system": "magic", "tags": ["water"], "power": 10, "aspect": "water", "unlock": null, "source": "designer", "target": "single"},
+    {"id": "chain_lightning", "number": 85, "tier": "advanced", "category": "active", "system": "magic", "tags": ["lightning"], "power": 12, "aspect": "wind", "unlock": null, "source": "designer", "target": "single"},
+    {"id": "wind_walker", "number": 87, "tier": "advanced", "category": "active", "system": "magic", "tags": ["wind"], "power": 0, "aspect": "wind", "unlock": null, "source": "designer", "target": "single"},
+    {"id": "mana_barrier", "number": 107, "tier": "advanced", "category": "active", "system": "magic", "tags": ["magic", "defense"], "power": 14, "unlock": null, "source": "designer", "target": "area"}
   ]
 }

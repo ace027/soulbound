@@ -7,6 +7,8 @@ public sealed record Bolt(SkillDef Spell)
     public bool Through { get; init; }
     /// <summary>Where it lands, it reaches everyone this near.</summary>
     public double AreaMeters { get; init; }
+    /// <summary>How far it flies.</summary>
+    public double Meters { get; init; }
     /// <summary>It came from an item, so it has the weave's own power and teaches nothing.</summary>
     public bool FromItem { get; init; }
     /// <summary>Whether it went through this one already.</summary>
@@ -34,7 +36,7 @@ public sealed partial class LiveCombat
 
     public double MaxMotes => LifeEngine.Derive(Life).MaxMotes;
     /// <summary>Motes drawn from the field each second. The density is that of the aspect cast last.</summary>
-    public double Flow => GiftFlow * (Outfit.Flow(Life) + Imbuing.Adds(Life, Imbuing.Flow)) * Spec.Mana.FlowMotesPerSecond * (_lastAspect is { } a ? Region.Aether.GetValueOrDefault(a, 1) : 1) * Stillness * Calm;
+    public double Flow => GiftFlow * Eases * (Outfit.Flow(Life) + Imbuing.Adds(Life, Imbuing.Flow)) * Spec.Mana.FlowMotesPerSecond * (_lastAspect is { } a ? Region.Aether.GetValueOrDefault(a, 1) : 1) * Stillness * Calm;
     /// <summary>A spell is taking shape and hasn't left the hand. A blow or a dodge ends it.</summary>
     public bool Casting => CurrentTechnique is { Landed: false } t && IsWoven(t.Id);
 
@@ -46,16 +48,16 @@ public sealed partial class LiveCombat
     /// <summary>A spell that heals its own caster.</summary>
     public bool Mends(string id) => _c.Skills[SkillOf(id)] is { Category: "active", System: "magic", Weave.Shape: "self", Aspect: "life" };
     /// <summary>What a spell costs: the motes in its weave. Where the spec gives no weave, the simulator's formula stands in.</summary>
-    public double MoteCost(string id) => Math.Max(1, Woven(id) - Outfit.MotesOff(Life, _c.Skills[id].Aspect));
+    public double MoteCost(string id) => Motes(id);
     /// <summary>Paid for in motes: every spell, and Shadow Meld.</summary>
-    public bool TakesMotes(string id) => IsSpell(id) || id == ShadowMeld;
+    public bool TakesMotes(string id) => IsSpell(id) || id is ShadowMeld or ShadowStep;
     /// <summary>What a skill costs, in motes or in Will. An item pays with a charge instead.</summary>
-    public double Price(string id) => IsCharge(id) ? 0 : IsSpell(id) ? MoteCost(id) : id == ShadowMeld ? Sneaky.MeldMotes : id == GuardiansVow ? 0 : WillCost(id);
+    public double Price(string id) => IsCharge(id) ? 0 : IsSpell(id) ? MoteCost(id) : id == ShadowMeld ? Sneaky.MeldMotes : id == ShadowStep ? General.ById[id].Costs : id == GuardiansVow ? 0 : WillCost(id);
     public bool CanPay(string id) => IsCharge(id) ? ChargeUse(id) == ImbueUse.Ready : (TakesMotes(id) ? Life.Motes : Will) >= Price(id);
-    private void Pay(string id) { if (IsSpell(id)) { Life.Motes -= MoteCost(id); _lastAspect = _c.Skills[id].Aspect; GiftPaid(id); } else if (TakesMotes(id)) Life.Motes -= Price(id); else { Will -= WillCost(id); _parriedAt = double.NegativeInfinity; } }
+    private void Pay(string id) { if (IsSpell(id)) { var motes = MoteCost(id); Life.Motes -= motes; PaidSpell(id, motes); GiftPaid(id); } else if (TakesMotes(id)) Life.Motes -= Price(id); else { Will -= WillCost(id); _parriedAt = double.NegativeInfinity; } }
 
     /// <summary>The spells that can be woven by hand, those of a higher magic rank included. One that isn't offered yet is left out.</summary>
-    public IReadOnlyList<SkillDef> Weavable => [.. _c.Skills.Values.Where(s => s is { GameOnly: true, Offered: true } && IsWoven(s.Id))];
+    public IReadOnlyList<SkillDef> Weavable => [.. _c.Skills.Values.Where(s => s is { GameOnly: true, Offered: true, Weave: not null } && IsWoven(s.Id))];
     /// <summary>The magic rank it takes to weave a spell by hand. A spell that is known already needs none.</summary>
     public int RankToWeave(string id) => _c.Skills[id].Weave is { } w ? _c.Magic.RankToWeave(w) : 1;
     public bool MayWeave(string id) => LifeEngine.Rank(Life, "magic") >= RankToWeave(id);
@@ -69,7 +71,7 @@ public sealed partial class LiveCombat
         return true;
     }
 
-    private double SecondsToCast(string id, bool fromItem) => fromItem || Life.Skills.ContainsKey(id) ? Live.CastSeconds : Live.HandWovenCastSeconds;
+    private double SecondsToCast(string id, bool fromItem) => fromItem ? Live.CastSeconds : Powers.CastSeconds(Life.Skills.ContainsKey(id) ? Live.CastSeconds : Live.HandWovenCastSeconds, _c.WeaveOf(id)?.Aspects.ToList() ?? []);
 
     private SkillUse StartWeave(string id, string? charge, bool stolen = false)
     {
@@ -102,7 +104,7 @@ public sealed partial class LiveCombat
         if (Fallen || !foe.Alive || bolt.Landed && !bolt.Through || !bolt.Met.Add(foe)) return 0;
         var first = !bolt.Landed; bolt.Landed = true; Join(foe); var spell = bolt.Spell; if (GoesWide(_own)) return 0;
         var plan = PlanOf(spell); var times = PowerOfSpell(spell, bolt.FromItem) * bolt.Times * (first ? 1 : Grown(spell.Id)!.Behind);
-        var damage = Deal(foe, plan.AtOnce * times * plan.Against(foe.Def.Tags), first ? 1 : 0, physical: false); MagicDone(bolt.FromItem); if (first) Used(spell.Id, bolt.FromItem, !foe.Alive);
+        var damage = Deal(foe, plan.AtOnce * times * plan.Against(foe.Def.Tags), first ? 1 : 0, physical: false); MagicDone(bolt.FromItem); if (first) { Used(spell.Id, bolt.FromItem, !foe.Alive); SpellWorked(spell.Id, bolt.FromItem); }
         if (bolt.AreaMeters > 0 && Ground is { } ground) Spreads(bolt, ground.At(foe), plan, times);
         SpellTouches(foe, plan, times, damage); GiftBoltLands(bolt, foe);
         return damage;
@@ -114,7 +116,7 @@ public sealed partial class LiveCombat
 
     private void AdvanceMagic(double seconds)
     {
-        AdvanceMagicGifts(); if (Gifts.Hollow) { Breathes(); return; }
+        AdvanceMagicGifts(); AdvanceRest(); ArcsLand(); if (Gifts.Hollow) { Breathes(); return; }
         if (!Fallen) Life.Motes = Math.Clamp(Life.Motes + (Flow - Outfit.Drain(Life)) * seconds, 0, MaxMotes);
     }
 }

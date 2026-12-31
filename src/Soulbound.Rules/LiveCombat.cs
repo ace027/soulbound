@@ -326,7 +326,7 @@ public sealed partial class LiveCombat
 
         if (Time - _lastBlow > Spec.Will.OutOfCombatDrainDelaySeconds && _arts.Fades) Will = Math.Max(0, Will - Spec.Will.OutOfCombatDrainPerSecond * seconds);
         var maxHp = LifeEngine.Derive(Life).MaxHp;
-        if (Life.LingeringDamage <= 0 && !Hurting && !Drowning && (Life.Belongings is null || Time - _lastBlow >= Spec.Healing.RestAfterSeconds)) Life.Hp = Math.Min(maxHp, Life.Hp + _c.Config.Assumed.Pacing.RestHpRegenPerSecond * Food.Rest(Life) * RestTimes * maxHp * seconds);
+        if (Life.LingeringDamage <= 0 && !Hurting && !Drowning && (Life.Belongings is null || Time - _lastBlow >= Spec.Healing.RestAfterSeconds)) Life.Hp = Math.Min(maxHp, Life.Hp + _c.Config.Assumed.Pacing.RestHpRegenPerSecond * Food.Rest(Life) * EasesHealth * maxHp * seconds);
         return null;
     }
 

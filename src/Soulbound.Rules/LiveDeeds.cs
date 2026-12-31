@@ -26,10 +26,9 @@ public static class FormDeeds
     /// </summary>
     public static readonly Dictionary<string, string> Waiting = new()
     {
-        [Counters.Meditations] = "resting", [Counters.ShrinesMeditated] = "resting",
         // This one is counted already, but no craft skill in the game aims above Masterwork.
         [LegendariesForged] = "a craft skill above Master Smith",
-        ["spirits_met"] = "animal spirits", ["spirits_bound"] = "animal spirits", ["great_spirits_met"] = "animal spirits", ["great_spirits_bound"] = "animal spirits", ["ancestors_met"] = "animal spirits", ["slept_in_mountain"] = "resting",
+        ["spirits_met"] = "animal spirits", ["spirits_bound"] = "animal spirits", ["great_spirits_met"] = "animal spirits", ["great_spirits_bound"] = "animal spirits", ["ancestors_met"] = "animal spirits", ["slept_in_mountain"] = "sleep",
         ["people_fooled"] = "race skills", ["shapes_held"] = "race skills", ["foes_hexed"] = "race skills", ["cured_or_cursed"] = "race skills", ["sacred_totems"] = "race skills",
         ["full_moons_hunted"] = "the calendar", ["storms_at_leyline"] = "the calendar", ["celestial_events"] = "the calendar", ["events_foretold"] = "the calendar", ["rifts_entered"] = "rifts",
         ["weaves_designed"] = "weaves of one's own", ["compounds_woven"] = "weaves of one's own", ["raids_led"] = "parties", ["apprentices_taught"] = "apprentices", ["followers"] = "followers", ["factions_brokered"] = "quests between factions",

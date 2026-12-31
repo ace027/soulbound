@@ -74,7 +74,8 @@ public class EvolutionTests
         Assert.True(Can("human", "enlightened")); Assert.True(Can("dwarf", "shieldbearer")); Assert.True(Can("slime", "greater_slime"));
         Assert.True(Can("human", "noble"));   // by talking
         Assert.True(Can("human", "hero"));   // by helping in a raid
-        Assert.False(Can("human", "ascetic")); Assert.False(Can("human", "blessed"));   // nobody meditates or tends the wounded yet; the whole list: ReachableDeedsTests
+        Assert.True(Can("human", "ascetic"));   // by resting
+        Assert.True(Can("human", "blessed"));   // by resting at shrines first, and tending the wounded
     }
 
     // ---- places ---------------------------------------------------------------

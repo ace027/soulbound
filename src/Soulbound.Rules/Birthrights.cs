@@ -234,19 +234,25 @@ public static class LiveCounters
         CriticalHits = "critical_hits", HiddenFoesFound = "hidden_foes_found", SpellsWitnessed = "spells_witnessed", NightsWithoutLight = "nights_without_light",
         HiddenItemsFound = "hidden_items_found", ItemsInspected = "items_inspected", WeatherShiftsMet = "weather_shifts_met", DaysOffTheLand = "days_off_the_land",
         BlocksWithShield = "blocks_with_shield", ThingsThrown = "things_thrown", HitsOnFleeing = "hits_on_fleeing", AttacksDrawn = "attacks_drawn",
+        SpellsThatWorked = "spells_that_worked", RanDry = "motes_run_out", CalmRests = "calm_rests",
         TradesMade = "trades_made", RequestsWon = "requests_won", PeopleThreatened = "people_threatened", LiesThatWorked = "lies_that_worked", PeopleBefriended = "people_befriended", GolemsBuilt = "golems_built", WoundsTreated = "wounds_treated";
     public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, ImbuedHits, RankInBoth, WonAtFull, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken, UnseenMinutes, MetersSwum, NearlyDrowned, ItemsForged, GarmentsMade, WoodenMade, PotionsBrewed, PlantsPicked, OreMined, BeastsBefriended, LocksOpened, TargetsTrapped,
         FightsOpenedAtRange, TwoWeaponFights, StrikesFromHiding, LightningSurvived, BleedsSurvived, SleepsWokenFrom, MindEffectsResisted, MinutesOverloaded, UndeadDestroyed, MetersRun, HarshNights, ItemsInfused, RunesCarved, RunesPracticed, CriticalHits, HiddenFoesFound, SpellsWitnessed, NightsWithoutLight, HiddenItemsFound, ItemsInspected, WeatherShiftsMet, DaysOffTheLand,
-        TradesMade, RequestsWon, PeopleThreatened, LiesThatWorked, PeopleBefriended, GolemsBuilt, BlocksWithShield, ThingsThrown, HitsOnFleeing, AttacksDrawn, WoundsTreated];
+        TradesMade, RequestsWon, PeopleThreatened, LiesThatWorked, PeopleBefriended, GolemsBuilt, BlocksWithShield, ThingsThrown, HitsOnFleeing, AttacksDrawn, WoundsTreated, SpellsThatWorked, RanDry, CalmRests];
     /// <summary>Whether the player has been told that a skill could become this one.</summary>
     public static string Offered(string skill) => $"offered_{skill}";
     /// <summary>Finished casts of a spell.</summary>
     public static string Casts(string spell) => $"casts_{spell}";
+    /// <summary>Spells of an aspect that did something, and the set of aspects of which there were enough.</summary>
+    public static string SpellsOf(string aspect) => $"spells_of_{aspect}";
+    public const string AspectsUsed = "aspects_used";
+    /// <summary>The shrines that a life has rested at.</summary>
+    public const string ShrinesRestedAt = "shrines_rested_at";
     /// <summary>The kinds of foes a heavy swing has landed on.</summary>
     public const string HeavyTargets = "heavy_targets";
     /// <summary>The kinds of plants and fish gathered.</summary>
     public const string Plants = "plants", Fish = "fish";
     /// <summary>The kinds of undead destroyed.</summary>
     public const string Undead = "undead_kinds";
-    public static readonly HashSet<string> Sets = [HeavyTargets, Crafting.Dishes, Plants, Fish, Undead];
+    public static readonly HashSet<string> Sets = [HeavyTargets, Crafting.Dishes, Plants, Fish, Undead, AspectsUsed, ShrinesRestedAt];
 }

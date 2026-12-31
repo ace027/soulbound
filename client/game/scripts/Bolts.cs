@@ -46,7 +46,7 @@ public sealed partial class Bolts : Node3D
         var tint = Aspects.Tint(bolt.Spell.Aspect);
         var orb = new MeshInstance3D { Mesh = Meshes.Diamond(bolt.AreaMeters > 0 ? 0.32f : 0.2f, Look.Of("toon", ("base_color", tint.Lightened(0.05f)), ("glow", 1.4f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(orb); orb.GlobalPosition = from; if (bolt.Through) { orb.Scale = new Vector3(0.7f, 0.7f, 5); Point(orb, way.Normalized()); }   // a lance looks long
-        _flying.Add(new Shown(bolt, null, tint, orb, way.Normalized(), to, (float)_fight.Life.Content.Config.Assumed.LiveCombat.BoltMeters) { Number = number });
+        _flying.Add(new Shown(bolt, null, tint, orb, way.Normalized(), to, (float)bolt.Meters) { Number = number });
         _effects.Ring(from, 0.9f, tint, 0.25f);
     }
 

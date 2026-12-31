@@ -183,7 +183,7 @@ public sealed partial class LiveCombat
     public double Bitten(Foe foe, Follower beast)
     {
         if (!foe.Fights || HelplessFor(foe) > 0 || beast.Down || Pack.MaxHpOf(beast) <= 0) return 0; var ails = foe.Ailing; if (GoesWide(ails)) return 0;
-        var damage = BlowOf(foe, beast is Golem golem ? Pack.Golems.Defends(golem) : LifeEngine.Derive(Life)) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1); _lastBlow = _beastHurtAt = Time; Pack.Hurt(beast, damage); if (beast is TamedBeast hurt) BeastHurt(hurt, foe); if (beast.Down) { if (beast is TamedBeast own && Pack.Bound(own)) _way.CompanionFell(); BeastFell?.Invoke(beast); }
+        var damage = BlowOf(foe, beast is Golem golem ? Pack.Golems.Defends(golem) : LifeEngine.Derive(Life)) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1); damage = PastCover(beast.Who, damage); _lastBlow = _beastHurtAt = Time; Pack.Hurt(beast, damage); if (beast is TamedBeast hurt) BeastHurt(hurt, foe); if (beast.Down) { if (beast is TamedBeast own && Pack.Bound(own)) _way.CompanionFell(); BeastFell?.Invoke(beast); }
         return damage;
     }
 

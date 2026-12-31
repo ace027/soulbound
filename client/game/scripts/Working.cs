@@ -113,7 +113,7 @@ public partial class Main
     /// <summary>What is held fills up on a leyline. Nobody sees one in the ground, so it is said once on each visit. Every wayshrine stands on one.</summary>
     private void WatchCharges()
     {
-        var at = _player.Position; var near = _content.Imbuing.Enchanting.LeylineMeters; var on = _den is null && !Dungeon.Under(at) && (_world.Shrines.Any(s => new Vector2(s.X - at.X, s.Z - at.Z).Length() < near) || _world.Wide is { } land && (land.OnLeyline(at.X, at.Z, near) || land.Shrines.Any(s => s.DistanceTo(new Vector2(at.X, at.Z)) < near))); _fight.OnLeyline = on;
+        var at = _player.Position; var near = _content.Imbuing.Enchanting.LeylineMeters; var on = _den is null && !Dungeon.Under(at) && (_world.Shrines.Any(s => new Vector2(s.X - at.X, s.Z - at.Z).Length() < near) || _world.Wide is { } land && (land.OnLeyline(at.X, at.Z, near) || land.Shrines.Any(s => s.DistanceTo(new Vector2(at.X, at.Z)) < near))); _fight.OnLeyline = on; _fight.Shrine = ShrineToRest();
         if (on && !_onLeyline && _fight.Life.Belongings is { } own && new[] { own.Main, own.Off }.Any(g => g?.In?.Weave is { } w && w.Charges < w.Most)) _hud.Found([Ui.Word(_content, "enchant.leyline")]); _onLeyline = on;
     }
 

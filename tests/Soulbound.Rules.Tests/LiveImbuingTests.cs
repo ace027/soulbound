@@ -117,7 +117,7 @@ public class LiveImbuingTests
         {
             var f = New([]); var g = Set(f, Main, spell.Id); var foe = Put(f, 1); f.Life.Hp = 5; var hp = f.Life.Hp; Assert.Equal(SkillUse.Started, f.StartSkill(Main, [foe]));
             if (f.IsWoven(spell.Id)) { Wait(f, 0.5); if (f.Release() is { } bolt) f.BoltLands(bolt, foe); } else if (f.CurrentTechnique is not null) f.TechniqueLands(foe); else Wait(f, 1.5);   // a trail only burns
-            Assert.True(f.Mends(spell.Id) ? f.Life.Hp > hp + 1 : Lost(foe) > 0, spell.Id); Assert.Equal(5, g.In!.Weave!.Charges); Assert.True(f.ChargeWait > 28, spell.Id); Assert.Empty(f.Life.Skills); tried.Add(spell.Id);
+            Assert.True(f.Mends(spell.Id) ? f.Life.Hp > hp + 1 : f.IsBarrier(spell.Id) ? f.WardLeft > 10 : Lost(foe) > 0, spell.Id); Assert.Equal(5, g.In!.Weave!.Charges); Assert.True(f.ChargeWait > 28, spell.Id); Assert.Empty(f.Life.Skills); tried.Add(spell.Id);
         }
         Assert.Contains("ember_touch", tried); Assert.Contains("ember_trail", tried); Assert.Contains("radiant_burst", tried); Assert.Contains("mend", tried); Assert.DoesNotContain("light_flare", tried); Assert.True(tried.Count >= 20, $"{tried.Count}");
     }

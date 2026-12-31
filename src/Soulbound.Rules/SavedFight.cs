@@ -128,6 +128,7 @@ public sealed partial class LiveCombat
         if (k.Since(35)) KeepRace(k);
         if (k.Since(36)) { KeepTreating(k); KeepLending(k); }
         if (k.Since(37)) KeepMoreRace(k);
+        if (k.Since(38)) KeepCasting(k);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
@@ -182,7 +183,7 @@ public sealed partial class LiveCombat
     {
         var id = k.Text(bolt?.Spell.Id!);
         bolt ??= new Bolt(k.Content.Skills.GetValueOrDefault(id) ?? throw new UnknownContentException(id)); bolt.Landed = k.It(bolt.Landed); if (k.Since(16)) bolt.Times = k.It(bolt.Times);
-        if (k.Since(17)) { var through = k.It(bolt.Through); var area = k.It(bolt.AreaMeters); if (k.Loading) bolt = bolt with { Through = through, AreaMeters = area }; k.All(bolt.Met, k.Who); } if (k.Since(18)) { var item = k.It(bolt.FromItem); if (k.Loading) bolt = bolt with { FromItem = item }; }
+        if (k.Since(17)) { var through = k.It(bolt.Through); var area = k.It(bolt.AreaMeters); if (k.Loading) bolt = bolt with { Through = through, AreaMeters = area }; k.All(bolt.Met, k.Who); } if (k.Loading) bolt = bolt with { Meters = k.Content.GrownSpell(id)?.Skill.Meters ?? k.Content.Config.Assumed.LiveCombat.BoltMeters }; if (k.Since(18)) { var item = k.It(bolt.FromItem); if (k.Loading) bolt = bolt with { FromItem = item }; }
         return bolt;
     }
 
@@ -207,7 +208,7 @@ public sealed partial class LiveCombat
     {
         StopHandling(); StopEnchanting(); CurrentSwing = null; CurrentTechnique = null; Guarding = false; _taking = null; _treating = null; _treats = null; _gathering = _work = null; _foragedAt = null; _repairing = null; _workLeft = 0; _busyUntil = Math.Min(_busyUntil, Time);
         _foes.Clear(); _patches.Clear(); _trail = null; _trailUntil = 0; _trailAt = null; _trailMet = []; _result = new(); _later.Clear(); _wave = null; _cowed.Clear(); _stance = null; _ambushed = _windSpent = _instinctUsed = false; _bonusUsed.Clear(); Shared?.Clear();
-        _ailing.Clear(); _shaken.Clear(); _warShaken.Clear(); _arrows.Clear(); DrawsAfterFight(); _watches.Clear(); _provoked.Clear(); _hurtAt.Clear(); _lost.Clear(); _gaveUp.Clear(); _wronged.Clear(); _snared.Clear(); _cameForMe.Clear(); _unwarned.Clear(); _taughtByTrap.Clear(); _lessons.Clear(); _unseen.Forget();
+        _ailing.Clear(); _shaken.Clear(); _warShaken.Clear(); _arrows.Clear(); _arcs.Clear(); DrawsAfterFight(); _watches.Clear(); _provoked.Clear(); _hurtAt.Clear(); _lost.Clear(); _gaveUp.Clear(); _wronged.Clear(); _snared.Clear(); _cameForMe.Clear(); _unwarned.Clear(); _taughtByTrap.Clear(); _lessons.Clear(); _unseen.Forget();
         _lastStriker = _duel = _caught = _courted = _purse = null; Marked = null; _courting = null; _robbing = null; _pocket = null; Alarmed = false; GeneralAlone(); GiftsAlone(); DeedsAlone(); RaceAfterFight(); foreach (var a in _own.Running.Values) { a.By = null; }
     }
 

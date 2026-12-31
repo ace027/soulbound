@@ -54,7 +54,7 @@ public sealed partial class LiveCombat
         if (bound.Spell is not { } id || !foe.Alive || Fallen) return 0;
         var skill = _c.Skills[id]; var plan = PlanOf(skill); var times = PowerOfSpell(skill) * bound.Times * share; var critical = CriticalBlow;
         var damage = Deal(foe, plan.AtOnce * times * plan.Against(foe.Def.Tags), 0, physical: false, blow: false, critical: true); CriticalBlow = critical; _result.UsedMagic = true;
-        if (first) { SpellTouches(foe, plan, times, damage); Used(id, false, !foe.Alive); CarriedOver?.Invoke(foe, id); }
+        if (first) { SpellTouches(foe, plan, times, damage, jumps: false); Used(id, false, !foe.Alive); SpellWorked(id); CarriedOver?.Invoke(foe, id); }
         return damage;
     }
 

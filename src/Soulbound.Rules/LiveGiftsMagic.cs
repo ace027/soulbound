@@ -10,7 +10,7 @@ public sealed partial class LiveCombat
     private bool _smallWeave, _otherMeans; private int _cameToNothing;
 
     /// <summary>The motes that a spell is woven from, as this life pays for them.</summary>
-    private double Woven(string id) => _c.WeaveOf(id) is { } w ? Gifts.Motes(w, at: Here) : Formulas.MoteCost(Spec, _c.Config.Assumed, _c.Skills[id].Power ?? 0);
+    private double Woven(string id) => _c.WeaveOf(id) is { } w ? Gifts.Motes(w, at: Here) : General.ById.GetValueOrDefault(id) is { Costs: > 0 and var set } ? set : Formulas.MoteCost(Spec, _c.Config.Assumed, _c.Skills[id].Power ?? 0);
     /// <summary>A spell was paid for.</summary>
     private void GiftPaid(string id) { if (_c.WeaveOf(id) is not { } w) return; if (!Gifts.Small(w)) { _otherMeans = true; return; } _smallWeave = true; if (!Mirrors) GiftStirs(); }
     /// <summary>A blow, a trap or an item did harm. A fight that such a thing helped to win isn't won with small weaves only.</summary>

@@ -119,6 +119,6 @@ public sealed partial class LiveCombat
     private void MendSelf(SkillDef spell, double times, bool fromItem)
     {
         var amount = HealingOf(times * spell.Power!.Value * PowerOfSpell(spell, fromItem, heals: true)); Used(spell.Id, fromItem);
-        if (Mirrors) return; if (Life.Race.Category == "undead") Life.Hp = Math.Max(Math.Min(1, Life.Hp), Life.Hp - amount); else { CountsAsWound(amount, false); Heal(amount); }
+        if (Mirrors) return; if (Life.Hp < LifeEngine.Derive(Life).MaxHp - 1e-6) SpellWorked(spell.Id, fromItem); if (Life.Race.Category == "undead") Life.Hp = Math.Max(Math.Min(1, Life.Hp), Life.Hp - amount); else { CountsAsWound(amount, false); Heal(amount); }
     }
 }

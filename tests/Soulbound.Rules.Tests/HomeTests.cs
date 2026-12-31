@@ -80,6 +80,15 @@ public class HomeTests
     }
 
     [Fact]
+    public void AHouseAndACampAreCalmPlacesToRestAt()
+    {
+        var f = Homely(); f.HereAt = Spot; Assert.False(f.MayRest); f.HereAt = Spot + new Vector2(10, 0); Assert.True(f.MayRest);
+        double Gains(Func<double> what, Action<double> set) { set(1); f.Advance(5); return what() - 1; } double Hp() => Gains(() => f.Life.Hp, x => f.Life.Hp = x); double Motes() => Gains(() => f.Life.Motes, x => f.Life.Motes = x);
+        var (hp, motes) = (Hp(), Motes()); Assert.True(f.Rest()); Assert.Equal((hp, 2 * motes), (Hp(), Motes()));   // the house already heals twice as fast, and that doesn't double again
+        Wait(f, 21); Assert.Equal(1, f.Life.Counter(LiveCounters.CalmRests)); f.StopResting(); f.Pitch(Spot + new Vector2(300, 0), 0); Wait(f, 6); f.HereAt = Spot + new Vector2(301, 0); Assert.True(f.Rest()); Assert.Equal(hp, Hp(), 6); Wait(f, 21); Assert.Equal(2, f.Life.Counter(Counters.Meditations));
+    }
+
+    [Fact]
     public void TheChestTakesThingsInOnlyWhileTheUpkeepIsPaidAndGivesThemBackAlways()
     {
         var f = Homely(("apple", 5)); var blade = new Gear { Kind = "sword", Material = "iron", Quality = "fine" }; f.Life.Belongings!.Bag.Add(blade); Assert.Equal(HomeUse.Done, f.Store("apple", 3)); Assert.Equal(HomeUse.Done, f.Store(blade)); Assert.Equal((2, 0), (Of(f, "apple"), f.Life.Belongings.Bag.Count)); Assert.Equal(HomeUse.NotNow, f.Store("apple", 3));

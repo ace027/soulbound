@@ -57,7 +57,7 @@ public sealed partial class LiveCombat
     public void Walked(double meters, double seconds)
     {
         if (Fallen || seconds <= 0) return; if (meters <= StillUpTo * seconds) return;
-        _stoodSince = Time; if (Mirrors || Riding || Deep) return;
+        _stoodSince = Time; StopResting(); if (Mirrors || Riding || Deep) return;
         if (InTheWild) _underSky += meters; if (Overloaded) Life.Bump(LiveCounters.MinutesOverloaded, seconds / 60); if (Sneaking) return;
         Life.Bump(LiveCounters.MetersRun, meters); if ((_walkedSince += meters) >= 25) { _walkedSince = 0; Earns(); }
     }
