@@ -20,7 +20,7 @@ public class RaceSkillTests
     }
 
     [Fact]
-    public void EveryRaceThatCantBePlayedYetIsThere() => Assert.Equal(["beastfolk", "dwarf", "elf", "goblin", "human", "slime"], C.Races.Keys.Where(id => !C.RaceSkills.ByForm.ContainsKey(id)).Order());
+    public void EveryRaceIsThere() { Assert.Empty(C.Races.Keys.Where(id => !C.RaceSkills.ByForm.ContainsKey(id))); Assert.Equal(C.Races.Values.Sum(r => r.Forms.Count + 1), C.RaceSkills.Skills.Count); }
 
     [Fact]
     public void WhatWaitsSaysForWhat()
@@ -32,7 +32,8 @@ public class RaceSkillTests
             "moon_ward", "unfading_page", "eyrie", "sky_dominion", "prophecy", "highborn_command", "serpent_court", "forest_guardian",
             "hoard_ward", "siege_body", "rider_bond", "blight_trail", "riders_armor", "riders_oath", "death_rain", "shared_soul", "heralds_voice", "regents_seal", "dragon_throne",
             "hearthward", "warm_welcome", "worn_shape", "waymark_tree", "grove", "seed_anchor", "canker_bloom", "root_of_the_world", "plane_step", "domain", "grant_wish", "fae_bargain", "true_name", "replace", "borrowed_hearth", "court_of_seasons",
-            "long_threads", "branch_sense", "grave_bloom", "root_pact", "whisper_web", "regrowth", "surface", "hive_sense", "living_ground"];
+            "long_threads", "branch_sense", "grave_bloom", "root_pact", "whisper_web", "regrowth", "surface", "hive_sense", "living_ground",
+            "battle_plan", "decree", "war_drums", "tithe", "royal_mandate", "legends_echo", "imperial_will", "world_tree_bond", "shadow_court", "deep_roads", "soulforging", "hold_eternal", "clan_banner", "melt_stone", "warband", "tribute", "network", "kingdom", "grand_scheme"];
         Assert.Equal(waits.Order(), C.RaceSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id).Order());
     }
 

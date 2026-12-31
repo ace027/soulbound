@@ -75,7 +75,7 @@ public sealed class LifeState
     /// <summary>What its race's and general skills do for it.</summary>
     /// <summary>What it has learned of Battle Will. <see cref="WillArts"/> has the rules.</summary>
     public WillRecord Will { get; } = new();
-    public GeneralPowers Powers => _powers ??= new(this, Growth, new RacePowers(this, SkillRecord) { FromTheSoul = SoulSkills?.Kept ?? [] });
+    public GeneralPowers Powers => _powers ??= new(this, Growth, new RacePowers(this, SkillRecord) { Lived = true, FromTheSoul = SoulSkills?.Kept ?? [] });
     /// <summary>The soul that lives this life, and what its own skills do for it. It isn't saved with the life: whoever reads both back joins them again with <see cref="BelongTo"/>. Null in the simulator.</summary>
     public SoulRecord? Soul { get; private set; }
     public SoulSkills? SoulSkills { get; private set; }

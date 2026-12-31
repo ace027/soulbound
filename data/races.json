@@ -15,7 +15,7 @@
       "basicUnlockSpeedup": 0.25,
       "lockedSkill": {
         "id": "versatility",
-        "number": null
+        "number": 201
       },
       "forms": [
         {

@@ -27,6 +27,13 @@ public sealed class RaceRecord
     /// <summary>Skills learned from the fallen, and copied ones that stay for the rest of the life.</summary>
     public HashSet<string> Absorbed { get; } = [];
     public HashSet<string> Copies { get; } = [];
+    /// <summary>Skills that its bearer has switched off, shapes it keeps, and the faction whose gains count for more, with the day of that choice.</summary>
+    public HashSet<string> Off { get; } = [];
+    public HashSet<string> Shapes { get; } = [];
+    public string? Word { get; set; }
+    public int WordDay { get; set; }
+    /// <summary>What came to the save after the rest: see <see cref="SavedLife"/>.</summary>
+    internal void Keep(Keeper k) { k.All(Off); k.All(Shapes); Word = k.It(Word); WordDay = k.It(WordDay); }
 }
 
 /// <summary>Where a body is and what happens around it, as far as race skills ask. The caller knows the world.</summary>
@@ -37,13 +44,22 @@ public sealed class RaceRecord
 /// <param name="InTheWild">It is under the open sky, away from towns and dungeons.</param>
 /// <param name="FoeFlies">The foe it strikes is in the air.</param>
 /// <param name="InSun">It stands under open sun: no shade, roof, rain or clouds.</param>
-public readonly record struct RaceMoment(bool AtPost = false, bool Promised = false, bool Covered = false, bool InSun = false, bool FoeFlies = false, bool Rooted = false, bool InTheWild = false);
+public readonly record struct RaceMoment(bool AtPost = false, bool Promised = false, bool Covered = false, bool InSun = false, bool FoeFlies = false, bool Rooted = false, bool InTheWild = false)
+{
+    /// <summary>It is night, there is only dim light, it stands in a forest, or it is under the ground.</summary>
+    public bool Night { get; init; }
+    public bool Dim { get; init; }
+    public bool Forest { get; init; }
+    public bool Underground { get; init; }
+    /// <summary>It is in a fight.</summary>
+    public bool Fighting { get; init; }
+}
 
 /// <summary>What a spell or a blow comes to for this body. One of the two is 0.</summary>
 public readonly record struct RaceHit(double Damage, double Heals);
 
 /// <summary>One life's race skills at work. It changes nothing but its record, and the body's clock when days pass for it alone: health, Will and motes are the caller's.</summary>
-public sealed class RacePowers(LifeState life, RaceRecord record)
+public sealed partial class RacePowers(LifeState life, RaceRecord record)
 {
     private readonly ContentSet _c = life.Content;
     private RaceSkillSet Rules => _c.RaceSkills;
@@ -53,28 +69,31 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     public RaceRecord Record => record;
     /// <summary>Skills of other races that the soul keeps in every body: see <see cref="SoulSkills.Kept"/>.</summary>
     public IReadOnlyList<RaceSkillDef> FromTheSoul { get; init; } = [];
+    /// <summary>It is the body of a life in the game or the simulator, so only what is connected works.</summary>
+    public bool Lived { get; init; }
     public IReadOnlyList<RaceSkillDef> Skills { get { Read(); return _skills!; } }
     public RaceBodyDef Body { get { Read(); return _body!; } }
-    private void Read() { if (_forms == life.FormsTaken.Count && _shifted == record.Shifted) return; _forms = life.FormsTaken.Count; _shifted = record.Shifted; _skills = [.. RaceSkills.Awake(life, _shifted).Concat(FromTheSoul).DistinctBy(s => s.Id)]; _body = RaceSkills.BodyOf(life, _shifted); }
+    private void Read() { if (_forms == life.FormsTaken.Count && _shifted == record.Shifted) return; _forms = life.FormsTaken.Count; _shifted = record.Shifted; _skills = [.. RaceSkills.Awake(life, _shifted, Lived).Concat(FromTheSoul).DistinctBy(s => s.Id)]; _body = RaceSkills.BodyOf(life, _shifted, Lived); }
     private IEnumerable<T> All<T>(Func<RaceSkillDef, T?> of) where T : class => Skills.Select(of).OfType<T>();
     /// <summary>Bonuses of one kind don't add up, whichever skills they come from: the best of those that work now counts. That is the newest, because a tree's later numbers are higher.</summary>
     private static double Best(IEnumerable<double> of) => of.DefaultIfEmpty(0).Max();
-    private static bool Counts(RaceSkillDef s, RaceMoment at) => (!s.WhilePromised || at.Promised) && (!s.WhileRooted || at.Rooted);
 
     /// <summary>What one use of a skill does. Null if this life doesn't have it, or it isn't one to use.</summary>
-    public RaceMove? Move(string id) => Skills.FirstOrDefault(s => s.Id == id) is { } s ? RaceSkills.Plan(_c, s, life) : null;
+    public RaceMove? Move(string id) => Skills.FirstOrDefault(s => s.Id == id) is { } s ? RaceSkills.Plan(_c, s, life, Lived) : null;
 
     // ---- what reaches it --------------------------------------------------------------------------------------
 
     /// <summary>A blow or a spell reaches this body. <paramref name="damage"/> is what anyone else would take of it, armor counted.</summary>
     /// <param name="mostHealed">For a spell of its own on itself: what a healing spell of the same cost would give. A dark spell never gives more.</param>
-    public RaceHit Struck(double damage, IReadOnlyCollection<string> tags, bool spell, bool physical, RaceMoment at = default, bool area = false, double mostHealed = double.PositiveInfinity)
+    /// <param name="foes">A foe did it, and not itself or an ally.</param>
+    /// <param name="big">It is the big blow that a boss announces.</param>
+    public RaceHit Struck(double damage, IReadOnlyCollection<string> tags, bool spell, bool physical, RaceMoment at = default, bool area = false, double mostHealed = double.PositiveInfinity, bool foes = true, bool big = false)
     {
         if (spell && tags.Where(Body.HealedBy.ContainsKey).Select(t => Body.HealedBy[t]).DefaultIfEmpty(0).Max() is > 0 and var share) return new(0, Math.Min(damage * share, mostHealed));
         foreach (var tag in tags) damage *= Body.DamageTaken.GetValueOrDefault(tag, 1);
         if (life.Element is { } own) foreach (var tag in tags) if (tag == own) damage *= Body.DamageTaken.GetValueOrDefault(RaceElement.Own, 1); else if (tag == Weave.OppositeOf(own)) damage *= Skills.Select(s => s.OppositeTaken).LastOrDefault(x => x is not null) ?? Body.DamageTaken.GetValueOrDefault(RaceElement.Opposite, 1);
         if (physical) damage *= Body.PhysicalTaken ?? 1; if (area) damage *= Body.AreaTaken ?? 1; damage *= 1 - Math.Max(at.AtPost ? Best(All(s => s.Post).Select(p => p.Takes)) : 0, at.Covered ? Best(All(s => s.Cover).Select(c => c.Takes)) : 0);
-        return new(damage, 0);
+        return spell && foes ? Spell(damage, big) : new(damage, 0);
     }
 
     /// <summary>What goes back to whoever struck it. It is triggered damage: it sets off nothing, not even another one of these, and builds no Will.</summary>
@@ -113,7 +132,7 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     /// <param name="kind">The kind of creature it strikes. For a player, that one soul's own name: a grudge is never held against a race, or against players.</param>
     public double Deals(string kind, bool physical, RaceMoment at = default, bool undead = false)
     {
-        var more = Best([.. All(s => s.Deals).Where(d => d.Against == Counters.KillerSet && life.HasMet(Counters.KillerSet, kind)).Select(d => d.More), .. at.FoeFlies ? All(s => s.Deals).Where(d => d.Against == "flying").Select(d => d.More) : [], .. undead ? All(s => s.Deals).Where(d => d.Against == "undead").Select(d => d.More) : [], .. at.AtPost ? All(s => s.Post).Select(p => p.Deals) : [], .. physical ? Skills.Select(s => s.BlowsMore) : []]);
+        var more = Best([.. All(s => s.Deals).Where(d => d.Against == Counters.KillerSet && life.HasMet(Counters.KillerSet, kind)).Select(d => d.More), .. at.FoeFlies ? All(s => s.Deals).Where(d => d.Against == "flying").Select(d => d.More) : [], .. undead ? All(s => s.Deals).Where(d => d.Against == "undead").Select(d => d.More) : [], .. at.AtPost ? All(s => s.Post).Select(p => p.Deals) : [], .. physical ? Skills.Where(s => Counts(s, at)).Select(s => s.BlowsMore) : []]);
         return (1 + more) * (physical ? Body.PhysicalDealt ?? 1 : 1);
     }
 
@@ -147,7 +166,7 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     // ---- breath and spells ---------------------------------------------------------------------------------------
 
     /// <summary>The elements its breath can have now: its own, or any of its race for whoever has mastered them all.</summary>
-    public IReadOnlyList<string> BreathElements => Skills.Any(s => s.AnyElement) ? life.Race.Elements : Skills.FirstOrDefault(s => s.Breath) is { } b ? [.. RaceSkills.Plan(_c, b, life)!.Tags] : [];
+    public IReadOnlyList<string> BreathElements => Skills.Any(s => s.AnyElement) ? life.Race.Elements : Skills.FirstOrDefault(s => s.Breath) is { } b ? [.. RaceSkills.Plan(_c, b, life, Lived)!.Tags] : [];
     /// <summary>Whether a kill readies a skill again at once.</summary>
     public bool KillReadies(string id) => Skills.FirstOrDefault(s => s.Id == id) is { } s && Skills.Any(b => b.KillReadies && b.Changes == (s.Form ?? s.Race));
     /// <summary>What its race makes of every spell and breath, and the seconds a spell then takes longer. The best of them counts, and only that one's delay.</summary>
@@ -156,7 +175,7 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     public (double Times, double Longer) SpellsOf(IReadOnlyCollection<string> aspects) => All(s => s.Spells).Where(s => s.Now(record) > 0 && (s.Of is null || aspects.Contains(s.Of == RaceElement.Own ? life.Element! : s.Of))).MaxBy(s => s.Now(record)) is { } best ? (1 + best.Now(record), best.CastsLonger) : (1, 0);
     /// <summary>What every spell deals besides, in an aspect of its own.</summary>
     public (string Aspect, double Share)? SpellsAdd => All(s => s.Spells).LastOrDefault(s => s.Aspect is not null) is { } s ? (s.Aspect!, s.AsShare) : null;
-    public double MotesFor(double cost, IReadOnlyCollection<string> aspects) => Math.Max(Math.Min(1, cost), cost - Best(All(s => s.Cheaper).Where(x => aspects.Contains(x.Aspect)).Select(x => x.Motes)));
+    public double MotesFor(double cost, IReadOnlyCollection<string> aspects, RaceMoment at = default) => Math.Max(Math.Min(1, cost), cost - Math.Max(Best(All(s => s.Cheaper).Where(x => aspects.Contains(x.Aspect)).Select(x => x.Motes)), cost * Best(at, s => s.MotesLess)));
     /// <summary>A hit with one skill stores a dose for another. Whoever has a dose can use that one once.</summary>
     public void Hit(string id) { if (Skills.FirstOrDefault(s => s.Id == id) is { } hit && Skills.Any(s => s.DoseFrom == (hit.Form ?? hit.Race))) record.Dose = true; }
     public bool UsesDose() { var had = record.Dose; record.Dose = false; return had; }
@@ -166,7 +185,7 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     /// <summary>What foes this near suffer each second.</summary>
     public IEnumerable<(string Status, double Power)> Aura(double meters, RaceMoment at = default) => Skills.Where(s => s.Aura is { } a && meters <= a.Meters && Counts(s, at)).Select(s => (s.Aura!.Status == RaceElement.Own ? Rules.Spirit.ElementStatus[life.Element!] : s.Aura.Status, s.Aura.Power));
     /// <summary>The share of their health that allies this near get back each second.</summary>
-    public double AlliesMend(double meters) => Best(All(s => s.AlliesMend).Where(m => meters <= m.Meters).Select(m => m.PerSecond));
+    public double AlliesMend(double meters, bool inFight = false) => Best(All(s => s.AlliesMend).Where(m => meters <= m.Meters).Select(m => inFight ? m.InFight ?? m.PerSecond : m.PerSecond));
     /// <summary>An ally this near would die. The share of health they keep instead, or null. Once per in-game day.</summary>
     /// <param name="saved">Another death save has fired for that ally in this fight.</param>
     public double? Saves(double meters, bool saved = false)
@@ -199,7 +218,7 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     public double Resolve(RaceMoment at) => 1 + Best(Skills.Where(s => Counts(s, at)).Select(s => s.ResolveMore));
     /// <summary>The share of its health that comes back by itself in this time.</summary>
     /// <param name="besideMeters">How far the nearest of the fallen lies.</param>
-    public double Mends(double seconds, double besideMeters = double.MaxValue, RaceMoment at = default, string? place = null) => Withers(at) ? 0 : seconds * Best(All(s => s.Mends).Where(m => (m.BesideMeters <= 0 || besideMeters <= m.BesideMeters) && (m.In is null || m.In == place)).Select(m => m.PerSecond));
+    public double Mends(double seconds, double besideMeters = double.MaxValue, RaceMoment at = default, string? place = null) => Withers(at) ? 0 : seconds * Best(All(at, s => s.Mends).Where(m => (m.BesideMeters <= 0 || besideMeters <= m.BesideMeters) && (m.In is null || m.In == place)).Select(m => at.Fighting ? m.InFight ?? m.PerSecond : m.PerSecond));
 
     /// <summary>A foe falls beside it.</summary>
     public void Fallen()
@@ -304,7 +323,7 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     /// <summary>Creatures it calms, by a skill in use or one that always works. Whoever is hurt isn't calm any more. It covers the bearer and those as near: a raider still goes for buildings and for everyone else.</summary>
     public static bool Calmed(RaceCalm calm, CreatureDef foe, double meters) => meters <= calm.Meters && calm.Tiers.Contains(foe.Tier) && (calm.Tags.Length == 0 || calm.Tags.Any(t => foe.Tags.Contains(t) || foe.Family == t));
     /// <param name="fighting">That one is in a fight with it already. Then no calm comes by itself.</param>
-    public bool AtPeaceWith(CreatureDef foe, double meters, bool fighting = false) => !fighting && All(s => s.Calms).Any(x => x.Always && Calmed(x, foe, meters));
+    public bool AtPeaceWith(CreatureDef foe, double meters, bool fighting = false, RaceMoment at = default, int? foeLevel = null) => !fighting && All(at, s => s.Calms).Any(x => x.Always && Calmed(x, foe, meters) && (!x.OnlyWeaker || foeLevel is { } n && n < life.LifeLevel));
     /// <summary>It sees that this one is close to death, or close to breaking.</summary>
     public string? Sees(double healthShare, double meters) => All(s => s.Sees).Where(s => healthShare < s.Below && (s.Meters <= 0 || meters <= s.Meters)).OrderBy(s => s.Below).FirstOrDefault()?.What;
     /// <summary>Whether its race alone keeps it out of towns. What it did itself is with <see cref="Reputation"/>.</summary>
