@@ -115,6 +115,8 @@ public sealed class SwornOath
     public bool Ended { get; set; }
     /// <summary>The foe it named has fallen. From then on nothing can break it.</summary>
     public bool Fulfilled { get; set; }
+    /// <summary>It was kept for its days and counts among the deeds of this life.</summary>
+    public bool Counted { get; set; }
     /// <summary>What would have broken it was held back once. That happens only once.</summary>
     public bool Warned { get; set; }
     /// <summary>Seconds in a row of what goes on for a while.</summary>
@@ -161,6 +163,8 @@ public sealed class Oaths(LifeState life, OathRecord record, SoulSkills? soul = 
     /// <summary>Whether there is anything to ask at all.</summary>
     public bool Any { get { foreach (var o in record.Sworn) if (!o.Ended) return true; return false; } }
     public double DaysKept(SwornOath o) => (life.PlayMinutes - o.Since) / SoulQuests.DayMinutes(_c);
+    /// <summary>Kept for long enough, and the foe it named has fallen.</summary>
+    public bool Completed(SwornOath o) => DaysKept(o) >= Rules.KeptDays && (Rules.ById[o.Id].Chooses != "foe" || o.Fulfilled);
 
     // ---- swearing -----------------------------------------------------------------------------------
 
@@ -188,7 +192,7 @@ public sealed class Oaths(LifeState life, OathRecord record, SoulSkills? soul = 
 
     private bool Can(string needs)
     {
-        var body = RaceSkills.BodyOf(life); var helps = _c.Config.Spec.Healing.WorksOn;
+        var body = RaceSkills.BodyOf(life, lived: true); var helps = _c.Config.Spec.Healing.WorksOn;
         return needs switch
         {
             OathNeeds.Hands => !(body.NoHands ?? life.Race.NoHands), OathNeeds.HealingItems => (body.HealingItems ?? helps.GetValueOrDefault(life.Race.Id, helps.GetValueOrDefault(body.Category!, 1))) > 0, OathNeeds.Speech => body.Speaks ?? true, OathNeeds.Will => body.Category != "spirit",
@@ -342,7 +346,7 @@ public sealed class Oaths(LifeState life, OathRecord record, SoulSkills? soul = 
     /// </summary>
     public List<string> Complete(SoulRecord record)
     {
-        var done = Kept.Where(o => DaysKept(o) >= Rules.KeptDays && (Rules.ById[o.Id].Chooses != "foe" || o.Fulfilled)).ToList(); if (done.Count == 0) return [];
+        var done = Kept.Where(Completed).ToList(); if (done.Count == 0) return [];
         Titles.For(life, TitleDeed.OathKept);
         foreach (var (faction, by) in done.SelectMany(o => Rules.ById[o.Id].Legacy)) record.Legacy[faction] = Math.Max(record.Legacy.GetValueOrDefault(faction), Math.Min(record.Legacy.GetValueOrDefault(faction) + by, _c.Config.Spec.Soul.FactionLegacyCap));
         return [.. done.Select(o => o.Chosen is { } chosen ? $"{o.Id}:{chosen}" : o.Id)];

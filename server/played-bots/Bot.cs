@@ -140,7 +140,7 @@ public sealed class Bot(ulong seed, bool good = false)
         }
         want.Take = Drinks && me.Fight.Life.Hp < 0.5 * LifeEngine.Derive(me.Fight.Life).MaxHp; if (link.Time > _giftAt && me.Fight.InFight) { want.Gift = true; _giftAt = link.Time + 5; }
         // Whoever kneels before it, once nothing else is after it.
-        if (link.Beasts.Find(b => (link.Own.Answers >> b.View.Number & 1) != 0) is { } kneels && !link.Beasts.Exists(b => b.Angry && b.View.Target == link.You))
+        if (link.Beasts.Find(b => link.Own.Answers?.Contains(b.View.Number) == true) is { } kneels && !link.Beasts.Exists(b => b.Angry && b.View.Target == link.You))
         {
             var key = (kneels.View.Number, kneels.View.Turn); if (!_betrays.TryGetValue(key, out var cruel)) _betrays[key] = cruel = _luck.NextDouble() < 0.25; var off = kneels.At - me.At; var near = off.Length() - kneels.Kind.Bulk;
             if (near > (cruel ? 1.55f + (float)me.Fight.Reach : Fighter.MercyMeters - 0.5f)) want.Move = Flat.Unit(off); else if (cruel) want.Attack = true; else want.Spare = kneels; if (cruel) want.Betray = kneels;

@@ -63,7 +63,7 @@ public sealed partial class LiveCombat
     private bool OathStopsWeave(string id, bool begins = true) => Vows.Any && HeldBack(OathAct.Weave, begins, [.. _c.AspectsOf(id)]);
     /// <summary>A weave is finished, whether or not it hits anything.</summary>
     /// <param name="own">Out of the player's own motes, and not out of an item or a spell that was somebody else's.</param>
-    private void OathWeaves(string id, bool own) { if (!Vows.Any || Mirrors) return; Finishes(OathAct.Weave, [.. _c.AspectsOf(id)]); if (own) OathCounts(OathCount.SpellCast); }
+    private void OathWeaves(string id, bool own) { if (Mirrors) return; if (own) CountCast(id); if (!Vows.Any) return; Finishes(OathAct.Weave, [.. _c.AspectsOf(id)]); if (own) OathCounts(OathCount.SpellCast); }
 
     /// <summary>A lie, whether or not it is believed. A promise that is broken has its warning on the page where it is given up, and one that runs out of time has none.
     /// Words are chosen on a page, where the clock of a fight stands still, so the next lie may follow at once.</summary>
@@ -79,6 +79,9 @@ public sealed partial class LiveCombat
 
     /// <summary>This life struck somebody down: with a blow, a spell, what that left behind, a trap or a companion.</summary>
     private void OathKills(Foe foe, bool byHand) { if (!Vows.Any || Mirrors) return; Broken(Vows.Killed(foe.Def)); if (byHand && !Armed && foe.Person is null) OathCounts(OathCount.UnarmedKill); }
+
+    /// <summary>A person or a soldier has died whom this life had struck in the same fight, by somebody else's last blow. It has killed them just as much.</summary>
+    private void OathShares(CreatureDef who) { if (Vows.Any && !Mirrors) Broken(Vows.Killed(who)); }
 
     /// <summary>Something that counts toward the skill that an oath opens.</summary>
     private void OathCounts(string what) { if (!Vows.Any || Mirrors) return; Vows.Counts(what); if (LifeEngine.CheckUnlocks(Life) is { Count: > 0 } learned) Learned?.Invoke(learned); }
@@ -100,8 +103,10 @@ public sealed partial class LiveCombat
 
     private void AdvanceOaths(double seconds)
     {
+        RestsAfterVow();
         if (_blowSeen != _lastBlow) { _blowSeen = _lastBlow; _blowAt = Ground?.Me; }
         if (!Vows.Any || Fallen) { OathsInDanger = []; return; } if (Mirrors) return;   // the region says how long is left
+        CountOaths();
         var sun = _sky is not null && !Roofed && AtNight?.Invoke() == false; _outOfSun = sun ? 0 : _outOfSun + seconds;
         var danger = Vows.Pass(Away ? 0 : seconds, out var broken, sun ? true : _outOfSun < _c.Oaths.ShadeSeconds ? null : false, AllyLeft && !Away); OathsInDanger = danger; foreach (var id in broken) OathBroken?.Invoke(id);
     }
@@ -144,9 +149,14 @@ public sealed partial class LiveCombat
     {
         if (Mirrors || Fallen || !Powers.Vowed) return false; var stats = LifeEngine.Derive(Life); var before = Life.Hp;
         if (Powers.StandsIn(before, bare * (1 - Formulas.Mitigation(Spec.Combat, stats.Armor, stats.LevelFactor)), meters, true, _saved) is not { } left) return false;
-        _saved = true; Join(foe, attacks: true); Life.Hp = left; var took = before - left; _lastBlow = Time; WearArmor(took, stats.MaxHp); _result.DamageTaken += took; _result.HitBy.Add(foe.Def.Id); _result.MinHpFraction = Math.Min(_result.MinHpFraction, left / stats.MaxHp);
+        // Those who came for somebody else stay their affair: whoever stands in isn't hunted for it, and is in no fight with them.
+        var mine = Concerns(foe); if (mine) Join(foe, attacks: true); _saved = true; Shared?.StoodIn = Time; Life.Hp = left; var took = before - left; _lastBlow = Time; WearArmor(took, stats.MaxHp);
+        if (InFight) { _result.DamageTaken += took; if (mine) _result.HitBy.Add(foe.Def.Id); _result.MinHpFraction = Math.Min(_result.MinHpFraction, left / stats.MaxHp); }
         CountUse(GuardiansVow); SkillStirred?.Invoke(GuardiansVow); return true;
     }
+
+    /// <summary>Whoever stood in for somebody else without a fight of their own may do so again once a fight would have ended for want of blows.</summary>
+    private void RestsAfterVow() { if (!InFight && Shared is { } shared && Time - shared.StoodIn >= Live.LeaveFightSeconds) { shared.StoodIn = double.PositiveInfinity; _saved = false; } }
 
     private void KeepOaths(Keeper k)
     {

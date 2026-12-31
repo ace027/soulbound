@@ -20,6 +20,29 @@ public class LiveOathTests
     private static Foe Foe(string id = "dire_boar", double hp = 1e9) => new() { Def = Content.Creatures[id], Level = 1, Lf = 1, Hp = hp, MaxHp = hp, Armor = 0, Who = id };
     private static void Wait(LiveCombat f, double seconds) { for (var t = 0.0; t < seconds - 1e-9; t += 0.1) f.Advance(0.1); }
 
+    /// <summary>What the Ascetic and the Still Master ask for.</summary>
+    [Fact]
+    public void AnOathCountsOnceItWasKeptForItsDaysAndOnlyOnce()
+    {
+        var day = SoulQuests.DayMinutes(Content); var (f, _) = Play(["open_hand"]); var l = f.Life; double Of(string deed) { f.Advance(0.1); return l.Counter(deed); }
+        l.PlayMinutes = Set.KeptDays * day - 1; Assert.Equal(0, Of(Counters.OathsFulfilled)); Assert.Equal(Set.KeptDays - 1, Of(FormDeeds.OathDays));
+        l.PlayMinutes += 1; Assert.Equal(1, Of(Counters.OathsFulfilled)); Assert.Equal(Set.KeptDays, Of(FormDeeds.OathDays));
+        var saved = SavedLifeTests.Again(SavedLifeTests.Bytes(l)); Assert.True(Assert.Single(saved.OathRecord.Sworn).Counted);
+        l.PlayMinutes = 6 * day; Assert.Equal(1, Of(Counters.OathsFulfilled)); Assert.Equal(6, Of(FormDeeds.OathDays));
+        // A second one that is younger adds to the first count and not to the days.
+        Assert.Equal(OathRefusal.None, l.Vows.Swear("unbowed_oath", false)); l.PlayMinutes += Set.KeptDays * day; Assert.Equal(2, Of(Counters.OathsFulfilled)); Assert.Equal(6 + Set.KeptDays, Of(FormDeeds.OathDays));
+        // One that is over counts no more days, and what was counted stays.
+        foreach (var o in l.Vows.Kept.ToList()) l.Vows.Fails(o.Id); l.PlayMinutes += 9 * day; Assert.Equal(6 + Set.KeptDays, Of(FormDeeds.OathDays)); Assert.Equal(2, Of(Counters.OathsFulfilled));
+    }
+
+    /// <summary>An oath against a named foe also needs its fall.</summary>
+    [Fact]
+    public void AnOathAgainstAFoeCountsOnlyWhenTheFoeHasFallen()
+    {
+        var def = Set.Oaths.First(o => o.Chooses == "foe"); var (f, _) = Play([def.Id], chosen: "fire_drake"); f.Life.PlayMinutes = 9 * SoulQuests.DayMinutes(Content); f.Advance(0.1);
+        Assert.Equal(0, f.Life.Counter(Counters.OathsFulfilled)); f.Life.Vows.Killed(Content.Creatures["fire_drake"]); f.Advance(0.1); Assert.Equal(1, f.Life.Counter(Counters.OathsFulfilled));
+    }
+
     [Fact]
     public void ABlowIsHeldBackOnceAndASecondPressTooSoonDoesNothing()
     {
@@ -35,6 +58,19 @@ public class LiveOathTests
         var (f, told) = Play(["open_hand"], main: Sword); Assert.Equal(SkillUse.Oath, f.StartHeavy()); Assert.False(f.HeavyHeld); Assert.Equal(["open_hand"], told.Warned);
         Wait(f, 2); Assert.Equal(SkillUse.Started, f.StartHeavy()); Wait(f, 0.5); f.LowerHeavy(); Assert.Empty(told.Broken); Wait(f, 2); Assert.Equal(SkillUse.Started, f.StartHeavy()); Assert.NotNull(f.LetHeavyGo()); Assert.Equal(["open_hand"], told.Broken);
         var (bare, quiet) = Play(["open_hand"]); Assert.Equal(SkillUse.Started, bare.StartHeavy()); Assert.NotNull(bare.LetHeavyGo()); Assert.Empty(quiet.Warned); Assert.Empty(quiet.Broken);
+    }
+
+    /// <summary>Spells count for the forms that ask for them, with an oath or without, however they are cast.</summary>
+    [Fact]
+    public void EverySpellOfOnesOwnCountsAmongTheDeeds()
+    {
+        var (f, _) = Play([], ["ember_bolt", "gust_step", "mana_shield", "ember_touch"]); var cast = 0;
+        void Counts() => Assert.Equal(++cast, f.Life.Counter(FormDeeds.SpellsCast)); void Ready() { Wait(f, 40); f.Life.Motes = f.MaxMotes; }
+        Assert.Equal(SkillUse.Started, f.StartSkill("ember_bolt", [])); Wait(f, 1); Assert.NotNull(f.Release()); Counts(); Ready();
+        Assert.Equal(SkillUse.Started, f.StartSkill("gust_step", [])); Counts(); Ready();
+        Assert.Equal(SkillUse.Started, f.StartSkill("mana_shield", [])); Counts(); Ready();
+        Assert.Equal(SkillUse.Started, f.StartSkill("ember_touch", [Foe()])); Counts();
+        Assert.True(f.Life.DistinctItems(FormDeeds.AspectsCast)!.Count > 1);
     }
 
     private static (LiveCombat F, Told Told, HeldQuest Quest) Promising(string id, bool promise)
