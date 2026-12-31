@@ -33,7 +33,7 @@ public class CraftingTests
     [Fact]
     public void PricesFollowFromWhatGoesIn()
     {
-        foreach (var r in Content.Recipes.Values.Where(r => r.Gear is null && !Golems.Makes(r) && Content.Materials[r.Makes].Kind != "dish"))
+        foreach (var r in Content.Recipes.Values.Where(r => r.Gear is null && !Golems.Makes(r) && Content.Materials[r.Makes].Kind is not ("dish" or "claim")))   // a claim stone has a price of its own
         {
             var cost = r.Takes.Sum(t => t.Count * Outfit.Price(Content, Content.Materials[t.Id])) / r.Count; var kind = Content.Materials[r.Makes].Kind;
             Assert.Equal(cost * (kind == "practice" ? 2.5 : 1.2), Outfit.Price(Content, Content.Materials[r.Makes]), 9);
@@ -43,9 +43,9 @@ public class CraftingTests
     }
 
     [Fact]
-    public void TwentyOnePlainFoodsMake210Dishes()
+    public void TwentyTwoPlainFoodsMake231Dishes()
     {
-        var dishes = Content.Recipes.Values.Where(r => r.Craft == Crafting.Cooking).ToList(); Assert.Equal(420, dishes.Count); Assert.Equal(210, dishes.Select(r => Crafting.DishKind(r.Takes[0].Id, r.Takes[1].Id)).Distinct().Count());
+        var dishes = Content.Recipes.Values.Where(r => r.Craft == Crafting.Cooking).ToList(); Assert.Equal(462, dishes.Count); Assert.Equal(231, dishes.Select(r => Crafting.DishKind(r.Takes[0].Id, r.Takes[1].Id)).Distinct().Count());
         Assert.Equal("Trout and Wild Onion", Content.Name("material", Crafting.DishId("river_trout", "wild_onion"))); Assert.Equal("Crude Healing Draught", Content.Name("material", "healing_draught~crude"));
         Assert.All(Content.Materials.Keys, id => Assert.NotEqual(id, Content.Name("material", id)));
     }

@@ -252,6 +252,8 @@ public sealed class ContentSet
     /// <summary>What the general skills do that the game doesn't have yet.</summary>
     public required SoulSet Soul { get; init; }
     public required OathSet Oaths { get; init; }
+    /// <summary>Homes, hamlets and towns that players found.</summary>
+    public required SettlementSet Settlements { get; init; }
     public required GeneralSkillSet GeneralSkills { get; init; }
     /// <summary>What the checks for new skills go by.</summary>
     public required GauntletSet Gauntlet { get; init; }
@@ -324,6 +326,7 @@ public sealed class ContentSet
         var gauntlet = Read<GauntletSet>("gauntlet.json", f => f.SchemaVersion);
         var soul = Read<SoulSet>("soul.json", f => f.SchemaVersion);
         var oaths = Read<OathSet>("oaths.json", f => f.SchemaVersion);
+        var settlements = Read<SettlementSet>("settlements.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -356,6 +359,7 @@ public sealed class ContentSet
             Gauntlet = gauntlet,
             Soul = soul,
             Oaths = oaths,
+            Settlements = settlements,
         };
     }
 
@@ -457,6 +461,7 @@ public static class ContentValidator
         GauntletSet.Check(c, errs);
         SoulQuests.Check(c, errs);
         Soulbound.Rules.Oaths.Check(c, errs);
+        SettlementBook.Check(c, errs);
         GiftAwakening.Check(c, errs);
         return new ValidationResult(errs, warns);
     }
@@ -845,7 +850,7 @@ public static class ContentValidator
 
     private static void CheckItems(ContentSet c, List<string> errs)
     {
-        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage", "herb", "meat", "fish", "plant", "dish", "kit", "practice", "trap", "light", "forage"]; var effects = c.Config.Spec.Status.Effects;
+        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage", "herb", "meat", "fish", "plant", "dish", "kit", "practice", "trap", "light", "forage", "rock", "claim"]; var effects = c.Config.Spec.Status.Effects;
         foreach (var sk in c.Skills.Values) if (sk.Inflicts is { } i && !effects.ContainsKey(i.Status)) errs.Add($"skill {sk.Id}: unknown effect '{i.Status}'");
         foreach (var (who, two) in c.Config.Assumed.LiveCreatures.PlainBlows) if (!c.Creatures.TryGetValue(who, out var its) || two.Share is <= 0 or >= 1 || two.Without.Length == 0 || two.Without.Except(its.Tags).Any()) errs.Add($"creature {who}: unknown, or its plain blows take away a tag it doesn't have");
         foreach (var (who, i) in c.Config.Assumed.LiveCreatures.Inflicts) if (!c.Creatures.ContainsKey(who) || !effects.ContainsKey(i.Status)) errs.Add($"creature {who}: unknown, or inflicts an unknown effect '{i.Status}'");
