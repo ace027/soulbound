@@ -151,28 +151,28 @@ public sealed partial class LiveCombat
     public IReadOnlyList<string> CanGrow(Building b) => Life.Belongings is not { } own ? [] : [.. own.Goods.Where(g => g.Value > 0 && Book.Grows(b, g.Key)).Select(g => g.Key).OrderBy(id => _c.Name("material", id), StringComparer.Ordinal)];
     /// <summary>How many beds it has, and how many of them are ripe.</summary>
     public int Beds(Building b) => Book.Beds(b);
-    public int Ripe(Building b) => b.Beds.Count(x => Book.Ripe(b, x, HomeDay));
+    public int Ripe(Building b) => b.Beds.Count(x => Book.Ripe(b, x, HomeDay, Gifts.Grows.Faster));
     /// <summary>How far along what grows there is, from 0 to 1.</summary>
-    public double Grown(Building b, Bed bed) => Math.Clamp((HomeDay - bed.Since) / Homes.BuildingById[b.Id].Gives!.Days, 0, 1);
+    public double Grown(Building b, Bed bed) => Math.Clamp((HomeDay - bed.Since) * Gifts.Grows.Faster / Homes.BuildingById[b.Id].Gives!.Days, 0, 1);
     /// <summary>How much honey waits, and in how many minutes of play there is more. Null while it is full.</summary>
     public int Waiting(Building b) => Book.Waits(b, HomeDay);
-    public double? NextInMinutes(Building b) => b.Beds.Count > 0 ? b.Beds.Min(x => Book.RipeIn(b, x, HomeDay)) * SoulQuests.DayMinutes(_c) : Book.NextIn(b, HomeDay) * SoulQuests.DayMinutes(_c);
+    public double? NextInMinutes(Building b) => b.Beds.Count > 0 ? b.Beds.Min(x => Book.RipeIn(b, x, HomeDay, Gifts.Grows.Faster)) * SoulQuests.DayMinutes(_c) : Book.NextIn(b, HomeDay) * SoulQuests.DayMinutes(_c);
 
     /// <summary>Puts one plant into each empty bed, as far as there are any. One bed is enough to be done.</summary>
     public HomeUse Plant(Building b, string plant, int beds = 1)
     {
         if (!AtPeace || Stuck || Home is not { } h || !h.Buildings.Contains(b)) return HomeUse.NotNow; if (!Works(b)) return HomeUse.Unpaid; if (b.Beds.Count >= Beds(b)) return HomeUse.Full;
-        var set = 0; while (set < beds && Book.Plant(h, b, Self, Life.Belongings!, plant, HomeDay, HomeDay)) set++; return set > 0 ? HomeUse.Done : HomeUse.Lacking;
+        var set = 0; while (set < beds && Book.Plant(h, b, Self, Life.Belongings!, plant, HomeDay, HomeDay)) set++; Forgets(plant); return set > 0 ? HomeUse.Done : HomeUse.Lacking;
     }
 
     /// <summary>Takes everything that is ripe, or the honey. A ripe bed teaches as much as picking one such plant in the wild, but it is no wild plant: nothing else is found with it, and nothing that counts those counts it. Honey teaches nothing.</summary>
     public HomeUse Harvest(Building b)
     {
         if (!AtPeace || Stuck || Home is not { } h || !h.Buildings.Contains(b)) return HomeUse.NotNow; if (!Works(b)) return HomeUse.Unpaid;
-        var ripe = b.Beds.Where(x => Book.Ripe(b, x, HomeDay)).Select(x => x.Plant).ToList(); var basket = new Belongings(); if (Book.Harvest(h, b, Self, basket, HomeDay, HomeDay) == 0) return HomeUse.Lacking;
+        var (faster, more) = Gifts.Grows; var ripe = b.Beds.Where(x => Book.Ripe(b, x, HomeDay, faster)).Select(x => x.Plant).ToList(); var basket = new Belongings(); if (Book.Harvest(h, b, Self, basket, HomeDay, HomeDay, faster, more) == 0) return HomeUse.Lacking;
         var find = new Find(); foreach (var (id, n) in basket.Goods) find.Add(id, n); var sum = new EncounterSummary(); var skill = Spec.Gathering.Skills.GetValueOrDefault("plant") is { } known && Life.Skills.ContainsKey(known) ? known : null;
         foreach (var plant in ripe) { var one = new EncounterSummary(); Teach(one, "gather", plant, Spec.Affinity.Base["gather"], TierOf(_c.Materials[plant].Grade), true, skill); sum.Xp += one.Xp; sum.LevelsGained += one.LevelsGained; sum.NewSkills.AddRange(one.NewSkills); }
-        var left = Take(find); Harvested?.Invoke(b, find, left, sum); return HomeUse.Done;
+        GiftGrew(find, ripe); var left = Take(find); Harvested?.Invoke(b, find, left, sum); return HomeUse.Done;
     }
 
     // ---- the pen ----------------------------------------------------------------------------------------
@@ -210,8 +210,10 @@ public sealed partial class LiveCombat
 
     // ---- rest and time -----------------------------------------------------------------------------------
 
-    /// <summary>How many times as fast the player rests where they stand: in their house, or by the fire of their camp.</summary>
-    public double RestTimes
+    /// <summary>How many times as fast the player rests where they stand: in their house, or by the fire of their camp. A Hearthkeeper rests faster still there.</summary>
+    public double RestTimes => HearthTimes is > 1 and var times ? times * Gifts.RestsAtHome : 1;
+    /// <summary>The same for anybody. Above 1 only at one's own fire or in one's own house, while that works.</summary>
+    private double HearthTimes
     {
         get
         {
@@ -222,7 +224,7 @@ public sealed partial class LiveCombat
 
     private void AdvanceHomes(double seconds)
     {
-        if (!CanBuild) return; var day = HomeDay;
+        if (!CanBuild) return; var day = HomeDay; AdvanceHearth(seconds);
         if ((_raising is not null || _pitching is not null) && (!AtPeace || Helpless)) { _raising = null; _pitching = null; }
         if (_pitching is { } pitched && Time >= _pitchedAt)
         {

@@ -120,6 +120,7 @@ public static class Reputation
     /// <summary>This life has just taken a form. Most change nothing here.</summary>
     internal static void Took(LifeState l, string form)
     {
+        Welcomed(l, form);
         var set = l.Content.Factions; if (!set.Rules.AcceptedForms.Contains(form)) return;
         foreach (var f in set.Factions)
         {
@@ -129,15 +130,27 @@ public static class Reputation
         }
     }
 
+    /// <summary>With Echo of Ancestors, those who honor what it is hold nothing against its race, its soul or its past lives: they begin at neutral. What this life did counts as before, a broken oath too.</summary>
+    private static void Welcomed(LifeState l, string form)
+    {
+        if (!l.Played || l.Powers.Race.Skills.FirstOrDefault(s => s.Form == form) is not { WelcomedBy.Length: > 0 } skill) return;
+        foreach (var f in skill.WelcomedBy) if (l.Standings.TryGetValue(f, out var s) && s.Now < s.Changed) s.Now = s.Changed;
+        Oaths.HoldDown(l);
+    }
+
     public static double Of(LifeState l, string faction) => l.Standings.TryGetValue(faction, out var s) ? s.Now : 0;
 
     public static Tier TierOf(LifeState l, string faction) => TierAt(l.Content.Factions.Rules, Of(l, faction));
     public static Tier TierAt(FactionRules r, double v) => v <= r.Hunted ? Tier.Hunted : v <= r.Hostile ? Tier.Hostile : v < r.Trusted ? Tier.Wary : v < r.Honored ? Tier.Trusted : v < r.Sworn ? Tier.Honored : Tier.Sworn;
 
     /// <summary>Whether the town lets this life in. It keeps out whoever is Hostile or worse with those who run it, whatever their race, and for a day whoever wouldn't pay a fine.</summary>
-    public static bool TownOpen(LifeState l) => TierOf(l, TownRuler) > Tier.Hostile && l.WorldMinutes >= l.OutsideUntil;
+    public static bool TownOpen(LifeState l) => TownTier(l, TownRuler) > Tier.Hostile && l.WorldMinutes >= l.OutsideUntil;
+    /// <summary>How the towns of a faction deal with this life. With Pack Bond and Apex Predator one that is Hostile only for what it is lets it in and trades as with somebody it is wary of. That ends once its own deeds alone would make it Hostile, or a price is on its head.</summary>
+    internal static Tier TownTier(LifeState l, string faction) => TierOf(l, faction) is var tier && tier == Tier.Hostile && l.Played && l.Powers.Race.RefusersTrade && l.Standings[faction].Changed > l.Content.Factions.Rules.Hostile ? Tier.Wary : tier;
+    /// <summary>What a gain with one faction is worth to it: the title on show, and Silver Word with the faction it speaks for.</summary>
+    private static double Gain(LifeState l, string faction) => Titles.StandingGain(l) * (l.Played ? l.Powers.Race.Standing(faction, 1) : 1);
     /// <summary>The same for any town. A farm or a camp has no gate, and is open to everybody.</summary>
-    public static bool TownOpen(LifeState l, string town) => town == People.TownHome ? TownOpen(l) : l.Content.People.Towns.Towns.Find(t => t.Id == town) is not { } t || TierOf(l, t.Faction) > Tier.Hostile && l.WorldMinutes >= l.Towns.ShutUntil.GetValueOrDefault(town);
+    public static bool TownOpen(LifeState l, string town) => town == People.TownHome ? TownOpen(l) : l.Content.People.Towns.Towns.Find(t => t.Id == town) is not { } t || TownTier(l, t.Faction) > Tier.Hostile && l.WorldMinutes >= l.Towns.ShutUntil.GetValueOrDefault(town);
     /// <summary>Whether a faction runs a town in the world of this life.</summary>
     internal static bool Rules(LifeState l, string faction) => faction == TownRuler || l.World is { } w && l.Content.Lands.Facts(w.Seed) is var world && l.Content.People.Towns.Towns.Exists(t => t.Faction == faction && l.Content.Lands.Lands.Exists(land => land.Areas[0] == t.Id && world.Has(land.Id)));
     /// <summary>The faction that runs a town.</summary>
@@ -161,13 +174,13 @@ public static class Reputation
     public static List<(string Faction, double By)> Deed(LifeState l, string faction, double by, bool held = false)
     {
         var set = l.Content.Factions; var r = set.Rules; var all = new List<(string, double)>(); if (!l.Standings.TryGetValue(faction, out var first) || by == 0) return all;
-        first.Known = true; if (by < 0) first.Hurt = true; var gain = Titles.StandingGain(l); var moved = Move(first, by > 0 ? by * gain : by, held ? r.SpillLimit : 100); if (moved == 0) return all;
-        all.Add((faction, moved)); var from = set.ById[faction]; var plain = by > 0 ? moved / gain : moved;   // the title on show helps with what is gained, and never adds to what is lost
+        first.Known = true; if (by < 0) first.Hurt = true; var gain = Gain(l, faction); var moved = Move(first, by > 0 ? by * gain : by, held ? r.SpillLimit : 100); if (moved == 0) return all;
+        all.Add((faction, moved)); var from = set.ById[faction]; var plain = by > 0 ? moved / gain : moved;   // the title on show and Silver Word help with what is gained, and never adds to what is lost
         foreach (var other in set.Factions)
         {
             if (other.Id == faction) continue;
             var way = from.AgainstAll ? -1 : from.Allies.Contains(other.Id) ? 1 : from.Feuds.Contains(other.Id) ? -1 : 0;
-            if (way != 0 && Move(l.Standings[other.Id], way * plain * r.SpillShare * (way * plain > 0 ? gain : 1), r.SpillLimit) is not 0 and var spilled) all.Add((other.Id, spilled));
+            if (way != 0 && Move(l.Standings[other.Id], way * plain * r.SpillShare * (way * plain > 0 ? Gain(l, other.Id) : 1), r.SpillLimit) is not 0 and var spilled) all.Add((other.Id, spilled));
         }
         Weigh(l, all); return all;
     }
@@ -201,7 +214,7 @@ public static class Reputation
     {
         var r = l.Content.Factions.Rules; if (!l.Standings.TryGetValue(faction, out var s)) return [];
         var today = People.DayOf(l); if (s.SmallDay != today) { s.SmallDay = today; s.SmallToday = 0; }
-        var by = Math.Min(Math.Min(r.Deeds["small"], r.SmallPerDay - s.SmallToday), (r.SmallUpTo - s.Now) / Titles.StandingGain(l)); if (by <= 0) return [];
+        var by = Math.Min(Math.Min(r.Deeds["small"], r.SmallPerDay - s.SmallToday), (r.SmallUpTo - s.Now) / Gain(l, faction)); if (by <= 0) return [];
         s.SmallToday += by; return Deed(l, faction, by);
     }
 

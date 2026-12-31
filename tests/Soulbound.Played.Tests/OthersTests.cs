@@ -154,6 +154,8 @@ public class OthersTests
     {
         var c = Given.Content; var needs = c.Birthrights.Values.Where(b => b.NeedsOthers).Select(b => b.Id).Order().ToList(); Assert.Equal(["commanders_voice", "kindred_spirit", "mender", "threshold"], needs); var past = LifeEngine.Create(c, c.Races["human"], 0); past.PlayMinutes = 600;
         HashSet<string> Dealt(bool others) => [.. Enumerable.Range(0, 4000).SelectMany(s => Birthrights.Deal(c, new SoulRecord { Lives = 1 }, c.Races["human"], new PastLife(past, null, [], Others: others), new Random(s)).Options).Select(o => o.Birthright.Id)];
-        Assert.DoesNotContain(Dealt(false), needs.Contains); var all = Dealt(true); Assert.All(needs, id => Assert.Contains(id, all));
+        var own = Dealt(false); Assert.DoesNotContain(own, needs.Contains); var all = Dealt(true); Assert.All(needs, id => Assert.Contains(id, all));
+        // And what the shared world doesn't know yet, only where nobody else plays.
+        var alone = c.Birthrights.Values.Where(b => b.AloneOnly).Select(b => b.Id).Order().ToList(); Assert.Equal(["brewers_instinct", "green_thumb", "hearthkeeper"], alone); Assert.All(alone, id => Assert.Contains(id, own)); Assert.DoesNotContain(all, alone.Contains);
     }
 }

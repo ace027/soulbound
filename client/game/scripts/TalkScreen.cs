@@ -112,6 +112,7 @@ public partial class TalkScreen : CanvasLayer
     private void Gifts()
     {
         _giving = true; _note.Text = ""; var least = _content.People.Rules.GiftWorth; var own = Life.Belongings!; var may = new List<(string, string, string?, bool, Action)>();
+        foreach (var coin in new[] { (int)Math.Ceiling(least), 50, own.Coin }.Where(n => n >= least && n <= own.Coin).Distinct().Order()) may.Add(($"give.coin.{coin}", Say("gift.coin", coin), Say("gift.worth", coin), true, () => Give(new(SayKind.Give, _who.Id, Rules.Say.Coin, Count: coin))));
         foreach (var (id, n) in own.Goods.OrderBy(g => g.Key, StringComparer.Ordinal))
             if ((int)Math.Ceiling(least / _fight.GiftWorth(id, 1) - 1e-9) is var need && need <= n) may.Add(($"give.{id}", Things.Name(_content, id, need), Say("gift.worth", Math.Floor(_fight.GiftWorth(id, need))), true, () => Give(new(SayKind.Give, _who.Id, id, Count: need))));
         foreach (var g in own.Bag) if (!g.Starting && _fight.GiftWorth(g) >= least) may.Add(($"give.{g.Kind}", Things.Full(_content, g), Say("gift.worth", Math.Floor(_fight.GiftWorth(g))), true, () => Give(Rules.Say.Gift(_who.Id, Life, g))));

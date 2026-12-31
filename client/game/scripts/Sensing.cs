@@ -36,12 +36,15 @@ public partial class Main
             if (!c.Solid || !c.Foe.Alive) { _heard.Remove(c); continue; } var far = (double)c.Position.DistanceTo(me); if (far > 40) { _heard.Remove(c); continue; }
             var over = c.Middle + Vector3.Up * (c.Kind.Middle + 0.9f); var moves = c.Moves; var seen = !eye.IsPositionBehind(c.Middle) && GetViewport().GetVisibleRect().HasPoint(eye.UnprojectPosition(c.Middle)) && c.InSight(eye.GlobalPosition - Vector3.Up);
             // What is in plain sight needs no sign. A sign stays until its creature is well in view again, so it doesn't flicker.
-            if ((c.Hidden || !seen) && _fight.Gifts.Unveils(null, far, body: true, moves: moves) != Glimpse.Nothing) _sensed.Add(new(c.Hidden ? SenseKind.Hidden : SenseKind.Moves, c.Hidden ? over : c.Middle, far, ""));
+            var feels = _fight.Feels(c.Foe, far, moves, c.Kind.Floats || c.Mind.Aloft > 0 || c.Foe.Aloft);
+            if (feels == RaceSign.Dying) _sensed.Add(new(SenseKind.Dying, seen ? over : c.Middle, far, ""));
+            else if ((c.Hidden || !seen) && _fight.Gifts.Unveils(null, far, body: true, moves: moves) != Glimpse.Nothing) _sensed.Add(new(c.Hidden ? SenseKind.Hidden : SenseKind.Moves, c.Hidden ? over : c.Middle, far, ""));
+            else if ((c.Hidden || !seen) && feels != RaceSign.None) _sensed.Add(new(feels == RaceSign.Spirit ? SenseKind.Spirit : SenseKind.Moves, c.Middle, far, ""));
             else if (seen && _fight.Gifts.SeesMagic(far) && LiveCombat.Casts(c.Foe)) _sensed.Add(new(SenseKind.Magic, over, far, ""));
             if (c.Weaves && (powers.ReadsSpells ? powers.Unveils(null, far, body: true, moves: true) != Glimpse.Nothing : _fight.Gifts.ReadsSpells(far))) _sensed.Add(new(SenseKind.Spell, over + Vector3.Up * 0.5f, far, _fight.AspectOf(c.Foe) is { } a ? Ui.Word(_content, "sense.casts", _content.Name("aspect", a)) : Ui.Word(_content, "sense.casts_plain")));
         }
         if (!SignChoice.Hidden && !_player.Down) FindHiddenThings();
-        _sensed.Sort((a, b) => a.Far.CompareTo(b.Far)); var most = _content.Config.Assumed.Senses.Signs; if (_sensed.Count > most) _sensed.RemoveRange(most, _sensed.Count - most);
+        _sensed.Sort((a, b) => (a.Kind == SenseKind.Ore, a.Far).CompareTo((b.Kind == SenseKind.Ore, b.Far))); var most = _content.Config.Assumed.Senses.Signs; if (_sensed.Count > most) _sensed.RemoveRange(most, _sensed.Count - most);   // ore never takes the place of somebody
         if (eye is not null) _hud.Senses(eye, _sensed);
 
         // Whoever looks at a creature for a moment knows more about it.
@@ -78,7 +81,7 @@ public partial class Main
     }
 }
 
-public enum SenseKind { Weak, Moves, Hidden, Magic, Spell, Thing, Glint }
+public enum SenseKind { Weak, Moves, Hidden, Magic, Spell, Thing, Glint, Dying, Spirit, Ore }
 /// <summary>One sign that a sense shows.</summary>
 /// <param name="Far">Meters from the player. The nearest go first.</param>
 public readonly record struct SenseSign(SenseKind Kind, Vector3 At, double Far, string Words) { public bool Faint { get; init; } }
@@ -99,7 +102,7 @@ public static class SignChoice
 public sealed partial class SenseSigns : Control
 {
     private readonly List<(SenseKind Kind, Vector2 At, Vector2? Toward, string Words, bool Faint)> _all = [];
-    private static readonly Color Back = new Color("0b0f1a") with { A = 0.72f }, Pale = new("cfe8d8"), Arcane = new("c79bff"), Eerie = new("9fe0ff");
+    private static readonly Color Back = new Color("0b0f1a") with { A = 0.72f }, Pale = new("cfe8d8"), Arcane = new("c79bff"), Eerie = new("9fe0ff"), Blood = new("ff5a4d"), Vein = new("ffb35c");
     public SenseSigns() { MouseFilter = MouseFilterEnum.Ignore; SetAnchorsPreset(LayoutPreset.FullRect); }
 
     public void Show(Camera3D eye, IReadOnlyList<SenseSign> signs)
@@ -128,6 +131,9 @@ public sealed partial class SenseSigns : Control
                 case SenseKind.Moves: for (var i = 0; i < 3; i++) DrawArc(at + new Vector2(-6, 0), 4 + i * 4.5f, -0.8f, 0.8f, 10, Pale, 2, true); break;
                 case SenseKind.Hidden: for (var i = 0; i < 6; i++) DrawArc(at, 10, i * Mathf.Tau / 6, i * Mathf.Tau / 6 + 0.6f, 5, Eerie, 2, true); DrawCircle(at, 3.5f, Eerie); break;
                 case SenseKind.Glint: Vector2[] spark = [at + new Vector2(0, -10), at + new Vector2(2.6f, -2.6f), at + new Vector2(10, 0), at + new Vector2(2.6f, 2.6f), at + new Vector2(0, 10), at + new Vector2(-2.6f, 2.6f), at + new Vector2(-10, 0), at + new Vector2(-2.6f, -2.6f)]; DrawColoredPolygon(spark, Hud.Gold); break;
+                case SenseKind.Dying: var drop = new Vector2[13]; drop[0] = at + new Vector2(0, -10); for (var i = 0; i < 12; i++) drop[i + 1] = at + new Vector2(0, 3) + Vector2.Right.Rotated(-0.5f + i * (Mathf.Pi + 1) / 11) * 6; DrawColoredPolygon(drop, Blood); break;
+                case SenseKind.Spirit: DrawArc(at + new Vector2(0, -2), 6.5f, Mathf.Pi, Mathf.Tau, 10, Eerie, 2, true); DrawPolyline([at + new Vector2(-6.5f, -2), at + new Vector2(-6.5f, 8), at + new Vector2(-3, 5), at + new Vector2(0, 8), at + new Vector2(3, 5), at + new Vector2(6.5f, 8), at + new Vector2(6.5f, -2)], Eerie, 2, true); DrawCircle(at + new Vector2(-2.5f, -2), 1.5f, Eerie); DrawCircle(at + new Vector2(2.5f, -2), 1.5f, Eerie); break;
+                case SenseKind.Ore: Vector2[] gem = [at + new Vector2(-5, -7), at + new Vector2(5, -7), at + new Vector2(9, -1), at + new Vector2(0, 9), at + new Vector2(-9, -1)]; DrawPolyline([.. gem, gem[0]], Vein, 2, true); DrawPolyline([gem[4], gem[2]], Vein, 1.5f, true); break;
                 case SenseKind.Thing: Vector2[] tri = [at + new Vector2(0, -9), at + new Vector2(8.5f, 7), at + new Vector2(-8.5f, 7)]; DrawPolyline([.. tri, tri[0]], Hud.Gold, 2, true); DrawCircle(at + new Vector2(0, 2), 2.2f, Hud.Gold); break;
                 default: var star = new Vector2[13]; for (var i = 0; i < 13; i++) star[i] = at + Vector2.Up.Rotated(i * Mathf.Tau / 12) * (i % 2 == 0 ? 10 : 4.5f); DrawPolyline(star, Arcane, 2, true); break;
             }

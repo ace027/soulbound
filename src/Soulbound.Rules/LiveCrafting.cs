@@ -53,7 +53,7 @@ public sealed partial class LiveCombat
         if (_rng.NextDouble() < (skill is null ? s.ShardChance : s.ShardChanceWithSkill.GetValueOrDefault(way, s.ShardChance))) find.Add("shard", 1);
         if (way == "plant") { Life.Bump(LiveCounters.PlantsPicked); Life.AddDistinct(LiveCounters.Plants, id); } else if (way == "ore") Life.Bump(LiveCounters.OreMined, find.Goods[id]); else if (way == "fish") Life.AddDistinct(LiveCounters.Fish, id);
         LifeEngine.AbsorbMaterial(Life, id, tier, way == "ore"); GiftFinds(m);
-        var sum = new EncounterSummary(); Teach(sum, "gather", id, Spec.Affinity.Base["gather"], tier, true, skill); var left = Take(find); CountCrystals(find, left); Gathered?.Invoke(id, find, left, sum);
+        var sum = new EncounterSummary(); Teach(sum, "gather", id, Spec.Affinity.Base["gather"], tier, true, skill); if (way == "fish") Hunted(find); var left = Take(find); CountCrystals(find, left); Gathered?.Invoke(id, find, left, sum);
     }
 
     /// <summary>One piece of peaceful work: the same event as in the simulator, and practice for the skill it belongs to, weighted as the affinity is.</summary>
@@ -107,7 +107,7 @@ public sealed partial class LiveCombat
             if (!Life.Begun.ContainsKey(r.Id))
             {
                 if (CanMake(r) is not WorkUse.Ready and var why) { StopWork(); WorkStopped?.Invoke(r, why); return; }
-                foreach (var (id, count) in r.Takes) Spend(Life.Belongings!, id, count); Life.Begun[r.Id] = 0;
+                GoesIn(r); foreach (var (id, count) in r.Takes) Spend(Life.Belongings!, id, count); Life.Begun[r.Id] = 0;
             }
             var step = Math.Min(seconds, needs - Life.Begun[r.Id]); seconds -= step;
             if ((Life.Begun[r.Id] += step) < needs - 1e-9) return;
@@ -123,6 +123,7 @@ public sealed partial class LiveCombat
         else if (Golems.Makes(r)) { var made = Pack.Golems.Stands(r.Takes[0].Id, r.Makes == "golem_mount", quality); Life.Bump(LiveCounters.GolemsBuilt); GolemStands?.Invoke(made); }
         else if (r.Gear is { } like) got.Gear.Add(new Gear { Kind = like.Kind, Material = like.Material, Aspect = like.Aspect, Quality = quality, By = Maker.Self });
         else got.Add(Crafting.Variant(_c.Materials[r.Makes], quality), r.Count);
+        ComesOut(r, quality is null ? null : got);
         if (got.Gear is [var forged]) ComesWithARune(forged, r);
         // It was made of what the player carried, so it is never too heavy.
         var own = Life.Belongings!; foreach (var (id, count) in got.Goods) own.Goods[id] = own.Goods.GetValueOrDefault(id) + count; own.Bag.AddRange(got.Gear); GiftMakes(r, quality, got.Gear.FirstOrDefault());
