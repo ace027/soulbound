@@ -133,13 +133,16 @@ public sealed partial class Mind
     /// <summary>Stand up anew, at home and at peace.</summary>
     public void Reset()
     {
-        Foe = Combat.MakeFoe(_around.Content, _around.Content.Creatures[Kind.Id], Level, Kind.Aspect);
+        Foe = Combat.MakeFoe(_around.Content, _around.Content.Creatures[Kind.Id], Level, Kind.Aspect); Numbered();
         if (Spirit) Foe.Manifestation = Numbers.SpiritDriftPercent; _serves?.Invoke(Foe);
         _prey = null; _around.Made(this);
         At = _body.Feels ? _home : new(_home.X, _around.Height(_home.X, _home.Z), _home.Z); Yaw = Kind.Roams > 0 && _den is null ? Luck.Between(0, Space.Tau) : _homeYaw;
         _sink = 0; _dead = 0; _body.Shown = true; _body.Fresh(true);
         _body.Arm(true); _body.Settle(0); Calm(); _body.Ghost(0); _body.Fresh(false);
     }
+
+    /// <summary>Whoever fights it can tell which of the wild groups it is from.</summary>
+    private void Numbered() { if (Herd >= 0) Foe.Herd = Herd; }
 
     private void Calm()
     {
@@ -150,7 +153,7 @@ public sealed partial class Mind
     /// <summary>Everything about it that moves, so it goes on from the middle of whatever it was doing.</summary>
     public void Keep(Keeper k)
     {
-        Foe = k.Who(Foe); Luck.State = k.It(Luck.State); Mood = k.Pick(Mood); At = It(k, At); Yaw = k.It(Yaw); _home = It(k, _home); _goal = It(k, _goal); _homeYaw = k.It(_homeYaw); _timer = k.It(_timer);
+        Foe = k.Who(Foe); Numbered(); Luck.State = k.It(Luck.State); Mood = k.Pick(Mood); At = It(k, At); Yaw = k.It(Yaw); _home = It(k, _home); _goal = It(k, _goal); _homeYaw = k.It(_homeYaw); _timer = k.It(_timer);
         _shove = k.It(_shove); _shoveWay = It(k, _shoveWay); _speed = k.It(_speed); _impact = k.It(_impact); _bob = k.It(_bob); _dead = k.It(_dead); _sink = k.It(_sink); _struck = k.It(_struck); _hidden = k.It(_hidden); _angered = k.It(_angered); _body.Shown = k.It(_body.Shown);
         // A bolt's flight stretches its move, so the seconds are kept apart from which move it is.
         var move = k.It(MoveIndex); var seconds = k.It(_move.Seconds); var marked = k.It(Marked); var (at, yaw) = marked && !k.Loading ? (MarkAt, MarkYaw) : default; at = It(k, at); yaw = k.It(yaw);

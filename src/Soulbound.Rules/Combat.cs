@@ -53,6 +53,8 @@ public sealed class Foe
     public bool Spared { get; set; }
     /// <summary>The place it has in a quest, "quest:foes:number", or null for everything that lives in the world anyway.</summary>
     public string? ForQuest { get; set; }
+    /// <summary>The number of the wild group it belongs to, or null for everything else.</summary>
+    public int? Herd { get; set; }
     /// <summary>It came with a raid on the town.</summary>
     public bool Raids { get; set; }
     /// <summary>It has given all it had once already, so there is nothing more to gain from it. The same goes for everybody who meant no harm.</summary>

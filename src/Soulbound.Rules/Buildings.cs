@@ -23,6 +23,8 @@ public sealed class BuildingGift
     public int Holds { get; set; }
     /// <summary>A pen: beasts in it don't get hungry. They don't fight, guard or earn there either.</summary>
     public bool FeedsBeasts { get; set; }
+    /// <summary>How many beasts a pen has room for.</summary>
+    public int Beasts { get; set; }
     /// <summary>A market stall: how many things it can offer at once.</summary>
     public int Offers { get; set; }
     /// <summary>An inn: how much longer the next dish of whoever has rested there lasts. A school: how much faster its lessons teach. Neither counts twice.</summary>
@@ -160,6 +162,16 @@ public sealed partial class SettlementBook
         if (!Works(s, b, now) || !LivesIn(s, b, soul) || !Grows(b, plant) || b.Beds.Count >= Gift(b).Beds || from.Goods.GetValueOrDefault(plant) < 1) return false; Take(from.Goods, plant, 1); b.Beds.Add(new Bed(plant, day)); return true;
     }
     public bool Ripe(Building b, Bed bed, double day) => day - bed.Since >= Gift(b).Days - 1e-9;
+    /// <summary>In how many in-game days it is ripe. 0 once it is.</summary>
+    public double RipeIn(Building b, Bed bed, double day) => Ripe(b, bed, day) ? 0 : Math.Max(0, Gift(b).Days - (day - bed.Since));
+    /// <summary>How many beds there are.</summary>
+    public int Beds(Building b) => Gift(b).Beds;
+    /// <summary>How much of what it makes by itself waits there.</summary>
+    public int Waits(Building b, double day) => Gift(b) is { Makes: not null } g ? Math.Min((int)Math.Floor((day - (b.MadeUntil ?? day)) / g.Days + 1e-9) * g.Each, g.Holds) : 0;
+    /// <summary>In how many in-game days there is more of it. Null while it is full, or where nothing is made.</summary>
+    public double? NextIn(Building b, double day) => Gift(b) is not { Makes: not null } g || Waits(b, day) >= g.Holds ? null : g.Days - (day - (b.MadeUntil ?? day)) % g.Days;
+    /// <summary>Whether this building makes something by itself, and begins on this day with it.</summary>
+    internal void Begins(Building b, double day) { if (Gift(b).Makes is not null) b.MadeUntil ??= day; }
     /// <summary>Takes what is ripe, or the honey that waits. Ripe plants stay as they are until then.</summary>
     public int Harvest(Settlement s, Building b, string soul, Belongings to, double day, double now)
     {
@@ -207,7 +219,7 @@ public sealed partial class SettlementBook
         {
             if (b.Units == 0 || b.Takes.Any(t => t.Value < 1 || !c.Materials.ContainsKey(t.Key))) bad($"the building {b.Id} takes nothing, or something unknown"); if (b.AtMost < 1) bad($"there can be no {b.Id}"); if (b.Gives is not { } g) continue;
             if (g.RestTimes < 1 || g.MealLasts < 1 || g.Mastery < 1 || g.OneLower is { } low && (low < 0 || low > c.Config.Spec.Crafting.Safe.OneLower)) bad($"the building {b.Id} makes something worse");
-            if ((g.Grows is null) != (g.Beds == 0) || (g.Grows ?? g.Makes) is not null && (g.Each < 1 || g.Days <= 0) || g.Makes is { } made && (g.Holds < g.Each || !c.Materials.ContainsKey(made)) || g.Grows is { } kind && !c.Materials.Values.Any(m => m.Kind == kind)) bad($"what the building {b.Id} grows is incomplete");
+            if ((g.Grows is null) != (g.Beds == 0) || (g.Grows ?? g.Makes) is not null && (g.Each < 1 || g.Days <= 0) || g.Makes is { } made && (g.Holds < g.Each || !c.Materials.ContainsKey(made)) || g.Grows is { } kind && !c.Materials.Values.Any(m => m.Kind == kind)) bad($"what the building {b.Id} grows is incomplete"); if (g.FeedsBeasts != g.Beasts > 0) bad($"the building {b.Id} feeds beasts and has no room for them, or the other way round");
         }
         foreach (var id in set.Upkeep.Materials) if (!c.Materials.ContainsKey(id)) bad($"upkeep takes unknown '{id}'");
     }

@@ -70,6 +70,7 @@ public partial class TalkScreen
                 if (w.Does == "talk" && IsHere(w.With!)) { var use = _fight.MaySay(q, w); yield return ($"quest.{q.Id}.{w.Id}", Quest(q.Id, $"talk.{w.Id}"), use == QuestUse.TriedToday ? Say("ask.today") : name, use == QuestUse.Done, () => { _backTo = Main; Manners(q, w); }); }
             }
         }
+        if (_who.Role == "bounty_clerk") foreach (var b in Bounties.Held(Life).Where(b => b.Done)) if (Bounties.Target(Life, b) is { } g) yield return ($"bounty.{b.Target}", Say("bounty.collect", _content.Name("creature", g.Creature)), Say("bounty.coin", Bounties.CoinFor(Life, g)), true, () => { var coin = _fight.Collect(_who, b); Decided?.Invoke(); Tell(Say("bounty.paid", coin)); Main(); });
         foreach (var id in Today) if (Quests.Of(Life, id) is var def && def.Giver == _who.Id && Quests.MayTake(Life, def) == QuestUse.Done) yield return ($"take.{id}", Say("quest.work"), Quest(id, "name"), true, () => Work(def));
         if (_who.Role == "gate_trader" && Today.Any(id => Quests.Of(Life, id) is { Small: true } t && Quests.Outside(_content, t))) yield return ("tasks", Say("quest.tasks"), null, true, () => Tasks?.Invoke());
         if (_who.Id == Townsfolk.Id(_who.Home, "clerk")) yield return ("needs", Say("quest.needs"), null, true, () => Needs?.Invoke());

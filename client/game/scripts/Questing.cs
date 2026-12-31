@@ -221,6 +221,7 @@ public partial class Main
         foreach (var id in QuestPeople()) if (_folk.All.FirstOrDefault(p => p.Def.Id == id) is { Visible: true } who) wanted["person:" + id] = who.Head + Vector3.Up * 0.75f;
         foreach (var id in Quests.In(_fight.Life, TownHere)) if (Quests.Of(_fight.Life, id) is var def && Quests.MayTake(_fight.Life, def) == QuestUse.Done && !wanted.ContainsKey("person:" + def.Giver) && _folk.All.FirstOrDefault(p => p.Def.Id == def.Giver) is { Visible: true } giver && People.Speaks(_fight.Life, giver.Def)) wanted["offer:" + def.Giver] = giver.Head + Vector3.Up * 0.75f;
         foreach (var q in _fight.Life.Quests.Held) if (!Quests.Choosing(_fight.Life, q)) foreach (var c in FoesOf(q.Id)) if (c.Solid && c.Visible && !c.Angry) wanted["foe:" + c.Foe.ForQuest] = c.Middle + Vector3.Up * (c.Bulk + 1.0f);
+        foreach (var (b, _, _) in Targets()) foreach (var c in OfHerd(b.Target)) if (c.Solid && c.Visible && !c.Angry && c.Mind.Boss is null) wanted[$"foe:bounty:{b.Target}"] = c.Middle + Vector3.Up * (c.Bulk + 1.0f);
         foreach (var id in _marks.Keys.Where(k => !wanted.ContainsKey(k)).ToList()) { _marks[id].Light.QueueFree(); _marks.Remove(id); }
         foreach (var (id, at) in wanted)
         {
@@ -243,7 +244,7 @@ public partial class Main
     /// <summary>For the corner of the screen: each quest, what to do, and how far and which way the nearest place for it lies.</summary>
     private IEnumerable<(string Name, string What)> QuestNotes()
     {
-        var life = _fight.Life; var here = _player.Position; if (RaidNote() is { } raid) yield return raid; if (PatrolNote() is { } hunt) yield return hunt;
+        var life = _fight.Life; var here = _player.Position; if (RaidNote() is { } raid) yield return raid; if (PatrolNote() is { } hunt) yield return hunt; if (HuntNote() is { } target) yield return target;
         foreach (var q in life.Quests.Held)
         {
             var ways = Quests.Open(life, q).ToList(); var at = Places(q, ways.Take(1)); if (at.Count == 0) at = Places(q, ways);   // the line speaks of the first way, so it tells where that one leads
