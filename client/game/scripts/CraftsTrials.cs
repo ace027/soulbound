@@ -16,8 +16,8 @@ public partial class Main
 
     private async Task<int> PlayCrafts()
     {
-        var bad = 0; void Check(string what, bool good) { if (!good) bad++; GD.Print($"{(good ? "ok  " : "FAIL")} {what}"); }
-        async Task Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null) { for (var t = 0f; t < seconds - 1e-4f; t += Beat) { Tick(Beat, want?.Invoke() ?? new Intent()); if (until?.Invoke() == true) break; await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); } }
+        var bad = 0; var beats = 0; void Check(string what, bool good) { if (!good) bad++; GD.Print($"{(good ? "ok  " : "FAIL")} {what}"); }
+        async Task Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null) { for (var t = 0f; t < seconds - 1e-4f; t += Beat) { Tick(Beat, want?.Invoke() ?? new Intent()); if (until?.Invoke() == true) break; if (seconds < 20 || ++beats % 8 == 0) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); } }   // most of a long work goes by without a frame of its own
         async Task Once(Intent want, float after = 0.1f) { await Run(Beat, () => want); await Run(after); }
         void Push(Button? b, string what) { if (b is null) Check($"there is a button for {what}", false); else b.EmitSignal(BaseButton.SignalName.Pressed); }
         _chance = new SavedLuck(3); BeginLife(Holding(null)); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); _world.Hold = new SkyNow(12, Weather.Clear, Weather.Clear, 1); await Run(0.3f);
