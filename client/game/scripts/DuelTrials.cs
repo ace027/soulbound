@@ -25,7 +25,7 @@ public partial class Main
     private static void Wear(LifeState life, string grade)
     {
         var metal = grade == "rare" ? "skysteel" : "steel"; var made = grade == "rare" ? "masterwork" : "fine"; Gear Of(string kind) => new() { Kind = kind, Material = metal, Quality = made, Condition = 1 };
-        life.Belongings!.Main = Of("sword"); life.Belongings.Suit = Of("plate");
+        life.Belongings!.Main = Of(Asked("--weapon") ?? "sword"); life.Belongings.Suit = Of("plate");
     }
 
     /// <summary>"--form=corrosion_slime" for a test player: it evolves until it is that form, on the shortest way there, whatever the forms ask for. "--form-skills=dissolve,acid_body": of the race skills only these work, "--form-skills=" none, to tell what they add. "--forest": the land counts as a forest. With "--hour=23" it stays that hour.</summary>

@@ -101,6 +101,9 @@ public sealed class Table
     private int _addresses;
 
     public double Now { get; private set; }
+    /// <summary>The share of frames that take up to a quarter of a second longer on the players' machines.</summary>
+    public double Stutters { get; init; }
+    private readonly SavedLuck _stutter = new(5);
     public PlayedRegion Region { get; private set; }
     public Host<int> Host { get; private set; }
     public List<Seat> Seats { get; } = [];
@@ -185,7 +188,7 @@ public sealed class Table
             }
             else
             {
-                seat!.Frame(Now); seat.NextFrame += Frame;
+                seat!.Frame(Now); seat.NextFrame += Frame + (Stutters > 0 && _stutter.NextDouble() < Stutters ? _stutter.NextDouble() / 4 : 0);
                 if (seat.Link.Send(Now + seat.ClockAhead) is not { } packet || seat.Cut) continue;
                 if (seat.Cheat is { } cheat && Said.Of(packet) is { } said) foreach (var other in cheat(said)) Post(true, seat.Address, other); else Post(true, seat.Address, packet);
             }

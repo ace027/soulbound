@@ -30,7 +30,7 @@ public sealed partial class LiveCombat
     // ---- what reaches the player ---------------------------------------------------------------------
 
     /// <summary>One foe, and nobody who helps.</summary>
-    private bool Duel => _foes.Count(f => f.Fights) == 1 && _helpers.Count == 0 && (Shared?.Players ?? 1) <= 1 && !_foes.Any(f => f.Fights && Shared?.OthersHurt?.Invoke(f) == true) && !Life.Pack.Followers.Any(b => !b.Down && Life.Pack.Fights(b));
+    private bool Duel => _foes.Count(f => f.Fights && Concerns(f)) == 1 && _helpers.Count == 0 && (Shared?.Players ?? 1) <= 1 && !_foes.Any(f => f.Fights && Shared?.OthersHurt?.Invoke(f) == true) && !Life.Pack.Followers.Any(b => !b.Down && Life.Pack.Fights(b));
 
     private int _aimedAtStill;
     /// <summary>A blow is aimed at the player, and it would reach. Every so many of them miss a body that stands still. They are counted and not rolled.</summary>

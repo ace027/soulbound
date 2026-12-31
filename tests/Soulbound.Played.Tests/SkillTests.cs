@@ -149,7 +149,7 @@ public class SkillTests
     {
         var h = new Hands(2, 10, "ember_trail"); h.Pass(0.2); var whole = h.Boar.Foe.Hp; h.Press(Press.Skill, skill: "ember_trail"); h.Pass(0.1); var from = h.Who[0].At;
         for (var i = 1; i <= 12; i++) h.Goes(from + new Vector2(i * 0.4f, 0)); Assert.InRange(h.Who[0].Fight.Patches.Count, 3, 5); Assert.Empty(h.Who[1].Fight.Patches);
-        Sight s = null!; Assert.True(Packets.Read(Packets.State(5, Sight.Of(h.Region), new Own(1, 1, 1, 1), [], out _), (_, r) => { r.ReadUInt32(); s = Packets.ReadState(r).Sight; })); Assert.Equal(h.Who[0].Fight.Patches.Count, s.Patches.Length); Assert.All(s.Patches, p => Assert.Equal("ember_trail", Magic.Named(Given.Content, p.Reaction)));
+        Sight s = null!; Assert.True(Packets.Read(Packets.State(5, Sight.Of(h.Region), new Own(1, 1, 1, [1]), [], out _), (_, r) => { r.ReadUInt32(); s = Packets.ReadState(r).Sight; })); Assert.Equal(h.Who[0].Fight.Patches.Count, s.Patches.Length); Assert.All(s.Patches, p => Assert.Equal("ember_trail", Magic.Named(Given.Content, p.Reaction)));
         h.Boar.Mind.MoveTo(h.Region.Map.Land.On(from + new Vector2(1, 0.5f))); h.Pass(1.5, () => h.Boar.Foe.Hp < whole); Assert.True(h.Boar.Foe.Hp < whole); Assert.True(h.Boar.Angry); h.Pass(12); Assert.Empty(h.Who[0].Fight.Patches);
     }
 
@@ -182,7 +182,7 @@ public class SkillTests
         var mirror = Link.Renew(Given.Content, h.Region.NewLife("human"), null); var foe = Combat.MakeFoe(Given.Content, h.Boar.Foe.Def, 1);
         void Look()
         {
-            Sight s = null!; Assert.True(Packets.Read(Packets.State(5, Sight.Of(h.Region), new Own(1, 1, 1, 1), [], out _), (_, r) => { r.ReadUInt32(); s = Packets.ReadState(r).Sight; })); Assert.True(s.Same(Sight.Of(h.Region)));
+            Sight s = null!; Assert.True(Packets.Read(Packets.State(5, Sight.Of(h.Region), new Own(1, 1, 1, [1]), [], out _), (_, r) => { r.ReadUInt32(); s = Packets.ReadState(r).Sight; })); Assert.True(s.Same(Sight.Of(h.Region)));
             var (aspect, left) = Magic.Read(s.Beasts[0].Aspect); mirror.Show(foe, aspect, left); mirror.Show(s.Patches.Select(p => (Magic.Named(Given.Content, p.Reaction)!, (double)p.X, (double)p.Y, (double)p.Z, p.Left / 10.0)));
         }
         Look(); Assert.Null(mirror.MarkOn(foe)); Throws(0, "ember_bolt"); h.Pass(2, () => h.Boar.Foe.Marks?.Now(h.Region.Now) is not null); Look(); Assert.Equal("fire", mirror.MarkOn(foe)); Assert.InRange(mirror.MarkLeft(foe), 0.9, 1); h.Pass(1); Look(); var later = mirror.MarkLeft(foe); Assert.InRange(later, 0.1, 0.9);
@@ -280,8 +280,8 @@ public class SkillTests
     [Fact]
     public void WhatAPlayerSuffersTravelsWithThem()
     {
-        var own = new Own(3, 1.5f, 1, 6, 12, 0, 2.5f, 0, 60, 3, 4, [(2, 1.25f, -1), (5, 3, 0)]); var region = new PlayedRegion(Given.Content, Given.Map, 1); region.Join("One", region.NewLife("human")); region.Step();
-        Assert.True(Packets.Read(Packets.State(5, Sight.Of(region), own, [], out _), (_, r) => { r.ReadUInt32(); var came = Packets.ReadState(r).Own; Assert.Equal(own.Ails!, came.Ails!); Assert.Equal(own with { Ails = null }, came with { Ails = null }); }));
+        var own = new Own(3, 1.5f, 1, [1, 2], 12, 0, 2.5f, 0, 60, 3, 4, [(2, 1.25f, -1), (5, 3, 0)]); var region = new PlayedRegion(Given.Content, Given.Map, 1); region.Join("One", region.NewLife("human")); region.Step();
+        Assert.True(Packets.Read(Packets.State(5, Sight.Of(region), own, [], out _), (_, r) => { r.ReadUInt32(); var came = Packets.ReadState(r).Own; Assert.Equal(own.Ails!, came.Ails!); Assert.Equal(own.Fighting, came.Fighting); Assert.Equal(own with { Ails = null, Fighting = [] }, came with { Ails = null, Fighting = [] }); }));
         var effects = Given.Content.Config.Spec.Status.Effects.Keys.ToList(); Assert.True(effects.Count < 16); var some = new[] { effects[0], effects[^1] }; var (ails, shaken) = Suffering.Read(Given.Content, Suffering.Of(Given.Content, some, true)); Assert.Equal(some, ails); Assert.True(shaken);
     }
 
@@ -289,10 +289,12 @@ public class SkillTests
     [Fact]
     public void EverythingRareAboutAPlayerTravelsAloneAndAllAtOnce()
     {
-        var region = new PlayedRegion(Given.Content, Given.Map, 1); region.Join("One", region.NewLife("human")); region.Step(); var none = new Own(3, 1.5f, 1, 6);
-        Own[] parts = [none with { Cry = 1 }, none with { Shield = 2 }, none with { Ward = 3 }, none with { Borrowed = 4 }, none with { Answers = 5 }, none with { Courts = (2, 0.5f) }, none with { Mount = 6 }, none with { Surge = 7 }, none with { Imbued = 8 }, none with { Stance = "iron_stance" }, none with { Fighting = 1ul << 40 }, none with { Answers = 1ul << 40 }];
-        var all = none with { Cry = 1, Shield = 2, Ward = 3, Borrowed = 4, Answers = 5, Courts = (2, 0.5f), Mount = 6, Surge = 7, Imbued = 8, Stance = "iron_stance", Fighting = 1ul << 40 | 6 };
-        foreach (var own in (Own[])[none, .. parts, all]) Assert.True(Packets.Read(Packets.State(5, Sight.Of(region), own, [], out _), (_, r) => { r.ReadUInt32(); Assert.Equal(own, Packets.ReadState(r).Own); }));
+        var region = new PlayedRegion(Given.Content, Given.Map, 1); region.Join("One", region.NewLife("human")); region.Step(); var none = new Own(3, 1.5f, 1, [6, 200]); var sight = Sight.Of(region);
+        byte[] Put(Own own) => Packets.State(5, sight, own, [], out _); Own Read(byte[] bytes) { var came = none; Assert.True(Packets.Read(bytes, (_, r) => { r.ReadUInt32(); came = Packets.ReadState(r).Own; })); return came; }
+        Own[] parts = [none with { Cry = 1 }, none with { Shield = 2 }, none with { Ward = 3 }, none with { Borrowed = 4 }, none with { Answers = [5] }, none with { Courts = (2, 0.5f) }, none with { Mount = 6 }, none with { Surge = 7 }, none with { Imbued = 8 }, none with { Stance = "iron_stance" }, none with { After = [9, 201] }];
+        var all = Read(Put(none with { Cry = 1, Shield = 2, Ward = 3, Borrowed = 4, Answers = [5], Courts = (2, 0.5f), Mount = 6, Surge = 7, Imbued = 8, Stance = "iron_stance", After = [9, 201] }));
+        Assert.Equal((1f, 2f, 3f, 4f, 6f, 7f, 8f, "iron_stance"), (all.Cry, all.Shield, all.Ward, all.Borrowed, all.Mount, all.Surge, all.Imbued, all.Stance)); Assert.Equal([5], all.Answers); Assert.Equal([9, 201], all.After); Assert.Equal(((sbyte)2, 0.5f), all.Courts!.Value); Assert.Equal([6, 200], all.Fighting);
+        foreach (var own in parts) { Assert.Equal(Put(own), Put(Read(Put(own)))); Assert.NotEqual(Put(none), Put(own)); }
     }
 
     [Fact]

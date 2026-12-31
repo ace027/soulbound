@@ -96,7 +96,7 @@ public sealed partial class LiveCombat
     /// <summary>Something of the player's hurt a foe. <paramref name="hiding"/>: it came out of hiding.</summary>
     private void CountStrike(Foe foe, bool hiding, bool shot)
     {
-        if (Mirrors || foe.Person is not null || foe.CalledBy is not null) return; if (hiding) _surprised[foe] = Time; if (foe.Alive || !InEarnest(foe)) return;
+        if (Mirrors || !Counts(foe) || foe.CalledBy is not null) return; if (hiding) _surprised[foe] = Time; if (foe.Alive || !InEarnest(foe)) return;
         if (hiding && Dim) Life.Bump(FormDeeds.KillsFromDark);
         if (_surprised.TryGetValue(foe, out var at) && Time - at <= FormWords.AssassinationSeconds)
         {
@@ -157,12 +157,18 @@ public sealed partial class LiveCombat
     private void RaidBegins() => (Life.Deeds.Strayed, Life.Deeds.GuardsDid) = (false, 0);
     private void GuardHurts(Foe foe, double harm) { if (foe.Def.Id == RaidValues.Champion) Life.Deeds.GuardsDid += harm; }
 
+    /// <summary>A guard strikes somebody this player fights, and so has a part in that fight.</summary>
+    public void GuardHelps(Foe foe, int guard) { if (InFight && _foes.Contains(foe)) Helps(RaidValues.Guards[guard]); }
+
+    /// <summary>The Champion was beaten, nearly all of it by the player's own hand, who never went far from the gate. In a shared world the region sees that.</summary>
+    private bool HeldGate(IReadOnlyCollection<Foe> foes) => !Life.Deeds.Strayed && Shared is null && foes.FirstOrDefault(f => f.Def.Id == RaidValues.Champion) is { } lead && (!lead.Alive || lead.GaveUp) && Life.Deeds.GuardsDid <= (1 - FormWords.GateShare) * lead.MaxHp;
+
     /// <summary>The town was defended. It was saved if a Champion led them.</summary>
-    private void CountRaid(Raid raid, IReadOnlyCollection<Foe> foes)
+    /// <param name="killed">This player killed one of them.</param>
+    private void CountRaid(Raid raid, bool killed, bool alone)
     {
-        if (Mirrors || !raid.ByAChampion) return; Life.Bump(FormDeeds.TownsSaved); if (!raid.Killed) Life.Bump(FormDeeds.TownsSavedGently);
+        if (Mirrors || !raid.ByAChampion) return; Life.Bump(FormDeeds.TownsSaved); if (!killed) Life.Bump(FormDeeds.TownsSavedGently); if (alone) Life.Bump(FormDeeds.GatesHeld);
         foreach (var guard in RaidValues.Guards.Where((_, i) => i < raid.Guards.Length && raid.Guards[i] >= 0).Take(FormWords.LivesOfATown)) SavesLife(guard);
-        var d = Life.Deeds; if (!d.Strayed && (Shared?.Players ?? 1) == 1 && foes.FirstOrDefault(f => f.Def.Id == RaidValues.Champion) is { } lead && (!lead.Alive || lead.GaveUp) && d.GuardsDid <= (1 - FormWords.GateShare) * lead.MaxHp) Life.Bump(FormDeeds.GatesHeld);
     }
 
     // ---- places and nights ---------------------------------------------------------------------------

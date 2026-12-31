@@ -13,6 +13,8 @@ public sealed class QuestFoes
     public string At { get; set; } = "";
     /// <summary>They mind their own business until someone strikes them.</summary>
     public bool Waits { get; set; }
+    /// <summary>For an errand, the level the seed gave them.</summary>
+    [JsonIgnore] public int Level { get; set; } = 1;
 }
 
 /// <summary>One of the ways to finish a step.</summary>
@@ -53,6 +55,9 @@ public sealed class WayDef
 
     /// <summary>Nobody has to be fought for it.</summary>
     [JsonIgnore] public bool Peaceful => Does is not ("beat" or "spare" or "raid");
+
+    /// <summary>The same way with the people of a town in it.</summary>
+    internal WayDef Filled(string? with, string[] who, string? material) { var w = (WayDef)MemberwiseClone(); (w.With, w.Who, w.Material) = (with, who, material); return w; }
 }
 
 public sealed class QuestStep { public List<WayDef> Ways { get; set; } = []; }
@@ -82,6 +87,11 @@ public sealed class QuestDef
     public List<QuestFoes> Foes { get; set; } = [];
     public List<QuestStep> Steps { get; set; } = [];
     public List<EndingDef> Endings { get; set; } = [];
+    /// <summary>For an errand, what the seed made it from, and its danger tier.</summary>
+    [JsonIgnore] public TownErrand? From { get; init; }
+    [JsonIgnore] public int Tier { get; init; }
+    /// <summary>The town whose people ask for it.</summary>
+    [JsonIgnore] public string Town => From?.Town ?? People.TownHome;
 }
 
 public sealed class QuestRules
@@ -116,8 +126,11 @@ public sealed class QuestSet
     /// <summary>Those who only speak in a quest, for a whole band.</summary>
     public List<PersonDef> Voices { get; set; } = [];
     public List<QuestDef> Quests { get; set; } = [];
+    /// <summary>What the people of the other towns ask for.</summary>
+    public ErrandSet Towns { get; set; } = new();
 
     private Dictionary<string, QuestDef>? _byId;
+    /// <summary>Dawnwick's. For whatever a life may hold, ask <see cref="Rules.Quests.Of"/>.</summary>
     [JsonIgnore] public IReadOnlyDictionary<string, QuestDef> ById => _byId ??= Quests.ToDictionary(q => q.Id);
 }
 
@@ -177,7 +190,17 @@ public sealed record QuestResult(QuestDef Quest, QuestEnding How, string? Ending
 /// <summary>Reading quests. Nothing here changes a life except <see cref="Board"/>, which writes down what was drawn.</summary>
 public static class Quests
 {
-    public static QuestDef Def(LifeState l, HeldQuest q) => l.Content.Quests.ById[q.Id];
+    public static QuestDef Def(LifeState l, HeldQuest q) => Of(l, q.Id);
+    /// <summary>A quest of Dawnwick, or an errand of another town in this life's world.</summary>
+    public static QuestDef Of(LifeState l, string id) => Find(l, id) ?? throw new KeyNotFoundException(id);
+    internal static QuestDef? Find(LifeState l, string id) => l.Content.Quests.ById.GetValueOrDefault(id) ?? (l.World is { } w ? l.Towns.Errands(l.Content, w.Seed).GetValueOrDefault(id) : null);
+    /// <summary>Everything the people of the other towns could ask for in this life's world.</summary>
+    public static IEnumerable<QuestDef> Everywhere(LifeState l) => l.World is { } w ? l.Towns.Errands(l.Content, w.Seed).Values : [];
+    /// <summary>What is written about it: "name", "ask", "way.beat" and so on.</summary>
+    public static string Words(LifeState l, QuestDef q, string key) => q.From is null ? l.Content.Strings.GetValueOrDefault($"quest.{q.Id}.{key}", key) : Errands.Words(l, q, key);
+    public static string Words(LifeState l, string id, string key) => Words(l, Of(l, id), key);
+    /// <summary>What there is to do in a town today, by the day of the world that <see cref="Board"/> was last asked for.</summary>
+    public static IReadOnlyList<string> In(LifeState l, string town) => town == People.TownHome ? l.Quests.Board : l.Towns.Today(l, town);
     public static HeldQuest? Holds(LifeState l, string id) => l.Quests.Held.Find(q => q.Id == id);
     public static bool Choosing(LifeState l, HeldQuest q) => q.Step >= Def(l, q).Steps.Count;
     /// <summary>The ways that are still open for the step a quest is at.</summary>
@@ -185,7 +208,7 @@ public static class Quests
     public static double MinutesLeft(LifeState l, HeldQuest q, WayDef w) => w.Minutes <= 0 ? double.PositiveInfinity : Math.Max(0, q.Since + w.Minutes - l.PlayMinutes);
 
     /// <summary>It follows the danger of the place, and never lies more than one above the player's stage.</summary>
-    public static int TierOf(LifeState l, QuestDef q) => Math.Clamp(Math.Min(l.Content.Regions[q.Region].DangerTier, l.Stage + 1), 1, 5);
+    public static int TierOf(LifeState l, QuestDef q) => Math.Clamp(Math.Min(q.From is null ? l.Content.Regions[q.Region].DangerTier : q.Tier, l.Stage + 1), 1, 5);
 
     public static PersonDef Giver(ContentSet c, QuestDef q) => c.People.ById[q.Giver];
     public static PersonDef Giver(LifeState l, QuestDef q) => People.Now(l, q.Giver);
@@ -196,7 +219,7 @@ public static class Quests
     /// <summary>Whether everything about it lies outside the walls, so that someone the town keeps out can do it.</summary>
     public static bool Outside(ContentSet c, QuestDef q)
     {
-        bool Out(string id) => !c.People.ById.TryGetValue(id, out var p) || p.Outside || p.Home != People.TownHome;
+        bool Out(string id) => !c.People.ById.TryGetValue(id, out var p) || p.Outside || p.Home != q.Town;
         return q.Steps.TrueForAll(s => s.Ways.Exists(w => w.Does != "raid" && (w.With is null || Out(w.With)) && w.Who.All(Out)));
     }
 
@@ -234,10 +257,10 @@ public static class Quests
     public static QuestUse MayTake(LifeState l, QuestDef q)
     {
         if (Holds(l, q.Id) is not null) return QuestUse.Held;
-        if (!l.Quests.Board.Contains(q.Id)) return QuestUse.NotOffered;
+        if (!In(l, q.Town).Contains(q.Id)) return QuestUse.NotOffered;
         if (Losses.Mourns(l, Giver(l, q))) return QuestUse.Mourning;
         var tier = Reputation.TierOf(l, Giver(l.Content, q).Faction);
-        if (q.Small ? !Reputation.TownOpen(l) && !Outside(l.Content, q) || tier <= Tier.Hunted && !Outside(l.Content, q) : tier < Tier.Trusted) return QuestUse.Standing;
+        if (q.Small ? !Reputation.TownOpen(l, q.Town) && !Outside(l.Content, q) || tier <= Tier.Hunted && !Outside(l.Content, q) : tier < Tier.Trusted) return QuestUse.Standing;
         if (tier <= Tier.Hunted && l.Quests.HuntedDay == People.DayOf(l)) return QuestUse.OneADay;   // the trader at the gate risks no more than that
         return l.Quests.Held.Count >= l.Content.Quests.Rules.Held ? QuestUse.Full : QuestUse.Done;
     }
@@ -259,7 +282,7 @@ public static class Quests
     {
         var c = l.Content; var r = c.Quests.Rules; var giver = Giver(l, def); var ways = def.Steps.SelectMany(s => s.Ways).Where(w => done.Contains(w.Id)).ToList(); var book = l.Quests; var success = c.Config.Spec.Affinity.Outcome.Success;
         var pays = !owed && Pays(l, def); var coin = pays ? CoinFor(l, def) : 0; var worth = owed ? 0 : StandingFor(l, def, promised, ways.Select(w => w.Style).Append(ending?.Style));
-        book.Done[def.Id] = book.Done.GetValueOrDefault(def.Id) + 1; book.Board.Remove(def.Id);   // done is done for today. A small job can be drawn again on another day
+        book.Done[def.Id] = book.Done.GetValueOrDefault(def.Id) + 1; if (def.From is not null) l.Towns.Does(l, def.Id); book.Board.Remove(def.Id);   // done is done for today. A small job can be drawn again on another day
         if (!def.Small && pays) book.Paid[giver.Faction] = People.DayOf(l);
         var tier = TierOf(l, def); var xp = LifeEngine.AddEvent(l, ways.SelectMany(w => w.Tags).Concat(ending?.Tags ?? []).ToList(), def.Small ? r.TaskWeight : r.Weight, 1, Formulas.Context("quest", def.Id, def.Region), success, tier).Xp;
         if (promised) { xp += LifeEngine.AddEvent(l, ["honesty", "social"], r.PromiseWeight, 1, Formulas.Context("promise", giver.Id, def.Region), success, tier).Xp; l.Bump(Counters.PromisesKept); }

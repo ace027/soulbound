@@ -108,7 +108,7 @@ public sealed partial class LiveCombat
 
     /// <summary>The chance in a hundred to talk this foe out of the fight, or null if it won't listen. Each is asked once, and only one in a fight.</summary>
     public int? TalksDown(Foe foe, double meters) =>
-        Fallen || Stuck || _talkedOne || _spokenTo.Contains(foe) || !_foes.Contains(foe) || foe.Patrol || _cameForMe.Contains(foe) && foe.Person is not null ? null : Gifts.TalksDown(foe, meters, Time - _talkedAt);
+        Fallen || Stuck || _talkedOne || _spokenTo.Contains(foe) || !_foes.Contains(foe) || !Concerns(foe) || foe.Patrol || _cameForMe.Contains(foe) && foe.Person is not null ? null : Gifts.TalksDown(foe, meters, Time - _talkedAt);
 
     /// <summary>Begin to talk to it. A blow that comes through breaks it off, and so does whatever else the player begins.</summary>
     public bool TalkTo(Foe foe, double meters)

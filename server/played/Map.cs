@@ -76,8 +76,13 @@ public sealed record Map
     public Growth[] Growing { get; init; } = [];
     public Workplace[] Stations { get; init; } = [];
     public Stall[] Stalls { get; init; } = [];
+    /// <summary>Where things lie about that belong to somebody.</summary>
+    public Ware[] Wares { get; init; } = [];
     /// <summary>The named people, in the order of their turns, and where each of them is by day, in the evening and at night.</summary>
     public Daily[] People { get; init; } = [];
+    /// <summary>Where the guards stand when the town is raided, and where the raiders come from.</summary>
+    public Vector2[] Posts { get; init; } = [];
+    public Vector2 RaidFrom { get; init; }
     /// <summary>x, z and radius of everything solid.</summary>
     public Vector3[] Solid { get; init; } = [];
 
@@ -114,6 +119,10 @@ public sealed record Map
         if (_near.TryGetValue((Cell(at.X), Cell(at.Y)), out var here)) foreach (var s in here) at = Out(at, new(s.X, s.Y), s.Z + radius);
         return Within(at);
     }
+
+    /// <summary>Whether somebody has this much room there on all sides.</summary>
+    /// <param name="gap">At most 1 m.</param>
+    public bool Free(Vector2 at, float gap) { if (_near.TryGetValue((Cell(at.X), Cell(at.Y)), out var here)) foreach (var s in here) if (Vector2.DistanceSquared(at, new(s.X, s.Y)) < (s.Z + gap) * (s.Z + gap)) return false; return true; }
 
     /// <summary>Keep a creature out of what is solid, the deep water and safe ground.</summary>
     public Vector2 Clear(Vector2 at, float radius)
