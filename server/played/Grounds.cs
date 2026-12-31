@@ -79,6 +79,13 @@ public sealed class Grounds(PlayedRegion region)
     /// <summary>What was taken before this region began, and isn't back yet.</summary>
     internal void Wake(IReadOnlyList<Accounts.TakenThing> finds, DateTime now) { foreach (var f in finds) if (f.Back > now) _shared[f.Place] = region.Now + (f.Back - now).TotalSeconds; }
 
+    /// <summary>Whether something that is there once has been taken, and isn't back.</summary>
+    internal bool Gone(string key) => _shared.GetValueOrDefault(key) > region.Now;
+    /// <summary>Seconds until it is there again, or 0.</summary>
+    internal double BackIn(string key) => Math.Max(0, _shared.GetValueOrDefault(key) - region.Now);
+    /// <summary>It is taken now, by all of these. The world and their souls are written down together.</summary>
+    internal void Takes(string key, double seconds, IEnumerable<Fighter> by) { _shared[key] = region.Now + seconds; foreach (var f in by) region.Takes(f, key, seconds); }
+
     private static Event Grown(int place, bool gone) => new(EventKind.Grown, place, gone ? 1 : 0);
 
     // ---- piles ------------------------------------------------------------------------------------
@@ -149,7 +156,7 @@ public sealed class Grounds(PlayedRegion region)
     /// <summary>What a game that has just come has to know: the piles, and what isn't there to be picked.</summary>
     internal void Tell(Fighter f)
     {
-        foreach (var p in f.Holds.Piles) Tell(f, p);
+        foreach (var p in f.Holds.Piles) Tell(f, p); region.Depths.Tell(f);
         for (var i = 0; i < region.Map.Growing.Length; i++) if (Back(region.Map.Growing[i], f) > region.Now) region.Tell(f, Grown(i, gone: true));
     }
 

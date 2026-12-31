@@ -168,6 +168,14 @@ public class LiveActiveTests
         for (var i = 0; i < most * 20; i++) { f.Advance(0.05); f.Life.Hp = 1e6; } Assert.Null(f.Stance); Assert.True(f.MoveMultiplier > 0);
     }
 
+    /// <summary>In a shared world the server's answer puts a new fight in the place of the old one. Whoever shows arrows and thrown things goes on seeing them.</summary>
+    [Fact]
+    public void WhoeverShowsThrownThingsSeesThemAfterTheServersAnswer()
+    {
+        var seen = 0; var before = New(); before.ThingLeft += (_, _) => seen++; var f = New(); f.Replace(before);
+        var boar = Some(); f.Ground = new Field { [boar] = (0, 8) }; f.Life.Belongings!.Goods["iron"] = 1; Fight(f, boar); Assert.True(f.PutToThrow("iron")); Assert.Equal(ItemUse.Done, f.Toss(boar)); f.Advance(0.7); Assert.Equal(1, seen);
+    }
+
     [Fact]
     public void AThrownThingLiesWhereItLands()
     {

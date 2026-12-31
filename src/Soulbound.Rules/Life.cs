@@ -71,6 +71,9 @@ public sealed class LifeState
     public Dictionary<string, int> LearnedOn { get; } = [];
     /// <summary>What it needs to count the deeds of its forms right.</summary>
     public DeedRecord Deeds { get; } = new();
+    /// <summary>Its camp and its home, where it is lived alone.</summary>
+    public HomeRecord Homes => _homes ??= new(Content);
+    private HomeRecord? _homes;
     private GeneralPowers? _powers;
     /// <summary>What its race's and general skills do for it.</summary>
     /// <summary>What it has learned of Battle Will. <see cref="WillArts"/> has the rules.</summary>
@@ -139,6 +142,8 @@ public sealed class LifeState
     public Dictionary<string, Taken> Thefts { get; } = [];
     /// <summary>The town's gate is shut for this life until this minute, because it wouldn't pay a fine.</summary>
     public double OutsideUntil { get; set; }
+    /// <summary>The raid on a town on this day is over for this life.</summary>
+    internal void Raided(string town, int day) { if (town == Rules.People.TownHome) Quests.LastRaid = day; else Towns.Raided[town] = day; }
     /// <summary>The same for the towns of the seed, and who lives in them.</summary>
     public LifeTowns Towns { get; } = new();
     /// <summary>The named people who have died, by id. They stay dead in this world. See <see cref="Losses"/>.</summary>

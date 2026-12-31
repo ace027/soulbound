@@ -466,9 +466,9 @@ All 124 forms of the six playable races (Human, Elf, Dwarf, Beastfolk, Goblin, S
 - **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal skips it for them. The same goes for a birthright kept by an echo: if it does nothing for the body drawn, `BeReborn` lets it go (`LetGo`), gives the Essence for the echo back and deals three.
 - **Hollow Core** is dealt with 10 m: in paired fights in the game it is no stronger than striking between weaves. If it turns out too strong, turn the distance first (25 m in place of 10), then the share. In the practice fights it is worth 1.80 times its budget to somebody who reaches a fresh place every 4 seconds, and stays within 1.32 only at 8 seconds and more. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
 
-## Settlements (rules only)
+## Settlements
 
-`data/settlements.json` holds the values of the Settlements tab and `Settlements.cs` the rules: who may claim land, what makes a homestead a town, and what ends it. Nothing in the played game or the simulator uses them yet. They are first values that nobody has played.
+`data/settlements.json` holds the values of the Settlements tab and `Settlements.cs` the rules: who may claim land, what makes a homestead a town, and what ends it. They are first values that nobody has played. In the played game, whoever plays alone can have a camp and a homestead with a house (`LiveHomes.cs`, see "A camp and a home" in the [client's README](client/game/README.md)); the rest are rules only. The simulator uses none of it.
 
 - **Days.** Every "now" counts days: real ones on a shared server, in-game ones for whoever plays alone. A world alone stands still while nobody plays, so nobody loses a home by taking a break.
 - **Claiming.** `SettlementBook.CanClaim` answers with the reason for a no: no open ground, a zone that forbids it, too near a dungeon core, a leyline node or another claim, or a home elsewhere. A soul has one home.
@@ -480,8 +480,8 @@ All 124 forms of the six playable races (Human, Elf, Dwarf, Beastfolk, Goblin, S
 - **What they give** never makes anybody stronger in a fight: a chest, safe ground and faster rest in a house, better odds in safe work for one craft in a workshop, plants, herbs and honey, a stall that sells to other players while its owner is away, and small things from the settlement's own buildings, which never count twice. All of it rests while the upkeep isn't paid. Only taking things out of a chest always works.
 - **Farm plots** give 3 plants for 1 after two in-game days. That is 12 coin an hour at the very most, less than a tenth of what Stage 1 earns in run 40, and a test holds it there.
 - **An empty home** keeps its house and its beds, but not its chest. Whoever settles there next gets them.
-- **Fieldstone, honey and the claim stone** are in `items.json`, and nobody can find or make them yet. No merchant buys Fieldstone.
-- **Not built yet:** where Fieldstone lies, building piece by piece and its quality, sieges, how a faction recognizes a city, and all of it in the played game.
+- **Fieldstone** is picked up at rocks and the claim stone made of it at a workbench. It gives no experience, no find and no counted deed, so mining is worth what it was. Nobody can find honey yet, and no merchant buys Fieldstone.
+- **Not built yet:** building piece by piece and its quality, sieges, how a faction recognizes a city, and in the played game everything but the camp, the claim, the house and its upkeep.
 
 ## The calendar and the rifts (rules only)
 

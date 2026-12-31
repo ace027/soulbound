@@ -36,7 +36,7 @@ public sealed partial class Creature : Actor, IBody
     public bool Solid => Mind.Solid;
     public bool Angry => Mind.Angry;
     /// <summary>A mimic nobody has touched yet.</summary>
-    public bool Hidden => Mind.Hidden;
+    public bool Hidden => Told ? Kind == Kind.Mimic && _told == Mood.Rest && Foe.Alive && !Angry : Mind.Hidden;
     /// <summary>Thrown off balance, for the tests.</summary>
     internal bool Dazed => Mind.Mood == Mood.Stagger;
     /// <summary>Whether it goes for this player without being struck first.</summary>

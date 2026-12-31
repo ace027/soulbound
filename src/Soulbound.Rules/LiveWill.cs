@@ -324,7 +324,7 @@ public sealed partial class LiveCombat
         _arts.Show(w.Surge > 0 ? Time + w.Surge : Math.Min(_arts.SurgeEnds, Time), Time + w.Imbued);
         if (_stance == w.Stance) return; _stance = w.Stance is { } id && FormOf(id) is not null ? id : null; StanceChanged?.Invoke(_stance);
     }
-    private void ReplaceWill(LiveCombat before) { AlsoHit = before.AlsoHit; WaveLeft = before.WaveLeft; ArrowLeft = before.ArrowLeft; StanceChanged = before.StanceChanged; Surged = before.Surged; ImbuedWeapon = before.ImbuedWeapon; Felt = before.Felt; SpellCut = before.SpellCut; Offers = before.Offers; CarriedOver = before.CarriedOver; BecameDivided = before.BecameDivided; }
+    private void ReplaceWill(LiveCombat before) { AlsoHit = before.AlsoHit; WaveLeft = before.WaveLeft; ArrowLeft = before.ArrowLeft; ThingLeft = before.ThingLeft; StanceChanged = before.StanceChanged; Surged = before.Surged; ImbuedWeapon = before.ImbuedWeapon; Felt = before.Felt; SpellCut = before.SpellCut; Offers = before.Offers; CarriedOver = before.CarriedOver; BecameDivided = before.BecameDivided; }
 
     private static Bound Keep(Keeper k, Bound b) => new(k.It(b.Scale), k.It(b.Spell), k.It(b.Times));
 

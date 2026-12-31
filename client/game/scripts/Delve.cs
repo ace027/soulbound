@@ -18,6 +18,8 @@ public sealed class Delve(bool unaided = false, bool tended = false)
     private double _last;
     private int _healed, _fromHiding, _beastsFell;
     private bool _hid;
+    /// <summary>A server decides, and only it can heal.</summary>
+    public bool Told { get; init; }
     public bool Done { get; private set; }
     public bool Stuck { get; private set; }
 
@@ -44,7 +46,7 @@ public sealed class Delve(bool unaided = false, bool tended = false)
 
     public Intent Think(Bot bot, Player me, IReadOnlyList<Creature> all, Dungeon den, LiveCombat fight)
     {
-        bool Clear(int room) => den.All.Where(d => d.Room == room && !d.Hidden).All(d => !d.Foe.Alive);
+        bool Clear(int room) => den.All.Where(d => d.Room == room && !d.Hidden).All(d => !d.Foe.Alive || Told && d.Foe.GaveUp && !d.Yields);   // a beast that runs gets away once nobody is near
         Task Empty(string name, int room) => new(name, () => den.Middle(room), () => Clear(room) && den.Room(me.Position) == room);
         Vector3 Before(Vector3 thing) => thing + new Vector3(-1.4f, 0, 0);
         Task[] tasks =
@@ -56,7 +58,7 @@ public sealed class Delve(bool unaided = false, bool tended = false)
         var dt = (float)(fight.Time - _last); _last = fight.Time; _left -= dt;
         var full = LifeEngine.Derive(fight.Life).MaxHp; if (fight.Life.Hp < _hp) { _lost += (_hp - fight.Life.Hp) / full; _low = Math.Min(_low, fight.Life.Hp / full); } _hp = fight.Life.Hp;
         if (unaided && fight.Fallen) { Done = true; Deeds(fight); GD.Print($"RESULT fell, {fight.Time:0} s, lost {_all + _lost:0.00}, before: {tasks[_step].Name}, to {fight.KilledBy}{Beasts(fight)}, surges {_surges}, imbued {_imbued}, spells cut {_cuts}, in a stance {_stood:0} s, Will {fight.Will:0} of {fight.MaxWill:0}, used {Used(fight)}"); return new Intent(); }
-        if (!unaided && fight.Life.Hp < full * 0.6) { fight.Life.Hp = _hp = full; _healed++; }
+        if (!unaided && !Told && fight.Life.Hp < full * 0.6) { fight.Life.Hp = _hp = full; _healed++; }
         if (_counts != fight) { _counts = fight; fight.SpellCut += _ => _cuts++; }
         if (fight.Surging && !_surging) _surges++; _surging = fight.Surging; if (fight.WeaponImbued && !_willIn) _imbued++; _willIn = fight.WeaponImbued; if (fight.Stance is not null) _stood += dt;
         if (fight.Life.Belongings?.Main is { In.Weave: { } set } held) { if (set.Charges < _charge - 0.5) _charges++; if (fight.AtPeace) fight.RefillCharge(held); _charge = set.Charges; }   // filled between fights, as anybody would
@@ -69,7 +71,7 @@ public sealed class Delve(bool unaided = false, bool tended = false)
         if (_left < 0) { Stuck = true; GD.Print($"FAIL {task.Name}: stuck at {me.Position - den.GlobalPosition}, HP {fight.Life.Hp:0} of {full:0}, left {string.Join("; ", den.All.Where(d => d.Foe.Alive).Select(d => $"{d.Kind.Id} {d.Position - den.GlobalPosition}"))}, angry {string.Join("; ", all.Where(c => c.Angry).Select(c => $"{c.Kind.Id} {c.Position - den.GlobalPosition} {c.Foe.Hp:0}"))}"); return new Intent(); }
         if (all.Any(c => c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 25)) return bot.Think(me, all, fight);
         if (all.FirstOrDefault(c => c.Yields && c.Position.DistanceTo(me.Position) < 25) is { } kneels) { var there = bot.Go(me, kneels.Position); there.Use = me.Position.DistanceTo(kneels.Position) < 3; return there; }
-        var foe = task.Use ? null : den.All.FirstOrDefault(d => d.Foe.Alive && !d.Hidden && d.Room == den.Room(me.Position) && d.Position.DistanceTo(me.Position) < 14);
+        var foe = task.Use ? null : den.All.FirstOrDefault(d => (Told ? d.Foe.Fights : d.Foe.Alive) && !d.Hidden && d.Room == den.Room(me.Position) && d.Position.DistanceTo(me.Position) < 14);
         if (foe is not null) return bot.Think(me, all, fight);
         var want = bot.Go(me, task.At()); Unstick(me, dt, ref want); want.Use = task.Use && me.Position.DistanceTo(task.At()) < 1.2f;
         return bot.Quietly(fight, want);

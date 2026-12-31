@@ -263,6 +263,7 @@ public partial class Hud : CanvasLayer
         if (fight.Taking is { } taken) { _castBox.Visible = true; _castName.Text = Ui(_content.Materials[taken].Kind == "light" ? "belt.lighting" : "belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
         if (fight.Treating is { } hand) { Doing(_content.Name("skill", fight.SkillOf(hand)), fight.TreatingShare); return; }
         if (fight.Gathering is not null) { Doing(Ui($"gather.now.{_content.Materials[fight.Gathering].Gather}"), fight.GatheringShare); return; }
+        if (fight.Raising is { } site) { Doing(Ui("home.raising", _content.Name("building", site.Id)), fight.RaisedShare(site)); return; } if (fight.Pitching) { Doing(Ui("home.pitching"), fight.PitchingShare); return; }
         if (fight.Foraging) { Doing(Ui("gather.now.forage"), fight.ForagingShare); return; }
         if (Stealing is { } theft) { Doing(theft, fight.StealingShare); return; }
         if (fight.LeyTo is { } shrine) { Doing(Ui("ley.going", Main.ShrineName(_content, shrine)), fight.LeyShare); return; }
@@ -366,13 +367,17 @@ public partial class Hud : CanvasLayer
     internal void Stay() => _noticeAge = Math.Min(_noticeAge, 1);
     internal void Narrow(int across) { _notice.OffsetLeft = -across / 2; _notice.OffsetRight = across / 2; _notice.AddThemeConstantOverride("outline_size", 14); _notice.AddThemeColorOverride("font_outline_color", new Color("0b0f1a")); }
     public void Notice(string key, params object[] with) { _notice.Text = Ui(key, with); _noticeAge = 0; }
+    /// <summary>The same with words that are ready.</summary>
+    public void Tell(string words) { _notice.Text = words; _noticeAge = 0; }
     /// <summary>A reminder that a form can be taken.</summary>
     public void CanEvolve(bool can) => _readyBox.Visible = can;
     public string Word(string key, params object[] with) => Ui(key, with);
     /// <summary>What the use key would do here, or nothing.</summary>
-    public void Offer(string? key, params object[] with) { _offerBox.Visible = key is not null; Offered = key is null ? null : Ui(key, with); if (key is not null) _offer.Text = Ui("interact", Ui("key.interact"), Ui(key, with)); }
+    public void Offer(string? key, params object[] with) { _offer.Modulate = Colors.White; _offerBox.Visible = key is not null; Offered = key is null ? null : Ui(key, with); if (key is not null) _offer.Text = Ui("interact", Ui("key.interact"), Ui(key, with)); }
     /// <summary>An offer whose words are ready.</summary>
-    public void Say(string words) { _offerBox.Visible = true; Offered = words; _offer.Text = Ui("interact", Ui("key.interact"), words); }
+    public void Say(string words) { _offer.Modulate = Colors.White; _offerBox.Visible = true; Offered = words; _offer.Text = Ui("interact", Ui("key.interact"), words); }
+    /// <summary>A line in the same place that no key belongs to.</summary>
+    public void Tell(string words, Color ink) { _offerBox.Visible = true; Offered = words; _offer.Text = words; _offer.Modulate = ink; }
     /// <summary>What the player has a hand in, and who sees it. Null when they steal nothing.</summary>
     public string? Stealing { get; set; }
     /// <summary>The words of that offer, for the tests.</summary>

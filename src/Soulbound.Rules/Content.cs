@@ -659,9 +659,10 @@ public static class ContentValidator
         var hunt = set.Rules.Patrols; foreach (var id in set.Rules.Attacks.Fighters.Keys.Concat([hunt.Soldier, hunt.Leader])) if (!c.Creatures.ContainsKey(id)) errs.Add($"factions: unknown creature '{id}'"); foreach (var id in hunt.Factions) if (!known.Contains(id)) errs.Add($"patrols: unknown faction '{id}'");
         if (hunt.Sizes.Length == 0 || hunt.Sizes.Max(s => s.From) != set.Rules.Hunted || set.Rules.Attacks.Fighters.Values.DefaultIfEmpty(1).Min() != 0) errs.Add("factions: patrols begin where a life is Hunted, and every level needs a fighter");
         var steal = set.Rules.Theft; if (steal.Places.Select(p => p.Id).Distinct().Count() != steal.Places.Count) errs.Add("theft: two places share an id"); if (steal.CoinPerPoint <= 0 || steal.Seconds <= 0 || steal.LockSecondsWithSkill <= 0 || steal.PocketSeconds <= 0) errs.Add("theft: a number that must be above zero is missing");
-        foreach (var p in steal.Places)
+        if (steal.Town.Select(p => p.Id).Distinct().Count() != steal.Town.Count) errs.Add("theft: two places of a town share an id"); foreach (var p in steal.Town) if (p.Owner is null || c.People.Towns.Posts.Find(x => x.Id == p.Owner) is not { Child: false }) errs.Add($"theft place {p.Id}: nobody in a town owns it"); else if (!TownDay.WaresBy.Contains(p.By)) errs.Add($"theft place {p.Id}: nobody knows where '{p.By}' is");
+        foreach (var p in steal.Places.Concat(steal.Town))
         {
-            if (p.Owner is { } owner && (c.People.People.Find(x => x.Id == owner) is not { } who || who.Child)) errs.Add($"theft place {p.Id}: unknown owner '{owner}', or a child"); if (p.Holds.Length == 0) errs.Add($"theft place {p.Id}: nothing lies there");
+            if (p.Owner is { } owner && !steal.Town.Contains(p) && (c.People.People.Find(x => x.Id == owner) is not { } who || who.Child)) errs.Add($"theft place {p.Id}: unknown owner '{owner}', or a child"); if (p.Holds.Length == 0) errs.Add($"theft place {p.Id}: nothing lies there");
             foreach (var g in p.Holds) if (!c.Materials.ContainsKey(g.Id) || g.Count < 1) errs.Add($"theft place {p.Id}: unknown thing '{g.Id}'"); if (!c.Strings.ContainsKey($"theft.{p.Id}")) errs.Add($"theft place {p.Id}: no name in strings.en.json");
         }
         foreach (var cr in c.Creatures.Values) if (cr.Faction is { } side && !known.Contains(side)) errs.Add($"creature {cr.Id}: unknown faction '{side}'");
@@ -713,7 +714,7 @@ public static class ContentValidator
     private static void CheckQuests(ContentSet c, List<string> errs)
     {
         var set = c.Quests; var r = set.Rules; if (r.Coin.Length != 5 || r.Standing.Length != 5) errs.Add("quests: pay and standing need one value for each of the five tiers");
-        foreach (var id in (string[])[r.Raids.Raider, r.Raids.Leader, r.Raids.ChampionRaider, r.Raids.Champion]) if (!c.Creatures.ContainsKey(id)) errs.Add($"raids: unknown creature '{id}'"); foreach (var id in r.Raids.Guards) if (!c.People.ById.ContainsKey(id)) errs.Add($"raids: unknown guard '{id}'");
+        foreach (var id in (string[])[r.Raids.Raider, r.Raids.Leader, r.Raids.ChampionRaider, r.Raids.Champion]) if (!c.Creatures.ContainsKey(id)) errs.Add($"raids: unknown creature '{id}'"); foreach (var id in r.Raids.Guards) if (!c.People.ById.ContainsKey(id)) errs.Add($"raids: unknown guard '{id}'"); Raids.Check(c, errs);
         foreach (var twice in set.Quests.GroupBy(q => q.Id).Where(g => g.Count() > 1)) errs.Add($"two quests are called {twice.Key}");
         foreach (var v in set.Voices) if (c.People.ById.ContainsKey(v.Id)) errs.Add($"voice {v.Id}: is a person already");
         // An errand is checked with everything in it, once for each of the towns where it can come up.
@@ -858,7 +859,7 @@ public static class ContentValidator
             if (!c.Strings.ContainsKey($"material.{m.Id}.name")) errs.Add($"material {m.Id}: no name in strings.en.json");
             if (!s.GradePrices.ContainsKey(m.Grade)) errs.Add($"material {m.Id}: unknown grade '{m.Grade}'"); if (!kinds.Contains(m.Kind)) errs.Add($"material {m.Id}: unknown kind '{m.Kind}'");
             foreach (var e in m.Use?.Ends ?? []) if (!effects.ContainsKey(e)) errs.Add($"material {m.Id}: ends an unknown effect '{e}'");
-            if (m.Gather is { } way && way is not ("plant" or "ore" or "fish" or "wood")) errs.Add($"material {m.Id}: unknown way to gather it '{way}'");
+            if (m.Gather is { } way && way is not ("plant" or "ore" or "fish" or "wood" or "rock")) errs.Add($"material {m.Id}: unknown way to gather it '{way}'");
             foreach (var aspect in m.MotesOff) if (!AspectTags.ContainsKey(aspect)) errs.Add($"material {m.Id}: unknown aspect '{aspect}'");
         }
         foreach (var g in c.Gear.Values)

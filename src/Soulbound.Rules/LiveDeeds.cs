@@ -164,7 +164,7 @@ public sealed partial class LiveCombat
     private void GuardHurts(Foe foe, double harm) { if (foe.Def.Id == RaidValues.Champion) Life.Deeds.GuardsDid += harm; }
 
     /// <summary>A guard strikes somebody this player fights, and so has a part in that fight.</summary>
-    public void GuardHelps(Foe foe, int guard) { if (InFight && _foes.Contains(foe)) Helps(RaidValues.Guards[guard]); }
+    public void GuardHelps(Foe foe, int guard) { if (InFight && _foes.Contains(foe)) Helps(Life.Quests.Raid?.Defenders[guard] ?? RaidValues.Guards[guard]); }
 
     /// <summary>The Champion was beaten, nearly all of it by the player's own hand, who never went far from the gate. In a shared world the region sees that.</summary>
     private bool HeldGate(IReadOnlyCollection<Foe> foes) => !Life.Deeds.Strayed && Shared is null && foes.FirstOrDefault(f => f.Def.Id == RaidValues.Champion) is { } lead && (!lead.Alive || lead.GaveUp) && Life.Deeds.GuardsDid <= (1 - FormWords.GateShare) * lead.MaxHp;
@@ -174,7 +174,7 @@ public sealed partial class LiveCombat
     private void CountRaid(Raid raid, bool killed, bool alone)
     {
         if (Mirrors || !raid.ByAChampion) return; Life.Bump(FormDeeds.TownsSaved); if (!killed) Life.Bump(FormDeeds.TownsSavedGently); if (alone) Life.Bump(FormDeeds.GatesHeld);
-        foreach (var guard in RaidValues.Guards.Where((_, i) => i < raid.Guards.Length && raid.Guards[i] >= 0).Take(FormWords.LivesOfATown)) SavesLife(guard);
+        foreach (var guard in raid.Defenders.Where((_, i) => i < raid.Guards.Length && raid.Guards[i] >= 0).Take(FormWords.LivesOfATown)) SavesLife(guard);
     }
 
     // ---- places and nights ---------------------------------------------------------------------------

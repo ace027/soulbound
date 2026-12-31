@@ -125,7 +125,7 @@ public sealed partial class LiveCombat
         if (k.Since(32)) KeepOaths(k);
         if (k.Since(33)) KeepDeeds(k);
         if (k.Since(34)) KeepActives(k);
-        if (k.Since(35)) { KeepTreating(k); KeepLending(k); }
+        if (k.Since(36)) { KeepTreating(k); KeepLending(k); }
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)

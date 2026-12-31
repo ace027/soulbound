@@ -93,5 +93,5 @@ public sealed class SeedLand
 
     /// <summary>Whether a road may pass: not through the old ruin, a farm's yard, a mill or the town's wall.</summary>
     private static bool Open(Vector2 p) => p.DistanceTo(Patch.Town) > Patch.TownRadius + 3 && !Array.Exists(Built, b => p.DistanceTo(b.At) < b.Gap);
-    private static readonly (Vector2 At, float Gap)[] Built = [(Patch.Ruins, 20), (Patch.Farm, 22), (Patch.EastFarm, 24), (Patch.Mill, 9), (Patch.Mill2, 9), (Patch.Mill3, 9)];
+    internal static readonly (Vector2 At, float Gap)[] Built = [(Patch.Ruins, 20), (Patch.Farm, 22), (Patch.EastFarm, 24), (Patch.Mill, 9), (Patch.Mill2, 9), (Patch.Mill3, 9)];
 }

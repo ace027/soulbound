@@ -121,6 +121,14 @@ public sealed class LifeTowns
     public Func<QuestDef, bool>? HasGround { get; set; }
     public void KeepDone(Keeper k) => k.All(Done, k.Text, k.It);
 
+    /// <summary>The day of the last raid on each town that this life was there for, or that went by without it.</summary>
+    public SortedDictionary<string, int> Raided { get; } = new(StringComparer.Ordinal);
+    internal void KeepRaids(Keeper k, LifeState l)
+    {
+        k.All(Raided, k.Text, k.It); var town = k.Text(l.Quests.Raid?.Town ?? People.TownHome); var who = l.Quests.Raid?.Defenders.ToList() ?? []; k.All(who); if (l.Quests.Raid is not { } raid || town == People.TownHome) return;
+        if (l.Content.People.Towns.Towns.TrueForAll(t => t.Id != town)) throw new UnknownContentException(town); foreach (var id in who) if (!l.Content.People.ById.ContainsKey(id)) throw new UnknownContentException(id); raid.Town = town; raid.Defenders = [.. who];
+    }
+
     public bool Empty => Lists == 1 && ShutUntil.Count == 0;
     public void Keep(Keeper k) { Lists = k.It(Lists); k.All(ShutUntil, k.Text, k.It); }
 }

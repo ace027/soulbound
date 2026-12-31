@@ -47,6 +47,7 @@ public sealed partial class LiveCombat
         if (_gathering is not { } id || Time < _gatheredAt || !_c.Materials.ContainsKey(id)) return;
         _gathering = null; if (Mirrors) return;   // what comes of it, the region says
         var s = Spec.Gathering; var m = _c.Materials[id]; var way = m.Gather!; var tier = TierOf(m.Grade);
+        if (way == "rock") { var stones = new Find(); stones.Add(id, _rng.Next(s.Rock[0], s.Rock[1] + 1)); Gathered?.Invoke(id, stones, Take(stones), new EncounterSummary()); return; }   // loose stones lie everywhere, so picking them up teaches nothing and hides nothing
         var skill = s.Skills.GetValueOrDefault(way) is { } known && Life.Skills.ContainsKey(known) ? known : null; var find = new Find();
         find.Add(id, skill is not null && _rng.NextDouble() < s.SecondUnitChance ? 2 : 1);
         if (_rng.NextDouble() < (skill is null ? s.ShardChance : s.ShardChanceWithSkill.GetValueOrDefault(way, s.ShardChance))) find.Add("shard", 1);

@@ -114,6 +114,9 @@ public sealed partial class LiveCombat
         return (found, Take(found));
     }
 
+    /// <summary>What a shattered core leaves, for those who share it.</summary>
+    public Find CoreLeaves(string? grade = null) => Loot.Core(_c, grade ?? _c.Config.Assumed.LiveCreatures.CoreGrade);
+
     // ---- what is worn --------------------------------------------------------------------------
 
     /// <summary>Put on or take in hand something from the bag. What was there goes into the bag. <paramref name="second"/> asks for a one-handed weapon in the other hand.</summary>

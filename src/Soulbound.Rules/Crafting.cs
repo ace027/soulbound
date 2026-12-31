@@ -46,6 +46,8 @@ public sealed class GatheringSpec
     /// <summary>What the skill for a kind of gathering adds: a second unit, and for some a better chance of a shard.</summary>
     public double SecondUnitChance { get; set; }
     public Dictionary<string, double> ShardChanceWithSkill { get; set; } = new();
+    /// <summary>How many pieces a rock gives, at least and at most.</summary>
+    public int[] Rock { get; set; } = [1, 1];
     /// <summary>The skill for each kind of gathering.</summary>
     public Dictionary<string, string> Skills { get; set; } = new();
 }

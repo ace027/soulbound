@@ -203,7 +203,7 @@ public partial class Main
             if (fights) { await Until(() => RaidThere is { } r && Array.Exists(r.Guards, g => g is > 0 and < 65), 60); var bot = new Bot(5); _errand = () => bot.Think(_player, _creatures, _fight); }
             else
             {
-                var i = -1; Check("a guard is hurt", await Until(() => (i = Array.FindIndex(RaidThere?.Guards ?? [], g => g is > 0 and < 70)) >= 0, 90)); if (i < 0) return; Check($"they walk to {posts[i].Called}, who has {RaidThere?.Guards.ElementAtOrDefault(i)}%", await Walk(posts[i].Position, 1.6f)); var had = Has("bandage"); var share = RaidThere?.Share; Check($"it is offered: {_hud.Offered}", _hud.Offered == _questOffer && _questOffer != "");
+                var i = -1; Check("a guard is hurt enough for a bandage", await Until(() => (i = Array.FindIndex(RaidThere?.Guards ?? [], g => g is > 0 and <= 75)) >= 0, 90)); if (i < 0) return; Check($"they walk to {posts[i].Called}, who has {RaidThere?.Guards.ElementAtOrDefault(i)}%", await Walk(posts[i].Position, 1.6f)); var had = Has("bandage"); var share = RaidThere?.Share; Check($"it is offered: {_hud.Offered}", _hud.Offered == _questOffer && _questOffer != "");
                 await Once(new Intent { Use = true }); Check($"the wounds are dressed: {had} bandages, then {Has("bandage")}", await Until(() => Has("bandage") == had - 1)); Check($"and it counts: {share}%, then {RaidThere?.Share}%", await Until(() => (part = RaidThere?.Share ?? 0) > share)); await Walk(_player.Position + new Vector3(12, 0, 12), 1);
             }
             await Until(() => { part = Math.Max(part, RaidThere?.Share ?? 0); return RaidThere is null; }, 400); Check($"it is over, with {part}% of what it takes", RaidThere is null); _errand = () => new Intent { Aim = _camera.Forward }; var due = part >= 100 ? 1 : 0; Check($"towns defended: {_fight.Life.Counter(Counters.TownsDefended)}", await Until(() => _fight.Life.Counter(Counters.TownsDefended) == due, 45));
@@ -269,6 +269,14 @@ public partial class Main
                 await Wait(8); Check("they go around", await Hike(By(-6), 1, 40)); await Once(new Intent { Sneak = true }); Check("and sneak up", await Until(() => _fight.Sneaking) && await Walk(who.Position, 1.6f)); Check($"off their face by {OffFace(who):0} degrees", OffFace(who) > 90); Check($"it is offered: {_hud.Offered}", _hud.Offered?.StartsWith("Hold to empty") == true);
                 var coin = Own().Coin; await Hold(3); var emptied = await Until(() => Own().Coin == coin + _content.Factions.Rules.Theft.PocketCoin); Check($"the pocket is empty: {coin} coin, then {Own().Coin}", emptied); Check("and stays so", !Theft.HasPurse(_fight.Life, who.Def));
             }
+        }
+        else if (asked is "delve" or "delves")
+        {
+            // Two go through the whole dungeon. Everybody has the chest for themselves, and there is one core for both.
+            var first = asked == "delve"; if (!first) await Wait(2); Check("they walk to the ruin", await Hike(_dungeon.Door, 1.8f, 60)); var chest = -1; var crystals = Has("shard"); var delve = new Delve { Told = true };
+            _errand = () => { if (chest < 0 && _dungeon.State.ChestOpen) chest = Own().Goods.Values.Sum() + Own().Coin; return delve.Done || delve.Stuck ? new Intent() : delve.Think(_bot!, _player, _creatures, _dungeon, _fight); };
+            Check("they come through all of it", await Until(() => delve.Done || delve.Stuck, 500) && delve.Done); Check($"the chest was opened, with {chest} things after it", chest >= 0); Check("the core is dark", _dungeon.State.Dark); Check($"back in the open: {_player.Position}", !Dungeon.Under(_player.Position) && _player.Position.DistanceTo(_dungeon.Door) < 4);
+            Check($"crystals: {crystals}, then {Has("shard")}", true); await Wait(2);
         }
         else if (asked == "talk")
         {
