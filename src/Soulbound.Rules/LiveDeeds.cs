@@ -12,12 +12,12 @@ public static class FormDeeds
         ForestThreats = "forest_threats", ForestChampions = "forest_champions", FightsLed = "fights_led", PackChampions = "pack_champions", GreatBeastsAlone = "great_beasts_alone", GreatBeastsBarehanded = "great_beasts_barehanded",
         SpellsCast = "spells_cast", NightsUnderStars = "nights_under_stars", NightsUnderMoon = "nights_under_moon", DaysUnderground = "days_underground",
         Masterworks = "masterworks", RunedMasterworks = "runed_masterworks", RareForgings = "rare_forgings", LegendariesForged = "legendaries_forged", SalvageCrafts = "salvage_crafts",
-        CrystalsAbsorbed = "crystals_absorbed", SlimesMerged = "slimes_merged", GearDestroyed = "gear_destroyed", RiftAbsorbs = "rift_absorbs", BossesAbsorbed = "bosses_absorbed";
+        CrystalsAbsorbed = "crystals_absorbed", SlimesMerged = "slimes_merged", GearDestroyed = "gear_destroyed", RiftAbsorbs = "rift_absorbs", BossesAbsorbed = "bosses_absorbed", OathDays = "oath_days";
     /// <summary>Different things: factions whose leader received this life while it was Honored, skills at the highest mastery, aspects cast, caves walked to the end, dungeons gone to the bottom of, hearts of a mountain, and who has helped to win a fight.</summary>
     public const string LoyalFactions = "loyal_factions", SkillsMastered = "skills_mastered", AspectsCast = "aspects_cast", CaveSystems = "cave_systems", DungeonDepths = "dungeon_depths", MountainHearts = "mountain_hearts", AlliesLed = "allies_led";
 
     public static readonly HashSet<string> Counted = [TownsSaved, TownsSavedGently, GatesHeld, LivesSaved, FactionsUnited, CalamityKills, KillsFromDark, Assassinations, GuardedAssassinations, RangedKillsMoving, LongKillsInWind, ForestThreats, ForestChampions,
-        FightsLed, PackChampions, GreatBeastsAlone, GreatBeastsBarehanded, SpellsCast, NightsUnderStars, NightsUnderMoon, DaysUnderground, RareForgings, SalvageCrafts, CrystalsAbsorbed, SlimesMerged, GearDestroyed, RiftAbsorbs, BossesAbsorbed];
+        FightsLed, PackChampions, GreatBeastsAlone, GreatBeastsBarehanded, SpellsCast, NightsUnderStars, NightsUnderMoon, DaysUnderground, RareForgings, SalvageCrafts, CrystalsAbsorbed, SlimesMerged, GearDestroyed, RiftAbsorbs, BossesAbsorbed, Counters.OathsFulfilled, OathDays];
     public static readonly HashSet<string> CountedSets = [LoyalFactions, SkillsMastered, AspectsCast, CaveSystems, DungeonDepths, MountainHearts, AlliesLed];
 
     /// <summary>
@@ -26,7 +26,6 @@ public static class FormDeeds
     public static readonly Dictionary<string, string> Waiting = new()
     {
         [Counters.Heals] = "healing others", [Counters.Meditations] = "resting", [Counters.ShrinesMeditated] = "resting", ["spells_reflected"] = "spells sent back", ["great_spells_reflected"] = "spells sent back",
-        [Counters.OathsFulfilled] = "oaths", ["oath_days"] = "oaths",
         // These three are counted already, but smithing alone never aims above Fine work.
         [Masterworks] = "the skill Master Smith", [RunedMasterworks] = "the skill Master Smith", [LegendariesForged] = "the skill Master Smith",
         ["spirits_met"] = "animal spirits", ["spirits_bound"] = "animal spirits", ["great_spirits_met"] = "animal spirits", ["great_spirits_bound"] = "animal spirits", ["ancestors_met"] = "animal spirits", ["slept_in_mountain"] = "resting",
@@ -49,7 +48,7 @@ public static class FormDeeds
     /// <summary>The most factions this life has the loyalty of right now of which no two have a feud.</summary>
     internal static int United(LifeState l)
     {
-        var all = l.DistinctItems(LoyalFactions).Where(id => Reputation.TierOf(l, id) >= Tier.Honored).ToList(); var defs = l.Content.Factions.Factions;
+        var all = (l.DistinctItems(LoyalFactions) ?? new HashSet<string>()).Where(id => Reputation.TierOf(l, id) >= Tier.Honored).ToList(); var defs = l.Content.Factions.Factions;
         bool Feud(string a, string b) => defs.Exists(f => f.Id == a && f.Feuds.Contains(b) || f.Id == b && f.Feuds.Contains(a));
         int Most(int from, List<string> with) { var best = with.Count; for (var i = from; i < all.Count; i++) if (!with.Exists(w => Feud(w, all[i]))) best = Math.Max(best, Most(i + 1, [.. with, all[i]])); return best; }
         return Most(0, []);
@@ -97,7 +96,7 @@ public sealed partial class LiveCombat
     /// <summary>Something of the player's hurt a foe. <paramref name="hiding"/>: it came out of hiding.</summary>
     private void CountStrike(Foe foe, bool hiding, bool shot)
     {
-        if (Mirrors || foe.Person is not null || foe.CalledBy is not null) return; if (hiding) _surprised[foe] = Time; if (foe.Alive || !InEarnest(foe)) return;
+        if (Mirrors || !Counts(foe) || foe.CalledBy is not null) return; if (hiding) _surprised[foe] = Time; if (foe.Alive || !InEarnest(foe)) return;
         if (hiding && Dim) Life.Bump(FormDeeds.KillsFromDark);
         if (_surprised.TryGetValue(foe, out var at) && Time - at <= FormWords.AssassinationSeconds)
         {
@@ -158,12 +157,18 @@ public sealed partial class LiveCombat
     private void RaidBegins() => (Life.Deeds.Strayed, Life.Deeds.GuardsDid) = (false, 0);
     private void GuardHurts(Foe foe, double harm) { if (foe.Def.Id == RaidValues.Champion) Life.Deeds.GuardsDid += harm; }
 
+    /// <summary>A guard strikes somebody this player fights, and so has a part in that fight.</summary>
+    public void GuardHelps(Foe foe, int guard) { if (InFight && _foes.Contains(foe)) Helps(RaidValues.Guards[guard]); }
+
+    /// <summary>The Champion was beaten, nearly all of it by the player's own hand, who never went far from the gate. In a shared world the region sees that.</summary>
+    private bool HeldGate(IReadOnlyCollection<Foe> foes) => !Life.Deeds.Strayed && Shared is null && foes.FirstOrDefault(f => f.Def.Id == RaidValues.Champion) is { } lead && (!lead.Alive || lead.GaveUp) && Life.Deeds.GuardsDid <= (1 - FormWords.GateShare) * lead.MaxHp;
+
     /// <summary>The town was defended. It was saved if a Champion led them.</summary>
-    private void CountRaid(Raid raid, IReadOnlyCollection<Foe> foes)
+    /// <param name="killed">This player killed one of them.</param>
+    private void CountRaid(Raid raid, bool killed, bool alone)
     {
-        if (Mirrors || !raid.ByAChampion) return; Life.Bump(FormDeeds.TownsSaved); if (!raid.Killed) Life.Bump(FormDeeds.TownsSavedGently);
+        if (Mirrors || !raid.ByAChampion) return; Life.Bump(FormDeeds.TownsSaved); if (!killed) Life.Bump(FormDeeds.TownsSavedGently); if (alone) Life.Bump(FormDeeds.GatesHeld);
         foreach (var guard in RaidValues.Guards.Where((_, i) => i < raid.Guards.Length && raid.Guards[i] >= 0).Take(FormWords.LivesOfATown)) SavesLife(guard);
-        var d = Life.Deeds; if (!d.Strayed && (Shared?.Players ?? 1) == 1 && foes.FirstOrDefault(f => f.Def.Id == RaidValues.Champion) is { } lead && (!lead.Alive || lead.GaveUp) && d.GuardsDid <= (1 - FormWords.GateShare) * lead.MaxHp) Life.Bump(FormDeeds.GatesHeld);
     }
 
     // ---- places and nights ---------------------------------------------------------------------------
@@ -194,8 +199,19 @@ public sealed partial class LiveCombat
         _daylight = night ? 2 : 1;
     }
 
+    /// <summary>An oath counts as soon as it was kept for its days, not only at the end of the life, and only once. The other count is the most days that one oath was kept.</summary>
+    private void CountOaths()
+    {
+        foreach (var o in Vows.Kept)
+        {
+            if (!o.Counted && Vows.Completed(o)) { o.Counted = true; Life.Bump(Counters.OathsFulfilled); }
+            if (Math.Floor(Vows.DaysKept(o)) - Life.Counter(FormDeeds.OathDays) is > 0 and var more) Life.Bump(FormDeeds.OathDays, more);
+        }
+    }
+
     // ---- magic, work, and what a Slime takes in ------------------------------------------------------
 
+    /// <summary>A spell of the player's own is finished, whichever kind it is.</summary>
     private void CountCast(string id)
     {
         if (Mirrors) return; Life.Bump(FormDeeds.SpellsCast); var s = _c.Skills[id]; foreach (var aspect in s.Weave?.Aspects ?? (s.Aspect is { } one ? [one] : [])) Life.AddDistinct(FormDeeds.AspectsCast, aspect);

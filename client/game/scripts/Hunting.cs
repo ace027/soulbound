@@ -72,6 +72,7 @@ public partial class Main
     /// <summary>How the hunt stands, for the corner of the screen.</summary>
     private (string Name, string What)? PatrolNote()
     {
+        if (_link is not null) return PatrolNoteTogether();
         if (_fight.Life.Patrol is not { } patrol) return null; var left = Hunters.Count(c => c.Foe.Fights);
         return (Ui.Word(_content, "patrol.name", _content.Name("faction", patrol.Faction)), _unseenFor <= 0 ? Ui.Word(_content, "patrol.seen", left) : Ui.Word(_content, "patrol.looking", left, Math.Ceiling(PatrolRules.GiveUpSeconds - _unseenFor)));
     }

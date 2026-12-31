@@ -12,7 +12,7 @@ namespace Soulbound.Game;
 /// </summary>
 public sealed class WideLand
 {
-    public WideLand(ContentSet content, ulong seed) { Shape = new SeedLand(content, seed); Life = new WorldLife(content, Earth); Towns = [.. TownPlan.In(Earth).Select(p => new TownPlan(Earth, p))]; Shrines = [.. Towns.Select(t => Here(t.TheShrine.X, t.TheShrine.Z))]; }
+    public WideLand(ContentSet content, ulong seed) { Shape = new SeedLand(content, seed); Life = new WorldLife(content, Earth); Errands = new ErrandGround(content, Earth, Life); Towns = [.. TownPlan.In(Earth).Select(p => new TownPlan(Earth, p))]; Shrines = [.. Towns.Select(t => Here(t.TheShrine.X, t.TheShrine.Z))]; }
 
     public SeedLand Shape { get; }
     public SeededWorld World => Shape.World;
@@ -21,6 +21,8 @@ public sealed class WideLand
     public bool OnLeyline(float x, float z, double near) { var (wx, wz) = There(x, z); return Earth.OnLeyline(wx, wz, near); }
     /// <summary>Who stands where, and what grows where.</summary>
     public WorldLife Life { get; }
+    /// <summary>Where the people of the towns need something done.</summary>
+    public ErrandGround Errands { get; }
     public float Sea => Shape.Sea;
     public ulong Seed => Shape.Seed;
 

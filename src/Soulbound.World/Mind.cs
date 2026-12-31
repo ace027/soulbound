@@ -67,8 +67,8 @@ public sealed partial class Mind
     public IReadOnlyList<Mind> Others { get; set; } = [];
     /// <summary>The companions of players. It goes for whoever is nearest, them or the player.</summary>
     public IReadOnlyList<IPet> Pets { get; set; } = [];
-    /// <summary>Where nobody who walks the town strikes the player.</summary>
-    public Func<Vector3, bool>? Haven { get; set; }
+    /// <summary>Where nobody who walks the town strikes this player.</summary>
+    public Func<IRival, bool>? Haven { get; set; }
     /// <summary>Where it goes while nothing else is on its mind: to a guard, or to somebody the player brings along.</summary>
     public Vector3? Orders { get; set; }
     /// <summary>How long the body lies there before it is gone.</summary>
@@ -109,7 +109,7 @@ public sealed partial class Mind
     /// <summary>Seconds left of what it is doing.</summary>
     public float Timer => _timer;
     /// <summary>Whether it goes for this player without being struck first. Raiders never go for someone who keeps the vow of peace.</summary>
-    public bool HostileTo(IRival r) => !Foe.GaveUp && (_angered || Foe.Patrol || !_waits && Foe.Def.AttacksFirst(r.Fight.Life) && !r.Fight.LeavesAlone(Foe) && !(Foe.Raids && r.Fight.Life.VowKeeper));
+    public bool HostileTo(IRival r) => !Foe.GaveUp && r.Fight.Concerns(Foe) && (_angered || Foe.Patrol || !_waits && Foe.Def.AttacksFirst(r.Fight.Life) && !r.Fight.LeavesAlone(Foe) && !(Foe.Raids && r.Fight.Life.VowKeeper));
     public bool Hostile { get { foreach (var r in _around.Rivals) if (HostileTo(r)) return true; return false; } }
 
     private LiveCreaturesAssumed Numbers => _around.Content.Config.Assumed.LiveCreatures;
@@ -355,7 +355,7 @@ public sealed partial class Mind
 
     // ---- whom it goes for ----------------------------------------------------------------------
 
-    private bool OutOfReach(IRival r) => !r.Here || (r.Down || Kind.Anywhere ? r.Down || Haven?.Invoke(r.At) == true : Kind.KeepsRoom && _den!.Room(r.At) != Room || (Kind.Townsfolk ? !_around.InTown(r.At) : _den is null && _around.Safe(r.At)));
+    private bool OutOfReach(IRival r) => !r.Here || (r.Down || Kind.Anywhere ? r.Down || Haven?.Invoke(r) == true : Kind.KeepsRoom && _den!.Room(r.At) != Room || (Kind.Townsfolk ? !_around.InTown(r.At) : _den is null && _around.Safe(r.At)));
     private bool LostTo(IRival r) => OutOfReach(r) || Space.Length(Flat(r.At - At)) > Kind.GiveUp || Space.Length(Flat(r.At - _home)) > Kind.Leash;
 
     /// <summary>Whether it could strike back at the player where they stand. A spell does nothing to one that couldn't, so nobody can wear it down from safe ground, from outside the room it keeps, or from a perch it can't come near.</summary>

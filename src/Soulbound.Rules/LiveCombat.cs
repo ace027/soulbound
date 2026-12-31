@@ -149,7 +149,7 @@ public sealed partial class LiveCombat
         SwingThrewFor = !swing.Staggers || !Throws(foe) ? 0 : swing.Heavy ? Throw(foe) : Live.StaggerSeconds; SwingWithstood = swing.Staggers && !SwingThrew;
         if (SwingThrew) foe.NextAttack = Math.Max(foe.NextAttack, Time + SwingThrewFor);
         if (swing.Landed.Count == 1) WearWeapon(swing.Seconds + swing.Drawn);
-        if (swing.Heavy && foe.Person is null) CountHeavy(foe);
+        if (swing.Heavy && Counts(foe)) CountHeavy(foe);
         return damage;
     }
 
@@ -172,7 +172,7 @@ public sealed partial class LiveCombat
         Wrong(foe, lingers);
         GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
         if (blow) GiftAfterHit(foe, offFace);
-        if (foe.Person is null) CountBlow(foe, physical && !lingers, offFace); CountStrike(foe, hiding && !lingers, shot);
+        if (Counts(foe)) CountBlow(foe, physical && !lingers, offFace); CountStrike(foe, hiding && !lingers, shot);
         _lastBlow = Time;
         return damage;
     }
@@ -317,8 +317,8 @@ public sealed partial class LiveCombat
         if (Time > _busyUntil) { if (!HeavyHeld) CurrentSwing = null; CurrentTechnique = null; }
         AdvanceGift(seconds); AdvanceMagic(seconds); AdvanceAilments(); AdvanceReactions(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWays(); AdvanceTalk(); AdvanceTheft(); AdvanceWork(seconds); AdvanceImbuing(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); AdvanceTaming(seconds); AdvanceTraps(); AdvanceTravel(); AdvanceWill(seconds); AdvanceOaths(seconds); AdvanceHomes(seconds); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
 
-        var standing = _foes.Count(f => f.Alive);
-        var fighting = _foes.Count(f => f.Fights); if (fighting > 1) GainWill(Math.Min(fighting - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
+        var standing = _foes.Count(f => f.Alive && Concerns(f));
+        var fighting = _foes.Count(f => f.Fights && Concerns(f)); if (fighting > 1) GainWill(Math.Min(fighting - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
         if (InFight && Shared?.Waits(_foes, Fallen) != true && (standing == 0 && !Hurting || Fallen || Time - Math.Max(_lastBlow, _fightStart) >= Live.LeaveFightSeconds)) return EndFight();
         if (InFight || Fallen || Borrowing) return null;
 
@@ -332,7 +332,7 @@ public sealed partial class LiveCombat
     {
         // People who meant no harm count for no deed, no mastery and no skill.
         // Neither do a boss's helpers.
-        var pack = _foes.Where(f => f.Person is null && f.CalledBy is null).ToList(); foreach (var some in (List<Foe>[])[_result.Killed, _result.Spared]) some.RemoveAll(f => f.Person is not null || f.CalledBy is not null); _result.Blocked.RemoveAll(f => f.CalledBy is not null); _result.HitBy.RemoveWhere(AttackValues.Fighters.ContainsKey);
+        var pack = _foes.Where(f => Counts(f) && f.CalledBy is null).ToList(); foreach (var some in (List<Foe>[])[_result.Killed, _result.Spared]) some.RemoveAll(f => !Counts(f) || f.CalledBy is not null); _result.Blocked.RemoveAll(f => f.CalledBy is not null); _result.HitBy.RemoveWhere(AttackValues.Fighters.ContainsKey);
         _result.Seconds = Time - _fightStart;
         _result.FinalHp = Life.Hp;
         _result.Died = Fallen;

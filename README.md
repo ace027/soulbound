@@ -207,7 +207,7 @@ The played game uses these (`client/game/README.md`, "Battle Will"). The simulat
 
 ## Race skills (rules only)
 
-What the skills of the races and forms do, for the races that can't be played yet. All 23 are in: 427 skills, of which 86 wait for something the game lacks. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
+What the skills of the races and forms do. All 29 races are in: 557 skills, of which 105 wait for something the game lacks. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
 
 - `RaceSkills.cs` holds the data's shape and the validator. `Of(life)` lists the skills a life has: a form's skill stays for the whole life. `BodyOf(life)` says what its body can and can't do, where the newest form's number counts. `Plan` says what one use does and costs.
 - `RacePowers.cs`: one `RacePowers` for a life answers what the fight asks: `Struck` and `Reflects`, `Deals`, `Blow`, `Rise`, `Meal`, `Sun`, `Consecrated`, `Mends` and so on. It changes only its `RaceRecord`. The caller owns health, Will, motes and the clock.
@@ -224,6 +224,10 @@ What the skills of the races and forms do, for the races that can't be played ye
 - **Spirits** (`Spirits.cs`, `spirit` in the data): one `SpiritBody` for every life whose category is Spirit by now, so also for a Phoenix. `Tick` moves its Manifestation, takes and gives Resonance and lets a Dryad fade; `Struck`, `Casts`, `Echo`, `Wind`, `Contest` and `Reform` are the rest. Save `SpiritRecord` with the life. The caller knows where echoes, woods and storms are, what is made of iron, and where the Anchor stands. `Strength` counts for everything a Dryad does and heals. **Its own healing:** `Casts` returns the paid cast, and all that the cast heals of its own caster goes through `SpiritCast.Heals`, for race skills, general skills and spells alike. It gives back at most half of what was paid (`castGivesBack`), over its whole time and from all foes together. What it heals of others stays whole. `LiveHealing.MendSelf` has to use it as soon as somebody can play a spirit. Two spirits who heal each other still gain. No bot heals with a skill, so the simulator can't show this rule.
 - **What the caller of a spirit has to keep:** each dispersal costs the Anchor half its health, and `Reform` says whether the life goes on. The day that passes moves age and lessons, but no deadline and never the world's clock, and neither the Anchor nor a skill that works once a day gains by it. `Reform` lets it pass itself (`RacePowers.PassAlone`). `SpiritRecord.AnchorHurtAt` begins at minus infinity, which JSON refuses to write by default: save it as an empty value. A fight leaves one echo at most, and eating one feeds the tags in `EchoFeeds`. Dangers of the land pass by whoever isn't `InReachOfHazards`. The ranks of the astral plane stay for every art that a race isn't born with, also for forms that become a Spirit later, and their cards say that potions do nothing for them. Glamour breaks when an attack or a theft is seen. Prank and Lullaby never touch allies.
 - **Measure once these races can be played:** how often a flyer escapes a patrol, how much of the time a Revenant is above half health, how often spirits lose their Resonance to hazards and how often a player finds an Anchor, and whether every boss has an answer to a Siege Mode and a Bombard from out of its reach.
+- **The six playable races** (Human, Elf, Dwarf, Beastfolk, Slime, Goblin; 130 skills, 19 of them wait): their blocks are in `RaceSkillsPlayable.cs`, what they answer to the fight in `RacePowersPlayable.cs`.
+  - **None of them works in the game yet.** A life in the game or the simulator has only the skills named in `connected` in `race-skills.json`, which is empty. Whoever connects one names it there, together with a trial that it works, on the shared server too. Skills that stood in code before, such as Deep Forge or Hunt Frenzy, carry a `note` and work as ever.
+  - `when` names a time or place ("night", "dim", "forest", "underground", "shifted"). The caller tells it with `RaceMoment`. `MayUse` answers place, time, hands and the day; cost and rest are the caller's.
+  - **Limits for whoever connects them:** reductions of one kind of damage stay within 30% together with what general skills give. Control on bosses follows the Control rule. Turret, spirits of totems, slimelings and golems of scrap are worth one pair at most (`WithinAPair`). A wall never stands in a town, and never shuts another player in or out for longer than it lasts. A theft leaves less for the foe to drop. What reflects, fills or heals by spells asks only for spells of foes (`foes`). A shape never carries a real player's name.
 - **Bonuses of one kind don't add up**, whichever skills they come from: the best of those that work now counts. A skill with `needs` sleeps in a body of another category.
 
 ## General skills (rules only)
@@ -372,15 +376,16 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 
 ## Conditions of the forms
 
-All 124 forms of the six playable races (Human, Elf, Dwarf, Beastfolk, Goblin, Slime) have their condition in `races.json`. 66 of them ask only for what the played game counts. The other 58 wait for a part of the game that isn't there yet, such as settlements, sieges, oaths or animal spirits, and the evolution page says that they can't be reached yet.
+All 124 forms of the six playable races (Human, Elf, Dwarf, Beastfolk, Goblin, Slime) have their condition in `races.json`. 67 of them ask only for what the played game counts. The other 57 wait for a part of the game that isn't there yet, such as settlements, sieges or animal spirits, and the evolution page says that they can't be reached yet.
 
+- **Oaths:** one counts as soon as it was kept for its days and, if it names a foe, that foe has fallen. The Still Master asks for the most days that one oath was kept.
 - **`FormDeeds` in `LiveDeeds.cs`** is the list: `Counted` and `CountedSets` are what the fight counts for forms, and `Waiting` names what nothing counts yet, with the part it waits for. A test compares it with the data, so a form can't ask for a word that is on neither.
 - **When you build a waiting part:** count the deed with one line, take its name off `Waiting`, add it to `assumed.slice.deeds` in `config.json`, and add what a player does for it to `ReachableDeedsTests`.
 - **What the words mean** (how near a guard stands, what a threat to the forest is, and so on) is in `assumed.formDeeds`. All are first values.
 - **Only foes in earnest count** for the kill counters added with them: at least the player's level minus 5. A person saved counts once a day, a foe called by a boss doesn't count, and a mirror counts nothing.
 - **Animal spirits, resting, reflection and the race skills** bring their own counters later.
 - **The simulator** still opens only the forms whose deeds it counted before (`FormDeeds.Simulated`), so its reports are the same byte for byte. Its bots don't do the new deeds.
-- **Saves:** life format 26 and play format 33 keep what the counting remembers. A form that a life has already is never taken away.
+- **Saves:** life formats 26 and 27 and play format 33 keep what the counting remembers. A form that a life has already is never taken away.
 
 ## Titles
 

@@ -53,7 +53,7 @@ public sealed class Others(PlayedRegion region)
             }
         _calls.RemoveAll(c => c.Who.Fight.CalledTo != c.Order || !c.Who.Here || c.Who.Fight.Fallen);
         foreach (var c in _calls.ToList()) if (c.Order == "stay" ? Vector2.Distance(c.Who.At, c.By.At) <= Beside : Nearest(c.Who) > Clear) { c.Who.Fight.Heeds(); _calls.Remove(c); }
-        _doors.RemoveAll(d => region.Now >= d.Until); if (_doors.Count > 0) foreach (var b in region.Beasts) Goes(b);
+        _doors.RemoveAll(d => region.Now >= d.Until); TellDoors(); if (_doors.Count > 0) foreach (var b in region.Beasts) Goes(b);
     }
 
     /// <summary>How near the nearest creature is that is after them.</summary>
@@ -76,6 +76,16 @@ public sealed class Others(PlayedRegion region)
         return true;
     }
 
+    /// <summary>Who has heard of which doors. Whoever comes while they are open, or whose connection was lost when they opened, hears of them then.</summary>
+    private readonly HashSet<(DoorPair, Fighter)> _told = [];
+    private void TellDoors()
+    {
+        if (_doors.Count == 0) { _told.Clear(); return; }
+        foreach (var d in _doors) foreach (var f in region.Fighters) if (f.Here && !f.Adrift && _told.Add((d, f))) region.Tell(f, d.Told(region.Now));
+    }
+    /// <summary>They play on with a game that has just started and knows nothing yet.</summary>
+    internal void Returned(Fighter f) => _told.RemoveWhere(t => t.Item2 == f);
+
     // ---- Threshold -----------------------------------------------------------------------------
 
     /// <summary>Somebody opens two doors: one just before them, and one where they say. Never where they couldn't walk to: behind deep water, a closed gate, or the edge of a lair.</summary>
@@ -84,7 +94,7 @@ public sealed class Others(PlayedRegion region)
         var land = region.Map.Land; if (!float.IsFinite(near.X + near.Y + far.X + far.Y) || region.Map.Within(near) != near || region.Map.Within(far) != far || Vector2.Distance(near, by.At) > 2.5f || !by.Fight.MayOpenDoors(Vector2.Distance(near, far))) return false;
         Vector3 Stands(Vector2 at) => new(at.X, land.Under(new(at.X, by.Height, at.Y)), at.Y); var a = Stands(near); var b = Stands(far); var eyes = by.Feet + Vector3.UnitY * 1.4f * by.Tall;
         var seen = land.Clear(eyes, a + Vector3.UnitY) && land.Clear(eyes, b + Vector3.UnitY) && land.Passes(b, b + new Vector3(0.05f, 0, 0), by.Tall) && Leads(a, b, by); var open = seen ? by.Fight.OpensDoors(Vector2.Distance(near, far), seen) : 0; if (open <= 0) { by.Fight.DoorsFailed(); return false; }
-        var pair = new DoorPair(++_opened % 256, by.Number, a, b, region.Now + open); _doors.Add(pair); foreach (var f in region.Fighters) if (f.Here && !f.Adrift) region.Tell(f, pair.Told(region.Now)); return true;
+        var pair = new DoorPair(++_opened % 256, by.Number, a, b, region.Now + open); _doors.Add(pair); TellDoors(); return true;
     }
 
     /// <summary>Whether they could walk there. It looks at thousands of steps, so everything else is asked before.</summary>

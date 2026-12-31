@@ -44,13 +44,13 @@ public static class Dropouts
 
         var fellAway = !fell && me.Fight.Fallen; if (how == Gone.Cut) gone.Cut = false; else table.Start(gone, bout.Race);
         lines = region.Journal.Lines.Count;
-        var back = -1.0;   // their time is a fifth of a second behind at first, and that is rested too
-        if (!table.Run(3, () => { if (!me.Adrift && back < 0) back = me.Life.Hp; return !me.Adrift && gone.Link.Ready; })) wrong.Add("they didn't get back in");
+        var back = -1.0; var since = region.Steps; var later = 0L;   // until their game is heard again the body rests on, and their time is a fifth of a second behind at first, which is rested too
+        if (!table.Run(3, () => { if (!me.Adrift && back < 0) { back = me.Life.Hp; later = region.Steps - since; } return !me.Adrift && gone.Link.Ready; })) wrong.Add("they didn't get back in");
         else
         {
             if (region.Fighters.Count != 2 || region.Fighters[gone.Link.You] != me) wrong.Add("they came back as somebody else");
             if (hp <= 0 && region.Journal.Lines.Skip(lines).Any(l => l.What == What.Raised && l.Player == me.Number)) hp = back;   // helped up just as they came back
-            if (back > hp + 5 * rest) wrong.Add($"coming back healed from {hp:0.0} to {back:0.0}");
+            if (back > hp + (later + 5) * rest) wrong.Add($"coming back healed from {hp:0.0} to {back:0.0}");
             if (me.Life.XpEarned < had.XpEarned || me.Life.Belongings!.Coin < had.Coin || me.Life.Counter(Counters.Kills) < had.Kills) wrong.Add("something earned was lost");
         }
         if (!table.Run(600, () => region.Beasts.TrueForAll(b => !b.Solid) || region.Fighters.TrueForAll(f => f.Fight.Fallen))) wrong.Add("the fight never ended");

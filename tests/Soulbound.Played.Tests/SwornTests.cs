@@ -75,7 +75,7 @@ public class SwornTests
     [Fact]
     public void OthersSeeAMarkOfShameBesideTheName()
     {
-        var (region, _, _) = New(); var one = region.Join("One", Life(region, "open_hand"), new Vector2(0, 3)); FighterView Seen() { FighterView seen = default; Assert.True(Packets.Read(Packets.State(5, Sight.Of(region), new Own(1, 1, 1, 1), [], out _), (_, r) => { r.ReadUInt32(); seen = Packets.ReadState(r).Sight.Fighters.Single(); })); return seen; }
+        var (region, _, _) = New(); var one = region.Join("One", Life(region, "open_hand"), new Vector2(0, 3)); FighterView Seen() { FighterView seen = default; Assert.True(Packets.Read(Packets.State(5, Sight.Of(region), new Own(1, 1, 1, [1]), [], out _), (_, r) => { r.ReadUInt32(); seen = Packets.ReadState(r).Sight.Fighters.Single(); })); return seen; }
         Assert.Equal((false, false), (Seen().Wanted, Seen().Oathbreaker)); one.Life.Vows.Does(OathAct.ArmedBlow); one.Life.Vows.Does(OathAct.ArmedBlow); Assert.True(one.Life.Oathbreaker); Assert.Equal((false, true), (Seen().Wanted, Seen().Oathbreaker));
         one.Life.Titles.Add("wanted"); Assert.Equal((true, true), (Seen().Wanted, Seen().Oathbreaker));
     }

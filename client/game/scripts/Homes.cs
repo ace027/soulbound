@@ -96,11 +96,19 @@ public partial class Main
     {
         var radius = what == TheCamp ? 2.2f : what == TheClaim ? 0.8f : (float)_content.Settlements.BuildingById[what].Radius;
         if (what == TheCamp && Ground.Camp(at) is not NoGround.None and var no) return no.ToString().ToLowerInvariant();
-        if (what == TheClaim) { if (_fight.CanClaim(at) is not ClaimRefusal.None and var taken) return taken == ClaimRefusal.Home ? "home" : "claimed"; if (Ground.Claim(at) is not NoGround.None and var bad) return bad.ToString().ToLowerInvariant(); }
+        if (what == TheClaim) { if (_fight.CanClaim(at) is not ClaimRefusal.None and var taken) return taken == ClaimRefusal.Home ? "home" : "claimed"; if (Ground.Claim(at) is not NoGround.None and var bad) return bad.ToString().ToLowerInvariant(); if (ErrandsNear(at) is { } errand) return errand; }
         if (what is not (TheCamp or TheClaim)) { if (_fight.CanSet(what, at) is not RaiseRefusal.None and var why) return why switch { RaiseRefusal.Enough => "enough", RaiseRefusal.Blocked => "blocked", _ => "outside" }; if (!Ground.Level(at, radius, HouseRises)) return "steep"; }
         if (what != TheCamp && _fight.Camp is { } camp && System.Numerics.Vector2.Distance(camp.At, at) < radius + 2.5f) return "blocked";
         if (_fight.Built is { } home && what != TheClaim && (System.Numerics.Vector2.Distance(home.Stone, at) < radius + 1 || home.Buildings.Select(b => (b.Id, b.At)).Concat(home.Sites.Select(s => (s.Id, s.At))).Any(b => System.Numerics.Vector2.Distance(b.At, at) < radius + _content.Settlements.BuildingById[b.Id].Radius))) return "blocked";
         var there = new Vector3(at.X, 0, at.Y); return _world.Clear(there, radius).DistanceTo(there) > 0.05f ? "tree" : null;
+    }
+
+    /// <summary>The foes of a town's errands come and go, so nobody may live where they stand. The places of a town are looked for beside the game, and until they are known nobody can claim ground there.</summary>
+    private string? ErrandsNear(System.Numerics.Vector2 at)
+    {
+        if (_errandLand is not { } land) return null; var (x, z) = land.There(at.X, at.Y); var gap = _content.Settlements.Claim.FromCreaturesMeters;
+        foreach (var t in land.Towns) if (t.Place.Kind == PlaceKind.Haven && Math.Sqrt((t.Place.X - x) * (t.Place.X - x) + (t.Place.Z - z) * (t.Place.Z - z)) < land.Errands.Farthest + gap) { if (!KnowsErrands(t.Place.Id)) return "looking"; if (land.Errands.FoesNear(t.Place.Id, x, z, gap)) return "creatures"; }
+        return null;
     }
 
     private bool SetHere(Placing p)

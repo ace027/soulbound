@@ -71,8 +71,10 @@ public partial class ReachableDeedsTests
         [FormDeeds.DaysUnderground] = () => { var f = Start(); f.Outside = f.Outside with { Safe = false, Below = true }; f.Advance(60); return f.Life; },
         [FormDeeds.RareForgings] = () => Forge(), [FormDeeds.SalvageCrafts] = () => FromScrap(),
         [FormDeeds.CrystalsAbsorbed] = () => { for (var n = 0; ; n++) { var f = Start("slime", seed: (ulong)n); Assert.Equal(ItemUse.Done, f.Gather("iron")); f.Advance(3.01); if (f.Life.Counter(FormDeeds.CrystalsAbsorbed) > 0) return f.Life; Assert.True(n < 500); } },
-        [FormDeeds.SlimesMerged] = () => Beat("slime", race: "slime"), [FormDeeds.GearDestroyed] = () => Beat("skeleton", race: "slime"), [FormDeeds.RiftAbsorbs] = () => Beat("void_mite", race: "slime"), [FormDeeds.BossesAbsorbed] = () => Beat("riftborn", race: "slime")
+        [FormDeeds.SlimesMerged] = () => Beat("slime", race: "slime"), [FormDeeds.GearDestroyed] = () => Beat("skeleton", race: "slime"), [FormDeeds.RiftAbsorbs] = () => Beat("void_mite", race: "slime"), [FormDeeds.BossesAbsorbed] = () => Beat("riftborn", race: "slime"),
+        [Counters.OathsFulfilled] = () => Swears(), [FormDeeds.OathDays] = () => Swears()
     };
+    private static LifeState Swears() { var f = Start(); Assert.Equal(OathRefusal.None, f.Life.Vows.Swear("open_hand", true)); f.Life.PlayMinutes += Content.Oaths.KeptDays * SoulQuests.DayMinutes(Content); f.Advance(0.1); return f.Life; }
     private static LifeState Spare(bool night)
     {
         var f = Start(night: night); var foe = Weak("goblin_raider"); f.Engage(foe); foe.GaveUp = true; f.Spare(foe); f.Advance(Config.Assumed.LiveCombat.LeaveFightSeconds + 1); return f.Life;
