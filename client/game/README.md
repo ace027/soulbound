@@ -88,7 +88,7 @@ The Beastfolk, the Dwarf and the Goblin have **temporary** bodies, so that they 
   - **Throwing:** a thing put on the belt in the bag page can be thrown at whoever is looked at, with or without the skill. It lies where it landed and belongs to whoever threw it. With nothing on the belt, the skill takes the cheapest common thing, never food.
   - **Taunt:** foes within 10 m come for the player for 4 s, not again for 10 s, and never bosses or Champions. Its deed counts blows drawn off anybody: other players, companions and people of the town.
   - **Perfect Parry** (works by itself): a blade parried in time comes back to whoever swung it, for Will. Never the big blow of a boss.
-  - **Fortress:** a stance that takes half of every blow. Nothing pushes the player, and they can't take a step. A dodge or a jump ends it.
+  - **Fortress:** a stance that takes two thirds off every blow. Nothing pushes the player, and they can't take a step. A dodge or a jump ends it.
   - **Eagle Eye** (works by itself): bows and arrow skills reach 40 m, and the guard button looks closer while no foe is within 5 m. A creature hit from beyond its reach looks for the archer for 8 s and then goes home.
 - All of these from Counterblow on are in `LiveTechniques.cs`, and their numbers are test values under `assumed.liveTechniques`. The simulator doesn't know them: they come from the `data/skills.*.game.json` files. `.claude/skills/add-skill` explains how to add another one.
 - `src/Soulbound.Rules/LiveSkills.cs` decides the rest. Battle Cry's numbers are test values under `assumed.liveCombat`. `Player` moves and `Main` shows it. A `skill.*.now` string says what a skill does here.
