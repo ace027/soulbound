@@ -59,7 +59,9 @@
               "practice",
               "trap",
               "light",
-              "forage"
+              "forage",
+              "rock",
+              "claim"
             ]
           },
           "sold": {
@@ -363,6 +365,7 @@
             "type": "number",
             "exclusiveMinimum": 0
           },
+          "rank": { "type": "integer", "minimum": 1, "maximum": 5, "description": "The craft rank it takes, in whatever craft" },
           "onlyWithSkill": { "type": "boolean", "description": "Whoever lacks its craft can't make it at all" },
           "luck": {
             "type": "boolean"
