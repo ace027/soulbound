@@ -3,11 +3,11 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Title, HeavyUp, HeavyGo, HeavyDown, Ask, Quest, Steal, Order, Doors, Door, Held, Swear, Share, Accept }
+public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Title, HeavyUp, HeavyGo, HeavyDown, Ask, Quest, Steal, Order, Doors, Door, Held, Swear }
 
 /// <summary>Something a player began, at the moment they saw on their own screen.</summary>
-/// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up, to offer a meal to, or whose offer is taken; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; for a swing, which one of the chain it is; for <see cref="Press.HeavyGo"/>, 1 if the charge was full in the player's own game; the <see cref="ImprintKind"/> for <see cref="Press.Carry"/>; or which first weapon, for <see cref="Press.Born"/>.</param>
-/// <param name="Skill">Which skill, for <see cref="Press.Skill"/>, or what is taken from the belt, for <see cref="Press.Take"/>, or which trap is laid, or what a <see cref="Press.Chore"/> is done with, or what is to be made, or the form to become, or what an imprint is about, or the birthright to be born with, or the skill that may become what it is ready for, or the body chosen of several for <see cref="Press.Reborn"/>, the title to show, or the dish and the skill of a shared meal ("dish>skill").</param>
+/// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; for a swing, which one of the chain it is; for <see cref="Press.HeavyGo"/>, 1 if the charge was full in the player's own game; the <see cref="ImprintKind"/> for <see cref="Press.Carry"/>; or which first weapon, for <see cref="Press.Born"/>.</param>
+/// <param name="Skill">Which skill, for <see cref="Press.Skill"/>, or what is taken from the belt, for <see cref="Press.Take"/>, or which trap is laid, or what a <see cref="Press.Chore"/> is done with, or what is to be made, or the form to become, or what an imprint is about, or the birthright to be born with, or the skill that may become what it is ready for, or the body chosen of several for <see cref="Press.Reborn"/>, or the title to show.</param>
 /// <param name="To">Which way a spell or an arrow leaves, or where a birthright takes the body, or where a trap is laid, or how many (X) of which piece (Y) for a chore and for work.</param>
 public readonly record struct Input(int Number, Press What, double At, byte Other = 0, string Skill = "", Vector2 To = default)
 {
@@ -227,7 +227,7 @@ public sealed class Fighter : IRival
         if (!Here) return;
         var to = Math.Max(Known, Math.Max(Math.Min(_heardUntil, now), now - Patience));
         while (Next() is var (at, what) && at <= to) { Pass(at); if (!Drops()) what(); }
-        Pass(to); Drops(); TellLent();
+        Pass(to); Drops();
         foreach (var b in Reached) if (b.Solid && !b.Angry && Fight.Foes.Contains(b.Foe)) b.Mind.Provoke(this); Reached.Clear();   // whoever was drawn into the fight from beside the one that was hit
         if (_swing is { Swing.Shot: true } && Fight.CurrentSwing is null) _swing = null;
         if (Doing is Doing.Dodge && !Fight.Dodging || Doing is Doing.Swing && _swing is null && Fight.CurrentSwing is null || Doing is Doing.Strike && Fight.CurrentTechnique is null || Doing is Doing.Cast && !Fight.Casting && _swing is null || Doing is Doing.Leap or Doing.Raise && Known > DoingSince + 0.5 || Doing is Doing.Cry && Known > DoingSince + Live.BattleCrySeconds || Doing is Doing.Guard && !Fight.Guarding || Doing is Doing.Charge && !Fight.HeavyHeld || Doing is Doing.Jump && Known > DoingSince + 0.15 && !_legs.Aloft) Shows(Doing.Nothing);
@@ -396,8 +396,6 @@ public sealed class Fighter : IRival
             case Press.Evolve: worked = MayChange; if (worked) { Do(() => worked = Fight.Evolve(p.Skill) is not null); if (worked) { _becomesUntil = _region.Now + BecomesSeconds; _becomesAt = At; _region.Evolved(this); } } break;
             case Press.Grow: worked = Quiet; if (worked) { string? into = null; Do(() => into = Fight.Grow(p.Skill)); worked = into is not null; if (worked) _region.Grew(this, p.Skill, into!); } break;
             case Press.LetGo: Fight.LetGo(); break;
-            case Press.Share: worked = Offers(p); break;
-            case Press.Accept: worked = Accepts(p.Other); break;
             case Press.Awake: break;
             case Press.Ask: worked = Quiet && Fight.Asks(p.Skill); if (worked) _region.Tell(this, new Event(EventKind.Life, 0)); break;
             case Press.Title: worked = Titles.Show(Life, p.Skill); break;
@@ -414,32 +412,6 @@ public sealed class Fighter : IRival
         if (busy && Known - p.At < 0.1 && !Fight.Fallen) { _presses.Insert(0, (Known + 0.01, p)); return; }
         _region.Tell(this, new Event(EventKind.Refused, p.Number)); _region.Count(this, p.What);
     }
-
-    // ---- a shared meal ----------------------------------------------------------------------------
-
-    /// <summary>The last meal this player has offered: to whom, what, and until when that stands.</summary>
-    private (Fighter To, string Dish, string Skill, double Until)? _meal;
-    /// <summary>Who can sit down with this player: near, on their feet, and out of a fight like them.</summary>
-    private bool SitsWith(Fighter who) => who != this && Here && who.Here && !Adrift && !who.Adrift && !Lifted && !who.Lifted && Fight.MayEat && who.Fight.MayEat && Vector2.Distance(who.At, At) <= HelpMeters + Slack;
-
-    private bool Offers(Input p)
-    {
-        if (p.Skill.Split('>') is not [var dish, var skill] || _region.Fighters.Find(f => f.Number == p.Other) is not { } who || !SitsWith(who) || !Fight.CanShare(dish, skill)) return false;
-        if (who.Fight.HasAwake(skill)) { _region.Meal(this, Meals.Known, who.Number, dish, skill); return true; }
-        _meal = (who, dish, skill, _region.Now + LiveCombat.OfferSeconds); _region.Meal(who, Meals.Offered, Number, dish, skill); return true;
-    }
-
-    /// <summary>The guest says yes. Everything is asked again, because much can happen in ten seconds.</summary>
-    private bool Accepts(int number)
-    {
-        if (_region.Fighters.Find(f => f.Number == number) is not { _meal: { } meal } cook || meal.To != this || _region.Now > meal.Until) return false;
-        if (!SitsWith(cook)) return false; var eaten = false; cook.Do(() => Do(() => eaten = LiveCombat.ShareMeal(cook.Fight, Fight, meal.Dish, meal.Skill))); if (!eaten) return false;
-        cook._meal = null; foreach (var (one, other) in new[] { (cook, this), (this, cook) }) { one.Shows(Doing.Raise); _region.Meal(one, Meals.Eaten, other.Number, meal.Dish, meal.Skill, one == this ? 1 : 0); } return true;
-    }
-
-    /// <summary>The player's game is told what a dish lends them, as soon as that is something else than it knows.</summary>
-    private void TellLent() { var now = Life.Powers.Lent; if (now == _toldLent) return; _toldLent = now; _region.Meal(this, Meals.Lent, Number, "", now?.Skill ?? "", now?.Until ?? 0); }
-    private (string Skill, double Until)? _toldLent;
 
     /// <summary>A body changes only in peace: on its feet, with nothing after it and nothing begun.</summary>
     private bool MayChange => Fight.CanEvolve && Quiet;
@@ -596,16 +568,6 @@ public sealed class Fighter : IRival
     /// <summary>Whether no wall stands between here and there.</summary>
     private bool Open(Vector2 to) { var land = _region.Map.Land; return land.Passes(Feet, new(to.X, land.Under(new(to.X, Height, to.Y)), to.Y), Tall); }
 
-    /// <summary>The other players who stand before this one, near enough for a hand to treat their wounds.</summary>
-    internal IEnumerable<IWounded> Wounded(double meters) => _region.Fighters.Where(f => f != this && f.Here && !f.Adrift && !f.Fight.Fallen && Faces(f.At, meters + Slack)).OrderBy(f => Vector2.Distance(f.At, At)).Select(f => new Wounds(f, Number));
-    private bool Faces(Vector2 at, double meters) { var way = at - At; var gap = way.Length(); return gap <= meters && (gap < 0.7f || Vector2.Dot(way / gap, Flat.Facing(Yaw)) > 0.2f); }
-    private sealed class Wounds(Fighter who, int by) : IWounded
-    {
-        public string? Person => $"player:{who.Name}";
-        public bool Dying => who.Here && who.Fight.Dying;
-        public bool Needs(string[] ends) => who.Fight.WantsTreating(ends);
-        public bool Treat(double health, double seconds, string[] ends) { var counts = false; if (who.Here) who.Do(() => counts = who.Fight.IsTreated($"{by}", health, seconds, ends)); return counts; }
-    }
     private bool Reaches(Fighter who) => who != this && who.Here && who.Fight.Fallen && !who.Fight.LifeOver && !Fight.Fallen && Potions > 0 && Vector2.Distance(who.At, At) <= HelpMeters;
 
     /// <summary>A Mender with the right kit stands beside a hurt body of stone or metal, and nobody is after either of them.</summary>

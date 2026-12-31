@@ -276,7 +276,7 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **The Revival Potion** (a wheelflower and a crystal) needs a Rare recipe, and the one dungeon so far only teaches Fine ones. It works on companions. Every quality of it does the same.
 - **Waiting for what they need:** Calming Incense can't be made yet, because nothing it does is in the game.
 - **A Grand Alchemist** finds "Brew it with another" on a potion's recipe, and picks the second one there.
-- **A Gourmet** picks on a dish's card which skill it lends a guest, and offers it with E beside another player in a shared world (`Meals.cs`).
+- **A Gourmet** has a skill lent by each cooked dish they eat, and picks it on the dish's card in the bag.
 - `Crafting.cs` in the rules holds recipes, odds and food, `LiveCrafting.cs` what a player does. The numbers are `spec.crafting`, `spec.gathering` and `spec.food` in `data/config.json`, and the recipes in `data/items.json`. In the client, `Working` ties it together and `CraftScreen` is the page. The plants and stations are plain shapes for now.
 - **The simulator** finds, wears, repairs, crafts and sells gear in its shared world (`--phase 2`; `--off gear` leaves it out, `--set meat=0` or `repair-found=0` turn off one part). `SharedGear.cs` lists what it leaves out.
 

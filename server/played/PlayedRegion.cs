@@ -4,13 +4,10 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-/// <summary>What is said about a shared meal: somebody offers one, it was eaten, what the last dish lends and until when on the life's own clock (or nothing), and that the other one has that skill already.</summary>
-public enum Meals : byte { Offered, Eaten, Lent, Known }
-
 /// <summary>What has come to its end, see <see cref="EventKind.Stopped"/>. A rune is a carved one, and talk one that somebody didn't listen to.</summary>
 public enum Halt : byte { Gathering, Work, Repair, Spell, Rune, Talk, Theft }
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole, Order, Doors, Oath, Meal }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole, Order, Doors, Oath }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused. For <see cref="EventKind.Stopped"/>, what has come to its end, see <see cref="Halt"/>.</param>
@@ -165,7 +162,7 @@ public sealed class PlayedRegion
         foreach (var id in new[] { "parry", "power_strike", "battle_cry" }) if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes };
         LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(Content.Config.Spec.Levels, Map.Player.TrainedLevel) - life.FormXp); life.Hp = LifeEngine.Derive(life).MaxHp;
         Settle(life); Outfit.Begin(life, null); life.Belongings!.Goods[Revival] = 1; life.Belongings.Coin += Coin;
-        foreach (var id in Also.Select(a => a.StartsWith($"{race}:") ? a[(race.Length + 1)..] : a).Where(a => !Content.Races.Keys.Any(r => a.StartsWith($"{r}:"))))
+        foreach (var id in Also)
             if (WillPlaces.All.Contains(id)) life.BarOrder.Add(id);
             else if (id.StartsWith(WillRank)) WillArts.Train(life, int.Parse(id[WillRank.Length..]));
             else if (Content.Skills.ContainsKey(id)) { if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; }
@@ -431,9 +428,6 @@ public sealed class PlayedRegion
 
     /// <summary>A skill became another one, because its player said yes.</summary>
     internal void Grew(Fighter f, string from, string to) { Tell(f, new Event(EventKind.Learned, 0, Text: $"{from}>{to}")); Tell(f, new Event(EventKind.Life, 0)); }
-
-    /// <summary>Something about a shared meal. Both hear of it when it is eaten, and the guest with a 1.</summary>
-    internal void Meal(Fighter f, Meals what, int who, string dish = "", string skill = "", double until = 0) => Tell(f, new Event(EventKind.Meal, who, (float)until, (int)what, Text: $"{dish}>{skill}"));
 
     /// <summary>A body has become something new. Others see it by themselves.</summary>
     internal void Evolved(Fighter f) => Tell(f, new Event(EventKind.Life, 0));

@@ -311,6 +311,8 @@ public sealed partial class GeneralPowers(LifeState life, GrowthRecord growth, R
 
     /// <summary>The skills that a dish of this cook can lend. The cook picks one for each dish.</summary>
     public IEnumerable<string> MealsLend => Skills.Any(s => s.MealsLend) ? GeneralSkills.Awake(life, growth).Where(GeneralSkills.Lends).Select(s => s.Id) : [];
+    /// <summary>Whether the dishes this one eats lend them something as well.</summary>
+    public bool LendsToTheCook => Skills.Any(s => s.MealsLend);
     /// <summary>What the last dish has lent, and until when on the life's clock. It counts for no deed, no fusion and no form, and never grows.</summary>
     public (string Skill, double Until)? Lent { get; private set; }
     /// <summary>It has eaten a dish. Whatever the one before has lent is gone.</summary>

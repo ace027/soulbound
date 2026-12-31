@@ -29,8 +29,6 @@ public class LiveTreatingTests
     /// <summary>Another player as the server knows them.</summary>
     private sealed class Friend(LiveCombat who, string by = "1") : IWounded
     {
-        public string? Person => "player:friend";
-        public bool Dying => who.Dying;
         public bool Needs(string[] ends) => who.WantsTreating(ends);
         public bool Treat(double health, double seconds, string[] ends) => who.IsTreated(by, health, seconds, ends);
     }
@@ -109,18 +107,6 @@ public class LiveTreatingTests
         var hurt = Start(); Struck(hurt, Beast()); var one = Start(Aid); var two = Start(Aid); one.Beside = _ => [new Friend(hurt, "1")]; two.Beside = _ => [new Friend(hurt, "2")];
         foreach (var (f, counts) in new[] { (one, 1), (one, 1), (two, 1) }) { hurt.Life.Hp = 5; hurt.Life.Hp = Math.Min(hurt.Life.Hp, 0.3 * Max(hurt)); Aids(f, Aid); Wait(f, Seconds + 0.05); Assert.Equal(counts, Treated(f)); Wait(f, 21); }
         Assert.Equal(0, Treated(hurt));
-    }
-
-    [Fact]
-    public void WhoeverTreatsSomebodyNearDeathSavesTheirLife()
-    {
-        double[] Had(LiveCombat f) => [f.Life.Counter(Counters.Heals), f.Life.Counter(FormDeeds.LivesSaved)]; LiveCombat Helper(LiveCombat who) { var f = Start(Aid); f.Beside = _ => [new Friend(who)]; return f; } void Helps(LiveCombat f) { Assert.Equal(SkillUse.Started, Aids(f, Aid)); Wait(f, Seconds + 0.05); Wait(f, 21); }
-        var hurt = Start(); Struck(hurt, Beast()); var one = Helper(hurt); hurt.Life.Hp = 0.4 * Max(hurt); Helps(one); Assert.Equal([1, 0], Had(one));                                      // hurt, but not near death
-        hurt = Start(); Struck(hurt, Beast()); one = Helper(hurt); hurt.Life.Hp = 0.2 * Max(hurt); Helps(one); Assert.Equal([1, 1], Had(one));
-        hurt.Life.Hp = Max(hurt); WaitForPeace(hurt); Struck(hurt, Beast()); hurt.Life.Hp = 0.2 * Max(hurt); Helps(one); Assert.Equal([1, 1], Had(one)); Assert.Equal(2, Treated(one));   // the same person once a day
-        one.Life.PlayMinutes += Config.Spec.Time.InGameDayRealMinutes; WaitForPeace(hurt); Struck(hurt, Beast()); hurt.Life.Hp = 0.2 * Max(hurt); Helps(one); Assert.Equal([2, 2], Had(one));
-        var fell = Start(); fell.Life.Hp = 0.2 * Max(fell); one = Helper(fell); Helps(one); Assert.Equal([0, 0], Had(one));                                                                 // no foe did that
-        var self = Start(Aid); Struck(self, Beast()); self.Life.Hp = 0.2 * Max(self); Helps(self); Assert.Equal([0, 0], Had(self)); Assert.Equal(1, Treated(self));
     }
 
     [Fact]

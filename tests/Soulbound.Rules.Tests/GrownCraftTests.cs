@@ -2,7 +2,7 @@ using static Soulbound.Rules.Tests.TestData;
 
 namespace Soulbound.Rules.Tests;
 
-/// <summary>What crafts learn in a day, and what the four grown ones do in a played life: Master Smith, Grand Alchemist and Trap Master. Gourmet has its own tests.</summary>
+/// <summary>What crafts learn in a day, and what the four grown ones do in a played life: Master Smith, Grand Alchemist, Trap Master and Gourmet.</summary>
 public class GrownCraftTests
 {
     private static LiveCombat Start(params string[] skills)
@@ -136,6 +136,45 @@ public class GrownCraftTests
     public void ASaveKeepsTheBolt()
     {
         var f = Trapper("ember_bolt"); Lay(f, "spike_trap"); Lay(f, "snare"); var saved = Keeper.Save(Content, SavedGame.PlayFormat, f.Keep); var back = new LiveCombat(Content, f.Life, f.Region, new SavedLuck(1), new SavedLuck(1)); Keeper.Load(Content, saved, SavedGame.PlayFormat, back.Keep); Assert.Equal(f.Traps, back.Traps);
+    }
+
+    // ---- a dish that lends ----------------------------------------------------------------------------------
+
+    /// <summary>A Gourmet who has begun two deeds, and has two dishes.</summary>
+    private static LiveCombat Gourmet(params (string Counter, double Done)[] begun)
+    {
+        var f = Grown(Start("quick_draw"), "cooking", "gourmet"); foreach (var (id, n) in begun) f.Life.Bump(id, n); return Has(f, (Crafting.DishId("carrot", "wild_onion"), 9), ("carrot", 9));
+    }
+    private static string Dish => Crafting.DishId("carrot", "wild_onion");
+    private static void Eat(LiveCombat f, string what) { Assert.Equal(ItemUse.Done, f.Use(what)); Wait(f, 5); }
+
+    [Fact]
+    public void ADishLendsASkillThatIsBegun()
+    {
+        var sprint = Content.Skills["sprint"]; var night = Content.Skills["night_vision"]; var some = new[] { (sprint.Unlock![0].Counter!, 0.6 * sprint.Unlock[0].Gte!.Value), (night.Unlock![0].Counter!, 0.3 * night.Unlock[0].Gte!.Value) };
+        var f = Gourmet(some); Assert.Equal(["sprint", "night_vision"], f.Lendable); Assert.Equal("sprint", f.Lending); Assert.False(f.Powers.SeesInDark); f.PickToLend("night_vision"); Assert.Equal("night_vision", f.Lending);
+        Eat(f, Dish); Assert.Equal("night_vision", f.Powers.Lent?.Skill); Assert.True(f.Powers.SeesInDark); Assert.DoesNotContain("night_vision", f.Life.Skills.Keys); Assert.False(LifeEngine.Knows(f.Life, "night_vision"));
+        f.PickToLend("sprint"); Assert.Equal("night_vision", f.Powers.Lent?.Skill); Eat(f, Dish); Assert.Equal("sprint", f.Powers.Lent?.Skill); Assert.False(f.Powers.SeesInDark);          // one at a time
+        f.Life.ClockMinutes += Config.Spec.Food.LastsDays * Config.Spec.Time.InGameDayRealMinutes + 0.1; Assert.DoesNotContain(f.Powers.Skills, s => s.Id == "sprint");
+        Eat(f, Dish); f.Life.Skills["sprint"] = new SkillState { Id = "sprint" }; Assert.Equal(["night_vision"], f.Lendable); Assert.Single(f.Powers.Skills, s => s.Id == "sprint");       // their own takes over
+    }
+
+    [Fact]
+    public void OnlyAGourmetsCookedDishLends()
+    {
+        var sprint = Content.Skills["sprint"].Unlock![0]; var begun = (sprint.Counter!, 0.6 * sprint.Gte!.Value);
+        var none = Gourmet(); Assert.Empty(none.Lendable); Assert.Null(none.Lending); Eat(none, Dish); Assert.Null(none.Powers.Lent); Assert.NotNull(none.Life.Meal);
+        var plain = Has(Start("cooking"), (Dish, 1)); plain.Life.Bump(begun.Item1, begun.Item2); Assert.Empty(plain.Lendable); Eat(plain, Dish); Assert.Null(plain.Powers.Lent);
+        var f = Gourmet(begun); Assert.False(f.IsDish("carrot")); Eat(f, Dish); Assert.NotNull(f.Powers.Lent); f.PickToLend("haggle"); Assert.Equal("sprint", f.Lending); f.PickToLend("quick_draw"); Assert.Equal("sprint", f.Lending);
+        foreach (var id in new[] { "foraging", "haggle", "scholarship", "taunt" }) Assert.DoesNotContain(id, Everything().Lendable); Assert.Contains("night_vision", Everything().Lendable);
+        static LiveCombat Everything() { var f = Gourmet(); foreach (var c in Content.Skills.Values.SelectMany(s => s.Unlock ?? []).Where(c => c.Counter is not null)) if (f.Life.Counter(c.Counter!) <= 0) f.Life.Bump(c.Counter!, 0.1); return f; }
+    }
+
+    [Fact]
+    public void ASaveKeepsWhatADishLendsAndWhatIsPicked()
+    {
+        var some = new[] { "sprint", "night_vision" }.Select(id => Content.Skills[id].Unlock![0]).Select(u => (u.Counter!, 0.5 * u.Gte!.Value)).ToArray(); var f = Gourmet(some); f.PickToLend("sprint"); Eat(f, Dish); f.PickToLend("night_vision"); var saved = Keeper.Save(Content, SavedGame.PlayFormat, f.Keep); var lent = f.Powers.Lent;
+        f.Life.Powers.Eats(null); var back = new LiveCombat(Content, f.Life, f.Region, new SavedLuck(1), new SavedLuck(1)); Keeper.Load(Content, saved, SavedGame.PlayFormat, back.Keep); Assert.NotNull(lent); Assert.Equal(lent, back.Powers.Lent); Assert.Equal("night_vision", back.Lending);
     }
 
     // ---- coin -----------------------------------------------------------------------------------------------

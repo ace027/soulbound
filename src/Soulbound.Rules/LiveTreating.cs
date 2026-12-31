@@ -1,14 +1,10 @@
 namespace Soulbound.Rules;
 
-/// <summary>Somebody whose wounds can be treated by hand: a companion, or another player.</summary>
+/// <summary>Somebody whose wounds can be treated by hand: a companion. Another player joins them once the shared world goes on.</summary>
 public interface IWounded
 {
     /// <summary>Whether there is anything to do: health that is missing, or one of these effects to end.</summary>
     bool Needs(string[] ends);
-    /// <summary>Who it is, if it is a person. A companion is none.</summary>
-    string? Person => null;
-    /// <summary>A person whom a foe has brought this low that they could die.</summary>
-    bool Dying => false;
     /// <summary>It is treated.</summary>
     /// <param name="health">What it gets back, of the healer's strength.</param>
     /// <param name="seconds">Over how long, or 0 for at once.</param>
@@ -49,8 +45,7 @@ public sealed partial class LiveCombat
     {
         if (_treating is not { } id || Time < _treatedAt) return; var friend = _treats; _treating = null; _treats = null; if (Fallen || !CanPay(id) || Powers.Heals(id, LifeEngine.Derive(Life).LevelFactor) is not { } does) return;
         Pay(id); _treatAgainAt[id] = Time + _c.GeneralSkills.ById[id].RestSeconds; CountUse(id); if (Mirrors) return;
-        if (friend is null) { if (TreatedWith(does.Health * Outfit.Helps(Life), does.Seconds, does.Ends)) WoundTreated(); return; }
-        var dying = friend.Dying; if (!friend.Treat(does.Health, does.Seconds, does.Ends)) return; WoundTreated(); if (friend.Person is not { } who) return; HealsPerson(who); if (dying) SavesLife(who);
+        if (friend is null) { if (TreatedWith(does.Health * Outfit.Helps(Life), does.Seconds, does.Ends)) WoundTreated(); } else if (friend.Treat(does.Health, does.Seconds, does.Ends)) WoundTreated();
     }
     private void StopTreating() { if (_treating is null) return; _treating = null; _treats = null; _busyUntil = Math.Min(_busyUntil, Time); }
 
@@ -60,9 +55,6 @@ public sealed partial class LiveCombat
     public bool IsTreated(string by, double health, double seconds, string[] ends) => !Mirrors && NeedsTreating(ends) && TreatedWith(health * Outfit.Helps(Life), seconds, ends, by);
     /// <summary>Whether somebody else could do something for this player.</summary>
     public bool WantsTreating(string[] ends) => NeedsTreating(ends);
-
-    /// <summary>A foe has brought this player so low that they could die: whoever treats them now saves their life.</summary>
-    public bool Dying => !Fallen && InFight && _wounded && Life.Hp < FormWords.HealedBelow * LifeEngine.Derive(Life).MaxHp;
 
     private bool TreatedWith(double health, double seconds, string[] ends, string by = "")
     {
