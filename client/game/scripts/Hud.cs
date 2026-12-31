@@ -260,7 +260,7 @@ public partial class Hud : CanvasLayer
         if (fight.Courting is { } beast) { _castBox.Visible = true; _castName.Text = Ui("beast.stay", _content.Name("creature", beast.Def.Id)); _castName.Modulate = Gold; _castBar.Set(fight.CourtShare, 9); return; }
         if (fight.MountIn > 0) { _castBox.Visible = true; _castName.Text = Ui("beast.coming"); _castName.Modulate = Gold; _castBar.Set(1 - fight.MountIn / _content.Config.Spec.Taming.MountCallSeconds, 9); return; }
         if (fight.HeavyCharge > 0.1) { Doing(Ui(fight.HeavyCharge >= 1 ? "heavy.full" : "heavy.charging"), fight.HeavyCharge); return; }   // a quick heavy blow needs no bar
-        if (fight.Taking is not null) { _castBox.Visible = true; _castName.Text = Ui("belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
+        if (fight.Taking is { } taken) { _castBox.Visible = true; _castName.Text = Ui(_content.Materials[taken].Kind == "light" ? "belt.lighting" : "belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
         if (fight.Gathering is not null) { Doing(Ui($"gather.now.{_content.Materials[fight.Gathering].Gather}"), fight.GatheringShare); return; }
         if (fight.Foraging) { Doing(Ui("gather.now.forage"), fight.ForagingShare); return; }
         if (Stealing is { } theft) { Doing(theft, fight.StealingShare); return; }
@@ -361,6 +361,9 @@ public partial class Hud : CanvasLayer
     internal string Noticed => _notice.Text;
     /// <summary>What was said last, for the tests.</summary>
     internal string Told => _noticeAge < 2.6f ? _notice.Text : "";
+    /// <summary>For a film: what was just said stays, and in a narrow picture it keeps clear of the edges.</summary>
+    internal void Stay() => _noticeAge = Math.Min(_noticeAge, 1);
+    internal void Narrow(int across) { _notice.OffsetLeft = -across / 2; _notice.OffsetRight = across / 2; _notice.AddThemeConstantOverride("outline_size", 14); _notice.AddThemeColorOverride("font_outline_color", new Color("0b0f1a")); }
     public void Notice(string key, params object[] with) { _notice.Text = Ui(key, with); _noticeAge = 0; }
     /// <summary>The same with words that are ready.</summary>
     public void Tell(string words) { _notice.Text = words; _noticeAge = 0; }

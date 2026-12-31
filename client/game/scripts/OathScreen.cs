@@ -66,6 +66,8 @@ public partial class OathScreen : CanvasLayer
     private bool _birth;
     private VBoxContainer _rows = null!;
     private Label _told = null!;
+    private ScrollContainer _scroll = null!;
+    private Control _intro = null!;
     private string? _aspect, _sure, _waits;
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"oath.{key}", with);
@@ -76,7 +78,7 @@ public partial class OathScreen : CanvasLayer
         (_content, _life, _birth) = (content, life, birth); Layer = 7; Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.97f } }); var all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = Say("title"); Ui.Pin(all, title, 0, 0, new Vector2(28, 18), new Vector2(500, 44)); Ui.Pin(all, Ui.Para(Say(birth ? "intro_birth" : "intro_shrine"), Hud.Dim, 15), 0, 0, new Vector2(28, 64), new Vector2(1000, 24));
         Shut = Ui.Button(Say(birth ? "done" : "close"), birth, Close); Ui.Pin(all, Shut, 0, 1, new Vector2(28, -66), new Vector2(210, 42)); _told = Ui.Para("", Hud.Gold, 15); Ui.Pin(all, _told, 0, 1, new Vector2(262, -58), new Vector2(760, 26));
-        _rows = Hud.Stack<VBoxContainer>(10); _rows.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true }; scroll.AddChild(_rows); Ui.Fill(all, scroll); (scroll.OffsetLeft, scroll.OffsetRight, scroll.OffsetTop, scroll.OffsetBottom) = (28, -28, 100, -82);
+        _rows = Hud.Stack<VBoxContainer>(10); _rows.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true }; scroll.AddChild(_rows); _scroll = scroll; _intro = all.GetChild<Control>(1); Ui.Fill(all, scroll); (scroll.OffsetLeft, scroll.OffsetRight, scroll.OffsetTop, scroll.OffsetBottom) = (28, -28, 100, -82);
         Lay(null);
     }
 
@@ -88,7 +90,7 @@ public partial class OathScreen : CanvasLayer
     private void Lay(string? focus)
     {
         foreach (var old in _rows.GetChildren()) old.QueueFree(); Choices.Clear(); Rows.Clear();
-        var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore }; grid.AddThemeConstantOverride("h_separation", 14); grid.AddThemeConstantOverride("v_separation", 12); _rows.AddChild(grid);
+        var grid = new GridContainer { Columns = Upright ? 1 : 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore }; grid.AddThemeConstantOverride("h_separation", 14); grid.AddThemeConstantOverride("v_separation", 12); _rows.AddChild(grid);
         // Those that are held stand first, then what can be sworn, then the rest.
         foreach (var o in _content.Oaths.Oaths.OrderBy(o => Held(o) is not null ? 0 : Refusal(o) switch { OathRefusal.None or OathRefusal.Full => 1, OathRefusal.Waits => 3, _ => 2 })) grid.AddChild(Card(o));
         (focus is not null && Choices.TryGetValue(focus, out var on) && !on.Disabled ? on : Shut).CallDeferred(Control.MethodName.GrabFocus);
@@ -140,6 +142,20 @@ public partial class OathScreen : CanvasLayer
     public void Answered(OathRefusal came)
     {
         if (_waits is not { } id) return; _waits = _sure = null; _told.Text = came == OathRefusal.None ? Say("is_sworn", OathWords.Name(_content, id)) : OathWords.Refused(_content, _life.Vows, id, came); Lay(null);
+    }
+
+    /// <summary>For an upright film, as wide as a phone: one oath below the other.</summary>
+    internal void MakeUpright()
+    {
+        Upright = true; _intro.OffsetRight = 512; _scroll.OffsetTop = 150; _scroll.OffsetBottom = -130; _told.OffsetLeft = 28; _told.OffsetRight = 512; _told.OffsetTop = -122; _told.OffsetBottom = -74; Lay(null);
+    }
+    internal bool Upright { get; private set; }
+    private float _glides;
+    /// <summary>For a film: goes slowly to one of the oaths. <paramref name="by"/> is how much of the way in one picture.</summary>
+    internal void Glide(string id, float by)
+    {
+        _scroll.FollowFocus = false; var to = 0f; if (Choices.TryGetValue(id, out var b)) { Node n = b; while (n.GetParent() is not GridContainer) n = n.GetParent(); var card = (Control)n; to = Mathf.Max(0, card.Position.Y - (_scroll.Size.Y - card.Size.Y) * 0.4f); }
+        _glides = Mathf.Lerp(_glides, to, Mathf.Clamp(by, 0, 1)); _scroll.ScrollVertical = Mathf.RoundToInt(_glides);
     }
 
     public void Close() => Closed?.Invoke();
