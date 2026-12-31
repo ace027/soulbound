@@ -455,6 +455,23 @@ All 124 forms of the six playable races (Human, Elf, Dwarf, Beastfolk, Goblin, S
 - **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal skips it for them. The same goes for a birthright kept by an echo: if it does nothing for the body drawn, `BeReborn` lets it go (`LetGo`), gives the Essence for the echo back and deals three.
 - **Hollow Core** is dealt with 10 m: in paired fights in the game it is no stronger than striking between weaves. If it turns out too strong, turn the distance first (25 m in place of 10), then the share. In the practice fights it is worth 1.80 times its budget to somebody who reaches a fresh place every 4 seconds, and stays within 1.32 only at 8 seconds and more. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
 
+## Settlements (rules only)
+
+`data/settlements.json` holds the values of the Settlements tab and `Settlements.cs` the rules: who may claim land, what makes a homestead a town, and what ends it. Nothing in the played game or the simulator uses them yet. They are first values that nobody has played.
+
+- **Days.** Every "now" counts days: real ones on a shared server, in-game ones for whoever plays alone. A world alone stands still while nobody plays, so nobody loses a home by taking a break.
+- **Claiming.** `SettlementBook.CanClaim` answers with the reason for a no: no open ground, a zone that forbids it, too near a dungeon core, a leyline node or another claim, or a home elsewhere. A soul has one home.
+- **Homesteads that join** become a hamlet around a shared well. Each keeps its own circle of 20 m, and the hamlet lasts as long as two of them are left.
+- **Residents** stop counting after 7 days away or 3 days after a death, whichever ends first. At a final death the home goes to the household, else to the heir. A home that nobody inherits lapses after those 3 days. Taking it back in a new body waits, because nobody returns to the world they just lived in.
+- **Who leads.** The heir follows a Steward who dies, else whom the council names, else whoever has lived there longest. More than half of the council overrules the Steward.
+- **Upkeep** is paid for up to 7 days ahead. Unpaid, every building rests; after 3 days (7 alone) the claim lapses and the place is a ruin that anyone can claim. Playing alone, a homestead costs 5 coin and 1 oak a day, half of what it costs on a shared server.
+- **Buildings** (`Buildings.cs`). A site is marked out, materials are brought in as many trips as it takes, and up to five people raise 5 units a minute each. What is done stays done. A home has one house, one workshop, two farm plots, a garden, a hive and a pen, all within 20 m of its plot.
+- **What they give** never makes anybody stronger in a fight: a chest, safe ground and faster rest in a house, better odds in safe work for one craft in a workshop, plants, herbs and honey, a stall that sells to other players while its owner is away, and small things from the settlement's own buildings, which never count twice. All of it rests while the upkeep isn't paid. Only taking things out of a chest always works.
+- **Farm plots** give 3 plants for 1 after two in-game days. That is 12 coin an hour at the very most, less than a tenth of what Stage 1 earns in run 40, and a test holds it there.
+- **An empty home** keeps its house and its beds, but not its chest. Whoever settles there next gets them.
+- **Fieldstone, honey and the claim stone** are in `items.json`, and nobody can find or make them yet. No merchant buys Fieldstone.
+- **Not built yet:** where Fieldstone lies, building piece by piece and its quality, sieges, how a faction recognizes a city, and all of it in the played game.
+
 ## The calendar and the rifts (rules only)
 
 `Calendar.cs` and `Rifts.cs` in `src/Soulbound.Rules` hold the moon, the seasons, the weather of each land, the great events and the rifts of a world. The numbers are in `data/calendar.json` (spec: Numbers tab, World values). Nothing in the played game or the simulator uses them yet.
