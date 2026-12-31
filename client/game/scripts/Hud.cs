@@ -76,7 +76,7 @@ public partial class Hud : CanvasLayer
         _land = Text(Strong, 13, new Color("ffc48a")); Pin(_land, 0, 0, new Vector2(24, 156), new Vector2(430, 40));
         _heavy = Text(Strong, 16, new Color("ff9d7a")); _heavyMeans = Text(Strong, 13, Ink); _heavyBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, Visible = false }; _heavyBox.AddThemeStyleboxOverride("panel", Game.Ui.Box(Panel, new Color("ff9d7a"), 10, 14, 8)); _heavyBox.AddChild(Stack<VBoxContainer>(2, _heavy, _heavyMeans));
         _ails = Stack<VBoxContainer>(2); var body = Stack<VBoxContainer>(6, _heavyBox, _ails); body.CustomMinimumSize = new Vector2(0, 76);
-        var side = Stack<VBoxContainer>(6, body); Pin(side, 0, 0, new Vector2(24, 198), new Vector2(430, 280));   // the beasts and the quests move down when there is more to say about the body side.AddChild(_pack = Stack<VBoxContainer>(2)); side.AddChild(_track = Stack<VBoxContainer>(1));
+        var side = Stack<VBoxContainer>(6, body); Pin(side, 0, 0, new Vector2(24, 198), new Vector2(430, 280)); side.AddChild(_pack = Stack<VBoxContainer>(2)); side.AddChild(_track = Stack<VBoxContainer>(1));   // the beasts and the quests move down when there is more to say about the body
     }
 
     private string Ui(string key) => _content.Strings.TryGetValue($"ui.{key}", out var s) ? s : key;
