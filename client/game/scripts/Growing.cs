@@ -302,7 +302,9 @@ internal static class Shapes
     // ---- a camp and a home, as simple stand-ins ------------------------------------------------------
 
     /// <summary>Where the fire of a camp burns, from its middle, and where the chest of a house stands. The front is +Z.</summary>
-    public static readonly Vector3 FireBefore = new(0, 0, 1.3f), ChestIn = new(-2.5f, 0, -2.2f);
+    public static readonly Vector3 FireBefore = new(0, 0, 1.3f), ChestIn = new(-2.5f, 0, -2.2f), BenchIn = new(0, 0, -0.6f);
+    /// <summary>From post to post of a workshop.</summary>
+    public const float ShopWide = 4.4f;
     private static readonly Color Cloth = new("c9b48a"), Planks = new("b08a5c");
 
     /// <summary>Two sheets over a pole. The fire is a station of its own once it burns.</summary>
@@ -337,6 +339,15 @@ internal static class Shapes
         var chest = new Node3D { Position = ChestIn }; on.AddChild(chest); var lid = new Node3D(); chest.AddChild(lid); Chest(chest, lid);
         var roof = new Node3D(); on.AddChild(roof); var slope = Mathf.DegToRad(36); var reach = (deep / 2 + 0.5f) / Mathf.Cos(slope); foreach (var side in new[] { -1, 1 }) Box(roof, new Color("8a4b3a"), new Vector3(wide + 0.9f, 0.14f, reach), new Vector3(0, high + (deep / 2 + 0.5f) / 2 * Mathf.Tan(slope) - 0.3f, side * (deep / 2 + 0.5f) / 2), new Vector3(side * 36, 0, 0));
         foreach (var side in new[] { -1, 1 }) Add(roof, new PrismMesh { Size = new Vector3(deep, deep / 2 * Mathf.Tan(slope), thick) }, wood.Darkened(0.06f), new Vector3(side * (wide - thick) / 2, high + deep / 4 * Mathf.Tan(slope), 0), new Vector3(0, 90, 0)); return roof;
+    }
+
+    /// <summary>A roof on four posts with a wall behind it, on the bare ground. What one works at there is a station of its own once it stands. Returns the roof.</summary>
+    public static Node3D Workshop(Node3D on, bool solid)
+    {
+        const float deep = 3.4f, front = 3.1f, back = 2.5f, under = 1.2f; var wood = Planks; void Solid(Node3D part, Vector3 size) { if (!solid) return; var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 }; body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } }); part.AddChild(body); }
+        foreach (var x in new[] { -1, 1 }) foreach (var z in new[] { -1, 1 }) { var high = z > 0 ? front : back; var size = new Vector3(0.22f, high + under, 0.22f); Solid(Box(on, Bark, size, new Vector3(x * ShopWide / 2, (high - under) / 2, z * deep / 2)), size); }
+        var wall = new Vector3(ShopWide, back + under, 0.14f); Solid(Box(on, wood, wall, new Vector3(0, (back - under) / 2, -deep / 2)), wall); foreach (var (x, high) in new[] { (-1.2f, 1.5f), (-0.7f, 1.7f), (0.9f, 1.6f) }) Box(on, new Color("5c6274"), new Vector3(0.08f, 0.5f, 0.05f), new Vector3(x, high, -deep / 2 + 0.12f));
+        var roof = new Node3D(); on.AddChild(roof); var slope = Mathf.Atan2(front - back, deep); Box(roof, new Color("8a4b3a"), new Vector3(ShopWide + 0.7f, 0.14f, (deep + 0.8f) / Mathf.Cos(slope)), new Vector3(0, (front + back) / 2 + 0.08f, 0), new Vector3(-Mathf.RadToDeg(slope), 0, 0)); return roof;
     }
 
     /// <summary>A place to work at.</summary>

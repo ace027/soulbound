@@ -73,6 +73,9 @@ public sealed class Chart
 /// <summary>Where the leylines lead from the shrine the player stands at, and what a journey takes.</summary>
 public sealed record Journeys(IReadOnlyList<(string Id, string Name)> To, double Motes, double Seconds, Action<string> Go, Action? Swear = null);
 
+/// <summary>The home of this life, in meters of the world, or what is left of it.</summary>
+public sealed record MapHome(double X, double Z, bool Ruin);
+
 /// <summary>The map of this life's world: what it has seen, the names it has found, and what the towns say about the next ones. North is up.</summary>
 public partial class MapScreen : CanvasLayer
 {
@@ -88,16 +91,21 @@ public partial class MapScreen : CanvasLayer
     internal string Side => string.Join(" | ", _side.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text));
     internal Sheet Paper => _sheet;
 
-    public void Setup(ContentSet content, WideLand land, Chart chart, LifeState life, Vector3 at, float yaw, string place, Journeys? journeys = null, IReadOnlyList<(double X, double Z)>? unknown = null, IReadOnlyList<(double In, Weather What)>? sky = null, IReadOnlyList<((double X, double Z) From, (double X, double Z) To)>? leylines = null)
+    public void Setup(ContentSet content, WideLand land, Chart chart, LifeState life, Vector3 at, float yaw, string place, Journeys? journeys = null, IReadOnlyList<(double X, double Z)>? unknown = null, IReadOnlyList<(double In, Weather What)>? sky = null, IReadOnlyList<((double X, double Z) From, (double X, double Z) To)>? leylines = null, MapHome? home = null)
     {
         _content = content; Layer = 4; Ui.Fill(this, new ColorRect { Color = new Color("05070d") with { A = 0.88f } }); var all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var here = land.There(at.X, at.Z); ShowsBelow = chart.Below is not null && land.IsDeep(at); leylines ??= []; Lay();
         void Lay()
         {
-            var old = _sheet; var sheet = ShowsBelow ? chart.Below! : chart; var isHere = sheet.Holds(here.Z); var spot = isHere ? sheet.At(here.X, here.Z) : new Vector2(sheet.Wide, sheet.High) / 2; _sheet = new Sheet(content, land, sheet, life, spot, isHere ? yaw : null) { Leylines = isHere ? leylines : [], Unknown = [.. (unknown ?? []).Where(p => sheet.Holds(p.Z))] };
+            var old = _sheet; var sheet = ShowsBelow ? chart.Below! : chart; var isHere = sheet.Holds(here.Z); var spot = isHere ? sheet.At(here.X, here.Z) : new Vector2(sheet.Wide, sheet.High) / 2; _sheet = new Sheet(content, land, sheet, life, spot, isHere ? yaw : null) { Leylines = isHere ? leylines : [], Unknown = [.. (unknown ?? []).Where(p => sheet.Holds(p.Z))], Home = home is not null && sheet.Holds(home.Z) ? home : null };
             Ui.Fill(all, _sheet, 24); _sheet.OffsetRight = -324; _sheet.OffsetTop = 24; old?.QueueFree(); if (_other is not null) _other.Text = Say(ShowsBelow ? "above" : "below");
         }
         _side = Hud.Stack<VBoxContainer>(10); var title = Hud.Text(Hud.Title, 28, Hud.Ink); title.Text = Say("title"); _side.AddChild(title); _side.AddChild(Ui.Para(Say("here", place), Hud.Ink, 16));
+        if (home is not null && chart.Holds(home.Z) && chart.Holds(here.Z))
+        {
+            double east = home.X - here.X, south = home.Z - here.Z, off = Math.Sqrt(east * east + south * south); var called = Say(home.Ruin ? "home_left" : "home");
+            _side.AddChild(Ui.Para(off < content.Settlements.Tiers[0].ClaimMeters ? Say("home_here", called) : Say("home_way", called, Ui.Word(content, $"way.{LifeMap.Compass(east, south)}"), Math.Max(1, Math.Round(off / content.Lands.Rules.Ground.MetersPerMinute))), Hud.Gold, 15));
+        }
         if (journeys is not null) Offer(journeys);
         if (sky is { Count: > 0 }) { _side.AddChild(Ui.Header(Say("weather"), Hud.Gold)); foreach (var (at_, what) in sky) _side.AddChild(Ui.Para(Say("weather_next", Math.Max(1, Math.Round(at_ / 60)), Ui.Word(content, $"weather.{what.ToString().ToLowerInvariant()}")), Hud.Ink, 15)); }
         var signs = journeys is not null ? [] : chart.Map.Signs(life).GroupBy(s => s.From).OrderBy(g => (chart.At(g.Key.X, g.Key.Z) - chart.At(here.X, here.Z)).Length()).Take(3).ToList(); if (signs.Count > 0) _side.AddChild(Ui.Header(Say("roads"), Hud.Gold));
@@ -148,6 +156,8 @@ public partial class MapScreen : CanvasLayer
         public List<string> Names { get; } = [];
         /// <summary>Where something lies that this life hasn't found, as Pathfinding shows it. Points without a name.</summary>
         internal IReadOnlyList<(double X, double Z)> Unknown { get; init; } = [];
+        /// <summary>The player's own home, if it is on this sheet.</summary>
+        internal MapHome? Home { get; init; }
         private readonly List<Rect2> _taken = [];
 
         public Sheet(ContentSet content, WideLand land, Chart chart, LifeState life, Vector2 here, float? yaw)
@@ -189,11 +199,13 @@ public partial class MapScreen : CanvasLayer
             foreach (var river in _land.Earth.Rivers.Where(r => _chart.Holds(r[0].Z))) for (var i = 0; i + 1 < river.Count; i++) { var p = river[i]; var q = river[i + 1]; if (map.Knows(_life, _land.Earth.LandAt(p.X, p.Z))) DrawLine(Place(_chart.At(p.X, p.Z)), Place(_chart.At(q.X, q.Z)), new Color("4f8fc4"), 1.2f + _zoom * 0.4f); }
             foreach (var way in _land.Earth.Ways.Where(w => _chart.Holds(w.Line[0].Z))) for (var i = 0; i + 1 < way.Line.Count; i++) if (map.Shows(_life, way, i)) DrawLine(Place(_chart.At(way.Line[i].X, way.Line[i].Z)), Place(_chart.At(way.Line[i + 1].X, way.Line[i + 1].Z)), new Color("f0d9a0") with { A = way.Road ? 0.95f : 0.6f }, way.Road ? 2.2f : 1.3f);
             foreach (var (from, to) in Leylines) DrawDashedLine(Place(_chart.At(from.X, from.Z)), Place(_chart.At(to.X, to.Z)), new Color("9fe6ff") with { A = 0.85f }, 2, 7);
-            var marks = map.Marks(_life).Where(m => _chart.Holds(m.Z)).ToList(); foreach (var m in marks) Sign(m.Kind, Place(_chart.At(m.X, m.Z)));
+            var marks = map.Marks(_life).Where(m => _chart.Holds(m.Z)).ToList(); foreach (var m in marks) Sign(m.Kind, Place(_chart.At(m.X, m.Z))); if (Home is { } own) House(Place(_chart.At(own.X, own.Z)), own.Ruin);
             foreach (var (x, z) in Unknown) { var at = Place(_chart.At(x, z)); DrawCircle(at, 6, new Color("0b0f1a")); DrawArc(at, 6, 0, Mathf.Tau, 20, Hud.Ink, 1.6f, true); DrawCircle(at, 2, Hud.Ink); }
             // The player last, so that nothing hides them, but their arrow keeps its room from the names.
             var me = Place(_here); if (_yaw is not null) _taken.Add(new Rect2(me - Vector2.One * 9, Vector2.One * 18));
-            foreach (var m in marks.OrderBy(m => m.Kind == MarkKind.Town ? 0 : 1)) Label(Areas.PlaceName(_content, m.Id), Place(_chart.At(m.X, m.Z)) + new Vector2(0, -11), m.Kind == MarkKind.Town ? 16 : 13, m.Kind == MarkKind.Town ? Hud.Gold : Hud.Ink, true);
+            void HomeName() { if (Home is { } at) Label(Ui.Word(_content, at.Ruin ? "map.home_left" : "map.home"), Place(_chart.At(at.X, at.Z)) + new Vector2(0, -13), 15, at.Ruin ? Hud.Dim : new Color("ffb36b"), true); }
+            var named = marks.Count(m => m.Kind == MarkKind.Town); if (named == 0) HomeName();
+            foreach (var m in marks.OrderBy(m => m.Kind == MarkKind.Town ? 0 : 1)) { Label(Areas.PlaceName(_content, m.Id), Place(_chart.At(m.X, m.Z)) + new Vector2(0, -11), m.Kind == MarkKind.Town ? 16 : 13, m.Kind == MarkKind.Town ? Hud.Gold : Hud.Ink, true); if (--named == 0) HomeName(); }   // the towns first, then the home, then the rest
             foreach (var s in map.Signs(_life).Where(s => _chart.Holds(s.From.Z)))
             {
                 var way = new Vector2((float)s.East, (float)s.South); var from = Place(_chart.At(s.From.X, s.From.Z)); var a = from + way * 16; var b = from + way * 74; DrawLine(a, b, Hud.Gold with { A = 0.8f }, 1.5f); DrawColoredPolygon([b + way * 9, b + way.Orthogonal() * 4.5f, b - way.Orthogonal() * 4.5f], Hud.Gold);
@@ -204,6 +216,13 @@ public partial class MapScreen : CanvasLayer
             if (_yaw is { } yaw) { var look = new Vector2(Mathf.Sin(yaw), Mathf.Cos(yaw)); var side = look.Orthogonal(); Vector2[] arrow = [me + look * 13, me - look * 8 + side * 8, me - look * 4, me - look * 8 - side * 8]; DrawColoredPolygon(arrow, new Color("ff6a5a")); DrawPolyline([.. arrow, arrow[0]], Colors.White, 1.5f, true); }
             var rose = new Vector2(34, 46); DrawLine(rose + new Vector2(0, 22), rose - new Vector2(0, 10), Hud.Ink, 2); DrawColoredPolygon([rose - new Vector2(0, 20), rose + new Vector2(6, -8), rose + new Vector2(-6, -8)], Hud.Ink); var n = Ui.Word(_content, "compass.n"); DrawString(Hud.Strong, rose + new Vector2(-6, -24), n, HorizontalAlignment.Left, -1, 15, Hud.Ink);
             DrawRect(new Rect2(Vector2.Zero, Size), new Color("26304c"), false, 2);
+        }
+
+        /// <summary>A little house: warm while the ground is the player's, gray once it no longer is.</summary>
+        private void House(Vector2 at, bool ruin)
+        {
+            Vector2[] Of(float s) => [at + new Vector2(0, -8) * s, at + new Vector2(8, -1) * s, at + new Vector2(5.5f, -1) * s, at + new Vector2(5.5f, 7) * s, at + new Vector2(-5.5f, 7) * s, at + new Vector2(-5.5f, -1) * s, at + new Vector2(-8, -1) * s];
+            DrawColoredPolygon(Of(1.35f), new Color("0b0f1a")); DrawColoredPolygon(Of(1), ruin ? new Color("8b93a8") : new Color("ffb36b"));
         }
 
         private void Sign(MarkKind kind, Vector2 at)

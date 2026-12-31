@@ -457,7 +457,7 @@ All 124 forms of the six playable races (Human, Elf, Dwarf, Beastfolk, Goblin, S
 
 ## Settlements
 
-`data/settlements.json` holds the values of the Settlements tab and `Settlements.cs` the rules: who may claim land, what makes a homestead a town, and what ends it. They are first values that nobody has played. In the played game, whoever plays alone can have a camp and a homestead with a house (`LiveHomes.cs`, see "A camp and a home" in the [client's README](client/game/README.md)); the rest are rules only. The simulator uses none of it.
+`data/settlements.json` holds the values of the Settlements tab and `Settlements.cs` the rules: who may claim land, what makes a homestead a town, and what ends it. They are first values that nobody has played. In the played game, whoever plays alone can have a camp and a homestead with a house and a workshop (`LiveHomes.cs`, see "A camp and a home" in the [client's README](client/game/README.md)); the rest are rules only. The simulator uses none of it.
 
 - **Days.** Every "now" counts days: real ones on a shared server, in-game ones for whoever plays alone. A world alone stands still while nobody plays, so nobody loses a home by taking a break.
 - **Claiming.** `SettlementBook.CanClaim` answers with the reason for a no: no open ground, a zone that forbids it, too near a dungeon core, a leyline node or another claim, or a home elsewhere. A soul has one home.

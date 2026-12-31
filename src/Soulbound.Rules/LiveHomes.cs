@@ -100,9 +100,10 @@ public sealed partial class LiveCombat
     public BuildingSite? Raising => _raising;
     public double RaisedShare(BuildingSite site) => site.Done / Homes.BuildingById[site.Id].Units;
 
-    public RaiseRefusal CanSet(string building, Vector2 at) => Home is { } h ? Book.CanRaise(h, building, at, Self) : RaiseRefusal.Place;
+    /// <param name="craft">What a workshop is for: one of <see cref="Crafting.ForWorkshops"/>.</param>
+    public RaiseRefusal CanSet(string building, Vector2 at, string? craft = null) => Home is not { } h ? RaiseRefusal.Place : craft is not null && Crafting.ForWorkshops(_c).All(w => w.Craft != craft) ? RaiseRefusal.Craft : Book.CanRaise(h, building, at, Self, craft);
     /// <summary>Marks out the ground for a building.</summary>
-    public BuildingSite? SetSite(string building, Vector2 at, float turn) { if (Home is not { } h || !AtPeace || Book.Begin(h, building, at, Self) is not { } site) return null; site.Turn = turn; return site; }
+    public BuildingSite? SetSite(string building, Vector2 at, float turn, string? craft = null) { if (Home is not { } h || !AtPeace || CanSet(building, at, craft) != RaiseRefusal.None || Book.Begin(h, building, at, Self, craft) is not { } site) return null; site.Turn = turn; return site; }
 
     /// <summary>Lays down what the site needs and begins to work on it. It goes on until <see cref="StopRaising"/>, or until nothing is left to build with.</summary>
     public HomeUse Raise(BuildingSite site)
@@ -129,6 +130,16 @@ public sealed partial class LiveCombat
     public HomeUse Store(Gear piece) => !AtPeace || House is not { } b ? HomeUse.NotNow : !HouseWorks ? HomeUse.Unpaid : Book.Store(Built!, b, Self, Life.Belongings!, piece, HomeDay) ? HomeUse.Done : HomeUse.NotNow;
     public HomeUse Fetch(string material, int count) => !AtPeace || House is not { } b ? HomeUse.NotNow : !Outfit.Fits(Life, Outfit.Weight(_c, _c.Materials[material]) * count) ? HomeUse.TooHeavy : Book.Fetch(Built!, b, Self, Life.Belongings!, material, count) ? HomeUse.Done : HomeUse.NotNow;
     public HomeUse Fetch(Gear piece) => !AtPeace || House is not { } b ? HomeUse.NotNow : !Outfit.Fits(Life, Outfit.Weight(_c, piece)) ? HomeUse.TooHeavy : Book.Fetch(Built!, b, Self, Life.Belongings!, piece) ? HomeUse.Done : HomeUse.NotNow;
+
+    // ---- the workshop -----------------------------------------------------------------------------------
+
+    public Building? Workshop => Built?.Buildings.Find(b => b.Id == "workshop");
+    /// <summary>Whether this building gives what it gives, or the upkeep has to be paid first.</summary>
+    public bool Works(Building b) => Home is { } h && Book.Works(h, b, HomeDay);
+    /// <summary>The chance that this work comes out one lower where the player stands, or null where that is as everywhere: outside their workshop, in another craft, or while its upkeep isn't paid.</summary>
+    public double? OneLower(Recipe r) => HereAt is { } at && r.Craft is { } craft && Home is { } h && Workshop is { } shop && Vector2.Distance(shop.At, at) <= Homes.BuildingById[shop.Id].Radius ? Book.OneLower(h, shop, Self, craft, HomeDay) : null;
+    /// <summary>Every way this work can turn out for this life, here.</summary>
+    public IReadOnlyList<(string? Quality, double Chance)> Chances(Recipe r) => Gifts.Chances(r, OneLower(r));
 
     // ---- a camp -----------------------------------------------------------------------------------------
 

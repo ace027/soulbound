@@ -10,11 +10,11 @@ namespace Soulbound.Game;
 public partial class HomeScreen : CanvasLayer
 {
     public event Action? Closed;
-    /// <summary>The player wants to choose a place for this building.</summary>
-    public Action<string>? Builds { get; set; }
+    /// <summary>The player wants to choose a place for this building. A workshop is for one craft.</summary>
+    public Action<string, string?>? Builds { get; set; }
     /// <summary>What was carried off a site and is too heavy.</summary>
     public Action<Find>? TooHeavy { get; set; }
-    /// <summary>The buttons, by what they do: "pay", "pay_all", "build.house", "carry.house", "in.oak", "in_all.oak", "out.oak".</summary>
+    /// <summary>The buttons, by what they do: "pay", "pay_all", "build.house", "build.workshop.smithing", "carry.house", "in.oak", "in_all.oak", "out.oak".</summary>
     internal Dictionary<string, Button> Choices { get; } = [];
     /// <summary>What it says, for the tests.</summary>
     internal List<string> Rows { get; } = [];
@@ -68,17 +68,30 @@ public partial class HomeScreen : CanvasLayer
         if (most == 0) rows.AddChild(Line(Say("paid_up"), Hud.Dim));
 
         rows = Column(Say("buildings")); if (_fight.Home is not { } home) return;
-        foreach (var b in home.Buildings) rows.AddChild(Ui.Panel(Head(b.Id), Line(Say(_fight.HouseWorks ? $"gives.{b.Id}" : "rests"))));
+        foreach (var b in home.Buildings) rows.AddChild(Ui.Panel(Head(b.Id, b.Craft), Line(_fight.Works(b) ? Gives(b.Id, b.Craft) : Say("rests"))));
         foreach (var s in home.Sites.ToList())
         {
-            var lacks = string.Join(", ", _fight.Lacks(s).Select(l => Things.Name(_content, l.Material, l.Count))); rows.AddChild(Ui.Panel(Head(s.Id), Line(Say(lacks == "" ? "site" : "site_lacks", $"{_fight.RaisedShare(s) * 100:0}", lacks)), Choice($"carry.{s.Id}", Say("carry_off"), false, true, () => { if (_fight.CarryOff(s) is { } left && !left.Empty) TooHeavy?.Invoke(left); _told.Text = Say("carried"); Lay(null); })));
+            var lacks = string.Join(", ", _fight.Lacks(s).Select(l => Things.Name(_content, l.Material, l.Count))); rows.AddChild(Ui.Panel(Head(s.Id, s.Craft), Line(Say(lacks == "" ? "site" : "site_lacks", $"{_fight.RaisedShare(s) * 100:0}", lacks)), Choice($"carry.{s.Id}", Say("carry_off"), false, true, () => { if (_fight.CarryOff(s) is { } left && !left.Empty) TooHeavy?.Invoke(left); _told.Text = Say("carried"); Lay(null); })));
         }
         // Only what the played game can show yet. The others follow with their own part.
-        foreach (var id in new[] { "house" }.Where(id => !home.Buildings.Concat<object>(home.Sites).Any(b => (b as Building)?.Id == id || (b as BuildingSite)?.Id == id)))
-            rows.AddChild(Ui.Panel(Head(id), Line(Say($"gives.{id}")), Line(Say("takes", string.Join(", ", _content.Settlements.BuildingById[id].Takes.Select(t => Things.Name(_content, t.Key, t.Value))), $"{Math.Ceiling(_content.Settlements.BuildingById[id].Units / _content.Settlements.Raising.UnitsPerMinute):0}"), Hud.Dim), Choice($"build.{id}", Say("choose"), true, true, () => Builds?.Invoke(id))));
+        foreach (var id in new[] { "house", "workshop" }.Where(id => !home.Buildings.Concat<object>(home.Sites).Any(b => (b as Building)?.Id == id || (b as BuildingSite)?.Id == id)))
+            rows.AddChild(Ui.Panel(Head(id), Line(Gives(id)), Line(Say("takes", string.Join(", ", _content.Settlements.BuildingById[id].Takes.Select(t => Things.Name(_content, t.Key, t.Value))), $"{Math.Ceiling(_content.Settlements.BuildingById[id].Units / _content.Settlements.Raising.UnitsPerMinute):0}"), Hud.Dim), id == "workshop" ? Crafts() : Choice($"build.{id}", Say("choose"), true, true, () => Builds?.Invoke(id, null))));
     }
 
-    private Label Head(string building) { var l = Hud.Text(Hud.Title, 18, Hud.Ink); l.Text = _content.Name("building", building); Rows.Add(l.Text); return l; }
+    /// <summary>One button for each craft that a workshop can be for.</summary>
+    private HFlowContainer Crafts()
+    {
+        var row = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; row.AddThemeConstantOverride("h_separation", 8); row.AddThemeConstantOverride("v_separation", 8); foreach (var (craft, _) in Crafting.ForWorkshops(_content)) row.AddChild(Choice($"build.workshop.{craft}", _content.Name("skill", craft), true, true, () => Builds?.Invoke("workshop", craft))); return row;
+    }
+
+    /// <summary>What a building gives, in words.</summary>
+    private string Gives(string id, string? craft = null)
+    {
+        if (id != "workshop") return Say($"gives.{id}"); var low = $"{_content.Settlements.BuildingById[id].Gives!.OneLower * 100:0}"; var usual = $"{_content.Config.Spec.Crafting.Safe.OneLower * 100:0}";
+        return craft is null ? Say("gives.workshop", low, usual) : Say("gives.workshop_of", _content.Text("station", Crafting.ForWorkshops(_content).First(w => w.Craft == craft).Station, "name"), _content.Name("skill", craft), low, usual);
+    }
+
+    private Label Head(string building, string? craft = null) { var l = Hud.Text(Hud.Title, 18, Hud.Ink); l.Text = craft is null ? _content.Name("building", building) : Say("for_craft", _content.Name("building", building), _content.Name("skill", craft)); Rows.Add(l.Text); return l; }
 
     // ---- at the chest ---------------------------------------------------------------------------------
 

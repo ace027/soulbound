@@ -88,6 +88,38 @@ public class HomeTests
         Wait(f, 7 * Day); Assert.Null(f.Home); Assert.Equal(HomeUse.Done, f.Fetch(blade)); Assert.Equal(blade, f.Life.Belongings.Bag.Single()); f.Life.Belongings.Goods["claim_stone"] = 1; Assert.Equal(HomeUse.Done, f.PlantStone(Spot + new Vector2(2, 0))); Assert.Equal(2, f.House!.Chest.Goods["apple"]); Assert.True(f.HouseWorks);
     }
 
+    // ---- the workshop ----
+
+    /// <summary>A claim with a workshop on it, and a smith who stands in it.</summary>
+    private static LiveCombat Shop(string craft = Crafting.Smithing)
+    {
+        var f = Start(("claim_stone", 1), ("oak", 9), ("fieldstone", 20), ("iron", 6)); f.Life.Skills["smithing"] = new SkillState { Id = "smithing" }; f.PlantStone(Spot); Assert.Equal(HomeUse.Done, f.Raise(f.SetSite("workshop", Spot + new Vector2(8, 0), 0, craft)!)); Wait(f, 16 / 5.0 * 60 + 1); Assert.Equal(craft, f.Workshop!.Craft); f.HereAt = Spot + new Vector2(8, 2); return f;
+    }
+
+    [Fact]
+    public void AWorkshopIsForOneCraftThatCanFail()
+    {
+        Assert.Equal([(Crafting.Smithing, Crafting.Forge), (Crafting.Tailoring, Crafting.Workbench), (Crafting.Carpentry, Crafting.Workbench), (Crafting.Alchemy, Crafting.BrewingTable), (Crafting.Trapping, Crafting.Workbench)], Crafting.ForWorkshops(Content));
+        var f = Start(("claim_stone", 1)); f.PlantStone(Spot); var at = Spot + new Vector2(8, 0); foreach (var no in (string?[])[null, Crafting.Cooking, "enchanting"]) { Assert.Equal(RaiseRefusal.Craft, f.CanSet("workshop", at, no)); Assert.Null(f.SetSite("workshop", at, 0, no)); }
+        Assert.NotNull(f.SetSite("workshop", at, 0, Crafting.Alchemy)); Assert.Equal(RaiseRefusal.Enough, f.CanSet("workshop", Spot - new Vector2(8, 0), Crafting.Smithing));
+    }
+
+    [Fact]
+    public void WorkInItComesOutBetterForItsCraftWhileOneStandsThereAndTheUpkeepIsPaid()
+    {
+        var sword = Content.Recipes["sword:iron"]; (string?, double)[] usual = [("standard", 0.75), ("crude", 0.25)]; void Same((string? Q, double C)[] want, LiveCombat g) { var got = g.Chances(sword); Assert.Equal(want.Select(w => w.Q), got.Select(w => w.Quality)); foreach (var (w, x) in want.Zip(got)) Assert.Equal(w.C, x.Chance, 9); }
+        var f = Shop(); Same([("standard", 0.85), ("crude", 0.15)], f); Assert.Null(f.OneLower(Content.Recipes["linen_glove"])); f.HereAt = Spot; Same(usual, f); f.HereAt = null; Same(usual, f); Same(usual, Shop(Crafting.Tailoring));
+        f.HereAt = Spot + new Vector2(8, 2); f.Life.Skills.Remove("smithing"); Assert.Equal("crude", f.Chances(sword).Single().Quality); f = Shop(); Wait(f, Day); Assert.False(f.Works(f.Workshop!)); Same(usual, f); f.PayUpkeep(1); Same([("standard", 0.85), ("crude", 0.15)], f);
+    }
+
+    /// <summary>The dice that are thrown are the ones the page shows.</summary>
+    [Fact]
+    public void WhatIsMadeThereFollowsTheseChances()
+    {
+        int Crude(bool inside) { var f = Shop(); if (!inside) f.HereAt = Spot; var crude = 0; f.Made += d => { if (d.Quality == "crude") crude++; f.Life.Belongings!.Bag.Clear(); }; for (var i = 0; i < 3000; i++) { f.Life.Skills["smithing"].Level = 1; f.Life.Belongings!.Goods["iron"] = 9; f.Life.Belongings.Goods["oak"] = 9; f.Life.Belongings.Coin = 500; f.PayUpkeep(1); Assert.Equal(WorkUse.Ready, f.StartWork("iron_nails")); f.Advance(Content.Recipes["iron_nails"].Minutes * 60 + 0.1); } return crude; }
+        Assert.InRange(Crude(true) / 3000.0, 0.12, 0.18); Assert.InRange(Crude(false) / 3000.0, 0.22, 0.28);
+    }
+
     // ---- upkeep ----
 
     [Fact]
@@ -120,9 +152,9 @@ public class HomeTests
     [Fact]
     public void AHomeComesBackWithItsChestItsSiteAndItsPaidDays()
     {
-        var f = Homely(("apple", 5), ("fieldstone", 24)); f.Store("apple", 3); var blade = new Gear { Kind = "sword", Material = "iron", Quality = "fine", Condition = 0.5 }; f.Life.Belongings!.Bag.Add(blade); f.Store(blade); f.PayUpkeep(2); f.SetSite("farm_plot", Spot + new Vector2(-8, 0), 15); f.Pitch(Spot + new Vector2(0, 9), 60); Wait(f, 6);
+        var f = Homely(("apple", 5), ("fieldstone", 24)); f.Store("apple", 3); var blade = new Gear { Kind = "sword", Material = "iron", Quality = "fine", Condition = 0.5 }; f.Life.Belongings!.Bag.Add(blade); f.Store(blade); f.PayUpkeep(2); f.SetSite("farm_plot", Spot + new Vector2(-8, 0), 15); f.SetSite("workshop", Spot + new Vector2(0, -10), 30, Crafting.Alchemy); f.Pitch(Spot + new Vector2(0, 9), 60); Wait(f, 6);
         var room = new MemoryStream(); SavedLife.Write(f.Life, new BinaryWriter(room)); var bytes = room.ToArray(); var life = SavedLife.Read(Content, new BinaryReader(new MemoryStream(bytes))); var g = On(life);
-        Assert.Equal(f.PaidDays, g.PaidDays, 9); Assert.Equal(3, g.House!.Chest.Goods["apple"]); Assert.Equal(("sword", 0.5), (g.House.Chest.Gear[0].Kind, g.House.Chest.Gear[0].Condition)); Assert.Equal((90f, 15f), (g.House.Turn, g.Home!.Sites[0].Turn)); Assert.Equal(f.Camp, g.Camp); Assert.Equal(f.Life.Homes.Warned, g.Life.Homes.Warned);
+        Assert.Equal(f.PaidDays, g.PaidDays, 9); Assert.Equal(3, g.House!.Chest.Goods["apple"]); Assert.Equal(("sword", 0.5), (g.House.Chest.Gear[0].Kind, g.House.Chest.Gear[0].Condition)); Assert.Equal((90f, 15f), (g.House.Turn, g.Home!.Sites[0].Turn)); Assert.Equal((Crafting.Alchemy, 30f), (g.Home.Sites[1].Craft, g.Home.Sites[1].Turn)); Assert.Equal(f.Camp, g.Camp); Assert.Equal(f.Life.Homes.Warned, g.Life.Homes.Warned);
         room = new MemoryStream(); SavedLife.Write(life, new BinaryWriter(room)); Assert.Equal(bytes, room.ToArray());
     }
 
