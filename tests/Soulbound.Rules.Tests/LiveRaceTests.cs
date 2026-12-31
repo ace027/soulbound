@@ -22,7 +22,7 @@ public partial class LiveRaceTests
     [Fact]
     public void OnlyALifeThatIsPlayedHasThem()
     {
-        Assert.Equal(40, Content.RaceSkills.Connected.Length); Assert.All(Content.RaceSkills.Connected, id => Assert.Null(Content.RaceSkills.ById[id].Waits));
+        Assert.Equal(50, Content.RaceSkills.Connected.Length); Assert.All(Content.RaceSkills.Connected, id => Assert.Null(Content.RaceSkills.ById[id].Waits));
         var l = LifeEngine.Create(Content, Content.Races["human"], 0); l.FormsTaken.Add("exemplar"); var before = LifeEngine.Derive(l); Assert.Empty(l.Powers.Race.Skills);
         _ = new LiveCombat(Content, l, Content.Regions["sunfields"], new Random(1)); var after = LifeEngine.Derive(l); Assert.Equal((1.2, 1.2), (Math.Round(after.MaxHp / before.MaxHp, 9), Math.Round(after.Resolve / before.Resolve, 9)));
         // Each form says on its page what works.

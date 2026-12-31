@@ -152,7 +152,7 @@ public sealed partial class LiveCombat
         foreach (var b in Pack.All)   // a golem doesn't rest back to health
         {
             if (b.FellAt is not null) continue; if (InFight && !b.MendsInAFight) b.MendsFor = 0;
-            var mends = Math.Min(seconds, b.MendsFor); b.Health = Math.Min(1, b.Health + mends * b.Mends + (rests ? All.Pacing.RestHpRegenPerSecond * seconds : 0)); b.MendsFor -= mends;
+            var mends = Math.Min(seconds, b.MendsFor); b.Health = Math.Min(1, b.Health + mends * b.Mends + (rests ? All.Pacing.RestHpRegenPerSecond * seconds * BeastsRest : 0)); b.MendsFor -= mends;
         }
         if (_mountAt > 0) { if (InFight || Fallen || Deep || !Pack.Carries) _mountAt = 0; else if (Time >= _mountAt) { _mountAt = 0; Riding = true; Sneaking = false; } }
         if (Riding && (Fallen || !Pack.Carries)) GetOff();

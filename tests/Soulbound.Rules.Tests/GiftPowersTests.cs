@@ -23,9 +23,9 @@ public partial class GiftPowersTests
     // ---- which are dealt ---------------------------------------------------------------------------------
 
     /// <summary>Those whose form from birth needs something that doesn't exist, with what it is.</summary>
-    private static readonly string[] Waiting = ["aspect_born", "bound_thread", "echo_reader", "fair_winds", "glimpse", "green_thumb", "hearthkeeper", "pathless", "teachers_gift", "truthtaste"];
+    private static readonly string[] Waiting = ["aspect_born", "bound_thread", "echo_reader", "fair_winds", "glimpse", "pathless", "teachers_gift", "truthtaste"];
     /// <summary>Those that this has rules for. They are dealt once they are connected.</summary>
-    private static readonly string[] RulesOnly = ["brewers_instinct", "fault_line", "spirit_speaker", "unbroken"];
+    private static readonly string[] RulesOnly = ["fault_line", "spirit_speaker", "unbroken"];
 
     [Fact]
     public void WhatWaitsIsNeverDealt()

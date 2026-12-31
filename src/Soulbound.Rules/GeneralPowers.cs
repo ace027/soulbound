@@ -239,7 +239,7 @@ public sealed partial class GeneralPowers(LifeState life, GrowthRecord growth, R
     /// <summary>Points on the chance of a manner of asking: a threat, a lie, or any other.</summary>
     public int Persuades(string? kind) => (int)Sum(s => s.Persuades is not { } p ? 0 : kind switch { "threat" => p.Threats, "lie" => p.Lies, _ => p.Requests });
     /// <summary>The chance of a request, its skill for it included. It stays within the same limits.</summary>
-    public int Chance(PersonDef p, RequestDef request, MannerDef manner) => People.Chance(life, p, request, manner, Persuades(manner.Kind));
+    public int Chance(PersonDef p, RequestDef request, MannerDef manner) => People.Chance(life, p, request, manner, Persuades(manner.Kind) + race.RequestsMore);
     /// <summary>After a no it may try once more on the same day, in another manner. Not with a lie or a threat.</summary>
     public bool AsksAgain => Skills.Any(s => s.Persuades?.Again == true);
     /// <summary>How much more a person likes it for the same thing.</summary>

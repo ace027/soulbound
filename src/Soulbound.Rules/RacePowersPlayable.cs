@@ -143,9 +143,11 @@ public sealed partial class RacePowers
     /// <summary>It chooses the faction whose gains count for more. False: it can't, or chose too lately.</summary>
     public bool Chooses(string faction)
     {
-        if (All(s => s.StandingMore).LastOrDefault() is not { } w || record.Word == faction || record.Word is not null && Today - record.WordDay < w.Days) return false;
+        if (All(s => s.StandingMore).LastOrDefault() is null || record.Word == faction || ChoosesIn > 0) return false;
         record.Word = faction; record.WordDay = Today; return true;
     }
+    /// <summary>In how many days that choice can change. 0: now, or there is none to change.</summary>
+    public int ChoosesIn => record.Word is null || All(s => s.StandingMore).LastOrDefault() is not { } w ? 0 : (int)Math.Max(0, Math.Ceiling(w.Days - (Today - record.WordDay)));
     /// <summary>What a gain of standing is worth to it. What it loses stays as it is.</summary>
     public double Standing(string faction, double gain) => gain > 0 && record.Word == faction ? gain * (1 + Best(All(s => s.StandingMore).Select(w => w.Share))) : gain;
     public bool RefusersTrade => Skills.Any(s => s.RefusersTrade);

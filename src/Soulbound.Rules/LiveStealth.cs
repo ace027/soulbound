@@ -40,6 +40,7 @@ public sealed partial class LiveCombat
     {
         if (_foes.Contains(foe)) return inSight && meters < usual ? Awareness.Noticed : Awareness.Calm;   // it gave up, and the fight isn't quite over
         if (Fallen) { Forgets(foe); return Awareness.Calm; }
+        if (HiddenFrom(foe)) { Forgets(foe); return Awareness.Calm; }
         if (!_watches.TryGetValue(foe, out var watch)) _watches[foe] = watch = new Watch();
         var hidden = Sneaking || Melded && Dim && still;
         GiftLetsBe(foe, meters, usual, inSight);

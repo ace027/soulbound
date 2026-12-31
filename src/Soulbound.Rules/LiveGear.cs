@@ -101,7 +101,7 @@ public sealed partial class LiveCombat
         if (Life.Belongings is null) return;
         foreach (var foe in _result.Killed) if (Shared?.Parts.GetValueOrDefault(foe) is { } part) summary.Loot.Add(part); else if (!foe.Spent && !Encounters.Emptied(Life, foe)) { var left = ChosenDrop(foe.Def, _rng)?.Left ?? Loot.From(_c, foe.Def, _rng, Titles.LootChance(Life, foe)); if (foe.Robbed) left.Coin = 0; summary.Loot.Add(left); }
         if (Shared is { } shared) foreach (var foe in _result.Spared) if (shared.Parts.GetValueOrDefault(foe) is { } handed) summary.Loot.Add(handed);
-        summary.TooHeavy = Take(summary.Loot); CountCrystals(summary.Loot, summary.TooHeavy);
+        Hunted(summary.Loot); summary.TooHeavy = Take(summary.Loot); CountCrystals(summary.Loot, summary.TooHeavy);
     }
 
     /// <summary>What a dungeon's chest, or its core once it is shattered, gives.</summary>
@@ -149,10 +149,11 @@ public sealed partial class LiveCombat
     public Find? LayDown(string material, int count)
     {
         if (!AtPeace || count < 1 || Life.Belongings is not { } own || own.Goods.GetValueOrDefault(material) < count) return null;
-        Spend(own, material, count); var down = new Find(); down.Add(material, count); return down;
+        Remove(own, material, count); var down = new Find(); down.Add(material, count); return down;
     }
 
-    private static void Spend(Belongings own, string material, int count) { if ((own.Goods[material] -= count) <= 0) own.Goods.Remove(material); }
+    private static void Remove(Belongings own, string material, int count) { if ((own.Goods[material] -= count) <= 0) own.Goods.Remove(material); }
+    private void Spend(Belongings own, string material, int count) { Remove(own, material, count); Forgets(material); }
 
     // ---- with a merchant ---------------------------------------------------------------------------
 
@@ -160,7 +161,7 @@ public sealed partial class LiveCombat
 
     private ItemUse Trades(out Belongings own) { own = Life.Belongings!; return !AtPeace ? ItemUse.NotNow : own is null || !Merchant.Serves(Life, outside: true) ? ItemUse.NotHere : ItemUse.Done; }
 
-    public ItemUse Buy(MaterialDef m) => Buy(m.Sold, Merchant.Asks(Life, m), Outfit.Weight(_c, m), m.Id, own => own.Goods[m.Id] = own.Goods.GetValueOrDefault(m.Id) + 1);
+    public ItemUse Buy(MaterialDef m) => Buy(m.Sold, Merchant.Asks(Life, m), Outfit.Weight(_c, m), m.Id, own => { Forgets(m.Id); own.Goods[m.Id] = own.Goods.GetValueOrDefault(m.Id) + 1; });
     /// <summary>Buy a new piece like the one in the merchant's stock.</summary>
     public ItemUse Buy(Gear like)
     {

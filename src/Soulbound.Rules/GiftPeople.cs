@@ -120,12 +120,31 @@ public sealed partial class GiftPowers
     public UseDef Drinks(UseDef potion) => Is("brewers_instinct") && potion.Potion ? potion.Longer(1 + V("longer")) : potion;
     /// <summary>Two potions brewed as one, as <see cref="GeneralPowers.Mixes"/>. Awakened, it can do what a Grand Alchemist does. Being both changes nothing.</summary>
     public (UseDef One, UseDef Other, double Price)? Mixes(string one, string other) => skills.Mixes(one, other) ?? (Woke("brewers_instinct") ? Mixed(one, other, Strong("share")) : null);
+    /// <summary>Whether this life can brew the two as one, by a skill or by its birthright.</summary>
+    internal static bool MayMix(LifeState l, string one, string other) => l.Powers.Mixes(one, other) is not null || l.GiftRecord.Awakened && !l.AmongOthers && l.Birthright?.Id == "brewers_instinct" && Crafting.Mix(l.Content, one, other) is not null;
     private (UseDef, UseDef, double)? Mixed(string one, string other, double share)
     {
         if (_c.Materials.GetValueOrDefault(one) is not { Use: { Potion: true } a } first || _c.Materials.GetValueOrDefault(other) is not { Use: { Potion: true } b } second) return null;
         if ((first.Plain ?? one) == (second.Plain ?? other) || a.Meters > 0 != b.Meters > 0 || a.Health > 0 && b.Health > 0 || a.Motes > 0 && b.Motes > 0) return null; UseDef Part(UseDef u) => u.Days > 0 || u.Ends.Length > 0 ? u : u.Times(share);
         return (Part(a), Part(b), share * (Outfit.Price(_c, first) + Outfit.Price(_c, second)));
     }
+
+    // ---- Green Thumb -------------------------------------------------------------------------------------------
+
+    /// <summary>How many times as fast its beds ripen, and how many more each of them gives.</summary>
+    public (double Faster, int More) Grows => Is("green_thumb") ? (V("faster"), (int)V("more")) : (1, 0);
+    /// <summary>Awakened, what it picks at home carries Vita. How many times as much a drink heals, or a dish helps, that is made with one of those.</summary>
+    public double Vita => _c.Birthrights["green_thumb"].AwakenedValues["kinder"] + 1;
+    public bool GrowsVita => Woke("green_thumb");
+
+    // ---- Hearthkeeper ------------------------------------------------------------------------------------------
+
+    /// <summary>How many times as fast as others it rests at its own fire or in its own house.</summary>
+    public double RestsAtHome => Is("hearthkeeper") ? V("faster") : 1;
+    /// <summary>So long it has to rest there for a day to count, and to be hidden again after a fight.</summary>
+    public double HearthSeconds => _c.Birthrights["hearthkeeper"].Values["seconds"];
+    /// <summary>Awakened, nobody who hasn't noticed it yet finds it there.</summary>
+    public bool HidesAtHome => Woke("hearthkeeper");
 
     // ---- Mender ------------------------------------------------------------------------------------------------
 

@@ -77,6 +77,20 @@ public sealed partial class LiveCombat
     /// <summary>Food and spells are fine, and so is what only gives motes or strength.</summary>
     private bool OathStops(UseDef use) => use.Meal is null && !OnFoes(use) && use.Each.Any(u => u.Health > 0 || u.Ends.Any(_own.Has)) && HeldBack(OathAct.HealingItem, false);
 
+    /// <summary>A bite of anything but meat or fish that this life got itself.</summary>
+    private bool OathStopsMeal(string id) => HasHunted(id) <= 0 && HeldBack(OathAct.AteOther, false);
+    /// <summary>What this work makes would break an oath with the first bite, so the page says it before anything goes into the pot.</summary>
+    public string? OathAgainstDish(Recipe r) => r.Craft != Crafting.Cooking || AllHunted(r) ? null : Vows.Against(OathAct.AteOther).FirstOrDefault();
+
+    /// <summary>The last day of its own play that was looked at, for an oath that counts what a life owns when a day ends.</summary>
+    private const string OathDay = "oath_day";
+    private void OathEndsDay()
+    {
+        if (!Vows.Kept.Any(o => _c.Oaths.ById[o.Id].BrokenBy == OathAct.Owned && !Vows.Rests(o))) { if (Life.Counters.ContainsKey(OathDay)) Life.Counters.Remove(OathDay); return; }
+        if (!Life.Counters.TryGetValue(OathDay, out var day) || day > Today) { Life.Counters[OathDay] = Today; return; } if (day == Today) return;
+        Life.Counters[OathDay] = Today; var came = Vows.DayEnds(Life.Belongings?.Coin ?? 0, Vows.OwnsAHome); if (came.HeldBack) foreach (var id in came.Oaths) OathWarned?.Invoke(id); Broken(came);
+    }
+
     /// <summary>This life struck somebody down: with a blow, a spell, what that left behind, a trap or a companion.</summary>
     private void OathKills(Foe foe, bool byHand) { if (!Vows.Any || Mirrors) return; Broken(Vows.Killed(foe.Def)); if (byHand && !Armed && foe.Person is null) OathCounts(OathCount.UnarmedKill); }
 
@@ -106,7 +120,7 @@ public sealed partial class LiveCombat
         RestsAfterVow();
         if (_blowSeen != _lastBlow) { _blowSeen = _lastBlow; _blowAt = Ground?.Me; }
         if (!Vows.Any || Fallen) { OathsInDanger = []; return; } if (Mirrors) return;   // the region says how long is left
-        CountOaths();
+        CountOaths(); OathEndsDay();
         var sun = _sky is not null && !Roofed && AtNight?.Invoke() == false; _outOfSun = sun ? 0 : _outOfSun + seconds;
         var danger = Vows.Pass(Away ? 0 : seconds, out var broken, sun ? true : _outOfSun < _c.Oaths.ShadeSeconds ? null : false, AllyLeft && !Away); OathsInDanger = danger; foreach (var id in broken) OathBroken?.Invoke(id);
     }

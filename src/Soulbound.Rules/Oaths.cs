@@ -72,6 +72,8 @@ public sealed class OathDef
     public string? Waits { get; set; }
     /// <summary>It only means something where others play too.</summary>
     public bool NeedsOthers { get; set; }
+    /// <summary>The shared world doesn't know it yet. Only whoever plays alone can swear it, and it rests while its life is among others: it gives nothing, nothing breaks it, and it doesn't count as completed.</summary>
+    public bool AloneOnly { get; set; }
 }
 
 /// <summary>A skill that is earned while the oath is kept: after so many of something, or after so many in-game days.</summary>
@@ -145,8 +147,10 @@ public enum OathRefusal
     NotFree,
     /// <summary>A soul's first life begins without the Drift, so it can only swear at a shrine.</summary>
     FirstLife,
-    /// <summary>Something it needs isn't in the game yet, or nobody else is here.</summary>
+    /// <summary>Something it needs isn't in the game yet, or nobody else is here, or others are.</summary>
     Waits,
+    /// <summary>It has a home already, or a plot of its own.</summary>
+    HasAHome,
 }
 
 /// <summary>What becomes of an act that would break an oath: nothing stands against it, it was held back this once with a warning, or it broke these.</summary>
@@ -160,17 +164,19 @@ public sealed class Oaths(LifeState life, OathRecord record, SoulSkills? soul = 
     public OathRecord Record => record;
     /// <summary>Those that are still kept.</summary>
     public IEnumerable<SwornOath> Kept => record.Sworn.Where(o => !o.Ended);
+    /// <summary>Whether an oath sleeps, because its life is among others and it only works alone.</summary>
+    public bool Rests(SwornOath o) => life.AmongOthers && Rules.ById[o.Id].AloneOnly;
     /// <summary>Whether there is anything to ask at all.</summary>
     public bool Any { get { foreach (var o in record.Sworn) if (!o.Ended) return true; return false; } }
     public double DaysKept(SwornOath o) => (life.PlayMinutes - o.Since) / SoulQuests.DayMinutes(_c);
     /// <summary>Kept for long enough, and the foe it named has fallen.</summary>
-    public bool Completed(SwornOath o) => DaysKept(o) >= Rules.KeptDays && (Rules.ById[o.Id].Chooses != "foe" || o.Fulfilled);
+    public bool Completed(SwornOath o) => !Rests(o) && DaysKept(o) >= Rules.KeptDays && (Rules.ById[o.Id].Chooses != "foe" || o.Fulfilled);
 
     // ---- swearing -----------------------------------------------------------------------------------
 
     /// <summary>The oaths that can be sworn in the game as it is.</summary>
     /// <param name="others">Others play here too.</param>
-    public static IEnumerable<OathDef> Offered(ContentSet c, bool others) => c.Oaths.Oaths.Where(o => o.Waits is null && (others || !o.NeedsOthers));
+    public static IEnumerable<OathDef> Offered(ContentSet c, bool others) => c.Oaths.Oaths.Where(o => o.Waits is null && (others ? !o.AloneOnly : !o.NeedsOthers));
 
     /// <param name="free">False if the life is in a party or a faction, which an oath against that would break at once.</param>
     /// <param name="firstLife">The soul has no life behind it.</param>
@@ -178,7 +184,7 @@ public sealed class Oaths(LifeState life, OathRecord record, SoulSkills? soul = 
     {
         var def = Rules.ById[id];
         if (atBirth && firstLife) return OathRefusal.FirstLife; if (life.Oathbreaker) return OathRefusal.Oathbreaker; if (Kept.Any(o => o.Id == id)) return OathRefusal.Sworn; if (Kept.Count() >= Rules.Most) return OathRefusal.Full;
-        if (def.Needs is { } needs && !Can(needs)) return OathRefusal.CostsNothing; if (Kept.Any(o => def.NotWith.Contains(o.Id))) return OathRefusal.NotWithAnother; if (def.BrokenBy == OathAct.Joined && !free) return OathRefusal.NotFree;
+        if (def.Needs is { } needs && !Can(needs)) return OathRefusal.CostsNothing; if (Kept.Any(o => def.NotWith.Contains(o.Id))) return OathRefusal.NotWithAnother; if (def.BrokenBy == OathAct.Joined && !free) return OathRefusal.NotFree; if (def.BrokenBy == OathAct.Owned && OwnsAHome) return OathRefusal.HasAHome;
         var fits = def.Chooses switch
         {
             null => true, "aspect" => Aspects(atBirth).Contains(chosen), "foe" => chosen is not null && _c.Creatures.TryGetValue(chosen, out var foe) && (foe.Tier is "elite" or "champion" or "calamity"),
@@ -187,6 +193,8 @@ public sealed class Oaths(LifeState life, OathRecord record, SoulSkills? soul = 
         return fits ? OathRefusal.None : OathRefusal.Choose;
     }
 
+    /// <summary>A claim, whatever stands on it. A camp is no home.</summary>
+    internal bool OwnsAHome => life.Homes.Book.HomeOf(LiveCombat.Self) is not null;
     /// <summary>The aspects an oath can name: any before the birth, at a shrine only those of the spells this life knows.</summary>
     public IEnumerable<string> Aspects(bool atBirth) => atBirth ? LandSet.Aspects : LandSet.Aspects.Where(a => life.Skills.Keys.Any(id => _c.Skills.ContainsKey(id) && _c.AspectsOf(id).Contains(a)));
 
@@ -221,7 +229,7 @@ public sealed class Oaths(LifeState life, OathRecord record, SoulSkills? soul = 
     /// <summary>The oaths that an act would break. <paramref name="of"/>: the aspects of a weave, or the land that is slept in.</summary>
     public IReadOnlyList<string> Against(string act, params string[] of) => [.. Kept.Where(o => Breaks(o, act, of)).Select(o => o.Id)];
 
-    private bool Breaks(SwornOath o, string act, string[] of) => !o.Fulfilled && Rules.ById[o.Id] is var def && def.BrokenBy == act && (act, def.Chooses) switch
+    private bool Breaks(SwornOath o, string act, string[] of) => !o.Fulfilled && !Rests(o) && Rules.ById[o.Id] is var def && def.BrokenBy == act && (act, def.Chooses) switch
     {
         (OathAct.Weave, "aspect") => of.Any(a => a != o.Chosen), (OathAct.Sleep, null) => of.Any(record.SleptIn.Contains), _ => true,
     };
@@ -281,7 +289,7 @@ public sealed class Oaths(LifeState life, OathRecord record, SoulSkills? soul = 
     public bool LeavesAlly(double meters, double allyHealthShare, bool foeThere) => foeThere && Rules.Oaths.Any(d => d.BrokenBy == OathAct.AllyLeft && meters > d.Meters && allyHealthShare < d.AllyBelow);
 
     /// <summary>An in-game day is over. Too much coin, a home or a plot: a warning on the first evening, and the end of the oath on the next one.</summary>
-    public OathAnswer DayEnds(int coin, bool ownsAHome) => Kept.Any(o => Rules.ById[o.Id].CoinAtMost is { } most && (coin > most || ownsAHome)) ? Does(OathAct.Owned) : new(false, []);
+    public OathAnswer DayEnds(int coin, bool ownsAHome) => Kept.Any(o => !Rests(o) && Rules.ById[o.Id].CoinAtMost is { } most && (coin > most || ownsAHome)) ? Does(OathAct.Owned) : new(false, []);
 
     /// <summary>It failed through no fault of this life, such as an ally who died in spite of its defense. It is over, and there is no mark.</summary>
     public void Fails(string id) { foreach (var o in Kept.Where(o => o.Id == id).ToList()) o.Ended = true; }
@@ -306,7 +314,7 @@ public sealed class Oaths(LifeState life, OathRecord record, SoulSkills? soul = 
     /// <summary>The oaths that count now, with what they multiply by: its own, and those that the soul carried over from the last life.</summary>
     private IEnumerable<(OathDef Def, string? Chosen, double Times)> Boosts()
     {
-        foreach (var o in Kept) yield return (Rules.ById[o.Id], o.Chosen, Times(o));
+        foreach (var o in Kept) if (!Rests(o)) yield return (Rules.ById[o.Id], o.Chosen, Times(o));
         foreach (var kept in soul?.Story.OathBoosts ?? []) if (Rules.ById.TryGetValue(IdOf(kept), out var def)) yield return (def, kept.Contains(':') ? kept[(kept.IndexOf(':') + 1)..] : null, Math.Min(Rules.CarriedAtMost, 1 + def.Bonus * Rules.LaterShare));
     }
 
@@ -331,7 +339,7 @@ public sealed class Oaths(LifeState life, OathRecord record, SoulSkills? soul = 
     /// <summary>How much of a deed a skill or title asks for, while an oath helps to it.</summary>
     public int Needs(string skill, int usually) => (int)Math.Ceiling(usually * Share(skill));
     /// <summary>The part of its deed that is left, from 0 to 1.</summary>
-    public double Share(string skill) => Any && Kept.Any(o => Rules.ById[o.Id].Halves.Contains(skill)) ? Rules.HalfDeed : 1;
+    public double Share(string skill) => Any && Kept.Any(o => !Rests(o) && Rules.ById[o.Id].Halves.Contains(skill)) ? Rules.HalfDeed : 1;
 
     /// <summary>Something happened that counts toward the skill an oath opens: see <see cref="OathCount"/>.</summary>
     public void Counts(string what) { foreach (var o in Kept) if (Rules.ById[o.Id].Opens?.Counts == what) o.Count++; }

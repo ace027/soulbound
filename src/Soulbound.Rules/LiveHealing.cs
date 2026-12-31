@@ -52,7 +52,7 @@ public sealed partial class LiveCombat
         if (use.Prepares == Light && LitFor > 0) { PutOut(); return ItemUse.Done; }   // that torch is done, and no new one is spent
         if (use.Potion && PotionReadyIn > 0) return ItemUse.NotYet;
         IReadOnlyList<Foe> around = OnFoes(use) && near is not null ? [.. near(use.Meters).Where(f => f.Fights)] : [];
-        if (OnFoes(use) ? around.Count == 0 : !use.Each.Any(Needs)) return ItemUse.NoNeed; if (OathStops(use)) return ItemUse.Oath;
+        if (OnFoes(use) ? around.Count == 0 : !use.Each.Any(Needs)) return ItemUse.NoNeed; if (OathStops(use) || use.Meal is not null && OathStopsMeal(id)) return ItemUse.Oath;
         StopGathering(); LowerGuard(); CurrentSwing = null;
         if (use.Seconds <= 0) { Take(id, use, around); return ItemUse.Done; }
         _taking = id; _takenAt = _busyUntil = Time + use.Seconds;
@@ -76,7 +76,7 @@ public sealed partial class LiveCombat
 
     private void Take(string id, UseDef use, IReadOnlyList<Foe>? near = null)
     {
-        Spend(Life.Belongings!, id, 1); if (use.Potion) _potionReadyAt = Time + Spec.Healing.PotionWaitSeconds; if (!OnFoes(use) && use.Each.Any(u => u.Boost is not null)) (_boost, _also) = (null, null);   // one potion at a time works for a while
+        TakesOne(id); Spend(Life.Belongings!, id, 1); if (use.Potion) _potionReadyAt = Time + Spec.Healing.PotionWaitSeconds; if (!OnFoes(use) && use.Each.Any(u => u.Boost is not null)) (_boost, _also) = (null, null);   // one potion at a time works for a while
         foreach (var part in use.Each) Works(id, part, near); Took?.Invoke(id);
     }
 

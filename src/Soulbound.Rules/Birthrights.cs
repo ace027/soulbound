@@ -31,6 +31,10 @@ public sealed class BirthrightDef
     public bool Suits(RaceDef race) => !NothingFor.Contains(race.Category) && !NothingFor.Contains(race.Id);
     /// <summary>It does something for other players, or needs them. It is only dealt where others play too.</summary>
     public bool NeedsOthers { get; set; }
+    /// <summary>The shared world doesn't know it yet. It is only dealt to whoever plays alone, and rests while its life is among others.</summary>
+    public bool AloneOnly { get; set; }
+    /// <summary>Whether it is dealt where others play, or where nobody else does.</summary>
+    public bool DealtWith(bool others) => others ? !AloneOnly : !NeedsOthers;
     /// <summary>Needs a past life or a bond, so a first life is never dealt it.</summary>
     public bool NeedsPast { get; set; }
     public List<Draw> DrawnBy { get; set; } = [];
@@ -110,7 +114,7 @@ public static class Birthrights
     {
         var asm = c.Config.Assumed.Birthrights; var spec = c.Config.Spec.Birthrights;
         // No playable birthright breaks a race's hard limits: the spell ones, which can, are not playable yet.
-        foreach (var b in c.Birthrights.Values.Where(b => b.Playable && (!b.NeedsOthers || past.Others) && b.Suits(race) && b.Id != soul.LastBirthright).OrderBy(b => b.Number))
+        foreach (var b in c.Birthrights.Values.Where(b => b.Playable && b.DealtWith(past.Others) && b.Suits(race) && b.Id != soul.LastBirthright).OrderBy(b => b.Number))
         {
             if (past.Life is null && (b.NeedsPast || b.Rarity == "fabled")) continue;
             var w = past.Answers.Where(g => g == b.Group).Aggregate(1.0, (x, _) => x * spec.AnswerMultiplier); var drawn = false;
@@ -193,7 +197,7 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
     public RaceDef? Race { get; private set; }
     public BirthrightDeal? Deal { get; private set; }
 
-    public bool CanBeDealt(string group) => content.Birthrights.Values.Any(b => b.Group == group && b.Playable && (!b.NeedsOthers || Others) && !b.NeedsPast && b.Rarity != "fabled");
+    public bool CanBeDealt(string group) => content.Birthrights.Values.Any(b => b.Group == group && b.Playable && b.DealtWith(Others) && !b.NeedsPast && b.Rarity != "fabled");
 
     public void Answer(string question, string answer)
     {

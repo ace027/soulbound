@@ -60,6 +60,8 @@ public sealed class LifeState
     public GolemRecord GolemRecord { get; } = new();
     /// <summary>What its race's and general skills have to remember.</summary>
     public RaceRecord SkillRecord { get; } = new();
+    /// <summary>It is in a world that others play in too, or a mirror of one. Never saved: whoever plays this life says so. What only works alone rests here.</summary>
+    public bool AmongOthers { get; internal set; }
     /// <summary>What it has sworn, and what became of it. See <see cref="Oaths"/>.</summary>
     public OathRecord OathRecord { get; } = new();
     /// <summary>The same, with what it forbids and gives. The soul may have carried one over from the last life.</summary>
