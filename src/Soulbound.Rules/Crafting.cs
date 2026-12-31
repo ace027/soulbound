@@ -249,7 +249,7 @@ public static class Crafting
     /// <summary>Whether this life can work at a station that isn't there: a Dwarf's Deep Forge stands wherever they do.</summary>
     public static bool Anywhere(LifeState l, string station) => station == Forge && l.Race.LockedSkill.Id == "deep_forge" && l.Belongings is not null;
 
-    public static int Salvage(LifeState l, Gear g) { var s = l.Content.Config.Spec.Crafting; return (int)Math.Floor(l.Content.Gear[g.Kind].Units * s.SalvageByRace.GetValueOrDefault(l.Race.Id, s.Salvage) + 1e-9); }
+    public static int Salvage(LifeState l, Gear g) { var s = l.Content.Config.Spec.Crafting; var units = l.Content.Gear[g.Kind].Units; return l.Powers.Race.Salvages((int)Math.Floor(units * s.SalvageByRace.GetValueOrDefault(l.Race.Id, s.Salvage) + 1e-9), units); }
 
     /// <summary>The kit that mends a piece: one of the grade of its material.</summary>
     public static MaterialDef? Kit(ContentSet c, Gear g) => c.Materials.Values.FirstOrDefault(m => m.Kind == "kit" && m.Grade == c.Materials[g.Material].Grade);

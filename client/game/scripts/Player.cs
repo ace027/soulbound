@@ -341,7 +341,7 @@ public partial class Player : Actor
     private void StartSwing(Swing swing, Vector3 move)
     {
         _swing = Swung = swing; _swingAge = 0; _swingDone = false; _wantSwing = 0; _drawn = 2.5f; _busy = 0;
-        if (swing.Shot) { _target = Aimed((float)_fight.Range); if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero) Yaw = YawTo(_aim); Show("guard", 0.08f); return; }
+        if (swing.Shot) { _target = Aimed((float)_fight.Range, _fight.ShotCurves); if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero) Yaw = YawTo(_aim); Show("guard", 0.08f); return; }
         var foe = Nearest(5.5f);
         if (foe is not null && (move.LengthSquared() < 0.01f || move.Normalized().Dot((foe.Position - Position).Normalized()) > 0.1f)) Yaw = YawTo(foe.Position - Position);
         else if (move.LengthSquared() > 0.01f) Yaw = YawTo(move);
@@ -370,14 +370,14 @@ public partial class Player : Actor
         var use = _fight.StartHeavy(); if (use == SkillUse.Busy) return; _vowed = use == SkillUse.Oath;
         _wantHeavy = 0; if (use != SkillUse.Started) { if (!_toldWhy) Refused?.Invoke(use); _toldWhy = true; return; }   // said once for each time the button goes down
         _swing = _fight.CurrentSwing; _swingAge = 0; _swingDone = true; _full = false; _wantSwing = 0; _drawn = 2.5f; _busy = 0; _guardShown = false; Tell(Press.HeavyUp);
-        if (_swing!.Shot) { _target = Aimed((float)_fight.Range); Show("guard", 0.12f); } else Show("swing3", 0.08f, RaisedAt / RaisedIn);
+        if (_swing!.Shot) { _target = Aimed((float)_fight.Range, _fight.ShotCurves); Show("guard", 0.12f); } else Show("swing3", 0.08f, RaisedAt / RaisedIn);
     }
 
     /// <summary>Drawn back, the body can only shuffle, and turns with whoever the blow is meant for. A full charge is told by a burst, a sound and a steady pulse, never by a color alone.</summary>
     private Vector3 StepHeavy(float dt, Vector3 move)
     {
         var before = _swingAge; _swingAge += dt; var shot = _swing!.Shot; if (!shot && before < RaisedIn && _swingAge >= RaisedIn) Pace(0);
-        if (shot && (_target is not { } t || !IsInstanceValid(t) || !t.Solid)) _target = Aimed((float)_fight.Range);
+        if (shot && (_target is not { } t || !IsInstanceValid(t) || !t.Solid)) _target = Aimed((float)_fight.Range, _fight.ShotCurves);
         var way = (shot ? _target : Nearest(5.5f)) is { } foe ? foe.Position - Position : shot && _aim != Vector3.Zero ? _aim : move.LengthSquared() > 0.01f ? move : Facing; TurnToward(YawTo(way), 12, dt);
         var charge = (float)_fight.HeavyCharge; bool Beat(float every) => (int)(_swingAge / every) != (int)(before / every);
         if (charge < 1) { if (Beat(0.11f)) _effects.Charge(HandPosition(), Position, Tall, charge, false); }
@@ -400,7 +400,7 @@ public partial class Player : Actor
     /// <summary>A bow is drawn on the move, slowly, and lets go where a blade would land.</summary>
     private Vector3 StepShot(float dt, Vector3 move)
     {
-        var length = (float)_swing!.Seconds; _swingAge += dt; if (_target is { } t && (!IsInstanceValid(t) || !t.Solid)) _target = Aimed((float)_fight.Range);
+        var length = (float)_swing!.Seconds; _swingAge += dt; if (_target is { } t && (!IsInstanceValid(t) || !t.Solid)) _target = Aimed((float)_fight.Range, _fight.ShotCurves);
         TurnToward(YawTo(_target is { } foe ? foe.Position - Position : _aim != Vector3.Zero ? _aim : Facing), 12, dt);
         if (!_swingDone && _swingAge >= Arriving(_swing))
         {
@@ -556,9 +556,10 @@ public partial class Player : Actor
     private float BoltMeters => (float)_fight.Life.Content.Config.Assumed.LiveCombat.BoltMeters;
 
     /// <summary>Who a spell or an arrow is meant for: the foe closest to where the view points, or simply the closest one.</summary>
-    private Creature? Aimed(float meters)
+    /// <param name="curves">By how many degrees more it may turn on its way.</param>
+    private Creature? Aimed(float meters, double curves = 0)
     {
-        const float wide = 0.45f; if (_aim == Vector3.Zero) return Nearest(meters, seen: true);
+        var wide = 0.45f + Mathf.DegToRad((float)curves); if (_aim == Vector3.Zero) return Nearest(meters, seen: true);
         Creature? best = null; var least = float.MaxValue; var others = Others(meters);
         foreach (var c in Creatures)
         {

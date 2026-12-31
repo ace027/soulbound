@@ -72,8 +72,12 @@ public partial class ReachableDeedsTests
         [FormDeeds.RareForgings] = () => Forge(), [FormDeeds.SalvageCrafts] = () => FromScrap(),
         [FormDeeds.CrystalsAbsorbed] = () => { for (var n = 0; ; n++) { var f = Start("slime", seed: (ulong)n); Assert.Equal(ItemUse.Done, f.Gather("iron")); f.Advance(3.01); if (f.Life.Counter(FormDeeds.CrystalsAbsorbed) > 0) return f.Life; Assert.True(n < 500); } },
         [FormDeeds.SlimesMerged] = () => Beat("slime", race: "slime"), [FormDeeds.GearDestroyed] = () => Beat("skeleton", race: "slime"), [FormDeeds.RiftAbsorbs] = () => Beat("void_mite", race: "slime"), [FormDeeds.BossesAbsorbed] = () => Beat("riftborn", race: "slime"),
-        [Counters.OathsFulfilled] = () => Swears(), [FormDeeds.OathDays] = () => Swears()
+        [Counters.OathsFulfilled] = () => Swears(), [FormDeeds.OathDays] = () => Swears(),
+        [FormDeeds.FoesInfected] = () => { var f = Start(); Assert.True(f.Inflict(Weak("dire_boar"), "poison", 1)); return f.Life; },
+        [FormDeeds.SpellsReflected] = () => ParriesASpell("battlemage"), [FormDeeds.GreatSpellsReflected] = () => ParriesASpell(Content.Creatures.Values.First(c => c.Tier is "champion" && c.Power != "will").Id),
+        [FormDeeds.EscapesUnseen] = () => { var f = Start(); var foe = Weak("dire_boar"); f.Engage(foe); f.Blind(foe, 5); for (var i = 0; i < 400 && f.InFight; i++) f.Advance(0.05); return f.Life; }
     };
+    private static LifeState ParriesASpell(string from) { var f = Start(); var foe = Weak(from); f.Engage(foe); while (f.Time < foe.NextAttack - 0.05) f.Advance(0.05); f.RaiseGuard(); f.Advance(0.06); Assert.Equal(BlowOutcome.Parried, f.FoeStrikes(foe, true, melee: false)!.Value.Outcome); return f.Life; }
     private static LifeState Swears() { var f = Start(); Assert.Equal(OathRefusal.None, f.Life.Vows.Swear("open_hand", true)); f.Life.PlayMinutes += Content.Oaths.KeptDays * SoulQuests.DayMinutes(Content); f.Advance(0.1); return f.Life; }
     private static LifeState Spare(bool night)
     {
@@ -128,6 +132,6 @@ public partial class ReachableDeedsTests
     [InlineData("human", "vanguard", true)] [InlineData("human", "exemplar", true)] [InlineData("elf", "ranger", true)] [InlineData("dwarf", "deep_delver", true)] [InlineData("slime", "acid_slime", true)] [InlineData("slime", "mimic_slime", true)]
     [InlineData("human", "seeker", false)] [InlineData("human", "ascetic", false)] [InlineData("human", "saint", false)] [InlineData("human", "blessed", false)]
     [InlineData("elf", "windrunner", true)] [InlineData("elf", "gale_archer", true)] [InlineData("elf", "warden", true)] [InlineData("elf", "nightblade", true)] [InlineData("elf", "shadow_blade", true)] [InlineData("elf", "spellwright", false)]
-    [InlineData("human", "legend", true)] [InlineData("human", "envoy", false)] [InlineData("human", "regent", false)] [InlineData("dwarf", "rune_adept", true)] [InlineData("dwarf", "forge_master", false)] [InlineData("slime", "quartz_slime", true)] [InlineData("slime", "gem_slime", false)]
+    [InlineData("human", "legend", true)] [InlineData("human", "envoy", false)] [InlineData("human", "regent", false)] [InlineData("dwarf", "rune_adept", true)] [InlineData("dwarf", "forge_master", false)] [InlineData("slime", "quartz_slime", true)] [InlineData("slime", "gem_slime", true)]
     public void TheseFormsCountAsReachable(string race, string form, bool open) => Assert.Equal(open, Evolution.CanBeReached(Content, Content.Races[race], Content.Races[race].Forms.Single(f => f.Id == form)));
 }

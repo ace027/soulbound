@@ -24,6 +24,18 @@ public partial class Main
         _offered = (_fight.Life.Belongings?.Coin ?? 0) < fare ? Ui.Word(_content, "boat.poor", fare) : fare == 0 ? Ui.Word(_content, "boat.back", to) : Ui.Word(_content, "boat.key", to, fare); return ("boat", () => Embark(at.Way, at.Back));
     }
 
+    /// <summary>A wreck at the lair, for somebody who can take one apart. Its hull stays where it is.</summary>
+    private (string Word, Action Use)? OfferWreck()
+    {
+        if (_world.Below is not null || _world.Wide is not { } wide) return null; var here = new Vector2(_player.Position.X, _player.Position.Z);
+        for (var i = 0; i < wide.Earth.LairWrecks.Count; i++)
+        {
+            var w = wide.Earth.LairWrecks[i]; var id = $"lair.{i}"; if (wide.Here(w.X, w.Z).DistanceTo(here) > w.Radius + 1 || !_fight.MayBreakUp(id)) continue;
+            _offered = Ui.Word(_content, "wreck.key"); return ("boat", () => { if (_fight.BreaksUp(id) is { } got) OnLoot(got.Found, got.TooHeavy, AtFeet()); });
+        }
+        return null;
+    }
+
     private void Embark(BoatWay way, bool back)
     {
         switch (_fight.Board(way, back)) { case BoatUse.NotNow: _hud.Notice("boat.not_now"); return; case BoatUse.TooPoor: _hud.Notice("boat.poor", _fight.Fare(way, back)); return; }

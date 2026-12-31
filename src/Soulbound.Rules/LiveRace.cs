@@ -16,7 +16,7 @@ public sealed partial class LiveCombat
     /// <summary>What standing still, the night and the forest give. Health from several skills doesn't add up: the best of them counts.</summary>
     private void AdvanceRace(double seconds)
     {
-        if (Fallen || Body.Skills.Count == 0) return; var still = Still;
+        if (Fallen || Body.Skills.Count == 0) return; Fades(); var still = Still;
         if (still is { Will: > 0 and var will }) GainWill(will * seconds);
         if (Mirrors || _own.StopsHealing(Status) || Drowning) return;
         var at = Here; var share = Math.Max((still?.Health ?? 0) * seconds, Body.Mends(seconds, at: at, place: at.Forest ? "forest" : null)); if (share <= 0) return;
@@ -69,9 +69,9 @@ public sealed partial class LiveCombat
     private void BlowLeaves(Foe foe, bool shot) { if (!shot) Corrodes(foe); if (foe.Fights && Body.Skills.Any(s => s.EveryBlow is not null) && Body.Blow(++_blows) is { } left) Inflict(foe, left.Status, seconds: left.Seconds); }
 
     /// <summary>A foe fell by the player's hand.</summary>
-    private void KillGives(Foe foe) { if (foe.CalledBy is null && Body.KillMends(foe.Level, Here) is > 0 and var share) Heal(share * LifeEngine.Derive(Life).MaxHp); }
+    private void KillGives(Foe foe) { Infects(foe); VanishesFrom(); if (foe.CalledBy is null && Body.KillMends(foe.Level, Here) is > 0 and var share) Heal(share * LifeEngine.Derive(Life).MaxHp); }
 
-    private void RaceAfterFight() { _touches.Clear(); _landed.Clear(); _blows = _aimedAtStill = 0; _parriedAt = double.NegativeInfinity; }
+    private void RaceAfterFight() { _touches.Clear(); _landed.Clear(); _blows = _aimedAtStill = 0; _parriedAt = double.NegativeInfinity; MoreRaceAfterFight(); }
 
     private void KeepRace(Keeper k) { _aimedAtStill = k.It(_aimedAtStill); _blows = k.It(_blows); _filledAt = k.It(_filledAt); _parriedAt = k.It(_parriedAt); k.All(_touches, k.Who, k.It); k.All(_landed, k.Who, k.It); }
 }

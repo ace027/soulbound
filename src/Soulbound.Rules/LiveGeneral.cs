@@ -98,8 +98,8 @@ public sealed partial class LiveCombat
     /// <summary>The chance that a blow is critical, and whether it surely is.</summary>
     private double CritChance(bool ranged, bool weakSpot)
     {
-        var first = ranged && _result.RangedHits == 1; var chance = Gifts.CritChance(Spec.Critical.Chance, ranged, first, StillSeconds, weakSpot);
-        if (ranged) Practised(s => first && s.FirstShotCrits || s.Aims is { } a && StillSeconds >= a.AfterSeconds);
+        var first = ranged && _result.RangedHits == 1; var still = Body.AimsMoving ? double.PositiveInfinity : StillSeconds; var chance = Gifts.CritChance(Spec.Critical.Chance, ranged, first, still, weakSpot);
+        if (ranged) Practised(s => first && s.FirstShotCrits || s.Aims is { } a && still >= a.AfterSeconds);
         return chance;
     }
 
@@ -139,7 +139,7 @@ public sealed partial class LiveCombat
     /// <summary>What a hit with these tags wakes in the body.</summary>
     private void Wakens(IReadOnlyCollection<string> tags) { foreach (var s in Powers.Skills.Where(s => s.After is { } a && tags.Contains(a.Tag)).ToList()) { var had = _woken.GetValueOrDefault(s.Id); _woken[s.Id] = Time + Lasts(s.After!.Seconds); if (_woken[s.Id] - had >= 1) SkillStirred?.Invoke(s.Id); } Practised(s => s.After is { } a && tags.Contains(a.Tag)); }
     /// <summary>The server says that a skill has stirred. If a hit wakes it, it is awake here too.</summary>
-    private void WokeToo(string id) { if (id == GuardiansVow) { Powers.VowStands = false; _saved = true; Shared?.StoodIn = Time; } if (General.ById.TryGetValue(id, out var s) && s.After is { } a) _woken[id] = Time + Lasts(a.Seconds); if (_c.RaceSkills.ById.TryGetValue(id, out var own) && own.ParryCheapens is not null) _parriedAt = Time; }
+    private void WokeToo(string id) { if (id == GuardiansVow) { Powers.VowStands = false; _saved = true; Shared?.StoodIn = Time; } if (General.ById.TryGetValue(id, out var s) && s.After is { } a) _woken[id] = Time + Lasts(a.Seconds); if (_c.RaceSkills.ById.TryGetValue(id, out var own)) { if (own.ParryCheapens is not null) _parriedAt = Time; if ((own.VanishesBelow?.Seconds ?? own.VanishesAfterKill?.Seconds) is { } hides) _vanishedUntil = Time + hides; } }
 
     /// <summary>A small hit that heals instead. False if it hurts like any other.</summary>
     /// <param name="hit">All that it would take, its lasting harm included.</param>

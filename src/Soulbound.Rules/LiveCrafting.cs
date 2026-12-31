@@ -122,6 +122,7 @@ public sealed partial class LiveCombat
         else if (Golems.Makes(r)) { var made = Pack.Golems.Stands(r.Takes[0].Id, r.Makes == "golem_mount", quality); Life.Bump(LiveCounters.GolemsBuilt); GolemStands?.Invoke(made); }
         else if (r.Gear is { } like) got.Gear.Add(new Gear { Kind = like.Kind, Material = like.Material, Aspect = like.Aspect, Quality = quality, By = Maker.Self });
         else got.Add(Crafting.Variant(_c.Materials[r.Makes], quality), r.Count);
+        if (got.Gear is [var forged]) ComesWithARune(forged, r);
         // It was made of what the player carried, so it is never too heavy.
         var own = Life.Belongings!; foreach (var (id, count) in got.Goods) own.Goods[id] = own.Goods.GetValueOrDefault(id) + count; own.Bag.AddRange(got.Gear); GiftMakes(r, quality, got.Gear.FirstOrDefault());
 
@@ -174,14 +175,14 @@ public sealed partial class LiveCombat
     private double BoostOf(string what) => Boost == what ? _boostBy : 0;
 
     /// <summary>No creature sees the player, until this wears off or the player does harm.</summary>
-    public bool Unseen => Boost == "unseen";
+    public bool Unseen => Boost == "unseen" || Vanished;
     /// <summary>Whether a creature still sees the player. One that doesn't neither strikes nor follows, but its fight isn't over.</summary>
     public bool Sees(Foe foe) => !Unseen && !Blinded(foe);
     /// <summary>Smoke hides everybody from it, companions too.</summary>
     public bool Blinded(Foe foe) => _lost.TryGetValue(foe, out var until) && Time < until;
     /// <summary>Somebody else's smoke is around it.</summary>
     public void Blind(Foe foe, double seconds) => _lost[foe] = Math.Max(_lost.GetValueOrDefault(foe), Time + seconds);
-    private void DoesHarm() { if (Unseen) _boostUntil = Time; }
+    private void DoesHarm() { if (Boost == "unseen") _boostUntil = Time; _vanishedUntil = Math.Min(_vanishedUntil, Time); }
 
     /// <summary>What a potion's effect needs around the player, or nothing.</summary>
     private static bool OnFoes(UseDef use) => use.Boost is "smoke" or "sleep";
@@ -197,7 +198,7 @@ public sealed partial class LiveCombat
     {
         foreach (var foe in _lost.Where(l => Time >= l.Value || !l.Key.Alive).Select(l => l.Key).ToList()) _lost.Remove(foe);
         // Hiding ends no fight: the time in which no foe sees the player doesn't count as time without a blow.
-        if (InFight && _foes.Exists(f => f.Fights) && _foes.TrueForAll(f => !f.Fights || !Sees(f))) _lastBlow = Math.Max(_lastBlow, _fightStart) + seconds;
+        if (InFight && _foes.Exists(f => f.Fights) && _foes.TrueForAll(f => !f.Fights || !Sees(f))) { _lastBlow = Math.Max(_lastBlow, _fightStart) + seconds; _slipped = true; }
         if (Life.Meal is { } meal && Life.PlayMinutes >= meal.UntilMinute) { Life.Meal = null; WithinLimits(); }
         foreach (var by in Life.Prepared.Where(p => Life.PlayMinutes >= p.Value).Select(p => p.Key).ToList()) Life.Prepared.Remove(by);
     }

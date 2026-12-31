@@ -70,7 +70,7 @@ public partial class Main
         var rules = _content.Areas.Rules.Dungeon; var counts = rules.Gauntlet.Counts.GetValueOrDefault(den.Plan.Aspect ?? "", []); var at = _player.Position; var sight = den.SightAt(at); var inIt = sight is DenSight.Lava or DenSight.Shallows or DenSight.Spores && den.InSpot(at);
         _fight.InGusts = sight == DenSight.Gusts; _fight.Wading = inIt && sight == DenSight.Shallows ? rules.Theme.Wading : 1; _fight.Stillness = sight == DenSight.Still ? rules.Theme.StillFlow : 1; _searedIn = Mathf.Max(0, _searedIn - dt);
         if (den.Caught(at) is { } line && line != _caught && _fight.Seared(rules.Gauntlet.Share, counts, sudden: true) > 0) { _caught = line; _effects.Shake = Mathf.Max(_effects.Shake, 0.5f); }
-        if (inIt && _searedIn <= 0 && sight != DenSight.Shallows) { var every = sight == DenSight.Lava ? 0.25f : 1; _searedIn = every; _fight.Seared((sight == DenSight.Lava ? _content.Config.Spec.Hazards.LavaPerSecond : rules.Theme.SporesPerSecond) * every, counts, sudden: false); }
+        if (inIt && _searedIn <= 0 && sight != DenSight.Shallows) { var every = sight == DenSight.Lava ? 0.25f : 1; _searedIn = every; _fight.Seared((sight == DenSight.Lava ? _content.Config.Spec.Hazards.LavaPerSecond : rules.Theme.SporesPerSecond) * every, counts, sudden: false, lava: sight == DenSight.Lava); }
         if (den.GustAt(at) is { } gust) { if (gust.Round > _gust && _gust >= 0 && _player.Grounded) _player.Thrown(den.GustBefore(at) * (float)rules.Theme.GustMeters); _gust = gust.Round; } else _gust = -1;
     }
 

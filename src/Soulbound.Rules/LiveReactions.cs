@@ -111,10 +111,10 @@ public sealed partial class LiveCombat
         if (Mirrors) return;   // the region says what lies there
         _patches.RemoveAll(p => Time >= p.Until || Fallen);
         if (Ground is null) return;
-        DropTrail();
+        DropTrail(); LeavesPools();
         foreach (var p in _patches.ToList())
         {
-            if (IsTrail(p)) { StepsIn(p); continue; }
+            if (IsPool(p)) continue; if (IsTrail(p)) { StepsIn(p); continue; }
             var what = Marks.Plan(_c, p.Reaction, p.Power);
             var cloud = what.Def.CloudSeconds > 0;
             foreach (var who in Near((p.X, p.Y, p.Z), cloud ? what.Def.CloudMeters : what.Def.Meters).ToList())

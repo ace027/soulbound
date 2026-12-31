@@ -75,6 +75,14 @@ public partial class Main
             var p = earth.Places.First(p => p.Id == a); life.ContextsSeen.Clear(); life.VisitedRegions.Add(p.Land); life.ContextsSeen[Formulas.Context("discover", p.Id, p.Land)] = 1; var sign = chart.Map.Signs(life).FirstOrDefault(s => s.Boat && s.From.Id == a && s.To == z); Check($"{Areas.PlaceName(_content, a)} names {Areas.PlaceName(_content, z)} by ferry, {sign?.Minutes:0.0} minutes", sign is { Minutes: > 1 and < 60 } || life.HasFound(new(z, earth.Places.First(p => p.Id == z).Land)));
         }
         await To(On(ferry.B, -4)); Quiet(); OpenMap(); for (var i = 0; i < 60 && _map!.Names.Count == 0; i++) await Frame(); await Shoot("map"); CloseMap(); await Frame();
+        // A Goblin takes the wrecks at the lair apart, each of them once.
+        if (_boatShots is null)
+        {
+            _race = "goblin"; luck = 1; while (WorldGround.Of(_content.Lands, WorldGenerator.Build(_content.Lands, LifeWorld.Next(_soul, luck))) is var g && !g.Boats.Any(b => b.Lair)) luck++;
+            _withBeasts = 0; _chance = new SavedLuck(luck); BeginLife(Holding(null)); await Frame(); await Run(0.6f); land = _world.Wide!; var gives = _content.RaceSkills.Wreck; var goods = _fight.Life.Belongings!.Goods; var taken = 0;
+            foreach (var w in land.Earth.LairWrecks) { goods.Clear(); await To(land.Here(w.X, w.Z) + new Vector2(2.5f, 0)); Quiet(); await Run(0.2f); var word = _hud.Offered; await Run(Beat, () => new Intent { Use = true }); await Run(0.2f); if (word == Ui.Word(_content, "wreck.key") && _hud.Offered != word && gives.All(t => goods.GetValueOrDefault(t.Key) == t.Value)) taken++; else GD.Print($"     \"{word}\", then \"{_hud.Offered}\", {string.Join(", ", goods)}"); }
+            Check($"a Goblin takes {taken} of {land.Earth.LairWrecks.Count} wrecks apart, once each", taken == 3 && land.Earth.LairWrecks.Count == 3);
+        }
         foreach (var c in _creatures) c.Forget(); GD.Print(bad == 0 ? "The boats go." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }
 }
