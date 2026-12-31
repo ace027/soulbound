@@ -25,6 +25,8 @@ public sealed class SharedFight
     public HashSet<Foe> Answers { get; } = [];
     /// <summary>See <see cref="FightOptions.OthersWord"/>.</summary>
     internal HashSet<Foe> OthersWord { get; } = [];
+    /// <summary>Whether another player has hurt this creature since it was last whole. The region sets it.</summary>
+    public Func<Foe, bool>? OthersHurt { get; set; }
     /// <summary>This player's fight ends right now. Whoever still kneels before them alone is let go first.</summary>
     public Action? Ending { get; set; }
     internal void Clear() { Players = 1; Helped.Clear(); Parts.Clear(); Settled.Clear(); Answers.Clear(); Kneeling.Clear(); OthersWord.Clear(); }

@@ -18,9 +18,9 @@ public sealed partial class GiftPowers
     /// <summary>Whether a weave is one of the small ones that Thrifty Weave helps. Its deed asks for fights won with nothing else.</summary>
     public bool Small(Weave w) => Is("thrifty_weave") && w.Cost <= V("upTo");
     /// <summary>What a spell costs it, as <see cref="GeneralPowers.Motes"/>. The limits of prices hold for Thrifty Weave too.</summary>
-    public double Motes(Weave w, string? last = null, double since = 0)
+    public double Motes(Weave w, string? last = null, double since = 0, RaceMoment at = default)
     {
-        var usual = skills.Motes(w.Cost, w.Aspects, last, since); return Small(w) ? Math.Min(usual, _c.GeneralSkills.Caps.Price(w.Cost, (usual - V("less")) / w.Cost)) : usual;
+        var usual = skills.Motes(w.Cost, w.Aspects, last, since, at); return Small(w) ? Math.Min(usual, _c.GeneralSkills.Caps.Price(w.Cost, (usual - V("less")) / w.Cost)) : usual;
     }
     /// <summary>How well a weave holds in its hands. Thrifty Weave, awakened, steadies small ones. With Fault Line the opposed pair of a fracture costs no stability, if it is its own pair. The magic rank for fractures is still needed.</summary>
     /// <param name="more">What armor and skills add or take.</param>

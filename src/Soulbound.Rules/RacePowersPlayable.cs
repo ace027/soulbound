@@ -117,6 +117,8 @@ public sealed partial class RacePowers
     }
     /// <summary>The motes that a foe's spell gives it, so long after the last time.</summary>
     public int SpellsFill(double since) => since >= 1 ? Skills.Select(s => s.SpellsFill).DefaultIfEmpty(0).Max() : 0;
+    /// <summary>What the skills of a life in the game leave of a blow or of a foe's spell, without what its race takes by nature.</summary>
+    public double Eases(bool spell, bool physical) => !Lived ? 1 : (spell ? Skills.Select(s => s.SpellsTaken).DefaultIfEmpty(1).Min() : 1) * (physical ? All(s => s.Body).Select(b => b.PhysicalTaken ?? 1).DefaultIfEmpty(1).Min() : 1);
     public int MotesMore => Skills.Select(s => s.MotesMore).DefaultIfEmpty(0).Max();
     public double Steadier => Best(Skills.Select(s => s.Steadier));
 
