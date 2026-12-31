@@ -107,6 +107,8 @@ public sealed class UseDef
     }
     /// <summary>The same thing, and what it does for a while lasts this much longer. What it gives in all is the same.</summary>
     internal UseDef Longer(double by) { var it = (UseDef)MemberwiseClone(); it.Lasts *= by; it.Days *= by; it.Also = Also?.Longer(by); return it; }
+    /// <summary>The same thing, but it heals more, and a dish helps more. Nothing else about it changes.</summary>
+    internal UseDef Kinder(double by) { var it = (UseDef)MemberwiseClone(); it.Health *= by; if (Meal is not null) it.Strength *= by; it.Also = Also?.Kinder(by); return it; }
     /// <summary>What it does besides, if two potions were brewed as one. The first of them says how it is taken.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public UseDef? Also { get; private set; }
     /// <summary>This and another as one: one drink or one throw, and one wait.</summary>

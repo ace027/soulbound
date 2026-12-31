@@ -26,7 +26,7 @@ public sealed partial class LiveCombat
     public event Action<string>? GiftStirred;
 
     public BirthrightDef? Gift => Life.Birthright is { } b ? _c.Birthrights[b.Id] : null;
-    public bool Holds(string birthright) => Life.Birthright?.Id == birthright;
+    public bool Holds(string birthright) => Life.Birthright?.Id == birthright && !Gifts.Rests;
     public double GiftReadyIn => Math.Max(0, (GiftCharges > 1 ? Math.Min(_giftReadyAt, _giftAgainAt) : _giftReadyAt) - Time);
     /// <summary>How often a birthright can be used before it has to rest, and how many of these are ready.</summary>
     public int GiftCharges => Holds("blink") ? _way.BlinkCharges : 1;

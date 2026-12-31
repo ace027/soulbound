@@ -452,7 +452,7 @@ All 124 forms of the six playable races (Human, Elf, Dwarf, Beastfolk, Goblin, S
 - **Different ones:** a deed names in `each` what has to be a different one, and in `of` what a world may have too little of. Then all that this world has is enough. A test goes through 400 worlds.
 - **Another player** who was beaten counts once in a life, and so do the people of deeds with others.
 - **The stronger forms** of the 21 birthrights that the game has are asked for one by one, such as `BreathsPerFight` or `Joins`. Before it awakens, each answers with what the birthright does already.
-- **What waits:** the other 43 have their deed in the data. Those with rules are in the next part.
+- **What waits:** eleven have only their deed in the data. Those with rules are in the next part.
 
 ## Birthrights that aren't in the game yet (rules only)
 
@@ -460,9 +460,9 @@ All 124 forms of the six playable races (Human, Elf, Dwarf, Beastfolk, Goblin, S
 
 - **Built so far:** Steady Hands, Unbroken, Hundred Hands, Thick Blood, Iron Gut, Slow Hourglass and Loaded Dice. Of magic (`GiftMagic.cs`): Mote Sight, Thrifty Weave, Leyline Child, Backlash Ward, Spell Thief, Fault Line and Hollow Core. Of senses, luck and ways (`GiftSenses.cs`): Echo Hearing, Long Memory, Warning Chill, Appraiser's Eye, Treasure Nose, Second Chance and Crossroads. Of people and crafts (`GiftPeople.cs`): Threshold, Honeyed Words, Kindred Spirit, Familiar Face, Spirit Speaker, Commander's Voice, Steady Forge, Brewer's Instinct, Gentle Hands, Masterwork Spark, Mender and Living Workshop. That is all but the ten that wait.
 - **For whoever connects this:** make one `GiftPowers` for a life, from its `GiftAwakening` and its `GeneralPowers`, and ask it in place of `GeneralPowers` where it has the same question (such as `CritChance`, `Staggered`, `Lasts`, `Flow`). Call `BeginFight`. Then set `playable`, so that the birthright is dealt.
-- **`waits`** names what a birthright needs that doesn't exist. Ten have it, and the validator refuses to deal them.
+- **`waits`** names what a birthright needs that doesn't exist. Eight have it, and the validator refuses to deal them.
 - **Once a day** means an in-game day of the life's own play. `GiftRecord` keeps count.
-- **In play** (`LiveGiftsMore.cs`, `LiveGiftsMagic.cs`): Steady Hands, Hundred Hands, Thick Blood, Iron Gut, Slow Hourglass, Loaded Dice, Mote Sight, Thrifty Weave, Leyline Child, Backlash Ward, Hollow Core and Spell Thief.
+- **In play** (`LiveGiftsMore.cs`, `LiveGiftsMagic.cs`): Steady Hands, Hundred Hands, Thick Blood, Iron Gut, Slow Hourglass, Loaded Dice, Mote Sight, Thrifty Weave, Leyline Child, Backlash Ward, Hollow Core and Spell Thief. Green Thumb and Hearthkeeper have their part in `LiveOrigins.cs`, and with Brewer's Instinct they are only for whoever plays alone so far (`aloneOnly`).
 - **Fault Line** rolls its pair at birth (`RollsFault`). **Spell Thief** takes a creature's magic for a plain bolt, because creatures have no weaves.
 - **Saved with the life:** the whole `GiftRecord`. Beside counts and days it holds the choice that Crossroads can take back (`GiftChoice`, with the quest as it was), the pieces of Living Workshop (`GiftPiece`, each with the item it belongs to), Treasure Nose's chests, the skill that Long Memory asked about, Fault Line's pairs and Spell Thief's spell.
 - **Crossroads:** every choice in a quest goes through `GiftPowers.Decides`, so that it can be taken back. That undoes what the choice did to this life, not what the world saw, and a skill earned meanwhile stays.

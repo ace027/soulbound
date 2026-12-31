@@ -36,7 +36,7 @@ internal sealed partial class BirthrightCards : VBoxContainer
             var what = Ui.Para(Effect(content, b.Id), new Color("dde3f0"), 13); what.SizeFlagsVertical = SizeFlags.ExpandFill;
             var deed = Ui.Para(Say("awakens", content.Text("birthright", b.Id, "deed")), Hud.Dim, 12);
             var use = Hud.Text(Hud.Strong, 12, b.Active ? Hud.Gold : Hud.Dim); use.Text = b.Active ? Say("active", Say("key")) : Say("passive");
-            List<string> notes = []; if (option.DrawnByLastLife) notes.Add(Say("drawn")); if (option.NeverHeld && !firstLife) notes.Add(Say("new"));
+            List<string> notes = []; if (option.DrawnByLastLife) notes.Add(Say("drawn")); if (option.NeverHeld && !firstLife) notes.Add(Say("new")); if (b.AloneOnly) notes.Add(Say("alone"));
             var note = Hud.Text(Hud.Body, 12, new Color("a9d8ff")); note.Text = string.Join(" · ", notes);
             var card = new Button { CustomMinimumSize = new Vector2(264, 176), MouseDefaultCursorShape = CursorShape.PointingHand };
             card.AddThemeStyleboxOverride("focus", Ui.Ring(12));

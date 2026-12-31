@@ -200,7 +200,7 @@ public partial class SkillsScreen : CanvasLayer
     /// <summary>What the birthright does, and what it still takes until it awakens. Once awake, its stronger form.</summary>
     private string Birthright(string id, int mastery)
     {
-        var way = _fight.Awakening; var name = _content.Name("birthright", id); var does = BirthrightCards.Effect(_content, id); if (_fight.GiftAwake) return Say("birthright_awake", name, does, BirthrightCards.Awakened(_content, id));
+        var way = _fight.Awakening; var name = _content.Name("birthright", id); var does = BirthrightCards.Effect(_content, id); if (_fight.Gifts.Rests) return $"{name}. {Say("birthright_rests")}"; if (_fight.GiftAwake) return Say("birthright_awake", name, does, BirthrightCards.Awakened(_content, id));
         return Say("birthright_grows", name, does, _content.Config.Spec.Mastery.CumulativePointsForLevel2To10.Length + 1, mastery, _content.Text("birthright", id, "deed"), $"{Math.Min(way.Done, way.Needed):0}", way.Needed);
     }
 

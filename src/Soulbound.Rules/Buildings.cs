@@ -161,9 +161,10 @@ public sealed partial class SettlementBook
     {
         if (!Works(s, b, now) || !LivesIn(s, b, soul) || !Grows(b, plant) || b.Beds.Count >= Gift(b).Beds || from.Goods.GetValueOrDefault(plant) < 1) return false; Take(from.Goods, plant, 1); b.Beds.Add(new Bed(plant, day)); return true;
     }
-    public bool Ripe(Building b, Bed bed, double day) => day - bed.Since >= Gift(b).Days - 1e-9;
+    /// <param name="faster">How many times as fast things grow for whoever tends them: <see cref="GiftPowers.Grows"/>.</param>
+    public bool Ripe(Building b, Bed bed, double day, double faster = 1) => day - bed.Since >= Gift(b).Days / faster - 1e-9;
     /// <summary>In how many in-game days it is ripe. 0 once it is.</summary>
-    public double RipeIn(Building b, Bed bed, double day) => Ripe(b, bed, day) ? 0 : Math.Max(0, Gift(b).Days - (day - bed.Since));
+    public double RipeIn(Building b, Bed bed, double day, double faster = 1) => Ripe(b, bed, day, faster) ? 0 : Math.Max(0, Gift(b).Days / faster - (day - bed.Since));
     /// <summary>How many beds there are.</summary>
     public int Beds(Building b) => Gift(b).Beds;
     /// <summary>How much of what it makes by itself waits there.</summary>
@@ -173,10 +174,11 @@ public sealed partial class SettlementBook
     /// <summary>Whether this building makes something by itself, and begins on this day with it.</summary>
     internal void Begins(Building b, double day) { if (Gift(b).Makes is not null) b.MadeUntil ??= day; }
     /// <summary>Takes what is ripe, or the honey that waits. Ripe plants stay as they are until then.</summary>
-    public int Harvest(Settlement s, Building b, string soul, Belongings to, double day, double now)
+    /// <param name="more">What each bed gives beside its usual.</param>
+    public int Harvest(Settlement s, Building b, string soul, Belongings to, double day, double now, double faster = 1, int more = 0)
     {
         if (!Works(s, b, now) || !LivesIn(s, b, soul)) return 0; var g = Gift(b); var got = 0; void Give(string id, int n) { if (n <= 0) return; to.Goods[id] = to.Goods.GetValueOrDefault(id) + n; got += n; }
-        foreach (var bed in b.Beds.Where(x => Ripe(b, x, day)).ToList()) { Give(bed.Plant, g.Each); b.Beds.Remove(bed); }
+        foreach (var bed in b.Beds.Where(x => Ripe(b, x, day, faster)).ToList()) { Give(bed.Plant, g.Each + more); b.Beds.Remove(bed); }
         if (g.Makes is { } made) { var turns = (int)Math.Floor((day - (b.MadeUntil ??= day)) / g.Days + 1e-9); Give(made, Math.Min(turns * g.Each, g.Holds)); if (turns * g.Each >= g.Holds) b.MadeUntil = day; else b.MadeUntil += turns * g.Days; }
         return got;
     }

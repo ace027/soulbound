@@ -346,6 +346,13 @@ public sealed partial class LiveCombat
         return TalkUse.Done;
     }
 
+    /// <summary>Give coin. It counts as any other gift does: enough of it, and one a day.</summary>
+    public TalkUse GiveCoin(PersonDef p, int coin)
+    {
+        if (coin < 1 || Life.Belongings is not { } own || own.Coin < coin) return TalkUse.NotHere; if (MayGive(p, coin) is not TalkUse.Done and var why) return why;
+        own.Coin -= coin; Given(p); return TalkUse.Done;
+    }
+
     /// <summary>Give a piece from the bag. What a life was born with can't be given away, as it can't be sold.</summary>
     public TalkUse Give(PersonDef p, Gear g)
     {

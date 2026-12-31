@@ -184,7 +184,7 @@ public sealed partial class LiveCombat
     private void Empties(TheftPlace p)
     {
         if (!Theft.Here(Life, p)) return; var find = Theft.What(Life, WorldSeed?.Invoke() ?? 0, p); if (p.Locked) Life.Bump(LiveCounters.LocksOpened);
-        if (p.Owner is null) { Life.Thefts[p.Id] = Gone(TheftValues.PlaceDays, null); var sum = Learns(p.Id, Theft.Lockpicking); Stole?.Invoke(new Theirs(p.Id, null, find, Take(find), [], false, sum)); return; }
+        if (p.Owner is null) { Life.Thefts[p.Id] = Gone(TheftValues.PlaceDays, null); var sum = Learns(p.Id, Theft.Lockpicking); Stole?.Invoke(new Theirs(p.Id, null, find, TakesOthers(find), [], false, sum)); return; }
         var owner = People.Now(Life, p.Owner); Done(p.Id, p.Id, TheftValues.PlaceDays, owner, find, [.. Onlookers?.Invoke() ?? []]);
     }
 
@@ -200,12 +200,12 @@ public sealed partial class LiveCombat
         var watched = _foes.Exists(f => f.Fights && HelplessFor(f) <= 0) || HelplessFor(foe) <= 0 && !_foes.Contains(foe) && offFace < TheftValues.BesideDegrees; var seen = (Onlookers?.Invoke() ?? []).ToList();
         foe.Robbed = true; var find = new Find { Coin = Economy.Whole(Spec.Economy.CreatureCoin[foe.Def.Tier], _rng) }; var unseen = !watched && seen.Count == 0; if (unseen) Life.Bump(Counters.TheftsUnseen);
         if (seen.Count > 0 && foe.Faction is { } side) Tell(Reputation.Deed(Life, side, Theft.Cost(_c, find.Coin), foe.Patrol || _cameForMe.Contains(foe)));
-        var sum = Learns(foe.Def.Id, Theft.PhantomThief); Stole?.Invoke(new Theirs(foe.Def.Id, null, find, Take(find), seen, unseen, sum));
+        var sum = Learns(foe.Def.Id, Theft.PhantomThief); Stole?.Invoke(new Theirs(foe.Def.Id, null, find, TakesOthers(find), seen, unseen, sum));
     }
 
     private void Done(string key, string from, double days, PersonDef owner, Find find, List<string> seen)
     {
-        var worth = Theft.Worth(_c, find); var left = Take(find); var unseen = seen.Count == 0; Life.Thefts[key] = Gone(days, unseen ? owner.Id : null);
+        var worth = Theft.Worth(_c, find); var left = TakesOthers(find); var unseen = seen.Count == 0; Life.Thefts[key] = Gone(days, unseen ? owner.Id : null);
         if (unseen) Life.Bump(Counters.TheftsUnseen);
         else
         {
