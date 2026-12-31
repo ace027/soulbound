@@ -13,7 +13,7 @@ public class SavedGameTests
 
     /// <summary>Some value of a type that is never the one it starts with, built from the inside, so a field added later is covered without touching this test.</summary>
     /// <summary>It has stood firm before.</summary>
-    private Foe Sturdy(Foe foe) { typeof(Foe).GetProperty("Withstood", Inside)!.SetValue(foe, _next); return foe; }
+    private Foe Sturdy(Foe foe) { typeof(Foe).GetProperty("Withstood", Inside)!.SetValue(foe, _next); foreach (var (worn, of) in new[] { ("Corroded", 0.12), ("Dulled", 0.15), ("WornUntil", 1e9) }) typeof(Foe).GetProperty(worn, Inside)!.SetValue(foe, of); return foe; }
 
     private object Some(Type t)
     {

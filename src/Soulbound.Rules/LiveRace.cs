@@ -2,7 +2,6 @@ namespace Soulbound.Rules;
 
 /// <summary>
 /// The skills of the player's race and forms in a played fight. <see cref="RacePowers"/> says what each does, and this asks it at the right moment. Only what is named in <see cref="RaceSkillSet.Connected"/> answers.
-/// What it counts here (blows, touches) isn't saved: after loading, the counting starts again.
 /// </summary>
 public sealed partial class LiveCombat
 {
@@ -73,4 +72,6 @@ public sealed partial class LiveCombat
     private void KillGives(Foe foe) { if (foe.CalledBy is null && Body.KillMends(foe.Level, Here) is > 0 and var share) Heal(share * LifeEngine.Derive(Life).MaxHp); }
 
     private void RaceAfterFight() { _touches.Clear(); _landed.Clear(); _blows = _aimedAtStill = 0; _parriedAt = double.NegativeInfinity; }
+
+    private void KeepRace(Keeper k) { _aimedAtStill = k.It(_aimedAtStill); _blows = k.It(_blows); _filledAt = k.It(_filledAt); _parriedAt = k.It(_parriedAt); k.All(_touches, k.Who, k.It); k.All(_landed, k.Who, k.It); }
 }
