@@ -74,8 +74,9 @@ public partial class Hud : CanvasLayer
         _touched = Text(Strong, 12, new Color("b9a4ff")); Pin(_touched, 0, 0, new Vector2(114, 112), new Vector2(340, 20));
         _state = Text(Strong, 13, Gold); Pin(_state, 0, 0, new Vector2(24, 134), new Vector2(430, 22));
         _land = Text(Strong, 13, new Color("ffc48a")); Pin(_land, 0, 0, new Vector2(24, 156), new Vector2(430, 40));
-        _ails = Stack<VBoxContainer>(2); Pin(_ails, 0, 0, new Vector2(24, 198), new Vector2(430, 90));
-        var side = Stack<VBoxContainer>(6); Pin(side, 0, 0, new Vector2(24, 280), new Vector2(430, 200)); side.AddChild(_pack = Stack<VBoxContainer>(2)); side.AddChild(_track = Stack<VBoxContainer>(1));
+        _heavy = Text(Strong, 16, new Color("ff9d7a")); _heavyMeans = Text(Strong, 13, Ink); _heavyBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, Visible = false }; _heavyBox.AddThemeStyleboxOverride("panel", Game.Ui.Box(Panel, new Color("ff9d7a"), 10, 14, 8)); _heavyBox.AddChild(Stack<VBoxContainer>(2, _heavy, _heavyMeans));
+        _ails = Stack<VBoxContainer>(2); var body = Stack<VBoxContainer>(6, _heavyBox, _ails); body.CustomMinimumSize = new Vector2(0, 76);
+        var side = Stack<VBoxContainer>(6, body); Pin(side, 0, 0, new Vector2(24, 198), new Vector2(430, 280));   // the beasts and the quests move down when there is more to say about the body side.AddChild(_pack = Stack<VBoxContainer>(2)); side.AddChild(_track = Stack<VBoxContainer>(1));
     }
 
     private string Ui(string key) => _content.Strings.TryGetValue($"ui.{key}", out var s) ? s : key;
@@ -115,7 +116,7 @@ public partial class Hud : CanvasLayer
             _foeReads.Text = Reading is { } r ? Facts(r) : ""; _foeReads.Visible = Reading is not null; _foeHp.Set(foe.Foe.Hp / foe.Foe.MaxHp, dt); Fill(_foeAils, MarkLine(fight.MarkOn(foe.Foe)).Concat(fight.Ails(foe.Foe).Select(id => (id, $"{Marks.Sign(id)} {_content.Name("effect", id)}"))));
         }
         Fill(_ails, MarkLine(fight.MarkOnMe).Concat(fight.OwnAils.Select(a => (a.Effect, Ui("effect.left", $"{Marks.Sign(a.Effect)} {_content.Name("effect", a.Effect)}", _content.Text("effect", a.Effect, "now"), $"{Math.Ceiling(a.Seconds):0}")))));
-        ShowHint(dt, fight); StepFound(dt); _coin.Visible = life.Belongings is not null; if (life.Belongings is { } own) { _coin.Text = Ui("coin", own.Coin); _broken.Text = string.Join("\n", new[] { own.Main, own.Off, own.Suit }.OfType<Gear>().Where(g => g.Broken).Select(g => Ui("broken_now", Things.Name(_content, g)))); }
+        ShowLoad(fight); ShowHint(dt, fight); StepFound(dt); _coin.Visible = life.Belongings is not null; if (life.Belongings is { } own) { _coin.Text = Ui("coin", own.Coin); _broken.Text = string.Join("\n", new[] { own.Main, own.Off, own.Suit }.OfType<Gear>().Where(g => g.Broken).Select(g => Ui("broken_now", Things.Name(_content, g)))); }
         _touched.Visible = LifeEngine.IsDriftTouched(life) && !_breathing.Visible;   // breath takes its place
         if (_touched.Visible) _touched.Text = Ui("touched", FallenScreen.Clock((life.DriftTouchedUntilMinute - life.ClockMinutes) * 60));
 
@@ -128,6 +129,19 @@ public partial class Hud : CanvasLayer
         if (Visible) _unlockAge += dt; Slide(_unlock, _unlockAge, 9, -40);
         _noticeAge += dt; _notice.Modulate = new Color(1, 1, 1, Mathf.Clamp(Mathf.Min(_noticeAge * 5, (2.6f - _noticeAge) * 2), 0, 1));
         _keysAge += dt; _keys.Modulate = new Color(1, 1, 1, Mathf.Clamp(22 - _keysAge, 0, 1));
+    }
+
+    private Label _heavy = null!, _heavyMeans = null!;
+    private PanelContainer _heavyBox = null!;
+    private bool _heavyTold;
+    /// <summary>What is said about carrying too much, for the tests.</summary>
+    internal string Heavy => _heavyBox.Visible ? $"{_heavy.Text}. {_heavyMeans.Text}" : "";
+    /// <summary>Whoever carries too much is slow and can neither sprint nor dodge, so it is said for as long as it lasts, and once in the middle of the screen when it begins.</summary>
+    private void ShowLoad(LiveCombat fight)
+    {
+        var life = fight.Life; _heavyBox.Visible = fight.Overloaded; if (!fight.Overloaded) { _heavyTold = false; return; }
+        _heavy.Text = Ui("heavy_load", BagScreen.Short(Outfit.Load(life)), BagScreen.Short(Outfit.Limit(life))); _heavyMeans.Text = Ui("heavy_load.means", Ui("key.bag"));
+        if (!_heavyTold && Visible && _noticeAge >= 2.6f) { _heavyTold = true; Notice("heavy_load.now"); }   // after whatever is being said already
     }
 
     /// <summary>Stamina only matters once some of it is gone, so a full bar hides. Exhaustion is said in words.</summary>

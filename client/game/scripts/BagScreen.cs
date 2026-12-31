@@ -97,7 +97,7 @@ public partial class BagScreen : CanvasLayer
     /// <summary>What was drunk against the dangers of this land.</summary>
     private string? Prepared() => _fight.PreparedFor is > 0 and var left ? Say("prepared", $"{Math.Ceiling(left):0}") : null;
     private string Shop(string key, params object[] with) => Ui.Word(_content, $"shop.{key}", with);
-    private static string Short(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    internal static string Short(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     public void Step(float dt) { _age += dt; _all.Modulate = new Color(1, 1, 1, Mathf.Clamp(_age * 5, 0, 1)); }
 
     /// <summary>One step back: first from the thing that was pressed, then out of the page.</summary>
