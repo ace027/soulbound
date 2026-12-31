@@ -88,13 +88,13 @@ public partial class MapScreen : CanvasLayer
     internal string Side => string.Join(" | ", _side.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text));
     internal Sheet Paper => _sheet;
 
-    public void Setup(ContentSet content, WideLand land, Chart chart, LifeState life, Vector3 at, float yaw, string place, Journeys? journeys = null, IReadOnlyList<(double X, double Z)>? unknown = null, IReadOnlyList<(double In, Weather What)>? sky = null, IReadOnlyList<((double X, double Z) From, (double X, double Z) To)>? leylines = null)
+    public void Setup(ContentSet content, WideLand land, Chart chart, LifeState life, Vector3 at, float yaw, string place, Journeys? journeys = null, IReadOnlyList<(double X, double Z)>? unknown = null, IReadOnlyList<(double In, Weather What)>? sky = null, IReadOnlyList<(string Name, double X, double Z)>? hunts = null, IReadOnlyList<((double X, double Z) From, (double X, double Z) To)>? leylines = null)
     {
         _content = content; Layer = 4; Ui.Fill(this, new ColorRect { Color = new Color("05070d") with { A = 0.88f } }); var all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var here = land.There(at.X, at.Z); ShowsBelow = chart.Below is not null && land.IsDeep(at); leylines ??= []; Lay();
         void Lay()
         {
-            var old = _sheet; var sheet = ShowsBelow ? chart.Below! : chart; var isHere = sheet.Holds(here.Z); var spot = isHere ? sheet.At(here.X, here.Z) : new Vector2(sheet.Wide, sheet.High) / 2; _sheet = new Sheet(content, land, sheet, life, spot, isHere ? yaw : null) { Leylines = isHere ? leylines : [], Unknown = [.. (unknown ?? []).Where(p => sheet.Holds(p.Z))] };
+            var old = _sheet; var sheet = ShowsBelow ? chart.Below! : chart; var isHere = sheet.Holds(here.Z); var spot = isHere ? sheet.At(here.X, here.Z) : new Vector2(sheet.Wide, sheet.High) / 2; _sheet = new Sheet(content, land, sheet, life, spot, isHere ? yaw : null) { Leylines = isHere ? leylines : [], Unknown = [.. (unknown ?? []).Where(p => sheet.Holds(p.Z))], Hunts = [.. (hunts ?? []).Where(p => sheet.Holds(p.Z))] };
             Ui.Fill(all, _sheet, 24); _sheet.OffsetRight = -324; _sheet.OffsetTop = 24; old?.QueueFree(); if (_other is not null) _other.Text = Say(ShowsBelow ? "above" : "below");
         }
         _side = Hud.Stack<VBoxContainer>(10); var title = Hud.Text(Hud.Title, 28, Hud.Ink); title.Text = Say("title"); _side.AddChild(title); _side.AddChild(Ui.Para(Say("here", place), Hud.Ink, 16));
@@ -143,11 +143,14 @@ public partial class MapScreen : CanvasLayer
     internal partial class Sheet : Control
     {
         private const float Closest = 6;
+        private static readonly Color Wanted = new("ff8a6a");
         private readonly ContentSet _content; private readonly WideLand _land; private readonly Chart _chart; private readonly LifeState _life; private readonly Vector2 _here; private readonly float? _yaw; private readonly Texture2D _picture;
         private float _zoom = 1; private Vector2 _shift; private bool _moved;
         public List<string> Names { get; } = [];
         /// <summary>Where something lies that this life hasn't found, as Pathfinding shows it. Points without a name.</summary>
         internal IReadOnlyList<(double X, double Z)> Unknown { get; init; } = [];
+        /// <summary>Where the targets live that this life took from a bounty board.</summary>
+        internal IReadOnlyList<(string Name, double X, double Z)> Hunts { get; init; } = [];
         private readonly List<Rect2> _taken = [];
 
         public Sheet(ContentSet content, WideLand land, Chart chart, LifeState life, Vector2 here, float? yaw)
@@ -191,9 +194,11 @@ public partial class MapScreen : CanvasLayer
             foreach (var (from, to) in Leylines) DrawDashedLine(Place(_chart.At(from.X, from.Z)), Place(_chart.At(to.X, to.Z)), new Color("9fe6ff") with { A = 0.85f }, 2, 7);
             var marks = map.Marks(_life).Where(m => _chart.Holds(m.Z)).ToList(); foreach (var m in marks) Sign(m.Kind, Place(_chart.At(m.X, m.Z)));
             foreach (var (x, z) in Unknown) { var at = Place(_chart.At(x, z)); DrawCircle(at, 6, new Color("0b0f1a")); DrawArc(at, 6, 0, Mathf.Tau, 20, Hud.Ink, 1.6f, true); DrawCircle(at, 2, Hud.Ink); }
+            foreach (var (_, x, z) in Hunts) { var at = Place(_chart.At(x, z)); DrawArc(at, 7, 0, Mathf.Tau, 24, new Color("0b0f1a"), 5, true); DrawArc(at, 7, 0, Mathf.Tau, 24, Wanted, 2.2f, true); DrawLine(at - new Vector2(4, 4), at + new Vector2(4, 4), Wanted, 2, true); DrawLine(at - new Vector2(4, -4), at + new Vector2(4, -4), Wanted, 2, true); }
             // The player last, so that nothing hides them, but their arrow keeps its room from the names.
             var me = Place(_here); if (_yaw is not null) _taken.Add(new Rect2(me - Vector2.One * 9, Vector2.One * 18));
             foreach (var m in marks.OrderBy(m => m.Kind == MarkKind.Town ? 0 : 1)) Label(Areas.PlaceName(_content, m.Id), Place(_chart.At(m.X, m.Z)) + new Vector2(0, -11), m.Kind == MarkKind.Town ? 16 : 13, m.Kind == MarkKind.Town ? Hud.Gold : Hud.Ink, true);
+            foreach (var (name, x, z) in Hunts) Label(name, Place(_chart.At(x, z)) + new Vector2(0, -12), 13, Wanted, true);
             foreach (var s in map.Signs(_life).Where(s => _chart.Holds(s.From.Z)))
             {
                 var way = new Vector2((float)s.East, (float)s.South); var from = Place(_chart.At(s.From.X, s.From.Z)); var a = from + way * 16; var b = from + way * 74; DrawLine(a, b, Hud.Gold with { A = 0.8f }, 1.5f); DrawColoredPolygon([b + way * 9, b + way.Orthogonal() * 4.5f, b - way.Orthogonal() * 4.5f], Hud.Gold);
