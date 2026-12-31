@@ -39,6 +39,9 @@ public static class Losses
         Death? last = null; var n = 0; if (l.Dead.Count > 0) while (l.Dead.TryGetValue(Key(post, n), out var d)) { last = d; n++; } return (n, last);
     }
 
+    /// <summary>The last who died in this post, and what they are kept under.</summary>
+    public static (string Key, Death Death)? LastOf(LifeState l, string post) => Gone(l, post) is { Last: { } d, Many: var n } ? (Key(post, n - 1), d) : null;
+
     /// <summary>Whether somebody holds this post now: whoever always did, or a newcomer.</summary>
     public static bool Lives(LifeState l, string person) => Gone(l, person).Last is not { } d || l.WorldMinutes >= d.Followed;
     /// <summary>Whether the one the town began with is still alive.</summary>
@@ -80,11 +83,12 @@ public sealed partial class LiveCombat
     public Func<ulong>? WorldSeed { get; set; }
 
     /// <summary>A person dies. The caller knows who saw it. Their quests end without another cost, and promises to those who mourn wait.</summary>
-    public void Dies(PersonDef p, bool mine, IEnumerable<string> saw)
+    /// <param name="as">When it was and who comes next, where the world has settled that for everybody.</param>
+    public void Dies(PersonDef p, bool mine, IEnumerable<string> saw, Death? @as = null)
     {
         if (!Losses.Lives(Life, p.Id)) return;
         var (many, _) = Losses.Gone(Life, p.Id); var day = Spec.Time.InGameDayRealMinutes; var wait = AttackValues.NextMorning.Contains(p.Role) ? UntilMorning?.Invoke() ?? day : AttackValues.NewcomerDays * day;
-        var d = new Death { Minute = Life.WorldMinutes, Mine = mine, Followed = Life.WorldMinutes + wait, Follower = People.Follower(Life, p, WorldSeed?.Invoke() ?? 0, many) }; foreach (var id in saw) if (id != p.Id) d.Saw.Add(id);
+        var d = new Death { Minute = @as?.Minute ?? Life.WorldMinutes, Mine = mine, Followed = @as?.Followed ?? Life.WorldMinutes + wait, Follower = @as?.Follower ?? People.Follower(Life, p, WorldSeed?.Invoke() ?? 0, many) }; foreach (var id in saw) if (id != p.Id) d.Saw.Add(id);
         if (Life.People.Remove(p.Id, out var knew)) d.Knew = knew; Life.Dead[Losses.Key(p.Id, many)] = d;   // whoever comes next has never met the player
         foreach (var w in Life.Wrongs.Where(w => w.Person == p.Id).ToList()) { Life.Wrongs.Remove(w); if (Life.Quests.Held.Find(q => q.For == p.Id && q.Id == w.Job) is { } job) NoLongerPossible(job); }
         foreach (var q in Life.Quests.Held.ToList())
@@ -92,7 +96,7 @@ public sealed partial class LiveCombat
             var def = Quests.Def(Life, q); if (!Losses.CanBeDone(Life, def, q.Step)) { if (MadeUpBy(q) is { } w) w.Job = null; NoLongerPossible(q); }
             else if (p.Close.Contains(def.Giver)) q.Since += Losses.MourningMinutes(Life);
         }
-        Life.Quests.Board.RemoveAll(id => !Losses.CanBeDone(Life, _c.Quests.ById[id]));
+        Life.Quests.Board.RemoveAll(id => !Losses.CanBeDone(Life, Quests.Of(Life, id)));
     }
 
     /// <summary>The player bends down to somebody who is dying.</summary>

@@ -207,13 +207,15 @@ public sealed class RaceReveals { public string What { get; set; } = ""; public 
 /// <summary>It moves there at once, through what is in between, but never into or out of a dungeon, past a sealed door or into a boss's arena. Swaps: with somebody or something it sees there.</summary>
 public sealed class RaceBlinks { public double Meters { get; set; } public bool Swaps { get; set; } }
 /// <summary>Allies this near mend by this share of their health each second.</summary>
-public sealed class RaceAlliesMend { public double PerSecond { get; set; } public double Meters { get; set; } }
+public sealed class RaceAlliesMend { public double PerSecond { get; set; } public double Meters { get; set; } /// <summary>The same in a fight, if it is less there.</summary>
+    public double? InFight { get; set; } }
 /// <summary>Once per in-game day, an ally this near who would die keeps this share of health instead. It is that ally's one death save of the fight.</summary>
 public sealed class RaceSaves { public double Meters { get; set; } public double Health { get; set; } }
 /// <summary>Its power heals over this time whoever stands on this ground.</summary>
 public sealed class RacePatch { public double Meters { get; set; } public double Seconds { get; set; } }
 /// <summary>A wall for a while. Whoever pushes through suffers this.</summary>
-public sealed class RaceWall { public double Meters { get; set; } public double Seconds { get; set; } public string Status { get; set; } = ""; }
+public sealed class RaceWall { public double Meters { get; set; } public double Seconds { get; set; } public string Status { get; set; } = ""; /// <summary>It breaks once it has taken this power.</summary>
+    public double BreaksAt { get; set; } }
 /// <summary>A weapon of an aspect in its hands: its blows deal this much more, as that aspect.</summary>
 public sealed class RaceBlade { public string Aspect { get; set; } = ""; public double Seconds { get; set; } public double Share { get; set; } }
 /// <summary>Images of itself. A foe strikes one of all at random, and a blow ends it.</summary>

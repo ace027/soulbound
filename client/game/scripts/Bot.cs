@@ -164,7 +164,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     private Intent Plan(Player me, IReadOnlyList<Creature> creatures, LiveCombat fight)
     {
         var want = new Intent(); Creature? foe = null; var best = 999f;
-        foreach (var b in creatures) { if (!b.Solid || !b.Visible || b.Hidden || !b.Angry && !b.Hostile || Mathf.Abs(b.Position.Y - me.Position.Y) > 6) continue; var d = b.Position.DistanceTo(me.Position) - (b.Angry ? 50 : 0); if (d < best) { best = d; foe = b; } }
+        foreach (var b in creatures) { if (!fight.Concerns(b.Foe) || !b.Solid || !b.Visible || b.Hidden || !b.Angry && !b.Hostile || Mathf.Abs(b.Position.Y - me.Position.Y) > 6) continue; var d = b.Position.DistanceTo(me.Position) - (b.Angry ? 50 : 0); if (d < best) { best = d; foe = b; } }
         if (foe is null || me.Down) return want; _fights = foe;
         var life = fight.Life;
         if (!careless && !fight.InFight && Hurt(fight, 0.8))   // catch a breath first, and mend if it can

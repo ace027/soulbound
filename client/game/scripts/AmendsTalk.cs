@@ -10,6 +10,8 @@ namespace Soulbound.Game;
 public partial class TalkScreen
 {
     private bool _fined;
+    /// <summary>A guard asks for a fine, and there is no walking away from it.</summary>
+    internal bool Fined => _fined;
     /// <summary>The player won't pay, and goes outside the gate.</summary>
     public event Action? Leaves;
 
@@ -26,7 +28,7 @@ public partial class TalkScreen
         _fined = true; Lay(content, fight, guard, called); Refresh(); var fine = fight.Fine; Tell(Say(Amends.Caught(Life).Any(w => w.Kind == Theft.Robbed) ? "fine.robbed" : $"fine.{Turn(2)}")); _head.Text = Say("fine.means");
         List<(string, string, string?, bool, Action)> may = [("pay", Say("fine.pay", fine), fight.CanPayFine ? Say("fine.pay.means") : Say("quest.nocoin"), fight.CanPayFine, () => Does(new(SayKind.PayFine, _who.Id), a => { if (!a.Done) return; Decided?.Invoke(); Closed?.Invoke(); })),
             ("outside", Say("fine.outside"), Say("fine.outside.means"), true, () => Does(new(SayKind.RefuseFine, _who.Id), _ => Leaves?.Invoke()))];
-        if (fighting) may.Add(("on", Say("fine.on"), Say("fine.on.means"), true, () => { _fight.RaiseAlarm(); Closed?.Invoke(); }));
+        if (fighting) may.Add(("on", Say("fine.on"), Say("fine.on.means"), true, () => { if (Elsewhere is not null) { Does(new(SayKind.GoOn, _who.Id), _ => Closed?.Invoke()); return; } _fight.RaiseAlarm(); Closed?.Invoke(); }));
         Offer([.. may]);
         Step(0);
     }

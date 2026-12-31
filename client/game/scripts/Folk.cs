@@ -61,12 +61,13 @@ public sealed partial class Folk : Node3D
         }
     }
 
-    public void Step(float dt, Vector3 player, bool below, bool sneaks = false)
+    /// <param name="others">Other players, whom they look up at too.</param>
+    public void Step(float dt, Vector3 player, bool below, bool sneaks = false, IReadOnlyList<(Vector3 At, bool Sneaks)>? others = null)
     {
         Visible = !below; if (below) return;
         // The physics engine only knows the paving after its first steps.
         if (!_set) { if (Engine.GetPhysicsFrames() <= 2) return; _set = true; }
-        var hour = _world.Sky.Hour; foreach (var p in _all) if (Dead(p.Def.Id)) p.Visible = false; else p.Step(dt, hour, player, sneaks);
+        var hour = _world.Sky.Hour; foreach (var p in _all) if (Dead(p.Def.Id)) p.Visible = false; else p.Step(dt, hour, player, sneaks, others);
     }
 
     // ---- the towns of the seed ---------------------------------------------------------------------
@@ -86,7 +87,7 @@ public sealed partial class Folk : Node3D
     public void StepTowns(Vector3 at, LifeState life)
     {
         if (_world.Towns is not { } towns || _world.Wide is null) return; var begun = Time.GetTicksUsec();
-        if (_all.Count > _own.Count && towns.Close(at, Goes) is var near && _all.FindLast(p => p.Def.Home != near && !p.Away && !_own.Contains(p)) is { } gone) Remove(gone);
+        if (_all.Count > _own.Count && towns.Close(at, Goes) is var near && _all.FindLast(p => p.Def.Home != near && !p.Away && p.Led is null && !_own.Contains(p)) is { } gone) Remove(gone);
         else if (towns.Close(at, Comes) is { } town && towns.Day(town) is { } day && day.All.FirstOrDefault(d => _all.TrueForAll(p => p.Def.Id != Townsfolk.Id(town, d.Post.Id))) is { } next) Put(town, day, next, life);
         else return; Longest = Math.Max(Longest, (Time.GetTicksUsec() - begun) / 1e3);
     }
@@ -192,7 +193,7 @@ public sealed partial class Person : Actor
     /// <summary>Where they are at an hour, which way they look, whether they are walking there, and whether they are indoors.</summary>
     public (Vector2 At, float Yaw, bool Walks, bool Indoors) At(double hour) { var (at, yaw, walks, indoors) = Rounds.At(hour); return (new(at.X, at.Y), yaw, walks, indoors); }
 
-    public void Step(float dt, double hour, Vector3 player, bool sneaks = false)
+    public void Step(float dt, double hour, Vector3 player, bool sneaks = false, IReadOnlyList<(Vector3 At, bool Sneaks)>? others = null)
     {
         if (Away) { Visible = false; return; }
         var (at, yaw, walks, indoors) = At(hour); var pace = Stride; _swinging = Math.Max(0, _swinging - dt);
@@ -205,13 +206,17 @@ public sealed partial class Person : Actor
         if (indoors || gap > Seen) { Visible = false; Position = World.On(at.X, at.Y); return; }
         var fresh = !Visible; Visible = true; var land = World.On(at.X, at.Y); Position = land with { Y = World.Floor(land + Vector3.Up * 0.5f) };
         // Whoever stands still looks up when someone comes close, unless they sneak up from behind.
-        if (!walks && !Busy && !Lies && gap < 3.5f && !(sneaks && Mathf.RadToDeg(Facing.AngleTo((player - Position) with { Y = 0 })) >= Behind)) { yaw = YawTo(player - Position); _still = 1; } else _still = Mathf.MoveToward(_still, 0, dt);
-        if (fresh) Yaw = yaw; else TurnToward(yaw, 4, dt);
+        if (!walks && !Busy && !Lies && Heeded(player, sneaks, others) is { } close) { yaw = YawTo(close - Position); _still = 1; } else _still = Mathf.MoveToward(_still, 0, dt);
+        if (fresh) Yaw = yaw; else TurnToward(yaw, Soulbound.World.Rounds.Turns, dt);
         if (Lies) { if (Clip != "down") Show("down", 0.1f); } else if (!Busy) { var runs = walks && pace > 2.4f; Show(runs ? "run" : walks ? "walk" : "idle", 0.25f, runs ? pace / 5 / Tall : walks ? pace / 1.3f / Tall : 1); } Settle(dt);
     }
 
-    /// <summary>So far from the way they look, in degrees, nobody hears a sneaking player come.</summary>
-    private const float Behind = 75;
+    /// <summary>The nearest player whom they notice.</summary>
+    private Vector3? Heeded(Vector3 player, bool sneaks, IReadOnlyList<(Vector3 At, bool Sneaks)>? others)
+    {
+        var at = new System.Numerics.Vector2(Position.X, Position.Z); var facing = Mathf.Atan2(Facing.X, Facing.Z); bool Heeds(Vector3 p, bool low) => Soulbound.World.Rounds.Heeds(at, facing, new(p.X, p.Z), low); float Far(Vector3 p) => ((p - Position) with { Y = 0 }).LengthSquared();
+        Vector3? best = Heeds(player, sneaks) ? player : null; if (others is not null) foreach (var o in others) if (Heeds(o.At, o.Sneaks) && (best is not { } b || Far(o.At) < Far(b))) best = o.At; return best;
+    }
     /// <summary>Look at whoever is talking, at once.</summary>
     public void Face(Vector3 player) { Yaw = YawTo(player - Position); Show("idle", 0.2f); Settle(0); }
 }

@@ -222,7 +222,39 @@ What isn't right yet:
 
 What isn't right yet:
 
-- The quest that belongs to a raid isn't offered, because there are no raids here yet.
+
+## Raids on the town
+
+`Raids.cs` holds the one raid that everybody shares. The hour, the bell and the blows between raiders and guards are the rules of the game played alone (`Soulbound.Rules/Raids.cs`).
+
+- **How many come** is settled when the bell rings: the number for one player, and 3 more for each further player in the town or near its north gate, at most 30. An elite leader comes along if one of them is at stage 3.
+- **The guards win without help.** They stand at their four posts. While no player who can stand is within 85 m of them, nothing is played out, and after 45 s it is over.
+- **Whoever did 20% of the health of one raider has defended the town.** Blows, stopped blows and dressed wounds count. It is kept by name, so somebody who leaves and comes back goes on with it, and somebody who isn't there at the end is thanked when they return. A life knows the last raid it was told of, so nobody is thanked twice.
+- **The deeds that forms ask for** count for each defender as they do alone. The gate was held alone by a player who never went farther from it than 20 m, with no other player that near since the raiders came, and who did at least 80% of what the Champion suffered.
+- **A raider that a guard brings down** is paid to those players who did 20% of all the damage to it, with that of the guards counted. If nobody did, nobody is paid.
+- **Dressing a wound** is a press (`QuestAct.Dress`) and takes a bandage.
+- **The raid quest** hangs on the board until today's raid is over. For whoever still holds it then and didn't defend the town, it can't be done any more.
+- **A server that stops in the middle** goes on with the same raiders, guards and shares.
+
+Those who come for a while have no place on the map. They get a number after all who live here (`PlayedRegion.Comes`), and the numbers are used again. Each game is told who has such a number before it hears anything else of them (`EventKind.Comes`).
+
+`RaidTests.cs` tests each of these. In the errand `raid`, one game fights beside the guards and another dresses their wounds.
+
+What isn't right yet: a packet tells of at most 20 creatures, so of 30 raiders the most distant ones aren't seen until some have fallen.
+
+## Bounties, attacks on people and theft
+
+What such a deed does to a life is in the rules (`Patrols.cs`, `Attacks.cs`, `Theft.cs`), for the server and the game played alone. The server says who stands where, who sees it, and whom else it concerns.
+
+- **Soldiers for a bounty** (`Patrols.cs`) come for one player. A friend's first blow at them does nothing but bring a warning to their screen. The second one counts: the same loss of standing, and no pay. `Justice.cs` holds the warnings. Healing whoever they fight is no crime, and neither is standing in for them with Guardian's Vow: nobody comes after the one who took the blow.
+- **Attacks on people** (`Assaults.cs`): a body stands in for the person, so everybody sees the fight. It concerns only whoever struck them, and the same warning keeps others from striking by accident. Whoever can't fight runs to the nearest guard, around the houses (`Paths.cs`). Afterwards they walk back to their day.
+- **The guards** come for each player who is wanted. One guard goes for the nearest of them.
+- **A fine** is asked by a guard, and the player has 30 seconds to answer. Nobody strikes them meanwhile. No answer means outside the gate for a day, and walking more than 8 m off means going on.
+- **The dead are dead for everybody.** The world keeps who died and who takes their place. A life that comes later hears of it. Everybody who struck the person in that fight has killed them, and so has everybody who struck a soldier, also as far as an oath not to kill goes. Their last words can be heard by each player.
+- **Theft** (`Thefts.cs`): each player can empty every basket, box and pocket for themselves, so nobody is too late. What a creature carries is there once, and it gives no coin afterwards. The server says who of the town sees a hand, by where they stand and which way they look. People look up at the nearest player who comes close, so a friend in front of them helps a thief behind them.
+- **Nothing Rare lies in any of these places.** If that changes, it has to be there once for everybody, as with plants. A test says so.
+
+`PatrolTests.cs`, `AssaultTests.cs` and `TheftTests.cs` test each of these. In `run-errands-test.py`, two games stand up to soldiers together (`hunt`), one strikes the smith while the other watches (`strike`), and two rob the same stall and somebody's pocket (`steal`). The server's `--hunted NAME` puts a bounty on somebody, and `--frail 0.35` leaves people who are attacked that share of their health.
 
 ## The map
 
@@ -348,7 +380,7 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
 - The help on the screen and the belt still show keys that do nothing here, such as weaving a new spell.
 - A picture that takes longer than a second to draw counts as a lost connection. The body is taken up again right after.
-- Left out: quests, the dungeon and attacks on people.
+- Left out: the dungeon.
 - Test players aren't people. They guard on time or not by luck, and never plan together.
 
 ## What assumes one player
@@ -359,7 +391,7 @@ For step 5, in the order found:
 - **Creatures in the rules:** `Join` sets a creature's next blow for whoever it meets, so a second player held it up. `FoeStrikes` allows one target for each blow. Battle Cry was remembered by the player's fight. *Done since:* sleep, bleeding, burning and the like belong to the creature (`Foe.Ailing`), and so does having lost its nerve (`Foe.ShakenUntil`).
 - **Creatures in the game:** their minds, marks, reach and targets live in Godot, and `Creature` knows one player.
 - **Companions** belong to one player's fight. Creatures in the game now go for the nearest of the player and their companions, which the server's creatures don't know, and what a creature remembers of being hurt or fed is kept by that one fight.
-- **Pay:** a fight counted only its own damage, never passed on the size of the group, and rolled loot for each player anew. A creature that bled to death ended the fight before anyone else could be paid. Quest foes, raids and what factions think of a kill still follow one player's fight.
+- **Pay:** a fight counted only its own damage, never passed on the size of the group, and rolled loot for each player anew. A creature that bled to death ended the fight before anyone else could be paid.
 - **Giving up:** the choice to spare belonged to one player's fight. *Done since:* see "Creatures that give up".
 - **The game's one screen:** `Main` builds the world, the player, people, the dungeon, quests and saving in one place, and all of it reads the one `LiveCombat`. `--join` had to go around it instead of through it. Before step 5, what the world does has to be parted from what one player sees.
 - **Blows in the game** are worked out where they are shown: `Player` and `Creature` ask the fight themselves the moment a blade arrives. Alone and joined now differ in one line each. *Done since:* bows, spells, all skills, traps and thrown things.

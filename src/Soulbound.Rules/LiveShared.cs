@@ -20,11 +20,19 @@ public sealed class SharedFight
     /// <summary>Creatures that kneel before several players, who have some seconds to say what becomes of them. As long as that takes no fight with them ends for want of blows.</summary>
     public HashSet<Foe> Kneeling { get; } = [];
     /// <summary>Whether the fight can't end yet: it is only a mirror, or the region hasn't said who is paid for someone who just fell, such as one that bled to death.</summary>
-    internal bool Waits(IEnumerable<Foe> foes, bool fallen) => Mirror || foes.Any(f => f.Alive ? !fallen && Kneeling.Contains(f) : !Settled.Contains(f));
+    internal bool Waits(IEnumerable<Foe> foes, bool fallen) => Mirror || foes.Any(f => f.Alive ? !fallen && Kneeling.Contains(f) : !Settled.Contains(f) && (f.Person is null || After.Contains(f)));
     /// <summary>Creatures that have surrendered and wait for this player's word, and not for another's.</summary>
     public HashSet<Foe> Answers { get; } = [];
     /// <summary>See <see cref="FightOptions.OthersWord"/>.</summary>
     internal HashSet<Foe> OthersWord { get; } = [];
+    /// <summary>Soldiers and people of a town who are after this player, or whom this player chose to strike. What anybody does never touches those who have to do with somebody else.</summary>
+    public HashSet<Foe> After { get; } = [];
+    /// <summary>Those of them who came for another player. Striking them is a crime that pays nothing.</summary>
+    public HashSet<Foe> Meddled { get; } = [];
+    /// <summary>What this player did for the guards in a raid, in health: blows stopped and wounds dressed.</summary>
+    public double ForTheTown { get; set; }
+    /// <summary>When this player last took a blow for somebody else, by the fight's time.</summary>
+    internal double StoodIn { get; set; } = double.PositiveInfinity;
     /// <summary>This player's fight ends right now. Whoever still kneels before them alone is let go first.</summary>
     public Action? Ending { get; set; }
     internal void Clear() { Players = 1; Helped.Clear(); Parts.Clear(); Settled.Clear(); Answers.Clear(); Kneeling.Clear(); OthersWord.Clear(); }
@@ -38,6 +46,11 @@ public sealed partial class LiveCombat
     /// <summary>Null for a game played alone.</summary>
     public SharedFight? Shared { get; init; }
 
+    /// <summary>Whether this foe has to do with this player at all. Soldiers who came for a bounty, and people in a fight, only have to do with those they are after and those who struck them.</summary>
+    public bool Concerns(Foe foe) => Shared is not { } shared || !foe.Patrol && foe.Person is null || shared.After.Contains(foe);
+    /// <summary>It counts for deeds, mastery and skills. People who meant no harm don't, and neither do soldiers who came for somebody else.</summary>
+    private bool Counts(Foe foe) => foe.Person is null && Shared?.Meddled.Contains(foe) != true;
+
     /// <summary>A creature is beaten, whoever struck the last blow. The kill, its experience and <paramref name="part"/> of what it left come with the end of this fight, or are paid at once if this player is no longer in one with it.</summary>
     /// <param name="part">Null if this player isn't paid for it.</param>
     /// <param name="own">The damage this player did to it.</param>
@@ -46,6 +59,7 @@ public sealed partial class LiveCombat
     public EncounterSummary? Beaten(Foe foe, double own, double others, int players, Find? part)
     {
         if (!_foes.Contains(foe)) return part is null ? null : Owed(foe, own, others, players, part, foe.GaveUp);
+        if (foe.Patrol && !foe.GaveUp && _wronged.ContainsKey(foe) && !_result.Killed.Contains(foe)) OathShares(foe.Def);
         if (OthersDecide(foe)) Shared!.OthersWord.Add(foe); _result.Killed.Remove(foe); _result.TotalDamage += others; Shared!.Players = Math.Max(Shared.Players, players); if (players > 1) Shared.Helped.Add(foe); Shared.Settled.Add(foe);
         if (part is not null) { _result.Killed.Add(foe); Shared.Parts[foe] = part; }
         return null;

@@ -397,7 +397,7 @@ public sealed partial class GeneralPowers(LifeState life, GrowthRecord growth, R
     public void FightEnds() { Copied = null; _vowed = false; }
 
     /// <summary>Whether it sees a spirit this far off, in the world or not.</summary>
-    public bool SeesSpirits(double meters) => Skills.Any(s => meters <= s.SeesSpirits);
+    public bool SeesSpirits(double meters) => race.SeesSpirits(meters) || Skills.Any(s => meters <= s.SeesSpirits);
     /// <summary>What it feels through walls and rock. Whatever flies doesn't move the ground.</summary>
     public bool Senses(string what, double meters, bool night = false, bool flies = false) => race.Senses(what, meters, night) || !flies && All(s => s.Senses).Any(x => x.What == what && meters <= x.Meters);
     /// <summary>Its companions have every battle state that it has.</summary>

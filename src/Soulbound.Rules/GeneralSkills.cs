@@ -35,8 +35,6 @@ public sealed partial class GeneralSkillDef : RaceSkillDef
     public Weave? Weave { get; set; }
     /// <summary>Its price in motes, for magic without a weave: it moves its bearer and has no power.</summary>
     public double Costs { get; set; }
-    /// <summary>A spell reaches everyone this near to where it lands, as <see cref="AreaReach"/> says. With no distance of its own, that is its caster.</summary>
-    public double AreaMeters { get; set; }
     /// <summary>It goes on through its first foe, and whoever stands behind takes the share of an area.</summary>
     public bool Through { get; set; }
     /// <summary>It lies where its caster runs. Whoever steps into it suffers it once.</summary>
@@ -48,8 +46,6 @@ public sealed partial class GeneralSkillDef : RaceSkillDef
     public bool Around { get; set; }
     /// <summary>How many hits its power lands in. Only the first builds Will or sets something off.</summary>
     public int Hits { get; set; } = 1;
-    /// <summary>What has to be in hand: "shield" or "ranged".</summary>
-    public string? Holding { get; set; }
     /// <summary>It throws a thing out of the bag. The thing lies where it lands. Food and potions break, and do nothing else.</summary>
     public bool Throws { get; set; }
     /// <summary>Out of hiding it ends a weak foe at once (Numbers tab, Stealth, "Weak foe").</summary>
@@ -86,8 +82,6 @@ public sealed partial class GeneralSkillDef : RaceSkillDef
     public GeneralDrinks? SmallHeals { get; set; }
     /// <summary>What a hit with a tag wakes in it for a while.</summary>
     public GeneralAfter? After { get; set; }
-    /// <summary><see cref="RaceSkillDef.Holds"/> works once per in-game day.</summary>
-    public bool Daily { get; set; }
     /// <summary>How much less time a spell takes, from the bar or woven by hand.</summary>
     public double CastsFaster { get; set; }
     /// <summary>It weaves by hand while it walks and runs, but not while it dodges or jumps.</summary>
@@ -201,8 +195,6 @@ public sealed partial class GeneralSkillDef : RaceSkillDef
     public GeneralStandsDown? StandsDown { get; set; }
     public GeneralBeastTalk? BeastTalk { get; set; }
     public GeneralWord? KeepsWord { get; set; }
-    /// <summary>It sees spirits this far off, also those that aren't in the world.</summary>
-    public double SeesSpirits { get; set; }
     public GeneralArmory? Armory { get; set; }
     /// <summary>How much likelier it finds materials, shards and gear on creatures: a share of the chance, not points.</summary>
     public double FindsMore { get; set; }
