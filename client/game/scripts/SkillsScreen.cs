@@ -74,7 +74,8 @@ public partial class SkillsScreen : CanvasLayer
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.97f } });
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
-        var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = Say("intro"); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(620, 22));
+        var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = Say("intro"); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 58), new Vector2(620, 20));
+        var learns = Hud.Text(Hud.Body, 13, Hud.Dim); learns.Text = Say("learns"); Ui.Pin(_all, learns, 0, 0, new Vector2(28, 79), new Vector2(620, 18));
         if (light is not null) Ui.Pin(_all, SoulAura.Panel(content, light), 1, 0, new Vector2(-588, 8), new Vector2(560, 0));
         _top = Hud.Stack<VBoxContainer>(8); _rows = Hud.Stack<VBoxContainer>(8); var room = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; foreach (var side in new[] { "left", "right", "top", "bottom" }) room.AddThemeConstantOverride($"margin_{side}", 5); room.AddChild(_rows);
         Scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill }; Scroll.AddChild(room);

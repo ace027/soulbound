@@ -6408,6 +6408,7 @@
     "ui.skills.heading": "Skills",
     "ui.skills.held": "IN YOUR HANDS",
     "ui.skills.intro": "Press a skill, then another, and they change places. Q and E turn the tabs.",
+    "ui.skills.learns": "A skill learns most from kinds of foes and regions that are new to it.",
     "ui.skills.learning_short": "Learning",
     "ui.skills.motes": "{0} motes",
     "ui.skills.no_further": "This is as far as it goes here.",
