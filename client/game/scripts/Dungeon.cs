@@ -91,6 +91,8 @@ public sealed partial class Dungeon : Node3D, Soulbound.World.IDen
 
     /// <summary>These live here, and somebody else has made them.</summary>
     public void Lodge(Creature dweller) => _dwellers.Add(dweller);
+    /// <summary>Nobody lives here until others are lodged.</summary>
+    public void Vacate() => _dwellers.Clear();
     /// <summary>The one that looks like a chest, as long as nobody has touched it.</summary>
     public bool Fooled => Mimic.Hidden && Mimic.Visible;
 

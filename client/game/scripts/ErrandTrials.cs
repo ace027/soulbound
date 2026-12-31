@@ -257,10 +257,10 @@ public partial class Main
         else if (asked is "delve" or "delves")
         {
             // Two go through the whole dungeon. Everybody has the chest for themselves, and there is one core for both.
-            var first = asked == "delve"; if (!first) await Wait(2); Check("they walk to the ruin", await Hike(_dungeon.Door, 1.8f, 60)); var chest = -1; var crystals = Has("aether_crystal"); var delve = new Delve { Told = true };
+            var first = asked == "delve"; if (!first) await Wait(2); Check("they walk to the ruin", await Hike(_dungeon.Door, 1.8f, 60)); var chest = -1; var crystals = Has("shard"); var delve = new Delve { Told = true };
             _errand = () => { if (chest < 0 && _dungeon.State.ChestOpen) chest = Own().Goods.Values.Sum() + Own().Coin; return delve.Done || delve.Stuck ? new Intent() : delve.Think(_bot!, _player, _creatures, _dungeon, _fight); };
             Check("they come through all of it", await Until(() => delve.Done || delve.Stuck, 500) && delve.Done); Check($"the chest was opened, with {chest} things after it", chest >= 0); Check("the core is dark", _dungeon.State.Dark); Check($"back in the open: {_player.Position}", !Dungeon.Under(_player.Position) && _player.Position.DistanceTo(_dungeon.Door) < 4);
-            Check($"crystals: {crystals}, then {Has("aether_crystal")}", true); await Wait(2);
+            Check($"crystals: {crystals}, then {Has("shard")}", true); await Wait(2);
         }
         else if (asked == "talk")
         {

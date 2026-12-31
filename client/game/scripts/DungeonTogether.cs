@@ -15,8 +15,12 @@ public partial class Main
     /// <summary>In how many days the light of the dungeon returns.</summary>
     private int _darkFor;
 
-    /// <summary>Before anything that stands in it.</summary>
-    private void BeginDungeonTogether() { Dungeon.BeApart(); AddChild(_dungeon = new Dungeon { Told = true }); _dungeon.Setup(_world, _effects); }
+    /// <summary>Before anything that stands in it. A new life finds the same dungeon, with whatever has become of it, and only those who live there are made anew.</summary>
+    private void BeginDungeonTogether()
+    {
+        _travel = -1; _askedDoor = false; if (_dungeon is not null) { _dungeon.Vacate(); return; }
+        Dungeon.BeApart(); AddChild(_dungeon = new Dungeon { Told = true }); _dungeon.Setup(_world, _effects);
+    }
 
     private (string Word, System.Action Use)? OfferDungeon() => _travel >= 0 ? null : _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, _ => { }, what => _link!.Press(Press.Delve, (int)what));
 
