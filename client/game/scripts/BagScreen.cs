@@ -89,6 +89,7 @@ public partial class BagScreen : CanvasLayer
     internal string? Refused { get; private set; }
     /// <summary>The line under the heading.</summary>
     internal string Intro { get; private set; } = "";
+    internal string What => _what.Text;
     private string Say(string key, params object[] with) => Ui.Word(_content, $"bag.{key}", with);
     /// <summary>What the last meal still does, or when hunger comes.</summary>
     private string? Fed() => Life.Meal is { } m && Life.PlayMinutes < m.UntilMinute ? Say($"meal.{m.What}", Short(m.Share * 100), $"{Math.Ceiling(m.UntilMinute - Life.PlayMinutes):0}") + (Life.Powers.Lent is { } lent ? Say("meal.lent", _content.Name("skill", lent.Skill)) : "") : !Food.GetsHungry(Life) ? null : Food.Hungry(Life) ? Ui.Word(_content, "food.hungry") : Say("hungry_in", $"{Math.Ceiling(Food.HungryIn(Life)):0}");
