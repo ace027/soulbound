@@ -139,6 +139,8 @@ public sealed class LifeState
     public Dictionary<string, Taken> Thefts { get; } = [];
     /// <summary>The town's gate is shut for this life until this minute, because it wouldn't pay a fine.</summary>
     public double OutsideUntil { get; set; }
+    /// <summary>The raid on a town on this day is over for this life.</summary>
+    internal void Raided(string town, int day) { if (town == Rules.People.TownHome) Quests.LastRaid = day; else Towns.Raided[town] = day; }
     /// <summary>The same for the towns of the seed, and who lives in them.</summary>
     public LifeTowns Towns { get; } = new();
     /// <summary>The named people who have died, by id. They stay dead in this world. See <see cref="Losses"/>.</summary>

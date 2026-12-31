@@ -33,6 +33,17 @@
     "theft": {
       "seconds": 2, "lockSeconds": 8, "lockSecondsWithSkill": 3, "pocketSeconds": 1, "placeDays": 2, "pocketDays": 6, "boxCoin": 3, "pocketCoin": 5,
       "costs": 5, "coinPerPoint": 20, "costsMost": 15, "besideDegrees": 75, "pocketMeters": 1.8, "weight": 2, "tags": ["stealth", "trickery"],
+      "town": [
+        {"id": "market_stall", "owner": "trader", "by": "market", "holds": [{"id": "linen"}, {"id": "oak"}, {"id": "bandage", "count": 3}]},
+        {"id": "gate_stall", "owner": "gate_trader", "by": "stall", "holds": [{"id": "bandage", "count": 2}, {"id": "apple", "count": 4}, {"id": "leather"}]},
+        {"id": "smithy", "owner": "smith", "by": "forge", "holds": [{"id": "iron"}, {"id": "repair_kit"}]},
+        {"id": "inn_table", "owner": "innkeeper", "by": "inn", "holds": [{"id": "river_trout", "count": 3}, {"id": "venison", "count": 3}, {"id": "crayfish", "count": 4}]},
+        {"id": "healer_shelf", "owner": "healer", "by": "healer", "holds": [{"id": "sunwort"}, {"id": "bluecap"}, {"id": "emberleaf"}]},
+        {"id": "workshop", "owner": "worker_2", "by": "workbench", "holds": [{"id": "oak"}, {"id": "leather"}, {"id": "linen"}]},
+        {"id": "inn_box", "owner": "innkeeper", "locked": true, "by": "inn", "holds": [{"id": "bandage", "count": 3}, {"id": "linen"}]},
+        {"id": "smithy_box", "owner": "smith", "locked": true, "by": "forge", "holds": [{"id": "repair_kit"}, {"id": "iron"}]},
+        {"id": "hall_box", "owner": "leader", "locked": true, "by": "hall", "holds": [{"id": "linen"}, {"id": "leather"}]},
+        {"id": "clerk_box", "owner": "clerk", "locked": true, "by": "clerk", "holds": [{"id": "bandage", "count": 4}, {"id": "sunwort"}]}],
       "places": [
         {"id": "market_stall", "owner": "selwick_marsh", "holds": [{"id": "linen"}, {"id": "oak"}, {"id": "bandage", "count": 3}]},
         {"id": "gate_stall", "owner": "nan_sedge", "holds": [{"id": "bandage", "count": 2}, {"id": "apple", "count": 4}, {"id": "leather"}]},
