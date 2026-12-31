@@ -279,6 +279,20 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - `Crafting.cs` in the rules holds recipes, odds and food, `LiveCrafting.cs` what a player does. The numbers are `spec.crafting`, `spec.gathering` and `spec.food` in `data/config.json`, and the recipes in `data/items.json`. In the client, `Working` ties it together and `CraftScreen` is the page. The plants and stations are plain shapes for now.
 - **The simulator** finds, wears, repairs, crafts and sells gear in its shared world (`--phase 2`; `--off gear` leaves it out, `--set meat=0` or `repair-found=0` turn off one part). `SharedGear.cs` lists what it leaves out.
 
+## A camp and a home
+
+Only for whoever plays alone, in the world of a seed. The shared world, the workshop, the home on the map and everything that grows follow later.
+
+- **Fieldstone** lies around every rock: 2 to 4 pieces, 3 seconds, no tool, no experience. The rock stays, and there are new ones after two days in the world. Merchants don't buy or sell it.
+- **A camp** takes one oak and 5 seconds, from the page of things. One can cook at its fire, and rests half again as fast within 6 m of it. It isn't safe ground. There is one at a time, and it is gone after a day in the world with its owner more than 60 m away.
+- **A claim stone** (10 Fieldstone and an aether crystal, at a workbench) makes 20 m of ground one's own. No spot is marked: the land is asked as it is, so every world has room and the same seed always gives the same answers. The ground has to be dry and level within 4 m, without a road, 60 m from where creatures live or the foes of a town's errand can stand, 40 m from towns and other places, and 300 m from dungeon cores and the ends of leylines. If it won't do, one plain sentence says why.
+- **Choosing a place:** what will stand there is shown see-through before the player, green or red. The wheel (or the keys for weaving and the Skills page) turns it, a click sets it, Escape leaves it.
+- **A house** takes 6 oak, 20 Fieldstone and 1 iron. Hold the use key beside its ground to build, 5 units a minute. Letting go, walking off or a blow stops it, and what is done stays done. It has a chest, rest is twice as fast in it, and no wild creature walks in. Soldiers and raiders never appear in the yard.
+- **Upkeep** is 5 coin and one oak or Fieldstone for each day in the world, up to seven days ahead, paid at the claim stone. The game warns when a day is left and when it isn't paid. While it isn't, the house gives nothing and the chest only gives back. After seven unpaid days the ground is lost, and the chest still gives back what lies in it. Days are those of the life's own play, so nothing is lost while the game is closed.
+- The home ends with the life, because its world does. The Drift names it once.
+- **How long it takes:** a claim stone and everything a homestead can have need 62 Fieldstone, which is about 21 rocks: 5 minutes at a run, and 14 minutes of building, beside the coin.
+- `LiveHomes.cs` in the rules holds what it costs and gives, `BuildGround.cs` in `Soulbound.World` where the land allows it, `Homes.cs` and `HomeScreen.cs` the game's side. The numbers are in `data/settlements.json`, the buildings are plain stand-ins.
+
 ## Status effects and healing
 
 - **Fifteen effects** are in `spec.status` in `data/config.json`, for creatures and players alike. A skill or a creature names the one it causes with `inflicts` in its data, and pays for it out of its power. Control effects (heavy slow, bind, blind, sleep, fear, stun) last 100%, 50%, 25% and then not at all, until 15 seconds pass without one. A Champion shakes them off in half the time. A stagger by a skill or a technique is on the same timer: 1.2, 0.6, 0.3 seconds, then "Stands firm", on a Champion too (`Ailing.Stagger`). A parry, a broken guard and a weapon's last blow always hold for the whole time and don't count.
@@ -557,6 +571,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--companions=1` (or 2): starts with companions that follow, to try them at once. With `--delve --unaided --trained` it measures the dungeon with them, and `--plain` makes a bot that only strikes, guards and dodges, and `--tended` makes companions whole after every fight.
 - `--mending`: tries every effect on both sides, the four skills that cause one, the belt, draughts, bandages, rest and Mend. `--mending-shots=FOLDER` saves pictures.
 - `--crafting`: takes something at every spot, works at every station, eats, takes apart, mends, and uses the new potions. `--crafting-shots=FOLDER` saves pictures of the spots (by material), the stations and their pages, for example `--only=forge,forge-page`.
+- `--homes`: picks up stones, puts up a camp, claims ground, raises a house, lives in it, lets the upkeep run out, closes and opens the game in between, and prints what worked. `--home-shots=FOLDER` saves pictures.
 - `--gather-hours=3`: someone who only gathers, for that many hours, with nobody in the way. Prints units, walking and waiting. `--sprint`, or `--with=herbalism,mining` for the skills.
 - Without a graphics card, pictures of pages and of the HUD are much faster with `--rendering-method gl_compatibility --rendering-driver opengl3` before the `--`. The ground isn't drawn there.
 - `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.

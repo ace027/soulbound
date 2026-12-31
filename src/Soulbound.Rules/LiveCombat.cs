@@ -315,7 +315,7 @@ public sealed partial class LiveCombat
         Time += seconds; if (!_named) LooksAtName();
         AdvanceLand(seconds);
         if (Time > _busyUntil) { if (!HeavyHeld) CurrentSwing = null; CurrentTechnique = null; }
-        AdvanceGift(seconds); AdvanceMagic(seconds); AdvanceAilments(); AdvanceReactions(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWays(); AdvanceTalk(); AdvanceTheft(); AdvanceWork(seconds); AdvanceImbuing(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); AdvanceTaming(seconds); AdvanceTraps(); AdvanceTravel(); AdvanceWill(seconds); AdvanceOaths(seconds); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
+        AdvanceGift(seconds); AdvanceMagic(seconds); AdvanceAilments(); AdvanceReactions(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWays(); AdvanceTalk(); AdvanceTheft(); AdvanceWork(seconds); AdvanceImbuing(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); AdvanceTaming(seconds); AdvanceTraps(); AdvanceTravel(); AdvanceWill(seconds); AdvanceOaths(seconds); AdvanceHomes(seconds); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
 
         var standing = _foes.Count(f => f.Alive && Concerns(f));
         var fighting = _foes.Count(f => f.Fights && Concerns(f)); if (fighting > 1) GainWill(Math.Min(fighting - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
@@ -324,7 +324,7 @@ public sealed partial class LiveCombat
 
         if (Time - _lastBlow > Spec.Will.OutOfCombatDrainDelaySeconds && _arts.Fades) Will = Math.Max(0, Will - Spec.Will.OutOfCombatDrainPerSecond * seconds);
         var maxHp = LifeEngine.Derive(Life).MaxHp;
-        if (Life.LingeringDamage <= 0 && !Hurting && !Drowning && (Life.Belongings is null || Time - _lastBlow >= Spec.Healing.RestAfterSeconds)) Life.Hp = Math.Min(maxHp, Life.Hp + _c.Config.Assumed.Pacing.RestHpRegenPerSecond * Food.Rest(Life) * maxHp * seconds);
+        if (Life.LingeringDamage <= 0 && !Hurting && !Drowning && (Life.Belongings is null || Time - _lastBlow >= Spec.Healing.RestAfterSeconds)) Life.Hp = Math.Min(maxHp, Life.Hp + _c.Config.Assumed.Pacing.RestHpRegenPerSecond * Food.Rest(Life) * RestTimes * maxHp * seconds);
         return null;
     }
 

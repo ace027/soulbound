@@ -134,6 +134,29 @@ public sealed partial class Growing : Node3D
     public void Open(IEnumerable<(string Key, string Material, Vector3 At)> finds) { Shut(); foreach (var f in finds) { var s = Put(f.Key, f.Material, f.At, _deep.Count, -2); s.Settled = true; if (_picked.TryGetValue(f.Key, out var back)) s.Back = back; _deep.Add(s); } }
     public void Shut() { foreach (var s in _deep) { _all.Remove(s); s.Look.QueueFree(); } _deep.Clear(); }
 
+    // ---- the rocks ----------------------------------------------------------------
+
+    private const int OfRock = -3;
+    private const float RockReach = 1.15f;
+    /// <summary>Rocks from which the loose stones were taken, by where they stand, and when new ones have broken off.</summary>
+    private readonly SortedDictionary<string, double> _broken = new(StringComparer.Ordinal);
+
+    /// <summary>The nearest rock in reach with loose stones around it, on the ground around Dawnwick and in the wide world. Nothing new stands there: it is the rock that anybody sees.</summary>
+    public Spot? Rock(Vector3 at)
+    {
+        if (Dungeon.Under(at)) return null; var here = new Vector2(at.X, at.Z); (Vector2 At, float Gap)? best = null;
+        void Look(Vector2 rock, float radius) { var gap = rock.DistanceTo(here) - radius; if (gap < RockReach && (best is null || gap < best.Value.Gap) && _world.Age >= _broken.GetValueOrDefault(KeyOf(rock))) best = (rock, gap); }
+        foreach (var (rock, radius) in _world.Rocks) Look(rock, radius);
+        if (_world is { Wide: { } land, Far: { } far })
+        {
+            const float near = 4; var patch = land.Earth.Patch; var (x, z) = land.There(at.X, at.Z); int Of(double v) => (int)Math.Floor(v / WorldScenery.Square);
+            for (var i = Of(x - near - patch.X); i <= Of(x + near - patch.X); i++) for (var j = Of(z - near - patch.Z); j <= Of(z + near - patch.Z); j++)
+                    if (far.Things(i, j) is { } things) for (var n = 0; n < things.Count; n++) if (things[n] is { Kind: ThingKind.Rock } t && Math.Abs(t.X - x) < near && Math.Abs(t.Z - z) < near) Look(land.Here(t.X, t.Z), (float)t.Solid);
+        }
+        if (best is not { } found) return null; var on = _world.On(found.At.X, found.At.Y); return Mathf.Abs(on.Y - at.Y) > 4 ? null : new Spot(KeyOf(found.At), "fieldstone", on, null!, null!, null, 0, OfRock);
+    }
+    private static string KeyOf(Vector2 rock) => $"s{Mathf.RoundToInt(rock.X * 10)}.{Mathf.RoundToInt(rock.Y * 10)}";
+
     public bool Here(Spot s) => _world.Age >= s.Back;
 
     /// <summary>The nearest one in reach that is there to be taken.</summary>
@@ -141,18 +164,20 @@ public sealed partial class Growing : Node3D
     public static float Gap(Spot s, Vector3 at) => Mathf.Abs(s.At.Y - at.Y) > 4 ? 999 : ((at - s.At) with { Y = 0 }).Length();
 
     /// <summary>It has been taken, and begins to grow back.</summary>
-    public void Take(Spot s) { s.Back = _world.Age + _growsBack; if (s.Find >= 0) _taken[s.Find] = s.Back; else if (s.Find == -2) _picked[s.Key] = s.Back; }
+    public void Take(Spot s) { s.Back = _world.Age + _growsBack; if (s.Find >= 0) _taken[s.Find] = s.Back; else if (s.Find == -2) _picked[s.Key] = s.Back; else if (s.Find == OfRock) _broken[s.Key] = s.Back; }
 
     public void Keep(Keeper k)
     {
-        List<(string Key, double Back)> gone = [.. _all.Where(s => s.Find == -1 && !Here(s)).Select(s => (s.Key, s.Back)), .. _taken.Where(t => t.Value > _world.Age).Select(t => ($"w{t.Key}", t.Value)), .. _picked.Where(t => t.Value > _world.Age).Select(t => (t.Key, t.Value))]; var n = k.It(gone.Count);
-        if (k.Loading) { for (var i = _all.Count - 1; i >= 0; i--) if (_all[i].Find >= 0) PutAway(i); foreach (var s in _all) s.Back = 0; _taken.Clear(); _picked.Clear(); _lookIn = 0; }
+        List<(string Key, double Back)> gone = [.. _all.Where(s => s.Find == -1 && !Here(s)).Select(s => (s.Key, s.Back)), .. _taken.Where(t => t.Value > _world.Age).Select(t => ($"w{t.Key}", t.Value)), .. _picked.Where(t => t.Value > _world.Age).Select(t => (t.Key, t.Value)), .. _broken.Where(t => t.Value > _world.Age).Select(t => (t.Key, t.Value))]; var n = k.It(gone.Count);
+        if (k.Loading) { for (var i = _all.Count - 1; i >= 0; i--) if (_all[i].Find >= 0) PutAway(i); foreach (var s in _all) s.Back = 0; _taken.Clear(); _picked.Clear(); _broken.Clear(); _lookIn = 0; }
         for (var i = 0; i < n; i++)
         {
             var key = k.Text(k.Loading ? "" : gone[i].Key); var back = k.It(k.Loading ? 0 : gone[i].Back); if (!k.Loading) continue;
-            if (key.Contains('/')) { _picked[key] = back; if (_deep.Find(s => s.Key == key) is { } deep) deep.Back = back; } else if (_all.Find(s => s.Key == key) is { } spot) spot.Back = back; else if (key.StartsWith('w') && int.TryParse(key.AsSpan(1), out var find) && _finds.ContainsKey(find)) _taken[find] = back;
+            if (key.Contains('/')) { _picked[key] = back; if (_deep.Find(s => s.Key == key) is { } deep) deep.Back = back; } else if (_all.Find(s => s.Key == key) is { } spot) spot.Back = back; else if (IsRock(key)) _broken[key] = back; else if (key.StartsWith('w') && int.TryParse(key.AsSpan(1), out var find) && _finds.ContainsKey(find)) _taken[find] = back;
         }
     }
+
+    private static bool IsRock(string key) => key.Length > 1 && key[0] == 's' && (key[1] == '-' || char.IsDigit(key[1]));
 
     public void Step(float dt, Vector3 player)
     {
@@ -272,6 +297,46 @@ internal static class Shapes
     {
         var rope = new Color("e0b266"); foreach (var (high, turn) in new[] { (0.10f, 6f), (0.19f, -9f), (0.28f, 5f) }) Add(on, new TorusMesh { InnerRadius = round - 0.035f, OuterRadius = round + 0.02f, Rings = 28, RingSegments = 6 }, rope, new Vector3(0, high, 0), new Vector3(turn, 0, turn));
         for (var i = 0; i < 4; i++) { var a = i * Mathf.Tau / 4 + 0.5f; Post(on, Bark, 0.012f, 0.03f, 0.3f, Round(a, round + 0.45f, 0.13f), new Vector3(Mathf.Sin(a) * -20, 0, Mathf.Cos(a) * 20), 6); Post(on, rope, 0.012f, 0.012f, 0.5f, Round(a, round + 0.22f, 0.18f), new Vector3(Mathf.Sin(a) * 78, 0, -Mathf.Cos(a) * 78), 5); }
+    }
+
+    // ---- a camp and a home, as simple stand-ins ------------------------------------------------------
+
+    /// <summary>Where the fire of a camp burns, from its middle, and where the chest of a house stands. The front is +Z.</summary>
+    public static readonly Vector3 FireBefore = new(0, 0, 1.3f), ChestIn = new(-2.5f, 0, -2.2f);
+    private static readonly Color Cloth = new("c9b48a"), Planks = new("b08a5c");
+
+    /// <summary>Two sheets over a pole. The fire is a station of its own once it burns.</summary>
+    public static void Tent(Node3D on, bool fire = true)
+    {
+        foreach (var side in new[] { -1, 1 }) { Box(on, Cloth, new Vector3(0.05f, 1.75f, 2.2f), new Vector3(side * 0.55f, 0.72f, -0.9f), new Vector3(0, 0, side * 38)); Post(on, Bark, 0.03f, 0.04f, 1.5f, new Vector3(0, 0.75f, -0.9f + side * 1.12f), sides: 6); }
+        Box(on, Cloth.Darkened(0.2f), new Vector3(1.2f, 0.06f, 1.9f), new Vector3(0, 0.05f, -0.9f)); if (fire) for (var i = 0; i < 6; i++) Ball(on, Stone, 0.12f, FireBefore + Round(i * Mathf.Tau / 6, 0.4f, 0.06f));
+    }
+
+    /// <summary>A tall stone with a mark that glows for as long as the claim holds.</summary>
+    public static void ClaimStone(Node3D on, bool holds)
+    {
+        Post(on, Stone, 0.2f, 0.34f, 1.5f, new Vector3(0, 0.7f, 0), sides: 6); for (var i = 0; i < 5; i++) Ball(on, Stone.Darkened(0.12f), 0.16f, Round(i * Mathf.Tau / 5, 0.42f, 0.05f)); if (!holds) return;
+        on.AddChild(new MeshInstance3D { Mesh = Meshes.Diamond(0.13f, Look.Of("toon", ("base_color", new Color("ffe08a")), ("glow", 1.8f))), Position = new Vector3(0, 1.72f, 0) });
+    }
+
+    /// <summary>A house of planks: a floor with a step before the door, four walls, a bed and a chest. Returns the roof, which is lifted while somebody is inside.</summary>
+    /// <param name="drop">How far the ground before the door lies below the floor.</param>
+    public static Node3D House(Node3D on, HouseSpec spec, float drop, bool solid)
+    {
+        const float high = 2.9f, thick = 0.18f, door = 1.5f, over = 2.25f; float wide = (float)spec.WideMeters, deep = (float)spec.DeepMeters; var wood = Planks; var dark = Bark;
+        void Wall(Color color, Vector3 size, Vector3 at, Vector3? turn = null) { var part = Box(on, color, size, at, turn); if (!solid) return; var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 }; body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } }); part.AddChild(body); }
+        Wall(Stone, new Vector3(wide + 0.3f, 1.6f, deep + 0.3f), new Vector3(0, -0.8f, 0)); var run = Math.Max(0.7f, drop * 1.7f); var length = Mathf.Sqrt(run * run + drop * drop); var tilt = Mathf.Atan2(drop, run);
+        Wall(Stone.Lightened(0.1f), new Vector3(door + 0.5f, 0.2f, length + 0.1f), new Vector3(0, -drop / 2 - 0.1f * Mathf.Cos(tilt), deep / 2 + 0.15f + run / 2 - 0.1f * Mathf.Sin(tilt)), new Vector3(Mathf.RadToDeg(tilt), 0, 0));
+        Wall(wood, new Vector3(wide, high, thick), new Vector3(0, high / 2, -deep / 2 + thick / 2)); foreach (var side in new[] { -1, 1 })
+        {
+            Wall(wood.Darkened(0.06f), new Vector3(thick, high, deep), new Vector3(side * (wide - thick) / 2, high / 2, 0)); var part = (wide - door) / 2; Wall(wood, new Vector3(part, high, thick), new Vector3(side * (door + part) / 2, high / 2, deep / 2 - thick / 2));
+            foreach (var end in new[] { -1, 1 }) Box(on, dark, new Vector3(0.24f, high + 0.1f, 0.24f), new Vector3(side * wide / 2, high / 2, end * deep / 2)); Box(on, new Color("9fd0e8"), new Vector3(0.9f, 0.9f, 0.06f), new Vector3(side * (door + part) / 2, 1.6f, deep / 2 + 0.01f));
+        }
+        Wall(wood, new Vector3(door, high - over, thick), new Vector3(0, (high + over) / 2, deep / 2 - thick / 2)); Box(on, wood.Darkened(0.25f), new Vector3(wide - 0.3f, 0.04f, deep - 0.3f), new Vector3(0, 0.02f, 0));
+        Box(on, dark, new Vector3(1.2f, 0.4f, 2.1f), new Vector3(wide / 2 - 0.9f, 0.2f, -deep / 2 + 1.3f)); Box(on, new Color("8fa6d8"), new Vector3(1.1f, 0.14f, 1.5f), new Vector3(wide / 2 - 0.9f, 0.46f, -deep / 2 + 1.5f)); Box(on, new Color("f3efe6"), new Vector3(0.8f, 0.14f, 0.4f), new Vector3(wide / 2 - 0.9f, 0.46f, -deep / 2 + 0.55f));
+        var chest = new Node3D { Position = ChestIn }; on.AddChild(chest); var lid = new Node3D(); chest.AddChild(lid); Chest(chest, lid);
+        var roof = new Node3D(); on.AddChild(roof); var slope = Mathf.DegToRad(36); var reach = (deep / 2 + 0.5f) / Mathf.Cos(slope); foreach (var side in new[] { -1, 1 }) Box(roof, new Color("8a4b3a"), new Vector3(wide + 0.9f, 0.14f, reach), new Vector3(0, high + (deep / 2 + 0.5f) / 2 * Mathf.Tan(slope) - 0.3f, side * (deep / 2 + 0.5f) / 2), new Vector3(side * 36, 0, 0));
+        foreach (var side in new[] { -1, 1 }) Add(roof, new PrismMesh { Size = new Vector3(deep, deep / 2 * Mathf.Tan(slope), thick) }, wood.Darkened(0.06f), new Vector3(side * (wide - thick) / 2, high + deep / 4 * Mathf.Tan(slope), 0), new Vector3(0, 90, 0)); return roof;
     }
 
     /// <summary>A place to work at.</summary>

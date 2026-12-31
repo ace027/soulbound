@@ -61,6 +61,7 @@ public class SavedLifeTests
             else if (p.Name == "People") Assert.Equivalent(l.People, back.People, strict: true);
             else if (p.Name == "Standings") Assert.Equivalent(l.Standings, back.Standings, strict: true);
             else if (p.Name == "Pack") Assert.Equal(Keeper.Save(Content, 1, l.Pack.Keep), Keeper.Save(Content, 1, back.Pack.Keep));
+            else if (p.Name == "Homes") Assert.Equal(Keeper.Save(Content, SavedLife.Format, l.Homes.Keep), Keeper.Save(Content, SavedLife.Format, back.Homes.Keep));   // what is in them: see HomeTests
             else if (p.Name == "Towns") Assert.True(back.Towns.Empty);   // a part of its own in the save: see TownsfolkTests
             else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead" or "Patrol" or "Growth" or "SkillRecord" or "OathRecord" or "GiftRecord" or "Will" or "Bars" or "GolemRecord" or "Deeds") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
             else if (p.Name is not ("Powers" or "Vows")) Assert.Equal(p.GetValue(l), p.GetValue(back));   // worked out from what is saved

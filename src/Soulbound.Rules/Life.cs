@@ -71,6 +71,9 @@ public sealed class LifeState
     public Dictionary<string, int> LearnedOn { get; } = [];
     /// <summary>What it needs to count the deeds of its forms right.</summary>
     public DeedRecord Deeds { get; } = new();
+    /// <summary>Its camp and its home, where it is lived alone.</summary>
+    public HomeRecord Homes => _homes ??= new(Content);
+    private HomeRecord? _homes;
     private GeneralPowers? _powers;
     /// <summary>What its race's and general skills do for it.</summary>
     /// <summary>What it has learned of Battle Will. <see cref="WillArts"/> has the rules.</summary>

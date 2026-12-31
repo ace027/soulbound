@@ -262,6 +262,7 @@ public partial class Hud : CanvasLayer
         if (fight.HeavyCharge > 0.1) { Doing(Ui(fight.HeavyCharge >= 1 ? "heavy.full" : "heavy.charging"), fight.HeavyCharge); return; }   // a quick heavy blow needs no bar
         if (fight.Taking is { } taken) { _castBox.Visible = true; _castName.Text = Ui(_content.Materials[taken].Kind == "light" ? "belt.lighting" : "belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
         if (fight.Gathering is not null) { Doing(Ui($"gather.now.{_content.Materials[fight.Gathering].Gather}"), fight.GatheringShare); return; }
+        if (fight.Raising is { } site) { Doing(Ui("home.raising", _content.Name("building", site.Id)), fight.RaisedShare(site)); return; } if (fight.Pitching) { Doing(Ui("home.pitching"), fight.PitchingShare); return; }
         if (fight.Foraging) { Doing(Ui("gather.now.forage"), fight.ForagingShare); return; }
         if (Stealing is { } theft) { Doing(theft, fight.StealingShare); return; }
         if (fight.LeyTo is { } shrine) { Doing(Ui("ley.going", Main.ShrineName(_content, shrine)), fight.LeyShare); return; }
@@ -371,9 +372,11 @@ public partial class Hud : CanvasLayer
     public void CanEvolve(bool can) => _readyBox.Visible = can;
     public string Word(string key, params object[] with) => Ui(key, with);
     /// <summary>What the use key would do here, or nothing.</summary>
-    public void Offer(string? key, params object[] with) { _offerBox.Visible = key is not null; Offered = key is null ? null : Ui(key, with); if (key is not null) _offer.Text = Ui("interact", Ui("key.interact"), Ui(key, with)); }
+    public void Offer(string? key, params object[] with) { _offer.Modulate = Colors.White; _offerBox.Visible = key is not null; Offered = key is null ? null : Ui(key, with); if (key is not null) _offer.Text = Ui("interact", Ui("key.interact"), Ui(key, with)); }
     /// <summary>An offer whose words are ready.</summary>
-    public void Say(string words) { _offerBox.Visible = true; Offered = words; _offer.Text = Ui("interact", Ui("key.interact"), words); }
+    public void Say(string words) { _offer.Modulate = Colors.White; _offerBox.Visible = true; Offered = words; _offer.Text = Ui("interact", Ui("key.interact"), words); }
+    /// <summary>A line in the same place that no key belongs to.</summary>
+    public void Tell(string words, Color ink) { _offerBox.Visible = true; Offered = words; _offer.Text = words; _offer.Modulate = ink; }
     /// <summary>What the player has a hand in, and who sees it. Null when they steal nothing.</summary>
     public string? Stealing { get; set; }
     /// <summary>The words of that offer, for the tests.</summary>

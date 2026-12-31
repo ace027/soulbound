@@ -293,6 +293,7 @@
       "shardChance": 0.1,
       "secondUnitChance": 0.2,
       "shardChanceWithSkill": { "ore": 0.15 },
+      "rock": [ 2, 4 ],
       "skills": { "plant": "herbalism", "ore": "mining", "fish": "fishing" }
     },
     "food": {
