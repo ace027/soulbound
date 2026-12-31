@@ -203,6 +203,7 @@ public partial class MapScreen : CanvasLayer
             foreach (var (x, z) in Unknown) { var at = Place(_chart.At(x, z)); DrawCircle(at, 6, new Color("0b0f1a")); DrawArc(at, 6, 0, Mathf.Tau, 20, Hud.Ink, 1.6f, true); DrawCircle(at, 2, Hud.Ink); }
             // The player last, so that nothing hides them, but their arrow keeps its room from the names.
             var me = Place(_here); if (_yaw is not null) _taken.Add(new Rect2(me - Vector2.One * 9, Vector2.One * 18));
+            if (Home is { } mine) _taken.Add(new Rect2(Place(_chart.At(mine.X, mine.Z)) - Vector2.One * 10, Vector2.One * 20));
             void HomeName() { if (Home is { } at) Label(Ui.Word(_content, at.Ruin ? "map.home_left" : "map.home"), Place(_chart.At(at.X, at.Z)) + new Vector2(0, -13), 15, at.Ruin ? Hud.Dim : new Color("ffb36b"), true); }
             var named = marks.Count(m => m.Kind == MarkKind.Town); if (named == 0) HomeName();
             foreach (var m in marks.OrderBy(m => m.Kind == MarkKind.Town ? 0 : 1)) { Label(Areas.PlaceName(_content, m.Id), Place(_chart.At(m.X, m.Z)) + new Vector2(0, -11), m.Kind == MarkKind.Town ? 16 : 13, m.Kind == MarkKind.Town ? Hud.Gold : Hud.Ink, true); if (--named == 0) HomeName(); }   // the towns first, then the home, then the rest
