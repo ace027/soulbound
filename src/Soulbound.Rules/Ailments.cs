@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Soulbound.Rules;
 
 // Numbers tab, "Status effects". What each does is in spec.status; who can inflict one is with the skill, the weapon or the creature.
@@ -110,7 +112,7 @@ public sealed class UseDef
     /// <summary>This and another as one: one drink or one throw, and one wait.</summary>
     internal UseDef With(UseDef other) { var it = (UseDef)MemberwiseClone(); it.Also = other; return it; }
     /// <summary>Every effect it has, the first one first.</summary>
-    public IEnumerable<UseDef> Each { get { for (var u = this; u is not null; u = u.Also) yield return u; } }
+    [JsonIgnore] public IEnumerable<UseDef> Each { get { for (var u = this; u is not null; u = u.Also) yield return u; } }
 }
 
 /// <summary>A status effect a skill puts on whoever it hits.</summary>
