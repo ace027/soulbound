@@ -95,13 +95,15 @@ public sealed class Bot(ulong seed, bool good = false)
         return null;
         bool Useful(string id) => id switch
         {
-            "battle_cry" => angry > 1 && fight.CrySecondsLeft <= 0,
+            _ when fight.Lacks(id) is not null => false,
+            "battle_cry" or "war_cry" => angry > 1 && fight.CrySecondsLeft <= 0,
             "mana_shield" => angry > 0 && fight.ShieldSecondsLeft <= 0,
             "shadow_meld" => false,
             "tactical_retreat" => gap < 3 && fight.Life.Hp < 0.4 * LifeEngine.Derive(fight.Life).MaxHp,
             "gust_step" => gap is > 8 and < 12,
             _ when fight.Mends(id) => fight.Life.Hp < 0.6 * LifeEngine.Derive(fight.Life).MaxHp,
             _ when fight.IsWoven(id) => gap < 20,
+            _ when fight.IsWave(id) => gap < 4 + fight.StartsFarther(id),
             _ when fight.ReachOf(id) is > 0 and var reach => gap < reach,
             _ => gap < 5,
         };

@@ -23,6 +23,7 @@ public partial class Main
             worn.Main = new Gear { Kind = first.Kind, Material = first.Material, Aspect = first.Aspect, Quality = good }; worn.Suit = new Gear { Kind = "jerkin", Material = worn.Suit?.Material ?? "leather", Quality = good }; if (_content.Gear[first.Kind].Hands == 1) worn.Off = new Gear { Kind = "shield", Material = "iron", Quality = good };
             foreach (var rune in Asked("--carved")?.Split(',') ?? []) { var on = worn.Worn.First(g => (g.In?.Runes.Count ?? 0) < _fight.RuneSlots(g)); Imbued.Carve(_content, on, rune); }
         }
+        if (life.Belongings is { } bag) foreach (var thing in Asked("--carry")?.Split(',') ?? []) { var (id, count) = (thing.Split(':')[0], thing.Contains(':') ? int.Parse(thing.Split(':')[1]) : 1); bag.Goods[_content.Materials[id].Id] = bag.Goods.GetValueOrDefault(id) + count; }
         if (Asked("--held")?.Split(':') is { } held && life.Belongings?.Main is { } arm) { Imbued.Give(arm, _content.Skills[held[0]].Id, "crystal", held.Length > 1 ? int.Parse(held[1]) : _content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
         _piles?.QueueFree(); AddChild(_piles = new Piles()); _piles.Setup(_world, _fight);
         BeginBreaking();
@@ -95,7 +96,7 @@ public partial class Main
     {
         if (_bag is not null || _skills is not null || _weaving is not null || _techniques is not null || _tree is not null || _change is not null || _player.Down || _fight.Life.Belongings is null) return;
         if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_bag = new BagScreen()); _bag.Does = _link is null ? DoHere : DoThere; _bag.Looks = LookAt; _bag.Uses = UseHere; _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.Lays = LayTrapHere; _bag.AsksQuests += () => { CloseBag(); OpenQuests(QuestScreen.Shows.Held); };
+        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_bag = new BagScreen()); _bag.Does = _link is null ? DoHere : DoThere; _bag.Looks = LookAt; _bag.Uses = UseHere; _bag.Throws = ThrowHere; _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.Lays = LayTrapHere; _bag.AsksQuests += () => { CloseBag(); OpenQuests(QuestScreen.Shows.Held); };
         if (_bot is null) Hold(false);
     }
 
@@ -103,6 +104,8 @@ public partial class Main
     private ItemUse? DoHere(Chore what) { var came = _fight.Do(what, out var laid); if (laid is not null) _piles.Lay(laid, AtFeet()); return came; }
     /// <summary>A card was opened. Nothing waits for the answer.</summary>
     private void LookAt(Chore at) { if (_link is { } link) link.Press(at); else _fight.Do(at, out _); }
+    /// <summary>Put something on the belt to be thrown, or take it off again.</summary>
+    private ItemUse ThrowHere(string id) { var on = _fight.ToThrow != id; if (!_fight.PutToThrow(on ? id : null)) return ItemUse.NotNow; _link?.Press(Press.Take, Soulbound.Played.Input.Nobody, on ? id : "", Soulbound.Played.Input.Thrown); return ItemUse.Done; }
     private ItemUse UseHere(string id) { var came = _fight.Use(id); if (came == ItemUse.Done) _link?.Press(Press.Take, skill: id); return came; }
 
     private void CloseBag() { _bag?.QueueFree(); _bag = null; if (_link is null) Pause(false); else _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }

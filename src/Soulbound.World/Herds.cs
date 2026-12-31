@@ -28,6 +28,8 @@ public sealed class Herds
 
     public IReadOnlyCollection<int> Awake => _awake;
     public WorldGroup this[int number] => _all[number];
+    /// <summary>Whether this world has such a group. One that a test stages has a number of its own.</summary>
+    public bool Has(int number) => _all.ContainsKey(number);
     /// <summary>Told when a beaten group is whole again, just before it is woken.</summary>
     public Action<WorldGroup>? Returned { get; set; }
     /// <summary>How many of a group are left.</summary>

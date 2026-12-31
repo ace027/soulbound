@@ -3,7 +3,15 @@ namespace Soulbound.Rules;
 /// <summary>What one use of a technique does, and as which skill it counts.</summary>
 /// <param name="Id">The skill it counts for.</param>
 /// <param name="Around">It reaches everybody in <see cref="TechniquePlan.Meters"/>, whichever way they stand.</param>
-public sealed record FormUse(string Id, TechniquePlan Plan, bool Around = false);
+public sealed record FormUse(string Id, TechniquePlan Plan, bool Around = false)
+{
+    /// <summary>What it does to whoever it hits, besides what its intents do.</summary>
+    public IReadOnlyList<PlannedStatus> Statuses { get; init; } = [];
+    /// <summary>Its hits are arrows that leave one after another.</summary>
+    public bool Shoots { get; init; }
+    /// <summary>It throws something out of the bag.</summary>
+    public bool Throws { get; init; }
+}
 
 /// <summary>
 /// Battle Will in the played game: techniques built from a form and intents, stances, Surge, Will in the weapon, pressure, and cutting spells. <see cref="WillArts"/> has the rules, will.json the numbers.
@@ -53,13 +61,13 @@ public sealed partial class LiveCombat
     private string FamilyFor(WillTechnique t) => WillFamily is var own && !WillNumbers.Favors(own, t) && Outfit.Shield(Life) is not null ? "shields" : own;
 
     /// <summary>What a technique that is made of a form does in this life's hands, or null for every other skill. A skill of the catalog that is one says so here as well, with its own power and reach.</summary>
-    public FormUse? FormOf(string id) => WillTechnique.Of(id) is { } t && WillNumbers.Fits(t) ? new(id, PlanOf(t)) : null;
+    public FormUse? FormOf(string id) => WillTechnique.Of(id) is { } t && WillNumbers.Fits(t) ? new(id, PlanOf(t)) : Catalog(id);
     /// <summary>What a technique would do and cost with what is in the hands now.</summary>
     public TechniquePlan PlanOf(WillTechnique t) { var family = FamilyFor(t); return WillNumbers.Plan(Spec.Will, t, family, favorsAll: Powers.FavorsAll(family)); }
 
     public bool IsStance(string id) => _c.Skills[id].System == "will" && FormOf(id) is { Plan.WillPerSecond: > 0 };
     /// <summary>Whether it flies by itself. The caller only shows it.</summary>
-    public bool IsWave(string id) => FormOf(id) is { } f && WillNumbers.Forms[f.Plan.Technique.Form].Ranged;
+    public bool IsWave(string id) => FormOf(id) is { } f && (f.Shoots || WillNumbers.Forms[f.Plan.Technique.Form].Ranged);
     /// <summary>How far a strike's foe may stand, on top of what any strike may cross.</summary>
     public double StartsFarther(string id) => FormOf(id) is { } f ? f.Plan.Technique.Form == "lunge" ? f.Plan.Meters : IsWave(id) ? Math.Max(0, f.Plan.Meters - Live.StrikeFromMeters) : 0 : 0;
     /// <summary>For how long a skill that needs a block first can still be used after the last one. Forever for every other.</summary>
@@ -84,6 +92,7 @@ public sealed partial class LiveCombat
         var (id, plan) = (form.Id, form.Plan); if (plan.WillPerSecond > 0) return TakeStance(id, plan);
         if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy;
         if (plan.WithinSeconds > 0 && Time - _stoppedAt > plan.WithinSeconds) return SkillUse.NoBlock;
+        if (Lacks(id) is { } lacks) return lacks;
         if (reached.FirstOrDefault(f => f.Alive) is not { } foe) return SkillUse.NoTarget;
         if (!CanPay(id)) return SkillUse.NotEnoughWill; if (OathStopsStrike(id)) return SkillUse.Oath;
         DoesHarm(); LowerGuard(); Pay(id); CurrentSwing = null; BeginBlow(); if (plan.WithinSeconds > 0) { _stoppedAt = double.NegativeInfinity; _counterWard = plan.Wards; }
@@ -91,7 +100,8 @@ public sealed partial class LiveCombat
         var cuts = plan.CutsSpells && WeaponImbued && foe.Casting && !IsWave(id); var sooner = !cuts && !plan.Technique.Intents.Contains("swift") && _way.FreeSwift() ? 1 - WillNumbers.Intents["swift"].Sooner : 1; if (sooner < 1) GiftStirred?.Invoke("momentum");
         var seconds = Math.Max(0.1, StrikeSeconds(id) - plan.Sooner) * sooner / _own.Acts(Status); _busyUntil = Time + seconds; if (plan.SteadySeconds > 0) _steadyUntil = _busyUntil + plan.SteadySeconds;
         CurrentTechnique = new Technique(id, seconds) { LandsIn = cuts ? WillNumbers.Imbuing.StrikesCastersInSeconds : null, Sooner = sooner };
-        if (IsWave(id))
+        if (form.Shoots) Draws(form, foe, seconds);
+        else if (IsWave(id))
         {
             var (x, y, z) = Ground?.Me ?? default; var to = Ground?.At(foe) ?? (0, 0, 1); var (wx, wz) = (to.Item1 - x, to.Item3 - z); var far = Math.Max(1e-6, Math.Sqrt(wx * wx + wz * wz));
             _wave = new() { Id = id, Leaves = Time + seconds * Live.WaveLeavesAt, X = x, Y = y, Z = z, WayX = wx / far, WayZ = wz / far, Aimed = foe };
@@ -119,7 +129,7 @@ public sealed partial class LiveCombat
     private double Hit(FormUse form, Foe foe, bool first, double offFace, out double threw, Bound with, Action<bool>? critical = null)
     {
         threw = 0; if (!foe.Alive) return 0; Join(foe); if (GoesWide(_own)) return 0;
-        var plan = form.Plan; var casts = foe.Casting; var damage = Deal(foe, plan.PerHit * with.Scale, first ? 1 : 0, pierces: plan.IgnoresArmor, offFace: offFace, skilled: Skilled); critical?.Invoke(CriticalBlow);
+        var plan = form.Plan; var casts = foe.Casting; var damage = Deal(foe, plan.PerHit * with.Scale, first ? 1 : 0, pierces: plan.IgnoresArmor, offFace: offFace, shot: form.Shoots, skilled: Skilled, ends: Ends(form.Id, foe)); critical?.Invoke(CriticalBlow); AlsoDoes(form, foe);
         if (plan.Bleeds > 0 && foe.Fights) Inflict(foe, "bleed", plan.Bleeds * with.Scale);
         if (plan.Staggers) threw = Throw(foe);
         if (casts && plan.CutsSpells && foe.Fights && _arts.Cut(plan, _arts.NeedsFor(foe.Def), MetersTo(foe), foe.Ailing ??= new(), Time, FoesTime))
@@ -224,7 +234,7 @@ public sealed partial class LiveCombat
     private double PriceOfWill(string id) => id switch
     {
         WillPlaces.Surge => SurgeNow().Will, WillPlaces.Imbue => WillNumbers.Imbuing.Will,
-        _ when Surging && id != BattleCry => 0,
+        _ when Surging && !IsCry(id) => 0,
         _ => FormOf(id) is { Plan: var p } ? Math.Max(p.Will, p.WillPerSecond) : Formulas.WillCost(Spec.Will, _c.Skills[id].Power ?? 0)
     };
 
@@ -272,23 +282,23 @@ public sealed partial class LiveCombat
         WatchMeters();
         if (_counterWard > 0 && !InFight) _counterWard = 0;
         if (_stance is not null && (!InFight || Fallen)) LeaveStance();
-        if (Mirrors) { if (_wave is { } shown && Time >= shown.Leaves) { _wave = null; if (CurrentTechnique?.Id == shown.Id) WaveLeft?.Invoke(shown.Id, (shown.WayX, shown.WayZ)); } return; }   // whom it meets, the region says
+        if (Mirrors) { if (_wave is { } shown && Time >= shown.Leaves) { _wave = null; if (CurrentTechnique?.Id == shown.Id) WaveLeft?.Invoke(shown.Id, (shown.WayX, shown.WayZ)); } ArrowsFly(); return; }   // whom it meets, the region says
         if (Stands is { } stance && !Surging) { Will = Math.Max(0, Will - stance.WillPerSecond * seconds); if (Will <= 0) LeaveStance(); }
-        if (Fallen) { _later.Clear(); _wave = null; return; }
+        if (Fallen) { _later.Clear(); _arrows.Clear(); _wave = null; return; }
         if (InFight && _arts.WillFrom(_foes.Where(f => f.Fights && f.Person is null && MetersTo(f) <= WillNumbers.Gains.StrongerFoeMeters).Select(f => (f.Def.Tier, f.Level))) is > 0 and var strong) AddWill(strong * seconds);
         for (var i = 0; i < _later.Count; i++)
         {
-            var h = _later[i]; if (Time < h.At) continue; _later.RemoveAt(i--); if (!h.Foe.Fights || Helpless || MetersTo(h.Foe) > Live.SwingMeters + Reach + Live.LaterHitSlack) continue;
+            var h = _later[i]; if (Time < h.At) continue; _later.RemoveAt(i--); if (!h.Foe.Fights || Helpless || MetersTo(h.Foe) > Math.Max(Live.SwingMeters + Reach, FormOf(h.Id)?.Plan is { Everyone: true } wide ? wide.Meters : 0) + Live.LaterHitSlack) continue;
             var form = FormOf(h.Id)?.Plan; var pierces = form?.IgnoresArmor ?? 0; var damage = Deal(h.Foe, h.Power * h.With.Scale, 0, blow: false, pierces: pierces, skilled: Skilled); if (damage > 0) damage += GiftRepeats(h.Foe, h.Power * h.With.Scale, pierces);
             damage += SpellLands(h.Foe, h.With, form is { } p ? p.PerHit / p.Power : 0, false); if (damage > 0) AlsoHit?.Invoke(h.Foe, h.Id, damage, 0);
         }
-        if (_wave is not null) WaveFlies(_wave);
+        if (_wave is not null) WaveFlies(_wave); ArrowsFly();
         Presses(); foreach (var (foe, until) in _cowed) if (Time >= until || !foe.Alive) Recovers(foe);
     }
 
     private void Recovers(Foe foe) { _cowed.Remove(foe); if (foe.CowedUntil <= FoesTime || Shared is null) foe.CowedUntil = double.NegativeInfinity; }
     /// <summary>The fight is over, and with it what was still on its way.</summary>
-    private void WillRests() { LeaveStance(); _later.Clear(); _wave = null; _counterWard = 0; foreach (var foe in _cowed.Keys) Recovers(foe); if (!Fallen) OffersWill(); }
+    private void WillRests() { LeaveStance(); _later.Clear(); _arrows.Clear(); _wave = null; _counterWard = 0; foreach (var foe in _cowed.Keys) Recovers(foe); if (!Fallen) OffersWill(); }
 
     private void WaveFlies(WillWave w)
     {
@@ -314,7 +324,7 @@ public sealed partial class LiveCombat
         _arts.Show(w.Surge > 0 ? Time + w.Surge : Math.Min(_arts.SurgeEnds, Time), Time + w.Imbued);
         if (_stance == w.Stance) return; _stance = w.Stance is { } id && FormOf(id) is not null ? id : null; StanceChanged?.Invoke(_stance);
     }
-    private void ReplaceWill(LiveCombat before) { AlsoHit = before.AlsoHit; WaveLeft = before.WaveLeft; StanceChanged = before.StanceChanged; Surged = before.Surged; ImbuedWeapon = before.ImbuedWeapon; Felt = before.Felt; SpellCut = before.SpellCut; Offers = before.Offers; CarriedOver = before.CarriedOver; BecameDivided = before.BecameDivided; }
+    private void ReplaceWill(LiveCombat before) { AlsoHit = before.AlsoHit; WaveLeft = before.WaveLeft; ArrowLeft = before.ArrowLeft; StanceChanged = before.StanceChanged; Surged = before.Surged; ImbuedWeapon = before.ImbuedWeapon; Felt = before.Felt; SpellCut = before.SpellCut; Offers = before.Offers; CarriedOver = before.CarriedOver; BecameDivided = before.BecameDivided; }
 
     private static Bound Keep(Keeper k, Bound b) => new(k.It(b.Scale), k.It(b.Spell), k.It(b.Times));
 

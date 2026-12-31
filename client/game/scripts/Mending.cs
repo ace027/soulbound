@@ -93,6 +93,7 @@ public partial class Main
     /// <summary>Why something carried can't be used now.</summary>
     internal static string Refusal(ContentSet c, LiveCombat fight, string id, ItemUse came) => came switch
     {
+        ItemUse.NotYet or ItemUse.NoNeed when id == fight.ToThrow => Ui.Word(c, came == ItemUse.NoNeed ? "belt.nobody" : "belt.busy"), 
         ItemUse.NotYet => Ui.Word(c, "belt.not_yet", $"{Math.Ceiling(fight.PotionReadyIn):0}"), ItemUse.NoHelp => Ui.Word(c, "belt.no_help"), ItemUse.NoNeed => Ui.Word(c, "belt.no_need"),
         ItemUse.Oath => Ui.Word(c, "belt.oath"), ItemUse.NotNow when c.Materials[id].Use is { OnlyInPeace: true } && fight.InFight => Ui.Word(c, "belt.peace"), _ => Ui.Word(c, "belt.busy"),
     };

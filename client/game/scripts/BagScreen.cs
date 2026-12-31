@@ -34,6 +34,8 @@ public partial class BagScreen : CanvasLayer
     /// <summary>The card of a thing was opened.</summary>
     public Action<Chore>? Looks { get; set; }
     public Func<string, ItemUse> Uses { get; set; } = _ => ItemUse.NotNow;
+    /// <summary>Puts something on the belt to be thrown, or takes it off.</summary>
+    public Func<string, ItemUse> Throws { get; set; } = _ => ItemUse.NotNow;
     /// <summary>Lay a trap where the player stands.</summary>
     public Func<string, ItemUse>? Lays { get; set; }
     /// <summary>The player wants to see the quests they hold.</summary>
@@ -190,7 +192,7 @@ public partial class BagScreen : CanvasLayer
                 if (gear!.Condition < 1) Add("repair", Shop("repair", Merchant.RepairCost(Life, gear)), () => With(ChoreKind.Mend));
             }
         }
-        else if (t.Material is { } id) { if (_content.Materials[id].Use is { Trap: true }) Add("lay", Say("lay"), () => { Closed?.Invoke(); return Lays?.Invoke(id) ?? ItemUse.NotNow; }); else if (_fight.UseOf(id) is { Revives: 0 } use && _content.Materials[id].Kind != "kit") Add("use", Say(use.Meal is null ? "use" : "eat"), () => Uses(id)); Add("drop", Say("drop"), () => Does(new(ChoreKind.Drop, id))); if (t.Count > 1) Add("drop_all", Say("drop_all"), () => Does(new(ChoreKind.Drop, id, t.Count))); }
+        else if (t.Material is { } id) { if (_content.Materials[id].Use is { Trap: true }) Add("lay", Say("lay"), () => { Closed?.Invoke(); return Lays?.Invoke(id) ?? ItemUse.NotNow; }); else if (_fight.UseOf(id) is { Revives: 0 } use && _content.Materials[id].Kind != "kit") Add("use", Say(use.Meal is null ? "use" : "eat"), () => Uses(id)); if (_fight.ToThrow == id || _fight.CanBeThrown(id)) Add("throw", Say(_fight.ToThrow == id ? "throw_not" : "throw"), () => Throws(id)); Add("drop", Say("drop"), () => Does(new(ChoreKind.Drop, id))); if (t.Count > 1) Add("drop_all", Say("drop_all"), () => Does(new(ChoreKind.Drop, id, t.Count))); }
         else if (t.Where == Lies.Bag)
         {
             var def = _content.Gear[gear!.Kind]; if (Outfit.CanHold(Life)) Add("wear", Say("wear"), () => With(ChoreKind.Wear));

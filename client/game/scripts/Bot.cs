@@ -51,7 +51,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
         if (reacts && Mix(fight, foe, gap, me) is > 0 and var mixed) return mixed;
         int Runners(string id) { var n = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < fight.ReachOf(id) && fight.Frightens(id, c.Foe)) n++; return n; }
-        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && !Carried(fight, bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.IsShout(bar[i]) ? Runners(bar[i]) is > 1 || Runners(bar[i]) > 0 && Hurt(fight, 0.6) : fight.SkillOf(bar[i]) switch
+        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && !Waits(fight, bar[i], angry) && !Carried(fight, bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : fight.IsCry(bar[i]) ? bar[i] != "taunt" && !(bar[i] == "battle_cry" && Has(bar, "war_cry")) && angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.IsShout(bar[i]) ? Runners(bar[i]) is > 1 || Runners(bar[i]) > 0 && Hurt(fight, 0.6) : fight.SkillOf(bar[i]) switch
         {
             "tactical_retreat" => false,   // only from a blow, below
             "gust_step" => false,          // it has nowhere to be
@@ -71,9 +71,18 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     /// <summary>With a Surge on the bar, Will is kept for it. A Surge needs a full meter, and during it techniques are free.</summary>
     private static bool Saves(LiveCombat fight, string place)
     {
-        if (place == WillPlaces.Surge || fight.Surging || Stands(fight, place) || !(place is WillPlaces.Imbue or "power_strike" or "battle_cry" || fight.FormOf(fight.SkillOf(place)) is not null)) return false;
+        if (place == WillPlaces.Surge || fight.Surging || Stands(fight, place) || !(place is WillPlaces.Imbue or "power_strike" or "battle_cry" or "war_cry" || fight.FormOf(fight.SkillOf(place)) is not null)) return false;
         foreach (var on in fight.SkillBar) if (on == WillPlaces.Surge) return true; return false;
     }
+    /// <summary>Will is kept for the dearer technique of the catalog, as long as it would do more now. One that hits all around is for two foes or more.</summary>
+    private static bool Waits(LiveCombat fight, string place, int angry)
+    {
+        bool Crowd(string id) => fight.FormOf(id) is { Around: true }; if (Crowd(place) && angry < 2) return true; if (place != "power_strike" || fight.Surging) return false;
+        if (angry > 1 && fight.CrySecondsLeft <= 0 && Has(fight.SkillBar, "war_cry") && fight.Price("war_cry") <= fight.MaxWill) return true;   // several at once: the cry comes first
+        foreach (var on in fight.SkillBar) if (on is not ("power_strike" or "fortress") && !on.StartsWith("will:") && !on.StartsWith("tech:") && fight.FormOf(on) is not null && fight.Lacks(on) is null && fight.Price(on) <= fight.MaxWill && (angry > 1 || !Crowd(on))) return true;
+        return false;
+    }
+    private static bool Has(IReadOnlyList<string> bar, string id) { foreach (var on in bar) if (on == id) return true; return false; }
     /// <summary>A spell that a technique on the bar carries is let go alone only when there are motes for both.</summary>
     private static bool Carried(LiveCombat fight, string place)
     {
@@ -86,10 +95,14 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     private bool Wields(LiveCombat fight, string place, Creature foe, float gap, Player me)
     {
         var magic = foe.Foe.Def.Power == "magic"; if (place == WillPlaces.Surge) return gap < 5 && !fight.Surging; if (place == WillPlaces.Imbue) return gap < 6 && !fight.WeaponImbued && (cuts && magic || LiveCombat.IsSpirit(foe.Foe));
+        if (fight.Lacks(fight.SkillOf(place)) is not null) return false;
+        if (place == "fortress") return fight.Planted ? !Reaches(foe, gap, fight) : fight.Stance is null && Reaches(foe, gap, fight) && fight.Will > 0.01 * fight.MaxWill;   // nobody takes a step in it: up when the next one has to be walked to
         if (fight.IsStance(place)) return gap < 5 && fight.Stance is null && fight.Will > 0.01 * fight.MaxWill; if (fight.WindowLeft(place) <= 0) return false;
         if (cuts && magic && fight.FormOf(place)!.Plan.CutsSpells) return Seen(foe, fight.Time) && gap < 5 && fight.WeaponImbued;
         return gap < 5 + (float)fight.StartsFarther(place) && me.Sees(foe);
     }
+
+    private static bool Reaches(Creature foe, float gap, LiveCombat fight) => gap <= (fight.Range > 0 ? 12 : 1.55f + (float)fight.Reach) + foe.Bulk || foe.Angry && gap < foe.Reach + 1;
 
     /// <summary>The bolt that reacts with the sign on a foe. On one without a sign, a bolt that another on the bar could answer, once there are motes for both.</summary>
     private static int Mix(LiveCombat fight, Creature foe, float gap, Player me)
@@ -166,9 +179,10 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         if (!careless && foe.BlowIn is { } blow && gap < Mathf.Max(5, foe.Reach + 1))
         {
             if (_seen != foe) { _seen = foe; _circles = 0; _lead = _rng.RandfRange(0.05f, good ? 0.25f : 0.5f); _dodges = _rng.Randf() < 0.12f; }
+            if (fight.Planted) _dodges = false;   // a dodge would end it
             if (_dodges) want.Dodge = blow < 0.15f; else want.Guard = blow < _lead + 0.1f;
             if (want.Dodge) want.Move = to.Normalized().Rotated(Vector3.Up, 1.4f);
-            if (!want.Guard && !want.Dodge && gap < 4 + foe.Bulk && Around(me, fight, foe) is { } side) { want.Move = side; want.Sprint = true; return want; }
+            if (!want.Guard && !want.Dodge && !fight.Planted && gap < 4 + foe.Bulk && Around(me, fight, foe) is { } side) { want.Move = side; want.Sprint = true; return want; }
             if (blow > _lead + 0.75f) want.Attack = true;
             if (blow > 0.6f) want.Gift = Many(fight, gap); if (blow > 0.6f) want.Skill = Skill(me, creatures, fight, foe, gap);   // it lands first, and stops the blow
             if (Retreat(fight, blow) is > 0 and var away) want = new Intent { Skill = away };

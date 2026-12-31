@@ -104,6 +104,22 @@ public partial class Main
             await Once(new Intent { Weave = true }); await Until(() => _weaving is not null); _weaving?.Turn(); Check("it turns to the techniques", _techniques is not null && _weaving is null); if (_techniques is null) return; var made = _techniques.Made.Id; Press(_techniques.Take, made);
             Check($"{made} is tried out", await Until(() => _fight.Trying == made)); await Wait(0.3); Check("and that page closes too", _techniques is null); CloseTechniques();
         }
+        else if (asked == "cries")
+        {
+            // Two fight side by side. One draws the foe off the other, and lifts both with a war cry.
+            var first = _link!.Me!.Value.Name == "Ida"; float Price(string id) => (float)_fight.Price(id); int Place(string id) => _fight.SkillBar.ToList().IndexOf(id) + 1;
+            void Fights() => _errand = () => _bot!.Think(_player, _creatures, _fight) with { Skill = 0, Aim = _camera.Forward };
+            Creature? Theirs() => _creatures.Where((c, i) => c.Solid && c.Foe.Alive && _link.Beasts[i].View.Target >= 0 && _link.Beasts[i].View.Target != _link.You && c.Position.DistanceTo(_player.Position) < 8).FirstOrDefault(); bool OnMe(Creature c) => _link.Beasts[_creatures.IndexOf(c)].View.Target == _link.You;
+            Fights();
+            if (first)
+            {
+                Creature? foe = null; var drawn = false; for (var i = 0; i < 6 && !drawn; i++) { if (!await Until(() => _fight.Will >= Price("taunt") && !_player.Down && (foe = Theirs()) is not null, 60)) break; await Once(new Intent { Skill = Place("taunt") }); drawn = await Until(() => OnMe(foe!), 1.5); Fights(); await Wait(2); }
+                Check($"a taunt draws the {foe?.Kind.Id} off {(foe is null ? "nobody" : "the other")}", drawn);
+                Check($"there is Will for a war cry: {_fight.Will:0} of {Price("war_cry"):0}", await Until(() => _fight.Will >= Price("war_cry") && !_player.Down && _creatures.Any(c => c.Angry && c.Foe.Alive && c.Position.DistanceTo(_player.Position) < 8), 70)); await Once(new Intent { Skill = Place("war_cry") });
+                Check($"it lifts whoever gave it: {_fight.CrySecondsLeft:0.0} s", await Until(() => _fight.CrySecondsLeft > 5, 1.5)); Fights(); await Wait(3);
+            }
+            else { var lifted = await Until(() => _fight.CrySecondsLeft > 5, 140); Check($"the war cry of another lifts them too: {_fight.CrySecondsLeft:0.0} s", lifted); }
+        }
         else if (asked is "opens" or "follows" or "calls" or "comes")
         {
             // Two players with the same birthright. One uses it, and the other does what it is for.

@@ -48,7 +48,7 @@ public partial class Main
     // ---- tracks --------------------------------------------------------------------------------------
 
     private int HerdOf(Foe foe) => _creatures.Find(c => c.Foe == foe)?.Mind.Herd ?? -1;
-    private bool AllFollowed(Foe foe) => HerdOf(foe) is >= 0 and var herd && _herds is { } herds && _followed.GetValueOrDefault(herd) >= herds[herd].Count;
+    private bool AllFollowed(Foe foe) => HerdOf(foe) is >= 0 and var herd && _herds is { } herds && herds.Has(herd) && _followed.GetValueOrDefault(herd) >= herds[herd].Count;
 
     /// <summary>Who went where, and whether the player follows somebody. Called in a game played alone and in a shared one, where the server counts for itself.</summary>
     private void StepWays()

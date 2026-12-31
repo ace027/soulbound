@@ -18,6 +18,7 @@ public sealed partial class Bolts : Node3D
         /// <summary>It is only a picture: a server flies the real one. This is what the server knows it by, or 0 for another player's.</summary>
         public int? Number { get; init; }
         public bool Arrow { get; init; } = shot is not null;
+        public bool Tossed { get; init; }
     }
 
     private static readonly Color Wood = new("e9dcc0");
@@ -56,6 +57,13 @@ public sealed partial class Bolts : Node3D
         AddChild(arrow); arrow.GlobalPosition = from; Point(arrow, way.Normalized()); _flying.Add(new Shown(null, shot, Wood, arrow, way.Normalized(), to, meters ?? (float)_fight.Range) { Number = number, Arrow = true });
     }
 
+    /// <summary>Something thrown by hand flies there. The rules know when it lands, so this only shows it.</summary>
+    public void Toss(Vector3 from, Vector3 way, Creature? to, float meters)
+    {
+        var thing = new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.09f, Height = 0.16f, RadialSegments = 8, Rings = 4, Material = Look.Plain(Wood) } };
+        AddChild(thing); thing.GlobalPosition = from; _flying.Add(new Shown(null, null, Wood, thing, way.Normalized(), to, meters) { Number = 0, Tossed = true });
+    }
+
     private static void Point(Node3D arrow, Vector3 way) => arrow.LookAt(arrow.GlobalPosition + way, Mathf.Abs(way.Y) > 0.98f ? Vector3.Right : Vector3.Up);
 
     public void Keep(Keeper k)
@@ -83,7 +91,7 @@ public sealed partial class Bolts : Node3D
         var live = _fight.Life.Content.Config.Assumed.LiveCombat;
         for (var i = _flying.Count - 1; i >= 0; i--)
         {
-            var f = _flying[i]; var tint = f.Tint; var speed = (float)(f.Arrow ? live.ArrowMetersPerSecond : live.BoltMetersPerSecond); var from = f.Orb.GlobalPosition;
+            var f = _flying[i]; var tint = f.Tint; var speed = (float)(f.Tossed ? live.ThrownMetersPerSecond : f.Arrow ? live.ArrowMetersPerSecond : live.BoltMetersPerSecond); var from = f.Orb.GlobalPosition;
             if (f.To is { Solid: true } aim) f.Flight.Turn(aim.Middle.Plain(), dt);
             var by = f.Flight.Meters(speed, dt); var to = from + f.Way * by; var wall = Met(from, to);
             var end = wall ?? to; var struck = First(from, end, f.Bolt);
@@ -107,6 +115,7 @@ public sealed partial class Bolts : Node3D
             f.Flight.Left -= by; f.Orb.GlobalPosition = end; f.Flight.At = end.Plain();
             if (wall is not null || f.Flight.Left <= 0.01f) { Gone(i, f); if (f.Bolt is { } ends && (f.Number is null ? _fight.BoltEnds(ends, (end.X, end.Y, end.Z)) : ends.AreaMeters > 0)) Burst?.Invoke(ends, end); if (f.Bolt is not null) _effects.Ring(end, 0.8f, tint, 0.3f); if (wall is not null) _effects.Sparks(end, -f.Way, tint, 10, 4); continue; }
             if (f.Arrow) { Point(f.Orb, f.Way); continue; }
+            if (f.Tossed) { f.Orb.RotateX(dt * 12); continue; }
             if (f.Bolt!.Through) Point(f.Orb, f.Way); else { f.Orb.RotateY(dt * 14); f.Orb.RotateX(dt * 9); }
             if ((f.Trail += by) > 0.9f) { f.Trail = 0; _effects.Ring(end, 0.42f, tint, 0.28f); }
         }

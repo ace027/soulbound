@@ -184,6 +184,196 @@
       "source": "designer",
       "target": "area",
       "power": 1.8
+    },
+    {
+      "id": "shield_bash",
+      "number": 18,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "defense"
+      ],
+      "power": 8,
+      "unlock": [
+        {
+          "counter": "blocks_with_shield",
+          "gte": 40
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "earthshaker",
+      "number": 90,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "earth",
+        "melee"
+      ],
+      "power": 14,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "rapid_fire",
+      "number": 93,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "ranged"
+      ],
+      "power": 14,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "blade_dance",
+      "number": 95,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "melee"
+      ],
+      "power": 14,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "assassinate",
+      "number": 97,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "stealth"
+      ],
+      "power": 14,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "war_cry",
+      "number": 99,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "social",
+        "combat"
+      ],
+      "power": 14,
+      "unlock": null,
+      "source": "designer",
+      "target": "area"
+    },
+    {
+      "id": "throwing",
+      "number": 15,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "ranged"
+      ],
+      "power": 8,
+      "unlock": [
+        {
+          "counter": "things_thrown",
+          "gte": 50
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "pin_down",
+      "number": 37,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "ranged"
+      ],
+      "power": 8,
+      "unlock": [
+        {
+          "counter": "hits_on_fleeing",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "taunt",
+      "number": 39,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "defense",
+        "social"
+      ],
+      "power": 8,
+      "unlock": [
+        {
+          "counter": "attacks_drawn",
+          "gte": 15
+        }
+      ],
+      "source": "designer",
+      "target": "area"
+    },
+    {
+      "id": "eagle_eye",
+      "number": 92,
+      "tier": "advanced",
+      "category": "passive",
+      "system": "will",
+      "tags": [
+        "ranged"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "perfect_parry",
+      "number": 94,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "melee"
+      ],
+      "power": 0,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "fortress",
+      "number": 98,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "defense"
+      ],
+      "power": 14,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
     }
   ]
 }

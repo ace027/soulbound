@@ -90,12 +90,12 @@ public class LiveGrowthTests
     [Fact]
     public void ASkillThatWouldLeaveTheBarAsksFirst()
     {
-        var f = New("ember_bolt", "battle_cry"); var l = f.Life; Master(l, "power_strike"); l.Skills["battle_cry"].Level = 10; l.Growth.Finishers["power_strike"] = 5; l.BarOrder.AddRange(["power_strike", "battle_cry", "ember_bolt"]); var rank = LifeEngine.Rank(l, "will");
+        var f = New("ember_bolt", "feint"); var l = f.Life; Master(l, "power_strike"); l.Skills["feint"].Level = 10; l.Growth.Finishers["power_strike"] = 5; l.BarOrder.AddRange(["power_strike", "feint", "ember_bolt"]); var rank = LifeEngine.Rank(l, "will");
         Assert.Equal(new NextStep("power_strike", "executioner", Waits.Choice, f.GrowsInto("power_strike")!.RankNeeded), f.GrowsInto("power_strike")); for (var i = 0; i < 3; i++) Assert.Empty(LifeEngine.EvolveSkills(l));
         Assert.Equal("executioner", Assert.Single(f.Growth.NewOffers()).To); Assert.Empty(f.Growth.NewOffers()); Assert.Equal("power_strike", Assert.Single(f.Growth.Offers()).From);   // told once, open for good
         using var room = new MemoryStream(); using (var w = new BinaryWriter(room, System.Text.Encoding.UTF8, true)) SavedLife.Write(l, w); var back = SavedGame.LifeFrom(Content, room.ToArray()); Assert.Empty(new SkillGrowth(back, back.Growth).NewOffers()); Assert.Single(new SkillGrowth(back, back.Growth).Offers());
         var foe = Put(f, 1); f.Engage(foe); Assert.Null(f.Grow("power_strike")); Assert.Null(New("power_strike").Grow("power_strike")); foe.Hp = 0; f = new LiveCombat(Content, l, Content.Regions["sunfields"], new Random(3)) { Ground = new Line() };
-        Assert.Null(f.Grow("battle_cry")); Assert.Equal("executioner", f.Grow("power_strike")); Assert.Equal(["battle_cry", "ember_bolt"], f.SkillBar); Assert.True(LifeEngine.IsActive(l, "executioner")); Assert.True(LifeEngine.Knows(l, "power_strike")); Assert.True(LifeEngine.Rank(l, "will") >= rank);
+        Assert.Null(f.Grow("feint")); Assert.Equal("executioner", f.Grow("power_strike")); Assert.Equal(["feint", "ember_bolt"], f.SkillBar); Assert.True(LifeEngine.IsActive(l, "executioner")); Assert.True(LifeEngine.Knows(l, "power_strike")); Assert.True(LifeEngine.Rank(l, "will") >= rank);
         Assert.Null(f.Grow("power_strike")); Assert.Empty(f.Growth.Offers()); Assert.DoesNotContain("power_strike", l.BarOrder);
     }
 

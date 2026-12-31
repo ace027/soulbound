@@ -102,7 +102,7 @@ public partial class Main
             link.Stand(new(_player.Position.X, _player.Position.Z), _player.Yaw, _player.Arrives, _player.Position.Y, _player.Grounded || _fight.Afloat);
         }
         Talks(); _world.Age = Math.Max(0, link.Age + link.Time);
-        var foe = Focus(); if (_change is null && _talk is null) _camera.Follow((float)delta, _world, _player.Position, foe?.Position, _effects.Shake); if (_bot is not null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
+        var foe = Focus(); _camera.Closer = _player.Closer; if (_change is null && _talk is null) _camera.Follow((float)delta, _world, _player.Position, foe?.Position, _effects.Shake); if (_bot is not null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
         RenderingServer.GlobalShaderParameterSet(Names.Of("walker"), _player.Position); _hud.Stealing = _fight.Stealing ? StealingWords : null; _hud.Refresh((float)delta, _fight, StepSenses((float)delta, foe)); _hud.Track((float)delta, QuestNotes);
         if (_player.Down && !_toldFallen) { _toldFallen = true; FallTogether(); } if (_fallen is not null) StepFallTogether((float)delta, Nearest(fallen: false)); else TellReady();
         if (Pictures && other.Name is not null) { _shotAt ??= Moment(link.Sight); if (link.Time >= _shotAt) { TakeTogether(); return; } }
@@ -170,7 +170,7 @@ public partial class Main
         {
             var behind = trap + ((trap - comes.Position) with { Y = 0 }).Normalized() * 2.5f; var go = (behind - _player.Position) with { Y = 0 }; return go.Length() < 0.6f ? new Intent() : new Intent { Move = go.Normalized(), Sprint = _fight.Will > 30 };
         }
-        if (_link.Time > _throwsAt && _fight.Belt.FirstOrDefault(id => own.GetValueOrDefault(id) > 0 && (angry ? _content.Materials[id].Use!.Boost is "smoke" or "sleep" : IsTrap(id) && _fight.AtPeace && _fight.Traps.Count < 3 && _creatures.Exists(c => c.Solid && c.Position.DistanceTo(_player.Position) < 26))) is { } thing)
+        if (_link.Time > _throwsAt && _fight.Belt.FirstOrDefault(id => own.GetValueOrDefault(id) > 0 && (angry ? _content.Materials[id].Use?.Boost is "smoke" or "sleep" : IsTrap(id) && _fight.AtPeace && _fight.Traps.Count < 3 && _creatures.Exists(c => c.Solid && c.Position.DistanceTo(_player.Position) < 26))) is { } thing)
         {
             _throwsAt = _link.Time + (angry ? 6 : 9); _fight.AtHand = thing; if (angry) _threw++; else { _lays++; _standsUntil = _link.Time + 3.6; } return new Intent { Take = true, Aim = want.Aim };
         }
@@ -307,7 +307,7 @@ public partial class Main
     {
         var said = e.Text.Split(' '); float Number(int i) => float.Parse(said[i], CultureInfo.InvariantCulture); var rise = Number(3); var flat = Mathf.Sqrt(Mathf.Max(0, 1 - rise * rise));
         var to = (e.Who >> 8) - 1 is >= 0 and var n && n < _creatures.Count ? _creatures[n] : null; var from = new Vector3(e.A, Number(2), e.B); var way = new Vector3(Mathf.Sin(e.C) * flat, rise, Mathf.Cos(e.C) * flat);
-        if (said[0] == "arrow") _bolts.Shoot(null, from, way, to, 0, Number(1)); else if (_content.Skills.TryGetValue(said[0], out var spell)) _bolts.Throw(_fight.Seen(spell.Id), from, way, to, 0);
+        if (said[0] == LiveCombat.Throwing) _bolts.Toss(from, way, to, Number(1)); else if (said[0] == "arrow") _bolts.Shoot(null, from, way, to, 0, Number(1)); else if (_content.Skills.TryGetValue(said[0], out var spell)) _bolts.Throw(_fight.Seen(spell.Id), from, way, to, 0);
     }
 
     // ---- pictures and measuring ------------------------------------------------------------------

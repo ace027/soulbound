@@ -179,6 +179,7 @@ The named people are the same for everybody, and each player has an acquaintance
 - **Nobody is held up.** The person goes on with their day while somebody talks to them. Several players can talk to one person at once, and none of them hears the others.
 - **The skill bar, sleeping skills and new spells** are presses as well (`Arrange`, `Sleep`, `Weave`). The pages stay open meanwhile and show the life as the server tells it again.
 
+The errand `cries` lets two games fight side by side: one draws the foe off the other, and both are lifted by one war cry.
 The errand `talk` in `run-errands-test.py` lets two games talk to the same person at once, give a gift, move skills on the bar and take up a spell.
 
 What isn't right yet:
@@ -368,6 +369,7 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 
 `Snares.cs` knows where traps lie and who stands on one. The player's own fight says what that does.
 
+- **Things that are thrown** (`Press.Take` with `Input.Thrown`, or the skill Throwing) are laid down by the region, for whoever threw them. A game only shows them flying.
 - **A trap works for whoever laid it.** What it catches is their blow and their fight. Only they can take it up, and it never closes under another player.
 - **The game asks, the server lays.** The bar for laying runs at once. The trap is there when the server says so, up to twice the delay later.
 - **Others' traps** are seen from 8 m, like the raiders'. A game is told of a raiders' snare only when its player comes that near, so a changed game can't show the rest. Of another player's trap it hears within 60 m, because it has to know it in time.

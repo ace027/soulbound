@@ -210,9 +210,9 @@ public partial class Hud : CanvasLayer
     private void ShowBelt(LiveCombat fight)
     {
         var at = fight.AtHand; _belt.Visible = at is not null; if (at is null) return;
-        var use = _content.Materials[at].Use!; var wait = use.Potion ? fight.PotionReadyIn : 0; var ready = wait <= 0 && !(use.OnlyInPeace && fight.InFight) && fight.Taking is null;
+        var throws = at == fight.ToThrow; var use = throws ? new UseDef() : _content.Materials[at].Use!; var wait = use.Potion ? fight.PotionReadyIn : 0; var ready = wait <= 0 && !(use.OnlyInPeace && fight.InFight) && fight.Taking is null;
         _beltName.Text = Ui("item.count", _content.Name("material", at), fight.Life.Belongings!.Goods[at]); _beltName.Modulate = ready ? Gold : Dim; _belt.Modulate = new Color(1, 1, 1, ready ? 1 : 0.75f);
-        var key = wait > 0 ? Ui("belt.wait", Ui("belt.key"), $"{Math.Ceiling(wait):0}") : use.OnlyInPeace && fight.InFight ? Ui("belt.not_in_fight", Ui("belt.key")) : Ui("belt.key"); _beltKey.Text = fight.Belt.Count > 1 ? Ui("belt.more", key, Ui("belt.next_key")) : key;
+        var key = wait > 0 ? Ui("belt.wait", Ui("belt.key"), $"{Math.Ceiling(wait):0}") : use.OnlyInPeace && fight.InFight ? Ui("belt.not_in_fight", Ui("belt.key")) : throws ? Ui("belt.throw", Ui("belt.key")) : Ui("belt.key"); _beltKey.Text = fight.Belt.Count > 1 ? Ui("belt.more", key, Ui("belt.next_key")) : key;
     }
 
     /// <summary>What stands beside the birthright's key.</summary>
