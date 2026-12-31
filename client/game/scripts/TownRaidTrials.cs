@@ -34,11 +34,11 @@ public partial class Main
         }
         int Next(string town, bool champion = false) => Enumerable.Range(0, 40).First(d => Raids.On(_content, seed, town, d) && Raids.ByAChampion(_content, seed, town, d) == champion);
         double Comes(string town) => Raids.Hour(_content, seed, town, today);
-        async Task Meet(string town, bool champion = false)
+        async Task Meet(string town, bool champion = false, bool near = false)
         {
             await Fresh(Next(town, champion)); await Before(town, Raids.BellHour(_content, seed, town, today) - 0.2); await Run(0.2f); Check($"{town}, day {today}: quiet before the bell", !Rang(town, today) && _fight.Life.Quests.Raid is null && RaidNote() is null); Hour(Raids.BellHour(_content, seed, town, today) + 0.02); await Run(0.2f);
             Check($"  the bell rings: {_hud.Told} {string.Join(" / ", _hud.Tracked)}", Rang(town, today) && RaidNote() is { } n && n.Name.Contains(Areas.PlaceName(_content, town))); var who = Defenders; await Run(90, Watch, () => who.Select((_, i) => i).All(i => !Guard(i).Marches && Flat(Guard(i).Position).DistanceTo(_field.Posts[i]) < 1)); Check($"  {who.Length} guards at the gate: {string.Join(", ", who.Select((_, i) => $"{Flat(Guard(i).Position).DistanceTo(_field.Posts[i]):0.0} m"))}", who.Length == 4 && who.Select((_, i) => i).All(i => Flat(Guard(i).Position).DistanceTo(_field.Posts[i]) < 1));
-            Hour(Comes(town) + 0.02); _bellFor = 0; await Run(20, Watch); Check("  nobody comes to somebody who has only just arrived", _fight.Life.Quests.Raid is null); _bellFor = RaidRules.AfterArrival; await Run(0.3f); var raid = _fight.Life.Quests.Raid; Check($"  they come: {raid?.Foes.Count} with {raid?.Foes[^1]}, {_hud.Told}", raid is not null && raid.Town == town && Raiders.Count() == raid.Foes.Count);
+            Hour(Comes(town) + 0.02); _bellFor = 0; await Run(20, Watch); Check("  nobody comes to somebody who has only just arrived", _fight.Life.Quests.Raid is null); if (near) await To(_field.Posts[1] - _field.Out * 3); _bellFor = RaidRules.AfterArrival; await Run(0.3f); var raid = _fight.Life.Quests.Raid; Check($"  they come: {raid?.Foes.Count} with {raid?.Foes[^1]}, {_hud.Told}", raid is not null && raid.Town == town && Raiders.Count() == raid.Foes.Count); Check($"  the player is {Flat(_player.Position).DistanceTo(_field.Posts[1]):0} m from this gate, and that is {(near ? "" : "not ")}at their post", _fight.Life.Deeds.Strayed != near);
         }
         Intent Watch() { Quiet(); return new Intent(); }
         async Task Back(string town) { var out_ = _mustered.ToList(); await Run(200, Watch, () => _mustered.Count == 0); Check($"  and the guards are back at their day: {string.Join(", ", _mustered)}", out_.Count == 4 && _mustered.Count == 0 && out_.TrueForAll(id => _folk.All.FirstOrDefault(p => p.Def.Id == id) is not { Led: not null })); }
@@ -53,7 +53,7 @@ public partial class Main
         if (Part("part"))
         {
             // Whoever does their part has defended the town, and its rulers know it.
-            var town = towns[0]; await Meet(town); var life = _fight.Life; var ruler = Reputation.RulerOf(_content, town); foreach (var c in Raiders.Take(4).ToList()) { c.Provoke(); await Run(0.05f); _fight.Inflict(c.Foe, "bleed", 1); c.Foe.Hp = Math.Min(c.Foe.Hp, 0.5); }
+            var town = towns[0]; await Meet(town, near: true); var life = _fight.Life; var ruler = Reputation.RulerOf(_content, town); foreach (var c in Raiders.Take(4).ToList()) { c.Provoke(); await Run(0.05f); _fight.Inflict(c.Foe, "bleed", 1); c.Foe.Hp = Math.Min(c.Foe.Hp, 0.5); }
             await Run(420, () => { Heal(); return new Intent(); }, () => life.Quests.Raid is null && !_fight.InFight); Check($"{town} is defended: {life.Counter(Counters.TownsDefended)}, {Reputation.Of(life, ruler):+0.#;-0.#} with {ruler}, {_hud.Told}", life.Counter(Counters.TownsDefended) == 1 && Reputation.Of(life, ruler) > 0);
         }
 
