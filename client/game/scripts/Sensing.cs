@@ -44,7 +44,7 @@ public partial class Main
             if (c.Weaves && (powers.ReadsSpells ? powers.Unveils(null, far, body: true, moves: true) != Glimpse.Nothing : _fight.Gifts.ReadsSpells(far))) _sensed.Add(new(SenseKind.Spell, over + Vector3.Up * 0.5f, far, _fight.AspectOf(c.Foe) is { } a ? Ui.Word(_content, "sense.casts", _content.Name("aspect", a)) : Ui.Word(_content, "sense.casts_plain")));
         }
         if (!SignChoice.Hidden && !_player.Down) FindHiddenThings();
-        _sensed.Sort((a, b) => (a.Kind == SenseKind.Ore, a.Far).CompareTo((b.Kind == SenseKind.Ore, b.Far)));   // ore never takes the place of somebody var most = _content.Config.Assumed.Senses.Signs; if (_sensed.Count > most) _sensed.RemoveRange(most, _sensed.Count - most);
+        _sensed.Sort((a, b) => (a.Kind == SenseKind.Ore, a.Far).CompareTo((b.Kind == SenseKind.Ore, b.Far))); var most = _content.Config.Assumed.Senses.Signs; if (_sensed.Count > most) _sensed.RemoveRange(most, _sensed.Count - most);   // ore never takes the place of somebody
         if (eye is not null) _hud.Senses(eye, _sensed);
 
         // Whoever looks at a creature for a moment knows more about it.
