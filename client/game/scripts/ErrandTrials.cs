@@ -108,15 +108,19 @@ public partial class Main
         {
             // Two fight side by side. One draws the foe off the other, and lifts both with a war cry.
             var first = _link!.Me!.Value.Name == "Ida"; float Price(string id) => (float)_fight.Price(id); int Place(string id) => _fight.SkillBar.ToList().IndexOf(id) + 1;
-            void Fights() => _errand = () => _bot!.Think(_player, _creatures, _fight) with { Skill = 0, Aim = _camera.Forward };
+            // The first one stays beside the other. Left alone, each of them follows creatures of its own.
+            Vector3? Away() => first && !_player.Down && _link!.Others.Where(f => f.Health > 0).Select(f => new Vector3(f.At.X - _player.Position.X, 0, f.At.Y - _player.Position.Z)).OrderBy(v => v.Length()).Cast<Vector3?>().FirstOrDefault() is { } to && to.Length() > 5 ? to.Normalized() : null;
+            void Fights() => _errand = () => Away() is { } way ? new Intent { Move = way, Aim = way } : _bot!.Think(_player, _creatures, _fight) with { Skill = 0, Aim = _camera.Forward };
             Creature? Theirs() => _creatures.Where((c, i) => c.Solid && c.Foe.Alive && _link.Beasts[i].View.Target >= 0 && _link.Beasts[i].View.Target != _link.You && c.Position.DistanceTo(_player.Position) < 8).FirstOrDefault(); bool OnMe(Creature c) => _link.Beasts[_creatures.IndexOf(c)].View.Target == _link.You;
             Fights();
             if (first)
             {
                 Creature? foe = null; var drawn = false; for (var i = 0; i < 6 && !drawn; i++) { if (!await Until(() => _fight.Will >= Price("taunt") && !_player.Down && (foe = Theirs()) is not null, 60)) break; await Once(new Intent { Skill = Place("taunt") }); drawn = await Until(() => OnMe(foe!), 1.5); Fights(); await Wait(2); }
                 Check($"a taunt draws the {foe?.Kind.Id} off {(foe is null ? "nobody" : "the other")}", drawn);
-                Check($"there is Will for a war cry: {_fight.Will:0} of {Price("war_cry"):0}", await Until(() => _fight.Will >= Price("war_cry") && !_player.Down && _creatures.Any(c => c.Angry && c.Foe.Alive && c.Position.DistanceTo(_player.Position) < 8), 70)); await Once(new Intent { Skill = Place("war_cry") });
-                Check($"it lifts whoever gave it: {_fight.CrySecondsLeft:0.0} s", await Until(() => _fight.CrySecondsLeft > 5, 1.5)); Fights(); await Wait(3);
+                // Hands that are in the middle of a blow give no cry, so it is tried again, as a player would, and only where the other one hears it.
+                bool Hears() => _link.Others.Any(f => f.Health > 0 && new Vector2(f.At.X - _player.Position.X, f.At.Y - _player.Position.Z).Length() < 8);
+                var able = false; var lifts = false; var end = _link.Time + 90; for (var i = 0; i < 8 && !lifts && _link.Time < end; i++) { if (!await Until(() => _fight.Will >= Price("war_cry") && !_player.Down && Hears() && _creatures.Any(c => c.Angry && c.Foe.Alive && c.Position.DistanceTo(_player.Position) < 8), end - _link.Time)) break; able = true; await Once(new Intent { Skill = Place("war_cry") }); lifts = await Until(() => _fight.CrySecondsLeft > 5, 1.5); Fights(); if (!lifts) await Wait(1); }
+                Check("there is Will for a war cry, with a foe and the other one near", able); Check($"it lifts whoever gave it: {_fight.CrySecondsLeft:0.0} s", lifts); await Wait(3);
             }
             else { var lifted = await Until(() => _fight.CrySecondsLeft > 5, 140); Check($"the war cry of another lifts them too: {_fight.CrySecondsLeft:0.0} s", lifted); }
         }
