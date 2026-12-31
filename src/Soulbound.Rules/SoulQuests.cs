@@ -57,7 +57,9 @@ public static class SoulTally
     public const string Lives = "lives", Deaths = "deaths", TopAffinity = "top_affinity", Titles = "titles", Tiers = "tiers", Skills = "skills", Stages = "stages", OathLives = "oath_lives", Bloodless = "bloodless";
     /// <summary>These always count, however short the life: fusions, forms taken, general skills known, world echoes left, apprentices by who they are, and worlds in which it led a faction.</summary>
     public const string Fusions = "fusions", Forms = "forms", Codex = "codex", Echoes = "echoes", Apprentices = "apprentices", Led = "led";
-    public static readonly string[] All = [Lives, Deaths, TopAffinity, Titles, Tiers, Skills, Stages, OathLives, Bloodless, Fusions, Forms, Codex, Echoes, Apprentices, Led];
+    /// <summary>For the Avenger, however short the life: what ended the soul's lives, by creature, and how many of those lives a kept vengeance has avenged. One vengeance avenges one life, and none is avenged twice.</summary>
+    public const string KilledBy = "killed_by", Avenged = "avenged";
+    public static readonly string[] All = [Lives, Deaths, TopAffinity, Titles, Tiers, Skills, Stages, OathLives, Bloodless, Fusions, Forms, Codex, Echoes, Apprentices, Led, KilledBy, Avenged];
 }
 
 /// <summary>What a soul has to remember for its quests and skills. Whoever connects them saves it with the soul.</summary>
@@ -137,9 +139,14 @@ public static class SoulQuests
         foreach (var keeps in RaceSkills.Of(life).Select(s => s.SoulKeeps).OfType<string>()) story.Kept.Add(keeps);
         // A fusion spends several skills for one. What only grew spent one.
         Note(story, SoulTally.Fusions, times: how.Growth?.UsedUp.Values.GroupBy(u => u.Into).Count(g => g.Count() > 1) ?? 0);
+        foreach (var foe in story.OathsCompleted.Where(o => c.Oaths.ById.GetValueOrDefault(Oaths.IdOf(o))?.Chooses == "foe").Select(Oaths.ChosenIn).OfType<string>()) if (ToAvenge(story, foe) > 0) Note(story, SoulTally.Avenged, foe);
+        if (how.KilledBy is { } by && c.Creatures.ContainsKey(by)) Note(story, SoulTally.KilledBy, by);
         if (Counts(life)) CountLife(story, life, how);
         return true;
     }
+
+    /// <summary>How many of the soul's lives this kind of foe ended that nobody has avenged yet.</summary>
+    public static int ToAvenge(SoulStory story, string foe) => (story.Tally.GetValueOrDefault(SoulTally.KilledBy)?.GetValueOrDefault(foe) ?? 0) - (story.Tally.GetValueOrDefault(SoulTally.Avenged)?.GetValueOrDefault(foe) ?? 0);
 
     private static void CountLife(SoulStory story, LifeState life, EndedLife how)
     {

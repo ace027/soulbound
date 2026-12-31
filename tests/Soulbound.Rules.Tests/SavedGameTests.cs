@@ -300,7 +300,7 @@ public class SavedGameTests
     public void ASaveFromBeforeThereWereThingsStillLoads(string name, string? killer)
     {
         var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", name);
-        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var old = BeforeDeeds(Old()); old.Soul.LastKiller = killer;
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var old = BeforeDeeds(Old()); old.Soul.LastKiller = killer; if (killer is not null) SoulQuests.Note(old.Soul.Story, SoulTally.KilledBy, killer);   // the one that can still be avenged
         Assert.Equal(Told(old.Soul), Told(back.Soul)); Assert.Equal(old.Life!.Skills.Keys, back.Life!.Skills.Keys); Assert.Equal(("human", 6, 31.5), (back.Life.Race.Id, back.Life.LifeLevel, back.Life.Hp));
         var f = New(back.Life, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep); Assert.Equal(12.5, f.Time); Assert.True(f.InFight); Assert.Equal("dire_boar", f.Foes[0].Def.Id);
         Assert.Null(back.Life.Belongings);   // the game asks such a life for its weapon

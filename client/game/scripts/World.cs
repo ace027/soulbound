@@ -38,12 +38,16 @@ public partial class World : Node3D
     /// <summary>How time and weather pass. Set before the world enters the scene.</summary>
     public LiveWorldAssumed Days { get; set; } = new() { StartHour = 9, WeatherSeconds = 1e9, WeatherWeights = new() { ["clear"] = 1 } };
     public ulong Seed { get; set; } = 1;
-    /// <summary>The world's age in seconds.</summary>
+    /// <summary>The world's age in seconds, without the nights slept through. Everything that comes back or runs out waits for this.</summary>
     public double Age { get; set; }
-    /// <summary>The time of day and weather right now.</summary>
+    /// <summary>The nights slept through, in seconds. Only the sky and the day of the townspeople follow them.</summary>
+    public double Slept { get; set; }
+    /// <summary>What the sky goes by.</summary>
+    public double Now => Age + Slept;
     /// <summary>What the sky will do.</summary>
     internal WorldClock Clock => _clock;
-    public SkyNow Sky => Hold ?? _clock.At(Age);
+    /// <summary>The time of day and weather right now.</summary>
+    public SkyNow Sky => Hold ?? _clock.At(Now);
     /// <summary>Holds the sky still, for pictures.</summary>
     public SkyNow? Hold { get; set; }
     /// <summary>The ground of the patch. It takes two seconds, so whoever has worked it out beforehand can hand it over with <see cref="Wide"/>.</summary>

@@ -23,5 +23,6 @@ public static class SavedSoul
         if (k.Since(3)) k.All(s.Legacy, k.Text, k.It); else s.Mercy = s.Cruelty = 0;
         if (k.Since(4) && k.It(s.LastWorld is not null)) s.LastWorld = new(k.It(s.LastWorld?.Seed ?? 0), k.It(s.LastWorld?.Land ?? 0));
         if (k.Since(5)) SavedStory.Keep(k, s.Story); else SavedStory.Begin(k.Content, s);
+        if (k.Loading) SavedStory.KnowsKiller(k.Content, s);
     }
 }

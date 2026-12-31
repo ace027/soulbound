@@ -28,6 +28,8 @@ public partial class TalkScreen : CanvasLayer
     public event Action<EncounterSummary>? Gained;
     /// <summary>The player wants to see what the trader at the gate has.</summary>
     public event Action? Trade;
+    /// <summary>The player asks for a bed at the inn.</summary>
+    public event Action? Bed;
     /// <summary>What can be pressed now, by the ids below.</summary>
     internal Dictionary<string, Button> Choices { get; } = [];
     internal string Says => _says.Text;
@@ -99,6 +101,7 @@ public partial class TalkScreen : CanvasLayer
             else may.Add(($"ask.{r.Id}", Say($"ask.{r.Id}"), use == TalkUse.AskedToday ? Say("ask.today") : _fight.Asked(_who, r) ? Say("ask.second") : null, use == TalkUse.Done, () => Ask(r)));
         }
         if ((_who.Role == "gate_trader" || _who.Role == "trader" && _who.Home != People.TownHome) && Life.Belongings is not null && Merchant.Serves(Life, _who.Outside)) may.Add(("trade", Say("trade"), null, true, () => Trade?.Invoke()));
+        if (_who.Role == "innkeeper" && Elsewhere is null && Life.Belongings is not null) may.Add(("bed", Say(Sleeping.Sleeps(Life) ? "bed" : "bed.wait"), Say("bed.coin", _fight.BedCoin(SleepPlace.Inn)), true, () => Bed?.Invoke()));
         if (Life.Belongings is not null) may.Add(("gift", Say("gift"), Life.People.TryGetValue(_who.Id, out var known) && known.GiftDay == People.DayOf(Life) ? Say("gift.today") : null, known?.GiftDay != People.DayOf(Life), Gifts));
         may.Add(("leave", Say("leave"), null, true, () => Closed?.Invoke())); may.AddRange(AttackLines()); Offer([.. may]);
     }

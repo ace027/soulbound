@@ -157,6 +157,18 @@ public static class Areas
         var levels = c.Areas.Rules.Levels[WandererLand(c, world).Tiers[(int)AreaKind.Wilds] - 1]; return new(c.Creatures[c.Areas.Rules.Wanderer.Creature], levels[0], levels[1]);
     }
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ContentSet, System.Collections.Concurrent.ConcurrentDictionary<ulong, IReadOnlyDictionary<string, int>>> Highest = [];
+    /// <summary>Every kind of foe that is at home in a world, with the highest level it can have there. Without a seed: in all lands there are.</summary>
+    public static IReadOnlyDictionary<string, int> HighestLevels(ContentSet c, ulong? seed)
+    {
+        return seed is { } s ? Highest.GetValue(c, static _ => []).GetOrAdd(s, _ => Of(c.Lands.Facts(s))) : Of(null);
+        IReadOnlyDictionary<string, int> Of(WorldFacts? world)
+        {
+            var all = All(c).Where(a => world?.Has(a.Land.Id) != false).SelectMany(a => a.Kind == AreaKind.Dungeon && c.Areas[a.Land.Id] is not null ? Living(c, a).Concat(Lairs(c, a)) : Living(c, a)); if (world is not null) all = all.Append(Wanderer(c, world));
+            return all.GroupBy(d => d.Creature.Id).ToDictionary(g => g.Key, g => g.Max(d => d.Highest));
+        }
+    }
+
     /// <summary>What can be gathered here, and whether there is only one spot of it.</summary>
     public static IEnumerable<(MaterialDef What, bool OneSpot)> Growing(ContentSet c, AreaDef area)
     {

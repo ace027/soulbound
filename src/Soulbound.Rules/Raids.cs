@@ -92,6 +92,30 @@ public static class Raids
         return ((day * WorldClock.Hours + Hour(c, world, day) - w.StartHour) / WorldClock.Hours * w.DayMinutes * 60) - seconds;
     }
 
+    // ---- raids and slept nights -----------------------------------------------------------------
+
+    /// <summary>
+    /// The day by which raids and patrols are counted: days awake, but turning at midnight, so that they keep their usual hours. Without a night slept it is the day of the world.
+    /// Whoever sleeps meets as many in an hour of play as whoever never does. After a night it can be the same day again; a raid that is over doesn't come back.
+    /// </summary>
+    /// <param name="awake">The world's age in seconds, without the nights.</param>
+    /// <param name="slept">The nights, in seconds.</param>
+    public static int DayAt(LiveWorldAssumed w, double awake, double slept) => WorldClock.DayAt(w, awake + slept) - (int)Math.Floor(slept / (w.DayMinutes * 60));
+
+    /// <summary>In how many seconds of sleep a town's bell rings, if that is before the sleeper would wake.</summary>
+    /// <param name="last">The day of the last raid there.</param>
+    public static double? NextBell(ContentSet c, LiveWorldAssumed w, ulong world, string town, double awake, double slept, double seconds, int last)
+    {
+        var day = w.DayMinutes * 60; var now = (awake + slept) / day + w.StartHour / WorldClock.Hours; double? first = null; var whole = (int)Math.Floor(slept / day);
+        for (var turn = (int)Math.Floor(now); turn <= now + seconds / day; turn++) for (var nights = whole; nights <= whole + 1; nights++)
+        {
+            // Which day it is depends on how much has been slept by the time the bell rings.
+            var on = turn - nights; if (on <= last || !On(c, world, town, on)) continue; var after = (turn + BellHour(c, world, town, on) / WorldClock.Hours - now) * day;
+            if (after > 0 && after <= seconds && (int)Math.Floor((slept + after) / day) == nights && !(first < after)) first = after;
+        }
+        return first;
+    }
+
     public static Raid Of(LifeState l, ulong world, int day) => Of(l, world, People.TownHome, day);
 
     // ---- the towns of the seed ------------------------------------------------------------------

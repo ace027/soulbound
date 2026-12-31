@@ -231,7 +231,7 @@ public static class People
             if (id == p.Id || !l.Content.People.ById.TryGetValue(id, out var from)) continue;
             Tells(from, other, l.WorldMinutes);
         }
-        void Tells(PersonDef from, Acquaintance about, double until) { var days = NewsDays(l.Content, from, p); foreach (var m in about.Memories) if (until - m.Minute >= days * day && !rules.Private.Contains(m.Kind)) sum += Worth(l.Content, m.Kind); }
+        void Tells(PersonDef from, Acquaintance about, double until) { var days = NewsDays(l.Content, from, p); foreach (var m in about.Memories) if (l.Since(m.Minute, until) >= days * day && !rules.Private.Contains(m.Kind)) sum += Worth(l.Content, m.Kind); }
         foreach (var (id, d) in l.Dead) if (d.Knew is { } knew) Tells(l.Content.People.ById[Losses.Post(id)], knew, d.Minute);   // the dead tell nothing more
         foreach (var (id, d) in l.Dead) if (!p.Close.Contains(id) && Losses.KnownTo(l, id, d, p)) sum += Worth(l.Content, "kin");
         return sum;

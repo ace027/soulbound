@@ -321,6 +321,10 @@ internal static class Shapes
         on.AddChild(new MeshInstance3D { Mesh = Meshes.Diamond(0.13f, Look.Of("toon", ("base_color", new Color("ffe08a")), ("glow", 1.8f))), Position = new Vector3(0, 1.72f, 0) });
     }
 
+    /// <summary>Where one lies in the tent, and in the bed of a house, counted from the middle.</summary>
+    public static readonly Vector3 TentIn = new(0, 0, -0.9f);
+    public static Vector3 BedIn(HouseSpec spec) => new((float)spec.WideMeters / 2 - 0.9f, 0, -(float)spec.DeepMeters / 2 + 1.3f);
+
     /// <summary>A house of planks: a floor with a step before the door, four walls, a bed and a chest. Returns the roof, which is lifted while somebody is inside.</summary>
     /// <param name="drop">How far the ground before the door lies below the floor.</param>
     public static Node3D House(Node3D on, HouseSpec spec, float drop, bool solid)

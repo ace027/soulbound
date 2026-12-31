@@ -30,11 +30,11 @@ public partial class Main
     private void SettleIn(LifeState life)
     {
         _newlyPlaced = life.World is null; if (_newlyPlaced) life.Towns.Lists = _content.People.Towns.Lists; life.World ??= _landAhead is { } ahead && _soul.LastWorld is null ? LifeWorld.New(_content, ahead.Result.Wide!.Seed) : LifeWorld.New(_content, LifeWorld.Next(_soul, Luck));
-        if (!_worlds || _world.Wide?.Seed == life.World.Seed) return;
+        if (!_worlds || _world.Wide?.Seed == life.World.Seed) { _world.Slept = life.SleptMinutes * 60; return; }
         var begun = Time.GetTicksUsec(); var land = _landAhead is { } known && known.Result.Wide!.Seed == life.World.Seed ? known.Result : new Land(new WideLand(_content, life.World.Seed)); var waited = (Time.GetTicksUsec() - begun) / 1e6; _landAhead = null;
         // The hour stays, but another world is on its own first day.
         foreach (var old in (Node[])[_boats, _towns, _stations, _growing, _wares, _dungeon, _world]) { RemoveChild(old); old.QueueFree(); }
-        AddChild(_world = new World { Wide = land.Wide, Land = land, Seed = life.World.Seed, Days = _world.Days, Age = _world.Age % (_world.Days.DayMinutes * 60), Hold = _world.Hold }); _camera.Sight = 3600;
+        AddChild(_world = new World { Wide = land.Wide, Land = land, Seed = life.World.Seed, Days = _world.Days, Age = _world.Now % (_world.Days.DayMinutes * 60), Slept = life.SleptMinutes * 60, Hold = _world.Hold }); _camera.Sight = 3600;
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects); BeginGround(); Moving = ((Time.GetTicksUsec() - begun) / 1e6, waited);
     }
 }

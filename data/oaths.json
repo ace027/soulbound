@@ -21,10 +21,10 @@
     {"id": "shield_oath", "bonus": 0.5, "intents": ["ward", "steel"], "brokenBy": "ally_left", "afterSeconds": 10, "meters": 40, "allyBelow": 0.3, "notWith": ["lone_road"], "opens": {"skill": "guardians_vow", "number": 486, "counts": "ally_saved", "times": 20}, "needsOthers": true},
     {"id": "one_flame", "bonus": 1, "tags": ["chosen"], "brokenBy": "weave", "needs": "magic", "chooses": "aspect", "notWith": ["null_oath"], "opens": {"skill": "purity", "number": 487, "counts": "spell_cast", "times": 300}},
     {"id": "hunters_oath", "bonus": 0.5, "tags": ["beast", "exploration"], "brokenBy": "ate_other", "needs": "food", "halves": ["monster_hunter"], "aloneOnly": true},
-    {"id": "vengeance_oath", "bonus": 0.5, "tags": ["foe"], "brokenBy": "sleep", "chooses": "foe", "waits": "sleeping, and the lives that an Avenger avenged"},
+    {"id": "vengeance_oath", "bonus": 0.5, "tags": ["foe"], "brokenBy": "sleep", "needs": "sleep", "chooses": "foe", "levelsBelow": 5, "wearyAfterDays": 1, "wearyRest": 0.5, "aloneOnly": true},
     {"id": "beggars_oath", "bonus": 0.5, "tags": ["mercy"], "brokenBy": "owned", "coinAtMost": 50, "legacy": {"temple_of_the_dawn": 10}, "aloneOnly": true},
     {"id": "night_oath", "bonus": 0.5, "tags": ["dark", "stealth"], "brokenBy": "daylight", "afterSeconds": 60, "halves": ["shadow_meld", "shadow_step"]},
-    {"id": "wanderers_oath", "bonus": 0.5, "tags": ["exploration"], "brokenBy": "sleep", "halves": ["pathfinding", "ranger"], "waits": "sleeping"},
+    {"id": "wanderers_oath", "bonus": 0.5, "tags": ["exploration"], "brokenBy": "sleep", "needs": "sleep", "newLandDays": 3, "newLands": 2, "halves": ["pathfinding", "ranger"], "aloneOnly": true},
     {"id": "unbowed_oath", "bonus": 0.5, "tags": ["low_hp_self"], "intents": ["any"], "brokenBy": "retreat", "halves": ["last_stand"]},
     {"id": "sworn_service", "bonus": 0.5, "tags": ["leadership", "honesty"], "brokenBy": "left_service", "chooses": "faction", "notWith": ["lone_road"], "standingTimes": 1.25, "waits": "serving a faction as Sworn"}
   ]
