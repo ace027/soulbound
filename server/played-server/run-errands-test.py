@@ -4,7 +4,7 @@
     dotnet build -c Release server/played-server; dotnet build client/game
     python3 server/played-server/run-errands-test.py --godot godot
 
-One player buys, sells, wears, lays down, takes up and cooks in the town. Another sets a spell into their weapon at the forge, and one carves a practice rune. Two others go for the same plant in the wild, once a common one and once a rare one. Two walk through the doors of a Threshold, and one comes when a Commander's Voice calls. Two talk to the same person at once, and change what is on their skill bars. One feeds boars until one follows, rides it and lets it go, and another watches. One takes a job from the board and gives it up, and two pay raiders off together and end that quest in ways of their own. Two walk somebody home, and two meet a raid on the town. It takes up to seven minutes. Everything listens on this machine only. One swears an oath at a wayshrine and breaks it.
+One player buys, sells, wears, lays down, takes up and cooks in the town. Another sets a spell into their weapon at the forge, and one carves a practice rune. Two others go for the same plant in the wild, once a common one and once a rare one. Two walk through the doors of a Threshold, and one comes when a Commander's Voice calls. Two talk to the same person at once, and change what is on their skill bars. One feeds boars until one follows, rides it and lets it go, and another watches. One takes a job from the board and gives it up, and two pay raiders off together and end that quest in ways of their own. Two walk somebody home, and two meet a raid on the town. Two fight side by side, and one draws the foe and gives a war cry. It takes up to seven minutes. Everything listens on this machine only. One swears an oath at a wayshrine and breaks it.
 """
 import argparse, subprocess, sys, tempfile, threading
 from pathlib import Path
@@ -62,6 +62,8 @@ tasks = [("town", args.port, "31.2,249.5", [("Ada", "human", "town")], 150, "--a
          ("hunt", args.port + 8, "-60,60", [("Mira", "human", "hunted"), ("Nils", "elf", "friend")], 200, "--hunted", "Mira"),
          ("strike", args.port + 9, "21,229.6", [("Orla", "human", "bold"), ("Pim", "elf", "sees")], 300, "--coin", "2000", "--frail", "0.5"),
          ("steal", args.port + 10, "29.2,189.5", [("Quin", "human", "thief"), ("Rosa", "elf", "watch_out")], 120, "--also", "phantom_thief"),
+         ("delve", args.port + 11, "-214,66", [("Sven", "human", "delve"), ("Tara", "elf", "delves")], 560, "--tended", "1"),
+         ("cries", args.port + 13, "20,21", [("Ida", "human", "cries"), ("Jon", "dwarf", "cries")], 160, "--also", "war_cry,taunt", "--quick", "1"),
          ("runes", args.port + 20, "15,228", [("Runa", "human", "runes")], 205, "--also", "took:runesmith,oak,shard"),
          ("doors", args.port + 30, "-74,101", [("Dora", "human", "opens"), ("Finn", "elf", "follows")], 60, "--also", "threshold"),
          ("orders", args.port + 31, "-74,101", [("Cora", "human", "calls"), ("Gil", "elf", "comes")], 45, "--also", "commanders_voice"),

@@ -13,6 +13,9 @@ public sealed class WildDungeon(double dayMinutes)
 
     public void Keep(Keeper k) { k.All(_cleared, k.It, k.It); Dark = k.It(Dark); ChestOpen = k.It(ChestOpen); Crystals = k.It(Crystals); }
 
+    /// <summary>Where many share a dungeon, somebody else keeps count of its core and of each one's chest, and says so here.</summary>
+    public void Show(bool dark, bool open) { Dark = dark; ChestOpen = open; }
+
     private long Day(double age) => (long)Math.Floor(age / (dayMinutes * 60));
 
     /// <summary>Remember the day a room was emptied.</summary>

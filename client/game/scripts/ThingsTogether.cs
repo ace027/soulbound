@@ -21,7 +21,7 @@ public partial class Main
     private void ShowGround(float dt)
     {
         _piles.Show(_link!.Piles); _piles.Step(dt); for (var i = 0; i < _link.Map.Growing.Length; i++) if (_growing.All.FirstOrDefault(s => s.Key == _link.Map.Growing[i].Key) is { } spot) spot.Back = _link.Picked.Contains(i) ? double.PositiveInfinity : 0;
-        _growing.Step(dt, _player.Position); _stations.Step(below: false); _wares.Step(dt, _fight.Life, below: false);
+        _growing.Step(dt, _player.Position); _stations.Step(_world.Below is not null); _wares.Step(dt, _fight.Life, _world.Below is not null);
     }
 
     private void OnAnswer(Event e)

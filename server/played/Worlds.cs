@@ -11,21 +11,21 @@ namespace Soulbound.Played;
 internal static class Worlds
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    private const byte Format = 4;   // 2 added the names of beasts, 3 the raids, 4 the dead
+    private const byte Format = 5;   // 2 added the names of beasts, 3 the raids, 4 the dead, 5 the dungeon
     /// <summary>A creature or a snare is known by its place on the map, so that a map with others in it doesn't mix them up.</summary>
     private const float SamePlace = 0.5f;
 
     public static byte[] Write(PlayedRegion region, DateTime now)
     {
         var room = new MemoryStream(); using var w = new BinaryWriter(room); w.Write(Format); w.Write(now.Ticks);
-        var away = region.Beasts.Where(b => b.Mind.BackIn is not null).ToList(); w.Write(away.Count);
+        var away = region.Beasts.Where(b => b.Mind.BackIn is not null && !b.Dwells).ToList(); w.Write(away.Count);
         foreach (var b in away) { w.Write(b.Kind.Id); w.Write(b.Mind.Home.X); w.Write(b.Mind.Home.Z); w.Write(b.Mood == Mood.Gone); w.Write(b.Mind.BackIn!.Value); }
         var lost = region.Snares.Lost().ToList(); w.Write(lost.Count);
         foreach (var s in lost) { w.Write(s.At.X); w.Write(s.At.Y); w.Write(s.BackIn); w.Write(s.Due); w.Write((byte)s.Up); }
         // Players know their friends by name.
         w.Write(region.Names); var named = region.Beasts.Where(b => b.Foe.Who is not null && b.Mind.BackIn is null).ToList(); w.Write(named.Count);
         foreach (var b in named) { w.Write(b.Kind.Id); w.Write(b.Mind.Home.X); w.Write(b.Mind.Home.Z); w.Write(b.Foe.Who!); }
-        region.Raids.Write(w); region.Assaults.Write(w); w.Flush(); return room.ToArray();
+        region.Raids.Write(w); region.Assaults.Write(w); region.Depths.Write(w); w.Flush(); return room.ToArray();
     }
 
     /// <summary>The region goes on from there, as if it had never stopped.</summary>
@@ -41,6 +41,6 @@ internal static class Worlds
         for (var n = r.ReadInt32(); n > 0; n--) { var at = new Vector2(r.ReadSingle(), r.ReadSingle()); var (left, due, up) = (r.ReadDouble() - passed, r.ReadBoolean(), r.ReadByte()); region.Snares.Miss(at, SamePlace, left, due, up); }
         if (format < 2) return; region.Names += r.ReadInt64();   // whoever stands up anew must not get a name from before
         for (var n = r.ReadInt32(); n > 0; n--) { var kind = r.ReadString(); var home = new Vector2(r.ReadSingle(), r.ReadSingle()); var who = r.ReadString(); if (region.Beasts.Find(b => b.Kind.Id == kind && Vector2.Distance(b.Mind.Home.Down(), home) < SamePlace) is { } b) b.Foe.Who = who; }
-        if (format >= 3) region.Raids.Read(r); if (format >= 4) region.Assaults.Read(r);
+        if (format >= 3) region.Raids.Read(r); if (format >= 4) region.Assaults.Read(r); if (format >= 5) region.Depths.Read(r);
     }
 }

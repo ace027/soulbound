@@ -26,7 +26,11 @@ public partial class CameraRig : Node3D
 
     public override void _Ready() { AddChild(_camera); _camera.Current = true; }
 
-    public void Turn(Vector2 by) { Yaw -= by.X; Pitch = Mathf.Clamp(Pitch - by.Y, -1.15f, 0.45f); }
+    /// <summary>The player looks closer, past their own shoulder, as somebody with Eagle Eye does.</summary>
+    public bool Closer { get; set; }
+    private float _near;
+
+    public void Turn(Vector2 by) { by *= 1 - 0.55f * _near; Yaw -= by.X; Pitch = Mathf.Clamp(Pitch - by.Y, -1.15f, 0.45f); }
     public void Zoom(float by) => Distance = Mathf.Clamp(Distance + by, 1.6f, 8);
     /// <summary>Stand behind the player at once. The next <see cref="Follow"/> brings it closer if a wall is in the way, but the first picture is already from above the ground.</summary>
     public void Snap(Vector3 player, World? world = null)
@@ -46,10 +50,11 @@ public partial class CameraRig : Node3D
     {
         _time += dt;
         _wide = Mathf.Lerp(_wide, foe is null ? 0 : 1, 1 - Mathf.Exp(-2.5f * dt));
-        var focus = player + Vector3.Up * Eye;
+        var was = _near; _near = Mathf.MoveToward(_near, Closer ? 1 : 0, dt * 6); if (was > 0 || _near > 0) _camera.Fov = Mathf.Lerp(52, 20, Mathf.SmoothStep(0, 1, _near)); if (Closer) foe = null;
+        var focus = player + Vector3.Up * Eye * (1 + 0.2f * _near) + Right * 0.75f * _near;
         if (foe is { } f) focus = focus.Lerp(f + Vector3.Up * 0.9f, Lean);
         _focus = _focus.Lerp(focus, 1 - Mathf.Exp(-11 * dt));
-        var way = Way; var below = Dungeon.Under(player); var want = Distance + _wide * 1.7f; var free = Room(world, _focus, way, want, below);
+        var way = Way; var below = Dungeon.Under(player); var want = Mathf.Lerp(Distance + _wide * 1.7f, 1.2f, _near); var free = Room(world, _focus, way, want, below);
         // Out again slowly, but in at once: easing in would show the inside of the wall or pillar for a few frames.
         _back = free < Mathf.Min(_back, want) ? free : Mathf.Lerp(_back, free, 1 - Mathf.Exp((free < _back ? -20 : -4) * dt));
         var at = _focus - way * _back; var t = (float)_time * 38;

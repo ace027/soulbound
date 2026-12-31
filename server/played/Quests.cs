@@ -170,7 +170,7 @@ public sealed class QuestGround
         if (w.Stays) { if (!Seen(w.At.Down(), UnseenPerson)) _walking.Remove(w); return; }
         var f = _region.Fighters.Find(f => !f.Gone && f.Name == w.Leader); var q = f is null ? null : Quests.Holds(f.Life, w.Quest);
         if (f is not null && (f.Over || q is null || q.Health <= 0 || Brings(f.Life, q) is null)) { w.Stays = true; return; }
-        if (f is null || !f.Here || f.Adrift)
+        if (f is null || !f.Here || f.Adrift || Map.Under(f.At))   // nobody of the town goes down there with them
         {
             if ((w.AloneFor += dt) < WaitSeconds) return; w.Stays = true; if (f is not null) { f.Fight.WentHome(q!); Tells(f, QuestNews.WentHome, w.Who.Id); } return;
         }

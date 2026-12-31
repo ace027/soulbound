@@ -121,7 +121,7 @@ public partial class ReachableDeedsTests
     {
         Assert.Equal(Living.Count(c => c.Id != "townsperson"), Here.Distinct["species"]);
         Assert.Equal(1, Beat("dire_boar").DistinctCount("species"));
-        Assert.Equal(Content.Materials.Values.Count(m => m.Gather is not null), Here.Distinct["materials"]); Assert.Equal(1, Gather("iron").DistinctCount("materials"));
+        Assert.Equal(Content.Materials.Values.Count(m => m.Gather is not (null or "rock")), Here.Distinct["materials"]); Assert.Equal(1, Gather("iron").DistinctCount("materials"));
     }
 
     [Theory]

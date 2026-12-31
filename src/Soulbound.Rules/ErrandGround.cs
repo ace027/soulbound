@@ -26,6 +26,11 @@ public sealed class ErrandGround
     public IReadOnlyDictionary<string, (double X, double Z)> Of(string town) => _towns.GetOrAdd(town, t => new(() => Find(t))).Value;
     public bool Known(string town) => _towns.TryGetValue(town, out var it) && it.IsValueCreated;
 
+    /// <summary>No place of an errand is farther from its town than this.</summary>
+    public double Farthest => _r.To * 1.5 + 200;
+    /// <summary>Whether the foes of any errand of this town come so near to a place, now or on another day.</summary>
+    public bool FoesNear(string town, double x, double z, double within) => _c.Quests.Towns.Errands.Any(e => e.Foes.Select(f => e.Spots[f.At]).Any(s => Of(town).TryGetValue($"{e.Id}.{s.At}", out var m) && Off(m.X + s.X - x, m.Z + s.Z - z) < within));
+
     private Dictionary<string, (double X, double Z)> Find(string town)
     {
         var found = new Dictionary<string, (double X, double Z)>(); if (_g.Places.FirstOrDefault(p => p.Id == town) is not { } home) return found;

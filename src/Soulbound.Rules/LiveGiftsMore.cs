@@ -75,7 +75,7 @@ public sealed partial class LiveCombat
     /// <summary>For how many seconds something good lasts on the player.</summary>
     private double Lasts(double seconds) => Gifts.Keeps(seconds);
     /// <summary>How long a battle cry of this player lasts on those who fight beside them.</summary>
-    public double CryGives => Gifts.Gives(Live.BattleCryLastsSeconds);
+    public double CryGives(string cry) => Gifts.Gives(CryLasts(cry));
     /// <summary>The good things at work on the player that will end by themselves: a cry, shields, a potion, a skill that a hit has woken, and a meal.</summary>
     public int GoodEffects => (CrySecondsLeft > 0 ? 1 : 0) + (ShieldSecondsLeft > 0 ? 1 : 0) + (WardLeft > 0 ? 1 : 0) + (Boost is not null ? 1 : 0) + _woken.Values.Count(until => until > Time) + (Life.Meal is not null ? 1 : 0);
 

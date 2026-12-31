@@ -14,6 +14,7 @@ public class SkillTests
     [InlineData("ember_touch", "ember_touch")]
     [InlineData("light_flare", "light_flare")]
     [InlineData("bow", "arrow")]
+    [InlineData("only:blade_dance", "blade_dance")]
     [InlineData("blink", "")]
     [InlineData("swap", "")]
     [InlineData("anchor_point", "")]
@@ -21,7 +22,7 @@ public class SkillTests
     [InlineData("duelists_call", "")]
     public void ItLandsAndNobodyIsPutBack(string also, string lands, int least = 5)
     {
-        var table = new Table(Given.Stubborn, Given.Boar.On(Given.Map), Network.Usual, 2, also); for (ulong i = 0; i < 2; i++) table.Sit($"Bot {i}", "human", 20 + i, false); table.Run(40);
+        var table = new Table(Given.Stubborn, Given.Boar.On(Given.Map), Network.Usual, 2, also.Split('+')); for (ulong i = 0; i < 2; i++) table.Sit($"Bot {i}", "human", 20 + i, false); table.Run(40);
         Assert.Equal(0, table.Different); Assert.All(table.Seats, s => { Assert.True(s.Hits.GetValueOrDefault(lands) >= least, $"{lands} landed {s.Hits.GetValueOrDefault(lands)} times"); Assert.Equal(1, s.PlacedBack); Assert.InRange(s.Refused, 0, 2); });   // everybody is placed once, at the start
     }
 
@@ -196,6 +197,47 @@ public class SkillTests
         var h = new Hands(1, 12, "bow"); var whole = h.Boar.Foe.Hp; h.Pass(0.2); h.Press(Press.Swing); h.Press(Press.Loose, other: 0, to: new(0, 1)); h.Pass(0.2); Assert.Equal(1, h.Refused(Press.Loose));
         h.Press(Press.Swing); h.Pass(2); h.Press(Press.Loose, other: 0, to: new(0, 1)); h.Pass(1); Assert.Equal(whole, h.Boar.Foe.Hp);   // let the string go too late, and the draw was for nothing
         h.Press(Press.Swing); h.Pass(0.35); for (var i = 0; i < 5; i++) h.Press(Press.Loose, other: 0, to: new(0, 1)); h.Pass(1.5); Assert.True(h.Boar.Foe.Hp < whole); var once = whole - h.Boar.Foe.Hp; Assert.InRange(once, 1, 40); Assert.True(h.Refused(Press.Loose) >= 6);
+    }
+
+    /// <summary>The arrows of a skill are the region's: it says when they land, and whoever is near sees them fly.</summary>
+    [Fact]
+    public void RapidFireSendsFiveArrowsAndTheArcherStays()
+    {
+        var h = new Hands(2, 12, "bow", "rapid_fire"); var whole = h.Boar.Foe.Hp = 4000; h.Pass(0.2); var told = new List<(Fighter To, Event E)>(); h.Region.Told += (f, e) => told.Add((f, e)); h.Who[0].Fight.FillWill(); var from = h.Who[0].At; h.Press(Press.Skill, other: 0, skill: "rapid_fire"); h.Pass(2);
+        Assert.Equal(0, h.Refused(Press.Skill)); Assert.Equal(from, h.Who[0].At); Assert.True(h.Boar.Foe.Hp < whole); Assert.Equal(5, told.Count(x => x.To == h.Who[1] && x.E.Kind == EventKind.Loosed && x.E.Text.StartsWith("arrow"))); Assert.Equal(5, told.Count(x => x.To == h.Who[0] && x.E.Kind == EventKind.Hit && x.E.Text == "rapid_fire"));
+        var sword = new Hands(1, 5, "rapid_fire"); sword.Pass(0.2); sword.Who[0].Fight.FillWill(); sword.Press(Press.Skill, other: 0, skill: "rapid_fire"); sword.Pass(0.1); Assert.Equal(1, sword.Refused(Press.Skill));
+    }
+
+    [Fact]
+    public void AWarCryLiftsBothPlayersAndFrightensTheBoar()
+    {
+        var h = new Hands(2, 3, "war_cry"); foreach (var f in h.Who) f.Do(() => { f.Fight.Engage(h.Boar.Foe); f.Fight.FillWill(); }); h.Boar.Mind.Provoke(h.Who[0]); h.Pass(0.1); h.Press(Press.Skill, skill: "war_cry"); h.Pass(0.1);
+        Assert.All(h.Who, f => Assert.InRange(f.Fight.CrySecondsLeft, 7.5, 8)); Assert.True(h.Boar.Foe.WarShakenUntil > h.Region.Now); Assert.True(h.Who[1].Fight.Flees(h.Boar.Foe)); var gap = Vector2.Distance(h.Boar.At, h.Who[0].At); h.Pass(1.5); Assert.True(Vector2.Distance(h.Boar.At, h.Who[0].At) > gap + 3);
+    }
+
+    [Fact]
+    public void ATauntTurnsTheBoarForFourSecondsAndTeachesNobodyWhoOnlyShouts()
+    {
+        var h = new Hands(2, 3, "taunt"); foreach (var f in h.Who) f.Do(() => { f.Fight.Engage(h.Boar.Foe); f.Fight.FillWill(); }); h.Boar.Mind.Provoke(h.Who[1]); h.Pass(0.1); Assert.Equal(h.Who[1], h.Boar.Mind.Target); h.Press(Press.Skill, skill: "taunt"); h.Pass(0.2);
+        Assert.Equal(0, h.Refused(Press.Skill)); Assert.Equal(h.Who[0], h.Boar.Mind.Target); Assert.True(h.Who[0].Fight.Taunts(h.Boar.Foe)); Assert.False(h.Who[1].Fight.Taunts(h.Boar.Foe)); Assert.Equal(0, h.Who[1].Fight.CrySecondsLeft);
+        h.Boar.Foe.Hp = 4000; h.Boar.Mind.Dealt(h.Who[1], 100); h.Pass(3.5); Assert.Equal(h.Who[0], h.Boar.Mind.Target); h.Pass(4); Assert.False(h.Who[0].Fight.Taunts(h.Boar.Foe));
+        h.Who[0].Do(() => h.Who[0].Fight.FillWill()); h.Press(Press.Skill, skill: "taunt"); h.Pass(0.1); Assert.Equal(1, h.Refused(Press.Skill));   // not again so soon
+    }
+
+    [Fact]
+    public void AThrownThingIsLaidDownByTheRegionForWhoeverThrewIt()
+    {
+        var h = new Hands(2, 7); h.Boar.Foe.Hp = 4000; var f = h.Who[0]; f.Life.Belongings!.Goods["iron"] = 2; h.Pass(0.2); var told = new List<(Fighter To, Event E)>(); h.Region.Told += (to, e) => told.Add((to, e));
+        h.Press(Press.Take, other: 0, skill: "iron", to: Input.Thrown); h.Pass(1.6); Assert.Equal(1, f.Life.Belongings.Goods["iron"]); Assert.True(h.Boar.Foe.Hp < 4000); var pile = Assert.Single(f.Holds.Piles); Assert.Equal(1, pile.What.Goods["iron"]); Assert.Empty(h.Who[1].Holds.Piles); Assert.InRange(System.Numerics.Vector3.Distance(pile.At, h.Boar.Feet), 0, 3);
+        Assert.Single(told, x => x.To == h.Who[1] && x.E.Kind == EventKind.Loosed && x.E.Text.StartsWith("throwing")); Assert.Contains(told, x => x.To == f && x.E.Kind == EventKind.Pile); Assert.DoesNotContain(told, x => x.To == h.Who[1] && x.E.Kind == EventKind.Pile); Assert.Equal(1, f.Life.Counter(LiveCounters.ThingsThrown));
+        h.Press(Press.Take, other: 0, skill: "steel", to: Input.Thrown); h.Pass(0.1); Assert.Equal(1, h.Refused(Press.Take)); h.Press(Press.Take, other: Input.Nobody, to: Input.Thrown); h.Pass(0.1); Assert.Null(f.Fight.ToThrow);   // nothing one doesn't carry, and off the belt again
+    }
+
+    [Fact]
+    public void FortressKeepsTheFeetOnTheServerToo()
+    {
+        var h = new Hands(1, 3, "fortress"); var f = h.Who[0]; f.Do(() => { f.Fight.Engage(h.Boar.Foe); f.Fight.FillWill(); }); h.Pass(0.2); h.Press(Press.Skill, skill: "fortress"); h.Pass(0.2); Assert.True(f.Fight.Planted); var (from, moved) = (f.At, f.Moved); h.Pass(1); h.Goes(from + new Vector2(0, -5)); Assert.Equal(moved + 1, f.Moved); Assert.InRange(Vector2.Distance(from, f.At), 0, 1.5f);
+        h.Press(Press.Jump); h.Pass(0.1); Assert.False(f.Fight.Planted);
     }
 
     [Fact]

@@ -34,14 +34,26 @@ public sealed class BuildingGift
 }
 
 public sealed class RaisingSpec { public double UnitsPerMinute { get; set; } public int HandsAtMost { get; set; } }
-public sealed class HouseSpec { /// <summary>Whoever has struck somebody in the last so many seconds isn't safe inside.</summary>
-    public double SafeAfterBlowSeconds { get; set; } }
+public sealed class HouseSpec
+{
+    /// <summary>Whoever has struck somebody in the last so many seconds isn't safe inside.</summary>
+    public double SafeAfterBlowSeconds { get; set; }
+    /// <summary>From wall to wall, along its front and from front to back.</summary>
+    public double WideMeters { get; set; }
+    public double DeepMeters { get; set; }
+    /// <summary>Whether a place lies between its walls, or no farther from them than so many meters.</summary>
+    public bool Holds(Building house, Vector2 at, double beyond = 0)
+    {
+        var (sin, cos) = Math.SinCos(house.Turn * Math.PI / 180); double x = at.X - house.At.X, z = at.Y - house.At.Y; return Math.Abs(x * cos - z * sin) <= WideMeters / 2 + beyond && Math.Abs(x * sin + z * cos) <= DeepMeters / 2 + beyond;
+    }
+}
 
 /// <summary>A building that is being raised. Work stops when nobody is there, and what is done is kept.</summary>
 public sealed class BuildingSite
 {
     public required string Id { get; init; }
     public required Vector2 At { get; init; }
+    public float Turn { get; set; }
     public string? Owner { get; set; }
     public string? Craft { get; init; }
     public Dictionary<string, int> Brought { get; } = [];
@@ -60,7 +72,8 @@ public enum RaiseRefusal { None, /// <summary>The settlement is too small, or it
     Tier, /// <summary>Outside the claim, or not on one's own plot.</summary>
     Place, Leyline, /// <summary>There are as many already as there can be.</summary>
     Enough, /// <summary>A workshop has to be for one craft.</summary>
-    Craft }
+    Craft, /// <summary>Another building or the claim stone stands there.</summary>
+    Blocked }
 
 public sealed partial class SettlementBook
 {
@@ -71,11 +84,13 @@ public sealed partial class SettlementBook
     public RaiseRefusal CanRaise(Settlement s, string building, Vector2 at, string? owner = null, string? craft = null)
     {
         if (s.Ruin || !_set.BuildingById.TryGetValue(building, out var b) || _set.PlaceOf(s.Tier) < _set.PlaceOf(b.RaisedFrom ?? b.Tier)) return RaiseRefusal.Tier;
-        if (!Inside(s, at) || b.Owned != owner is not null) return RaiseRefusal.Place; if (b.Owned && (s.Of(owner!) is not { Died: null } r || b.OnPlot && !OnPlot(r, at))) return RaiseRefusal.Place;
+        if (!Inside(s, at) || b.Owned != owner is not null) return RaiseRefusal.Place; if (b.Owned && (s.Of(owner!) is not { Died: null } r || b.OnPlot && !OnPlot(r, at, b.Radius))) return RaiseRefusal.Place;
         if (b.OnLeyline && !s.Leyline) return RaiseRefusal.Leyline; if ((b.Gives?.OneLower is not null) != craft is not null || craft is not null && !Crafting.Crafts.Contains(craft)) return RaiseRefusal.Craft;
-        return b.AtMost is { } most && s.Buildings.Count(x => x.Id == building && x.Owner == owner) + s.Sites.Count(x => x.Id == building && x.Owner == owner) >= most ? RaiseRefusal.Enough : RaiseRefusal.None;
+        if (b.AtMost is { } most && s.Buildings.Count(x => x.Id == building && x.Owner == owner) + s.Sites.Count(x => x.Id == building && x.Owner == owner) >= most) return RaiseRefusal.Enough;
+        return b.Radius > 0 && (Vector2.Distance(s.Stone, at) < b.Radius + StoneRadius || s.Buildings.Select(x => (x.Id, x.At)).Concat(s.Sites.Select(x => (x.Id, x.At))).Any(x => _set.BuildingById[x.Id].Radius is > 0 and var r && Vector2.Distance(x.At, at) < b.Radius + r)) ? RaiseRefusal.Blocked : RaiseRefusal.None;
     }
-    private bool OnPlot(Resident r, Vector2 at) => r.Plot is { } plot && Vector2.Distance(plot, at) <= _set.Tiers[0].ClaimMeters;
+    private const double StoneRadius = 1;
+    private bool OnPlot(Resident r, Vector2 at, double reach = 0) => r.Plot is { } plot && Vector2.Distance(plot, at) + reach <= _set.Tiers[0].ClaimMeters;
 
     /// <summary>Marks out the ground for a building. It takes nothing yet.</summary>
     public BuildingSite? Begin(Settlement s, string building, Vector2 at, string? owner = null, string? craft = null)
@@ -96,7 +111,7 @@ public sealed partial class SettlementBook
     public bool Work(Settlement s, BuildingSite site, double seconds, int hands = 1)
     {
         if (s.Ruin || hands < 1 || seconds <= 0 || !s.Sites.Contains(site)) return false; site.Done = Math.Min(site.Brought.Values.Sum(), site.Done + Math.Min(hands, _set.Raising.HandsAtMost) * seconds / 60 * _set.Raising.UnitsPerMinute);
-        if (site.Done < _set.BuildingById[site.Id].Units - 1e-9) return false; s.Sites.Remove(site); s.Buildings.Add(new Building { Id = site.Id, At = site.At, Owner = site.Owner, Craft = site.Craft }); return true;
+        if (site.Done < _set.BuildingById[site.Id].Units - 1e-9) return false; s.Sites.Remove(site); s.Buildings.Add(new Building { Id = site.Id, At = site.At, Turn = site.Turn, Owner = site.Owner, Craft = site.Craft }); return true;
     }
 
     /// <summary>Gives a site up. What was brought is given back to whoever carries it off, if they can.</summary>
@@ -187,7 +202,7 @@ public sealed partial class SettlementBook
 
     internal static void CheckBuildings(ContentSet c, Action<string> bad)
     {
-        var set = c.Settlements; if (set.Raising.UnitsPerMinute <= 0 || set.Raising.HandsAtMost < 1 || set.House.SafeAfterBlowSeconds < 0) bad("raising takes no time, or needs no hands");
+        var set = c.Settlements; if (set.Raising.UnitsPerMinute <= 0 || set.Raising.HandsAtMost < 1 || set.House.SafeAfterBlowSeconds < 0 || set.House.WideMeters <= 0 || set.House.DeepMeters <= 0) bad("raising takes no time, or needs no hands");
         foreach (var b in set.Buildings)
         {
             if (b.Units == 0 || b.Takes.Any(t => t.Value < 1 || !c.Materials.ContainsKey(t.Key))) bad($"the building {b.Id} takes nothing, or something unknown"); if (b.AtMost < 1) bad($"there can be no {b.Id}"); if (b.Gives is not { } g) continue;

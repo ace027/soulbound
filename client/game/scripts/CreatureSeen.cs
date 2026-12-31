@@ -67,7 +67,7 @@ public sealed partial class Creature
             default:
                 if (_swings > 0) break;   // in the middle of a blow at a guard
                 if (fast < 0.25f) Show(mood is Mood.Rest or Mood.Roam ? Kind.Rests[0] : Kind.Stand, 0.25f);
-                else if (mood == Mood.Roam || fast < 2) Show(Kind.Floats ? "drift" : "walk", 0.25f, Kind.FourLegs ? 1.1f : 0.85f);
+                else if ((mood == Mood.Roam || fast < 2) && (Kind.Floats || Kind.FourLegs || Kind.Roams > 0 || Kind.Stand == "ready" && !Kind.Hides)) Show(Kind.Floats ? "drift" : "walk", 0.25f, Kind.FourLegs ? 1.1f : 0.85f);
                 else Show(Kind.FourLegs && fast < 4.6f ? "walk" : Kind.RunClip, 0.15f, Kind.Floats ? 1 : Kind.FourLegs && fast < 4.6f ? 2.4f : fast / Kind.RunPace);
                 break;
         }

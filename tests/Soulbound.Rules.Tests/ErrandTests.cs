@@ -122,6 +122,7 @@ public class ErrandTests(Xunit.Abstractions.ITestOutputHelper output)
                 foreach (var spot in e.Def.Spots.Keys)
                 {
                     var (x, z) = places.At(e, spot)!.Value; double dx = x - home.X, dz = z - home.Z, off = Math.Sqrt(dx * dx + dz * dz); var land = g.LandAt(x, z); var good = g.Standable(x, z) && land == home.Land && off > home.Radius && off < reach.To * 1.5 + reach.Room; if (e.Def.Spots[spot].At == "out") { good &= off > reach.From - reach.Room; lock (far) far.Add(off); }
+                    good &= off < places.Farthest && (!e.Def.Foes.Exists(f => f.At == spot) || places.FoesNear(e.Town, x + 40, z, 60) && !places.FoesNear(e.Town, x, z + 3000, 60));   // so that nobody builds a home there
                     if (!good || g.Places.Any(p => p != home && Math.Sqrt((p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z)) < p.Radius)) lock (far) wrong.Add($"{seed} {q.Id} {spot}: {off:0} m, {land}");
                 }
             }
