@@ -101,15 +101,24 @@ public static class Raids
     public static bool ByAChampion(ContentSet c, ulong world, string town, int day) => ByAChampion(c, day + Turn(c, world, town));
 
     /// <summary>0 for the towns that keep Dawnwick's days, 1 for the others.</summary>
-    private static int Turn(ContentSet c, ulong world, string town)
+    private static int Turn(ContentSet c, ulong world, string town) => town == People.TownHome ? 0 : KeptOf(c, world).TryGetValue(town, out var kept) ? kept.Turn : 0;
+
+    /// <summary>The turn and the own number of each town, worked out once for a world, because the game asks in every frame.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ContentSet, System.Collections.Concurrent.ConcurrentDictionary<ulong, Dictionary<string, (int Turn, ulong Own)>>> Kept = [];
+    private static Dictionary<string, (int Turn, ulong Own)> KeptOf(ContentSet c, ulong world)
     {
-        if (town == People.TownHome) return 0; var facts = c.Lands.Facts(world); var order = c.People.Towns.Towns.Where(t => facts.Has(c.Lands.Lands.Find(l => l.Areas[0] == t.Id)!.Id)).OrderBy(t => SeedDraw.Bits(world, "raids." + t.Id, 0)).ToList();
-        return (order.FindIndex(t => t.Id == town) + 1) % 2;
+        var worlds = Kept.GetValue(c, static _ => []); return worlds.TryGetValue(world, out var towns) ? towns : worlds[world] = TurnsOf(c, world);
     }
 
-    private static ulong Own(ulong world, string town) => town == People.TownHome ? world : SeedDraw.Bits(world, "raids." + town, 1);
-    public static double Hour(ContentSet c, ulong world, string town, int day) => Hour(c, Own(world, town), day);
-    public static double BellHour(ContentSet c, ulong world, string town, int day) => BellHour(c, Own(world, town), day);
+    private static Dictionary<string, (int Turn, ulong Own)> TurnsOf(ContentSet c, ulong world)
+    {
+        var facts = c.Lands.Facts(world); var order = c.People.Towns.Towns.Where(t => facts.Has(c.Lands.Lands.Find(l => l.Areas[0] == t.Id)!.Id)).OrderBy(t => SeedDraw.Bits(world, "raids." + t.Id, 0)).ToList();
+        return c.People.Towns.Towns.ToDictionary(t => t.Id, t => ((order.FindIndex(o => o.Id == t.Id) + 1) % 2, SeedDraw.Bits(world, "raids." + t.Id, 1)));
+    }
+
+    private static ulong Own(ContentSet c, ulong world, string town) => town == People.TownHome ? world : KeptOf(c, world).TryGetValue(town, out var kept) ? kept.Own : SeedDraw.Bits(world, "raids." + town, 1);
+    public static double Hour(ContentSet c, ulong world, string town, int day) => Hour(c, Own(c, world, town), day);
+    public static double BellHour(ContentSet c, ulong world, string town, int day) => BellHour(c, Own(c, world, town), day);
 
     /// <summary>Whoever of a town goes to its gate when the bell rings. In Dawnwick a post nobody holds stays empty, elsewhere the next guard takes it.</summary>
     public static string[] Defenders(LifeState l, string town)
@@ -121,7 +130,7 @@ public static class Raids
     {
         var c = l.Content; var r = c.Quests.Rules.Raids; if (town == People.TownHome) return Of(c, world, day, 0, l.Stage >= r.LeaderFromStage, id => Losses.Lives(l, id));
         var land = c.Lands.Lands.Find(x => x.Areas[0] == town)!; var mighty = ByAChampion(c, world, town, day); var who = Defenders(l, town); var by = r.TownRaiders[land.Id];
-        var raid = new Raid { Day = day, Town = town, ByAChampion = mighty, Defenders = who, Guards = [.. who.Select(_ => 1.0)] }; var n = r.Count[0] + (int)(Share(Own(world, town), day, 0xB22) * (r.Count[1] - r.Count[0] + 1));
+        var raid = new Raid { Day = day, Town = town, ByAChampion = mighty, Defenders = who, Guards = [.. who.Select(_ => 1.0)] }; var n = r.Count[0] + (int)(Share(Own(c, world, town), day, 0xB22) * (r.Count[1] - r.Count[0] + 1));
         raid.Foes.AddRange(Enumerable.Repeat(mighty ? r.ChampionRaider : by.Raider, n)); if (mighty) raid.Foes.Add(r.Champion); else if (land.Tiers[2] >= r.LeaderFromTier || l.Stage >= r.LeaderFromStage) raid.Foes.Add(by.Leader); return raid;
     }
 
