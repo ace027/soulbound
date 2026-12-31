@@ -28,13 +28,15 @@ public sealed class SavedGame
     private const string ErrandsPart = "errands";
     /// <summary>The raids on those towns: the last one of each, and the one that is on.</summary>
     private const string RaidsPart = "raids";
+    /// <summary>What the life took on from the bounty boards.</summary>
+    private const string BountiesPart = "bounties";
 
     public byte[] Write(ContentSet c)
     {
         using var room = new MemoryStream(); using var w = new BinaryWriter(room);
         w.Write(Magic); w.Write(Format); w.Write(SavedAtUtc.Ticks);
         Part(w, SavedSoul.Write(c, Soul)); w.Write(Life is not null); if (Life is not null) Part(w, LifeBytes(Life));
-        var parts = new Dictionary<string, byte[]>(Parts); parts.Remove(TownsPart); parts.Remove(ErrandsPart); parts.Remove(RaidsPart); if (Life is { } l && (l.Towns.Raided.Count > 0 || l.Quests.Raid is { } raid && raid.Town != People.TownHome)) parts[RaidsPart] = Keeper.Save(c, PlayFormat, k => l.Towns.KeepRaids(k, l)); if (Life is { Towns.Done.Count: > 0 }) parts[ErrandsPart] = Keeper.Save(c, PlayFormat, Life.Towns.KeepDone); if (Life is { Towns.Empty: false }) parts[TownsPart] = Keeper.Save(c, PlayFormat, Life.Towns.Keep);
+        var parts = new Dictionary<string, byte[]>(Parts); parts.Remove(TownsPart); parts.Remove(ErrandsPart); parts.Remove(RaidsPart); parts.Remove(BountiesPart); if (Life is { Towns.Bounties.Count: > 0 }) parts[BountiesPart] = Keeper.Save(c, PlayFormat, Life.Towns.KeepBounties); if (Life is { } l && (l.Towns.Raided.Count > 0 || l.Quests.Raid is { } raid && raid.Town != People.TownHome)) parts[RaidsPart] = Keeper.Save(c, PlayFormat, k => l.Towns.KeepRaids(k, l)); if (Life is { Towns.Done.Count: > 0 }) parts[ErrandsPart] = Keeper.Save(c, PlayFormat, Life.Towns.KeepDone); if (Life is { Towns.Empty: false }) parts[TownsPart] = Keeper.Save(c, PlayFormat, Life.Towns.Keep);
         w.Write(parts.Count); foreach (var (name, bytes) in parts.OrderBy(p => p.Key, StringComparer.Ordinal)) { w.Write(name); Part(w, bytes); }
         w.Flush(); w.Write(SHA256.HashData(room.GetBuffer().AsSpan(0, (int)room.Length))); w.Flush();
         return room.ToArray();
@@ -55,6 +57,7 @@ public sealed class SavedGame
             if (life is not null && parts.TryGetValue(TownsPart, out var towns)) Keeper.Load(c, towns, PlayFormat, life.Towns.Keep);
             if (life is not null && parts.TryGetValue(ErrandsPart, out var errands)) Keeper.Load(c, errands, PlayFormat, life.Towns.KeepDone);
             if (life is not null && parts.TryGetValue(RaidsPart, out var raids)) Keeper.Load(c, raids, PlayFormat, k => life.Towns.KeepRaids(k, life));
+            if (life is not null && parts.TryGetValue(BountiesPart, out var bounties)) Keeper.Load(c, bounties, PlayFormat, life.Towns.KeepBounties);
             Known(c, soul, life); life?.BelongTo(soul);
             return new SavedGame { SavedAtUtc = at, Soul = soul, Life = life, Parts = parts };
         }

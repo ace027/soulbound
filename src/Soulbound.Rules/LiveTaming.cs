@@ -75,6 +75,7 @@ public sealed partial class LiveCombat
         _courting = null; _courted = null; if (now == Patience.Broken) { CourtEnded?.Invoke(foe, Courted.Broken, null); return; }
         // A friend it is in any case. Whether it follows is up to it.
         var tries = MayTame(foe) == TamingBar.None; var first = Pack.Befriend(foe.Who!, foe.Def); var tamed = tries ? Pack.Tame(foe.Who!, foe.Def, foe.Level, _rng, ChosenTame(foe.Def, TamingBar.None), () => GiftTries(Taming.Chance(Life, foe.Def, foe.Level))) : null; if (first) { Life.Bump(LiveCounters.BeastsBefriended); GiftDid("beast_friend", foe.Def.Id); }
+        if (tamed is not null) BountyGone(foe);
         GiftTamed(foe, tamed is not null);
         // A beast teaches once as a friend and once when it is first asked to follow. Asking again, or letting it go and starting over, teaches nothing.
         var asked = tries && Pack.Teaches(foe.Who!); if (!first && !asked) { CourtEnded?.Invoke(foe, tamed is not null ? Courted.Tamed : tries ? Courted.WouldNot : Courted.Befriended, new EncounterSummary()); return; }

@@ -156,7 +156,7 @@ public sealed partial class Creature : Actor, IBody
     /// <summary>Somebody who doesn't fight runs this way, until they are there.</summary>
     public void RunAlong(Way way) => Mind.RunAlong(way);
     /// <summary>For filming: the same creature with more health. Call it before the fight starts.</summary>
-    public void Toughen(double times) => Mind.Becomes(new Foe { Def = Foe.Def, Level = Foe.Level, Lf = Foe.Lf, Armor = Foe.Armor, Hp = Foe.MaxHp * times, MaxHp = Foe.MaxHp * times, ForQuest = Foe.ForQuest, Raids = Foe.Raids, Empty = Foe.Empty, Who = Foe.Who });
+    public void Toughen(double times) => Mind.Becomes(new Foe { Def = Foe.Def, Level = Foe.Level, Lf = Foe.Lf, Armor = Foe.Armor, Hp = Foe.MaxHp * times, MaxHp = Foe.MaxHp * times, ForQuest = Foe.ForQuest, Raids = Foe.Raids, Empty = Foe.Empty, Who = Foe.Who, Herd = Foe.Herd });
 
     /// <summary>Whether its body would fit standing at a point. In the open that also means outside safe ground.</summary>
     public bool Fits(Vector3 at)

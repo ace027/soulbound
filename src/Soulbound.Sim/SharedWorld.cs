@@ -3,14 +3,14 @@ using Soulbound.Rules;
 namespace Soulbound.Sim;
 
 /// <summary>Which Phase 2 systems are running. Turning one off gives the "before" side of a paired test.</summary>
-public sealed record WorldSwitches(bool Economy = true, bool Pvp = true, bool Karma = true, bool Vow = true, bool Gear = true, bool People = true, bool Companions = true, bool HazardKinds = true)
+public sealed record WorldSwitches(bool Economy = true, bool Pvp = true, bool Karma = true, bool Vow = true, bool Gear = true, bool People = true, bool Companions = true, bool HazardKinds = true, bool Bounties = true)
 {
-    public static readonly string[] Names = ["economy", "pvp", "karma", "vow", "gear", "people", "companions", "hazard-kinds"];
+    public static readonly string[] Names = ["economy", "pvp", "karma", "vow", "gear", "people", "companions", "hazard-kinds", "bounties"];
     public static WorldSwitches Without(IEnumerable<string> off)
     {
         var set = off.ToHashSet();
         if (set.FirstOrDefault(n => !Names.Contains(n)) is { } bad) throw new ArgumentException($"unknown system '{bad}'");
-        return new WorldSwitches(!set.Contains("economy"), !set.Contains("pvp"), !set.Contains("karma"), !set.Contains("vow"), !set.Contains("gear"), !set.Contains("people"), !set.Contains("companions"), !set.Contains("hazard-kinds"));
+        return new WorldSwitches(!set.Contains("economy"), !set.Contains("pvp"), !set.Contains("karma"), !set.Contains("vow"), !set.Contains("gear"), !set.Contains("people"), !set.Contains("companions"), !set.Contains("hazard-kinds"), !set.Contains("bounties"));
     }
 }
 
@@ -22,6 +22,8 @@ public sealed class WorldState
     public Wallet Wallet { get; set; } = new();
     /// <summary>What this life has finished, and in which region.</summary>
     public (LifeState? Life, HashSet<string> Done) QuestsDone { get; set; } = (null, []);
+    /// <summary>The week of this life, and how many bounties each land has paid it in that week. A boss is counted for the whole life.</summary>
+    public (LifeState? Life, int Week, Dictionary<string, int> Paid, HashSet<string> Bosses) Hunts { get; set; } = (null, 0, [], []);
     /// <summary>The last day this life saved a town.</summary>
     public (LifeState? Life, int Day) Defended { get; set; }
     public int Lessons { get; set; }
@@ -224,7 +226,7 @@ public sealed partial class SharedWorld
     public void OnKills(BotAgent bot, List<Foe> killed, int party)
     {
         if (!On.Economy) return;
-        SmallDeeds(bot, killed);
+        SmallDeeds(bot, killed); Hunts(bot, killed);
         var w = bot.World;
         foreach (var foe in killed)
         {
@@ -238,7 +240,7 @@ public sealed partial class SharedWorld
     /// <summary>Those who surrender hand over half their coin, and nothing else. A beast that runs leaves nothing.</summary>
     public void OnSpared(BotAgent bot, List<Foe> spared, int party)
     {
-        SmallDeeds(bot, spared); if (On.Economy) foreach (var foe in spared) if (foe.Def.Surrenders) Earn(bot, Economy.CreatureCoin(_c.Config.Spec.Economy, foe.Def.Tier, party) * _c.Config.Spec.Sparing.CoinShare, "creature drops", "those who gave up");
+        SmallDeeds(bot, spared); Hunts(bot, spared); if (On.Economy) foreach (var foe in spared) if (foe.Def.Surrenders) Earn(bot, Economy.CreatureCoin(_c.Config.Spec.Economy, foe.Def.Tier, party) * _c.Config.Spec.Sparing.CoinShare, "creature drops", "those who gave up");
     }
 
     public void OnGather(BotAgent bot, int node, bool ore)
@@ -333,6 +335,19 @@ public sealed partial class SharedWorld
             var here = new QuestDef { Id = def.Id, Kind = def.Kind, Giver = def.Giver, Region = bot.Region, Small = def.Small, Foes = def.Foes, Steps = def.Steps, Endings = def.Endings };
             var ways = def.Steps.Select(s => Any(s.Ways.Where(way => May(def, way)).ToList()).Id).ToList(); var end = Quests.Settle(l, here, ways, def.Endings.Count > 0 ? Any(def.Endings) : null, promised: false).End;
             if (end.Coin > 0) Earn(bot, end.Coin, "quests");
+        }
+    }
+
+    /// <summary>The bounty boards. ASSUMED: every Elite and Champion somebody beats was on the board of that land, as long as the board had room that week, and the clerk is on their way. So this is the most that boards can pay to somebody who changes nothing for them.</summary>
+    private void Hunts(BotAgent bot, List<Foe> gone)
+    {
+        if (!On.Economy || !On.People || !On.Bounties) return; var r = _c.Quests.Bounties; var l = bot.Life; var w = bot.World; var week = People.DayOf(l) / r.Days;
+        if (w.Hunts.Life != l) w.Hunts = (l, week, [], []); else if (w.Hunts.Week != week) w.Hunts = (l, week, [], w.Hunts.Bosses);
+        foreach (var foe in gone)
+        {
+            if (!r.Coin.TryGetValue(foe.Def.Tier, out var coin) || foe.Def.Tier != "calamity" && r.NotOf.Contains(foe.Def.Family)) continue;
+            if (foe.Def.Tier == "calamity") { if (!w.Hunts.Bosses.Add(bot.Region)) continue; } else { var had = w.Hunts.Paid.GetValueOrDefault(bot.Region); if (had >= r.Most) continue; w.Hunts.Paid[bot.Region] = had + 1; }
+            Earn(bot, Reputation.TierOf(l, r.Hunters) >= Tier.Trusted ? coin * (1 + r.More) : coin, "bounties");
         }
     }
 

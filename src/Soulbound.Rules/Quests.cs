@@ -128,6 +128,7 @@ public sealed class QuestSet
     public List<QuestDef> Quests { get; set; } = [];
     /// <summary>What the people of the other towns ask for.</summary>
     public ErrandSet Towns { get; set; } = new();
+    public BountyRules Bounties { get; set; } = new();
 
     private Dictionary<string, QuestDef>? _byId;
     /// <summary>Dawnwick's. For whatever a life may hold, ask <see cref="Rules.Quests.Of"/>.</summary>

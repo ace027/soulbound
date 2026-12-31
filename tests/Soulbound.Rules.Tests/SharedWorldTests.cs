@@ -258,6 +258,16 @@ public class SharedWorldTests
     }
 
     [Fact]
+    public void ALandPaysForThreeBountiesAWeekAndForItsBossOnce()
+    {
+        var (world, bots) = Play(3, 1, 1); var bot = bots[0]; var l = bot.Life; l.Standings["slayers_lodge"].Now = 0; double Paid() => world.Market.Minted.GetValueOrDefault("bounties"); var had = Paid();
+        List<Foe> Some(string id, int n) => [.. Enumerable.Range(0, n).Select(_ => Combat.MakeFoe(Content, Content.Creatures[id], 1))]; world.OnKills(bot, Some("knight", 2), 1); Assert.Equal(had, Paid());
+        l.ClockMinutes += Content.Quests.Bounties.Days * Spec.Time.InGameDayRealMinutes; world.OnKills(bot, Some("wyvern", 1), 1); world.OnKills(bot, Some("fire_drake", 5), 1); Assert.Equal(had + 175 + 2 * 50, Paid()); world.OnKills(bot, Some("ashen_wyrm", 2), 1); Assert.Equal(had + 275 + 300, Paid());
+        l.ClockMinutes += Content.Quests.Bounties.Days * Spec.Time.InGameDayRealMinutes; world.OnSpared(bot, Some("fire_drake", 5), 1); world.OnKills(bot, Some("ashen_wyrm", 1), 1); Assert.Equal(had + 575 + 150, Paid());
+        (world, bots) = Play(3, 1, 1, new WorldSwitches(Bounties: false)); world.OnKills(bots[0], Some("wyvern", 1), 1); Assert.Equal(0, Paid());
+    }
+
+    [Fact]
     public void ATownIsOnlySavedAsOftenAsRaidsCome()
     {
         var (world, bots) = Play(3, 1, 1); var l = bots[0].Life; var ruler = l.Standings[Reputation.TownRuler]; ruler.Now = 0; l.ClockMinutes += 1000;

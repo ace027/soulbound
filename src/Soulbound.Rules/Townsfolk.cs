@@ -129,6 +129,16 @@ public sealed class LifeTowns
         if (l.Content.People.Towns.Towns.TrueForAll(t => t.Id != town)) throw new UnknownContentException(town); foreach (var id in who) if (!l.Content.People.ById.ContainsKey(id)) throw new UnknownContentException(id); raid.Town = town; raid.Defenders = [.. who];
     }
 
+    /// <summary>The targets of the bounty boards this life took on, by the number of their group. Those that were paid stay.</summary>
+    public SortedDictionary<int, Bounty> Bounties { get; } = [];
+    /// <summary>Who lives around the towns. The caller knows the land, and it isn't saved.</summary>
+    public BountyGround? Wanted { get; set; }
+    internal void KeepBounties(Keeper k)
+    {
+        List<Bounty> all = [.. Bounties.Values]; k.All(all, b => { var n = k.It(b?.Target ?? 0); var town = k.Text(b?.Town ?? ""); var week = k.It(b?.Week ?? 0); var done = k.It(b?.Done ?? false); var paid = k.It(b?.Paid ?? false); return b ?? new Bounty { Target = n, Town = town, Week = week, Done = done, Paid = paid }; });
+        if (!k.Loading) return; Bounties.Clear(); foreach (var b in all) Bounties[b.Target] = b;
+    }
+
     public bool Empty => Lists == 1 && ShutUntil.Count == 0;
     public void Keep(Keeper k) { Lists = k.It(Lists); k.All(ShutUntil, k.Text, k.It); }
 }
