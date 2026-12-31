@@ -113,13 +113,13 @@ public class AreaTests
         }
     }
 
-    /// <summary>A material nobody can find would be a recipe nobody can make.</summary>
+    /// <summary>A material nobody can find would be a recipe nobody can make. Honey comes from hives.</summary>
     [Fact]
     public void EveryMaterialComesFromSomewhereInTheLands()
     {
         var found = Built.SelectMany(a => Areas.Growing(Content, a)).Select(x => x.What.Id).ToHashSet();
         foreach (var x in Built.SelectMany(a => Areas.Living(Content, a)).Select(d => d.Creature).Append(Content.Creatures["young_dragon"])) { if (x.Drops is not null) found.Add(x.Drops); if ((x.Meat ?? x.PlayedMeat) is { } meat) found.Add(meat); }
-        Assert.All(Content.Materials.Values.Where(m => m.Kind is "metal" or "leather" or "wood" or "cloth" or "stone" or "dust" or "herb" or "meat" or "fish" or "plant" && !m.Id.Contains('~')), m => Assert.Contains(m.Id, found));
+        Assert.All(Content.Materials.Values.Where(m => m.Kind is "metal" or "leather" or "wood" or "cloth" or "stone" or "dust" or "herb" or "meat" or "fish" or "plant" && !m.Id.Contains('~') && !Content.Settlements.Buildings.Exists(b => b.Gives?.Makes == m.Id)), m => Assert.Contains(m.Id, found));
     }
 
     [Fact]
