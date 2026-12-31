@@ -6335,7 +6335,7 @@
     "ui.home.chest_intro": "What lies in it weighs nothing on you.",
     "ui.home.close": "Close",
     "ui.home.upkeep": "Upkeep",
-    "ui.home.paid": "Paid for {0} more days. That is {1} minutes of play.",
+    "ui.home.paid": "Days still paid: {0}. That is {1} minutes of play.",
     "ui.home.not_paid": "Not paid. The house gives nothing until it is, and in {0} days the ground is no longer yours.",
     "ui.home.pay_one": "Pay one day: {1} coin and {2} Oak or Fieldstone",
     "ui.home.pay_more": "Pay {0} days: {1} coin and {2} Oak or Fieldstone",

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Soulbound.Rules;
 
-// Settlements tab, and "Settlement values" in the Numbers tab: who may claim land, what makes a homestead a town, and what ends it. Rules only: nothing in the played game or the simulator uses this yet.
+// Settlements tab, and "Settlement values" in the Numbers tab: who may claim land, what makes a homestead a town, and what ends it. In the played game, LiveHomes.cs uses the part for whoever plays alone. The simulator uses none of it.
 // Every "now" counts days. On a shared server they are real days. For whoever plays alone they are in-game days of their world, which stands still while nobody plays, so nobody loses a home by taking a break.
 
 /// <summary>Everything in settlements.json.</summary>

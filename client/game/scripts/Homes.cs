@@ -14,7 +14,7 @@ namespace Soulbound.Game;
 public partial class Main
 {
     private const string TheCamp = "camp", TheClaim = "claim";
-    private const float TurnsBy = 15, HouseRises = 1, StoneReach = 2.4f, SiteReach = 2.2f, ChestReach = 2.1f;
+    private const float TurnsBy = 15, Aside = 1.3f, HouseRises = 1, StoneReach = 2.4f, SiteReach = 2.2f, ChestReach = 2.1f;
     private static readonly Color Good = new("7fe0a0"), Bad = new("ff7a6a");
 
     /// <summary>What the player is choosing a place for, and what it would look like there.</summary>
@@ -84,10 +84,11 @@ public partial class Main
         return want with { Attack = false, Hold = false, Heavy = false, Guard = false, Use = false, Using = false, Weave = false, Arrange = false, Skill = 0, Take = false, Gift = false };
     }
 
+    /// <summary>A small thing stands a little to the right, or the player would hide it.</summary>
     private void LookWhere()
     {
-        var p = _placing!; var at = _player.Position + _camera.Forward * p.Ahead; p.At = _world.On(at.X, at.Z); p.Wrong = WhyNot(p.What, new(at.X, at.Z)); p.Tint.AlbedoColor = (p.Wrong is null ? Good : Bad) with { A = 0.4f };
-        p.Look.GlobalPosition = p.What is TheCamp or TheClaim ? p.At : p.At with { Y = Floor(new(at.X, at.Z), p.Turn) }; p.Look.RotationDegrees = new Vector3(0, p.Turn, 0);
+        var p = _placing!; var small = p.What is TheCamp or TheClaim; var at = _player.Position + _camera.Forward * p.Ahead + _camera.Right * (small ? Aside : 0); p.At = _world.On(at.X, at.Z); p.Wrong = WhyNot(p.What, new(at.X, at.Z)); p.Tint.AlbedoColor = (p.Wrong is null ? Good : Bad) with { A = 0.4f };
+        p.Look.GlobalPosition = small ? p.At : p.At with { Y = Floor(new(at.X, at.Z), p.Turn) }; p.Look.RotationDegrees = new Vector3(0, p.Turn, 0);
     }
 
     /// <summary>Why something can't stand there, as the end of a key. Null if it can.</summary>
