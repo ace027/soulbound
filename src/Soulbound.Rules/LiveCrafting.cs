@@ -118,7 +118,7 @@ public sealed partial class LiveCombat
 
     private void Finish(Recipe r)
     {
-        var quality = Gifts.Rolls(r, _rng); if (quality is null) quality = GiftWorksAgain(r); var got = new Find(); var sum = new EncounterSummary(); var s = Spec.Crafting;
+        var quality = Gifts.Rolls(r, _rng, OneLower(r)); if (quality is null) quality = GiftWorksAgain(r); var got = new Find(); var sum = new EncounterSummary(); var s = Spec.Crafting;
         if (quality is null) foreach (var (id, count) in Gifts.Scrap(r)) got.Add(id, count);
         else if (Golems.Makes(r)) { var made = Pack.Golems.Stands(r.Takes[0].Id, r.Makes == "golem_mount", quality); Life.Bump(LiveCounters.GolemsBuilt); GolemStands?.Invoke(made); }
         else if (r.Gear is { } like) got.Gear.Add(new Gear { Kind = like.Kind, Material = like.Material, Aspect = like.Aspect, Quality = quality, By = Maker.Self });

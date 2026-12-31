@@ -99,9 +99,10 @@ public sealed partial class GiftPowers
     /// <summary>
     /// Every way this work can turn out, as <see cref="Crafting.Chances"/>. A Steady Forge, awakened, ruins nothing: it comes out as badly as such work ever does, two steps lower. A Masterwork Spark makes some of it one step better, at most Masterwork, also where its bearer's skill wouldn't reach so far.
     /// </summary>
-    public IReadOnlyList<(string? Quality, double Chance)> Chances(Recipe work)
+    /// <param name="oneLower">In a workshop, as <see cref="Crafting.Chances"/>.</param>
+    public IReadOnlyList<(string? Quality, double Chance)> Chances(Recipe work, double? oneLower = null)
     {
-        var usual = Crafting.Chances(life, work); if (!work.Luck) return usual; var ends = new List<(string? Quality, double Chance)>(); void Add(string? q, double chance) { var i = ends.FindIndex(e => e.Quality == q); if (i < 0) ends.Add((q, chance)); else ends[i] = (q, ends[i].Chance + chance); }
+        var usual = Crafting.Chances(life, work, oneLower); if (!work.Luck) return usual; var ends = new List<(string? Quality, double Chance)>(); void Add(string? q, double chance) { var i = ends.FindIndex(e => e.Quality == q); if (i < 0) ends.Add((q, chance)); else ends[i] = (q, ends[i].Chance + chance); }
         var worst = Woke("steady_forge") ? usual.Where(w => w.Quality is not null).MinBy(w => Step(_c, w.Quality!)).Quality : null; var spark = !Is("masterwork_spark") ? 0 : gift.Record.Awakened ? Strong("chance") : V("chance"); var steps = _c.Config.Spec.Items.Quality.Keys.ToList();
         foreach (var (quality, chance) in usual) { var better = quality is not null && spark > 0 && Step(_c, quality) < Step(_c, Masterwork) ? spark : 0; Add(quality ?? worst, chance * (1 - better)); if (better > 0) Add(steps[Step(_c, quality!) + 1], chance * better); }
         return [.. ends.OrderByDescending(e => e.Quality is null ? -1 : Step(_c, e.Quality))];
@@ -109,7 +110,7 @@ public sealed partial class GiftPowers
     public const string Masterwork = "masterwork";
     /// <summary>Throw the dice for one piece of work.</summary>
     /// <returns>Its quality, or null if it is ruined.</returns>
-    public string? Rolls(Recipe work, Random rng) { if (!Is("steady_forge") && !Is("masterwork_spark")) return Crafting.Roll(life, work, rng); var ways = Chances(work); if (ways.Count == 1) return ways[0].Quality; var at = rng.NextDouble(); foreach (var (quality, chance) in ways) if ((at -= chance) < 0) return quality; return ways[^1].Quality; }
+    public string? Rolls(Recipe work, Random rng, double? oneLower = null) { if (!Is("steady_forge") && !Is("masterwork_spark")) return Crafting.Roll(life, work, rng, oneLower); var ways = Chances(work, oneLower); if (ways.Count == 1) return ways[0].Quality; var at = rng.NextDouble(); foreach (var (quality, chance) in ways) if ((at -= chance) < 0) return quality; return ways[^1].Quality; }
     /// <summary>What ruined work leaves. With a Steady Forge all that went into it, crystals too.</summary>
     public IEnumerable<(string Id, int Count)> Scrap(Recipe work) => Is("steady_forge") ? work.Takes.Select(t => (t.Id, t.Count)) : Crafting.Scrap(_c, work);
 

@@ -25,6 +25,8 @@ public sealed class SharedFight
     public HashSet<Foe> Answers { get; } = [];
     /// <summary>See <see cref="FightOptions.OthersWord"/>.</summary>
     internal HashSet<Foe> OthersWord { get; } = [];
+    /// <summary>Whether another player has hurt this creature since it was last whole. The region sets it.</summary>
+    public Func<Foe, bool>? OthersHurt { get; set; }
     /// <summary>Soldiers and people of a town who are after this player, or whom this player chose to strike. What anybody does never touches those who have to do with somebody else.</summary>
     public HashSet<Foe> After { get; } = [];
     /// <summary>Those of them who came for another player. Striking them is a crime that pays nothing.</summary>

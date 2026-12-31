@@ -235,7 +235,7 @@ public sealed partial class LiveCombat
     {
         WillPlaces.Surge => SurgeNow().Will, WillPlaces.Imbue => WillNumbers.Imbuing.Will,
         _ when Surging && !IsCry(id) => 0,
-        _ => FormOf(id) is { Plan: var p } ? Math.Max(p.Will, p.WillPerSecond) : Formulas.WillCost(Spec.Will, _c.Skills[id].Power ?? 0)
+        _ => FormOf(id) is { Plan: var p } ? Math.Max(Body.WillAfterParry(p.Will, Time - _parriedAt), p.WillPerSecond) : Body.WillAfterParry(Formulas.WillCost(Spec.Will, _c.Skills[id].Power ?? 0), Time - _parriedAt)
     };
 
     // ---- pressure -----------------------------------------------------------------------------------------------

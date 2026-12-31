@@ -42,12 +42,17 @@ public sealed partial class GeneralPowers(LifeState life, GrowthRecord growth, R
 
     // ---- what reaches it --------------------------------------------------------------------------------------
 
+    /// <summary>The most that skills of a playable race and general skills take off one kind of damage together. A general skill that does more alone keeps what it does.</summary>
+    private const double MostTogether = 0.3;
+
     /// <summary>A blow or a spell reaches this body. It is <see cref="RacePowers.Struck"/>, less what its skills resist. A body that an element heals is still healed.</summary>
     /// <param name="tier">The tier of the creature that did it. Null for a player or a hazard.</param>
-    public RaceHit Struck(double damage, IReadOnlyCollection<string> tags, bool spell, bool physical, string? tier = null, RaceMoment at = default, bool area = false)
+    /// <param name="also">What another skill leaves of it, which the caller counts itself.</param>
+    public RaceHit Struck(double damage, IReadOnlyCollection<string> tags, bool spell, bool physical, string? tier = null, RaceMoment at = default, bool area = false, double also = 1)
     {
-        var hit = race.Struck(damage, tags, spell, physical, at, area);
-        return hit with { Damage = hit.Damage * Math.Max(0, 1 - Sum(s => s.Resists is { } r && r.Tags.Any(tags.Contains) ? 1 - r.Now(tier) : 0)) };
+        var hit = race.Struck(damage, tags, spell, physical, at, area); var own = race.Eases(spell, physical);
+        var left = Math.Max(0, 1 - Sum(s => s.Resists is { } r && r.Tags.Any(tags.Contains) ? 1 - r.Now(tier) : 0)); if (own >= 1) return hit with { Damage = hit.Damage * left };
+        return hit with { Damage = hit.Damage / own * Math.Min(left, Math.Max(1 - MostTogether, own * left * also) / also) };
     }
 
     /// <summary>How long a status effect lasts on it, against its full time: the shortest that a skill gives, because two halves would make none. <paramref name="tags"/> are those of the hit that brought it. 0: it never begins.</summary>
@@ -157,10 +162,10 @@ public sealed partial class GeneralPowers(LifeState life, GrowthRecord growth, R
     /// <param name="aspects">Those in its core, the strongest first.</param>
     /// <param name="last">The strongest aspect of the spell before.</param>
     /// <param name="since">Seconds since that one.</param>
-    public double Motes(double cost, IReadOnlyList<string> aspects, string? last = null, double since = 0)
+    public double Motes(double cost, IReadOnlyList<string> aspects, string? last = null, double since = 0, RaceMoment at = default)
     {
         if (cost <= 0) return 0; var combo = last is null || aspects.Count == 0 || aspects[0] == last ? 0 : Sum(s => s.Combo is { } x && since <= x.Seconds ? x.Motes : 0);
-        return _c.GeneralSkills.Caps.Price(cost, (race.MotesFor(cost, aspects) - combo) / cost);
+        return _c.GeneralSkills.Caps.Price(cost, (race.MotesFor(cost, aspects, at) - combo) / cost);
     }
     /// <summary>A reaction that it has set off with a hit of this power. It deals more, but damage and status effects together stay under a limit.</summary>
     public Reaction Reacts(Reaction what, double hit)

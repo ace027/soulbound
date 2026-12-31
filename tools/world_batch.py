@@ -101,7 +101,7 @@ def metrics(rep):
     put('prices at the end, start = 1', w['index'][-1], 'rate', n)
     put('fastest price rise, per in-game week', w['worstWeeklyInflation'], 'share', n)
     for i, g in enumerate(['weapon', 'potion', 'shard', 'material']): put(f'{g}: end price', w['prices'][-1][i], 'num', n)
-    for k in ('creature drops', 'quests', 'sold to NPCs', 'player bounties'): put(f'coin made: {k}', ratio(w['minted'].get(k, 0), mint), 'share', n)
+    for k in ('creature drops', 'quests', 'sold to NPCs', 'player bounties', 'bounties'): put(f'coin made: {k}', ratio(w['minted'].get(k, 0), mint), 'share', n)
     for k in ('repairs', 'market tax', 'bought from NPCs', 'lost at death', 'lessons'): put(f'coin removed, as a share of coin made: {k}', ratio(w['removed'].get(k, 0), mint), 'share', n)
     bots = rep['summary']['Bots']
     for d in (30, 60, 90): put(f'coin held per player, day {d}', w['coinHeld'][min(d, len(w['coinHeld'])) - 1] / bots, 'num', n)
@@ -116,7 +116,7 @@ def metrics(rep):
             here = [p for p in h if h[p] >= 10]; put(f"coin per hour, Stage {s}, playstyles as in the design's mix", sum(share[p] * sum(v[s] for v in B[p]['coin'].values()) / h[p] for p in here) / sum(share[p] for p in here), 'num', n)
             put(f'share of the hours that fighters play, Stage {s}', h['fighter'] / all_h, 'share', n); put(f'share of the hours spent hunting, Stage {s}', sum(x['minutes'].get('hunt', [0] * 8)[s] for x in B.values()) / 60 / all_h, 'share', n)
             if h['fighter'] >= 10: put(f'coin per hour, fighters in Stage {s}', sum(v[s] for v in B['fighter']['coin'].values()) / h['fighter'], 'num', n)
-            for what in ('elite creatures', 'common creatures', 'lesser creatures', 'materials and crystals', 'gear found', 'quests'): put(f'coin per hour from {what}, Stage {s}', sum(x['coin'].get(what, [0] * 8)[s] for x in B.values()) / all_h, 'num', n)
+            for what in ('elite creatures', 'common creatures', 'lesser creatures', 'materials and crystals', 'gear found', 'quests', 'bounties'): put(f'coin per hour from {what}, Stage {s}', sum(x['coin'].get(what, [0] * 8)[s] for x in B.values()) / all_h, 'num', n)
     for p in PEOPLE:
         if p in C: put(f'coin per hour, {p}', ratio(sum(C[p]['coin']), sum(C[p]['hours'])), 'num', sum(1 for x in W if x['Personality'] == p))
     if C.get('fighter') and C.get('peaceful'): put('coin per hour, fighters over peaceful players', ratio(ratio(sum(C['fighter']['coin']), sum(C['fighter']['hours'])), ratio(sum(C['peaceful']['coin']), sum(C['peaceful']['hours']))), 'rate', sum(x['Personality'] == 'peaceful' for x in W))

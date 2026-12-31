@@ -579,7 +579,7 @@ public static class RaceSkills
 {
     /// <summary>The skills this life has from its race and the forms it took, the oldest first. They stay for the whole life.</summary>
     /// <param name="lived">Only what works in the game by now: see <see cref="RaceSkillSet.Connected"/>.</param>
-    public static List<RaceSkillDef> Of(LifeState l, bool lived = false) => [.. l.FormsTaken.Prepend(l.Race.Id).Select(id => l.Content.RaceSkills.ByForm.GetValueOrDefault(id)).OfType<RaceSkillDef>().Where(s => !lived || l.Content.RaceSkills.IsConnected(l.Content, s))];
+    public static List<RaceSkillDef> Of(LifeState l, bool lived = false) => [.. l.FormsTaken.Prepend(l.Race.Id).Select(id => l.Content.RaceSkills.ByForm.GetValueOrDefault(id)).OfType<RaceSkillDef>().Where(s => !lived || l.Content.RaceSkills.IsConnected(l.Content, s) && (l.Played || !l.Content.Config.Assumed.Slice.Races.Contains(s.Race)))];
 
     /// <summary>Those that this body can use now.</summary>
     public static List<RaceSkillDef> Awake(LifeState l, bool shifted = false, bool lived = false) { var all = Of(l, lived); return all.Exists(s => s.Needs is not null) && BodyOf(l, shifted, lived).Category is var now ? [.. all.Where(s => s.Needs is null || s.Needs == now)] : all; }

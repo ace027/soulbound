@@ -718,7 +718,7 @@ public static class ContentValidator
         foreach (var twice in set.Quests.GroupBy(q => q.Id).Where(g => g.Count() > 1)) errs.Add($"two quests are called {twice.Key}");
         foreach (var v in set.Voices) if (c.People.ById.ContainsKey(v.Id)) errs.Add($"voice {v.Id}: is a person already");
         // An errand is checked with everything in it, once for each of the towns where it can come up.
-        var before = errs.Count; Errands.Check(c, errs); var errands = errs.Count > before ? [] : c.Lands.Lands.Where(l => c.People.Towns.Towns.Exists(t => t.Id == l.Areas[0])).SelectMany(l => set.Towns.Errands.Where(e => !e.NotIn.Contains(l.Id)).Select(e => Errands.Fill(c, 1, l, e)));
+        Bounties.Check(c, errs); var before = errs.Count; Errands.Check(c, errs); var errands = errs.Count > before ? [] : c.Lands.Lands.Where(l => c.People.Towns.Towns.Exists(t => t.Id == l.Areas[0])).SelectMany(l => set.Towns.Errands.Where(e => !e.NotIn.Contains(l.Id)).Select(e => Errands.Fill(c, 1, l, e)));
         foreach (var q in set.Quests.Concat(errands))
         {
             void Bad(string why) => errs.Add($"quest {q.Id}: {why}"); void Text(string key) { if (!c.Strings.ContainsKey(q.From is { } from ? $"errand.{from.Def.Id}.{key.Replace(from.Town + ".", "")}" : $"quest.{q.Id}.{key}")) Bad($"no text for {key}"); }

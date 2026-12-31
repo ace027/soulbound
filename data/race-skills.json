@@ -6,7 +6,7 @@
   "foeWaitsSeconds": 8,
   "pair": { "count": 2, "power": 1.6, "health": 1 },
   "killsFromBelow": 5,
-  "connected": [],
+  "connected": ["clear_mind", "inner_calm", "stillness", "champions_resolve", "still_water", "perfect_form", "unbreakable", "arcane_blood", "starlit_mind", "heartwood", "iron_skin", "lunar_blessing", "moonlit_hunt", "acid_body", "crystal_core", "elastic_body", "mana_lattice", "dissolve", "rift_taste", "dirty_fighting"],
   "air": { "reachMeters": 3, "diveSeconds": 1, "fallShare": 0.5 },
   "spirit": {
     "quietPerSecond": 1, "quietAtMost": 30, "echoShare": 0.15, "echoSeconds": 3, "echoesAtAPlace": 3, "echoDays": 1, "fightEchoMinutes": 60, "reformsWith": 0.5, "anchorHealth": 200, "anchorMinutes": 5, "anchorLosesEachTime": 0.5, "anchorMendsDays": 3, "castGivesBack": 0.5,

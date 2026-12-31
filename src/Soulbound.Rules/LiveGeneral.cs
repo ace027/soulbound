@@ -109,18 +109,18 @@ public sealed partial class LiveCombat
     // ---- what reaches it -----------------------------------------------------------------------------
 
     /// <summary>What skills leave of a hit. Where one that every life could learn before has grown into one of these, the better of the two counts.</summary>
-    private double Resisted(double damage, Foe? by, IReadOnlyCollection<string> tags, bool spell, bool breath = false)
+    private double Resisted(double damage, Foe? by, IReadOnlyCollection<string> tags, bool spell, bool breath = false, bool blow = false)
     {
         var fx = _c.Config.Assumed.SkillEffects; bool Has(string id) => LifeEngine.IsActive(Life, id); var before = 1.0;
         if (tags.Contains("fire") && Has("fire_resistance")) before *= 1 - fx.FireResistanceReduction; if (tags.Contains("ice") && Has("cold_resistance")) before *= 1 - fx.ColdResistanceReduction;
-        var left = Math.Min(damage * before, Powers.Struck(damage, tags, spell, !spell, by?.Def.Tier).Damage);
+        var left = Math.Min(damage * before, Powers.Struck(damage, tags, spell, !spell, by?.Def.Tier, Here, also: blow && Has("pain_tolerance") ? 1 - fx.PainToleranceReduction : 1).Damage);
         Practised(s => s.Resists is { } r && r.Tags.Any(tags.Contains)); return left * Titles.DamageTaken(Life, tags, breath) * GiftResists(tags);
     }
 
     /// <summary>What reaches the body of a blow: the part that is a plain blow, and the part that is of the foe's own nature. Few foes strike with both; of most the whole blow is of their nature.</summary>
     private (double Plain, double OfNature) Reaches(Foe foe, double damage, string[] tags, bool spell, bool breath)
     {
-        double Left(double part, string[] of) => part <= 0 ? 0 : Resisted(part * Life.DamageTakenFrom(of), foe, of, spell, breath);
+        double Left(double part, string[] of) => part <= 0 ? 0 : Resisted(part * Life.DamageTakenFrom(of), foe, of, spell, breath, blow: true);
         if (spell || _c.Config.Assumed.LiveCreatures.PlainBlows.GetValueOrDefault(foe.Def.Id) is not { } two) return (0, Left(damage, tags));
         return (Left(damage * two.Share, [.. tags.Except(two.Without)]), Left(damage * (1 - two.Share), tags));
     }
@@ -139,7 +139,7 @@ public sealed partial class LiveCombat
     /// <summary>What a hit with these tags wakes in the body.</summary>
     private void Wakens(IReadOnlyCollection<string> tags) { foreach (var s in Powers.Skills.Where(s => s.After is { } a && tags.Contains(a.Tag)).ToList()) { var had = _woken.GetValueOrDefault(s.Id); _woken[s.Id] = Time + Lasts(s.After!.Seconds); if (_woken[s.Id] - had >= 1) SkillStirred?.Invoke(s.Id); } Practised(s => s.After is { } a && tags.Contains(a.Tag)); }
     /// <summary>The server says that a skill has stirred. If a hit wakes it, it is awake here too.</summary>
-    private void WokeToo(string id) { if (id == GuardiansVow) { Powers.VowStands = false; _saved = true; Shared?.StoodIn = Time; } if (General.ById.TryGetValue(id, out var s) && s.After is { } a) _woken[id] = Time + Lasts(a.Seconds); }
+    private void WokeToo(string id) { if (id == GuardiansVow) { Powers.VowStands = false; _saved = true; Shared?.StoodIn = Time; } if (General.ById.TryGetValue(id, out var s) && s.After is { } a) _woken[id] = Time + Lasts(a.Seconds); if (_c.RaceSkills.ById.TryGetValue(id, out var own) && own.ParryCheapens is not null) _parriedAt = Time; }
 
     /// <summary>A small hit that heals instead. False if it hurts like any other.</summary>
     /// <param name="hit">All that it would take, its lasting harm included.</param>
@@ -154,14 +154,14 @@ public sealed partial class LiveCombat
     private bool HoldsOn(double damage)
     {
         if (Mirrors || Life.Hp > damage || Powers.Holds(_saved) is not { } seconds) return false;
-        _saved = true; _nothingHurtsUntil = Time + seconds; Practised(s => s.Holds is not null); foreach (var id in Life.Skills.Keys.Where(id => General.ById.TryGetValue(id, out var s) && s.Holds is not null).Take(1)) SkillStirred?.Invoke(id);
+        _saved = true; _nothingHurtsUntil = Time + seconds; Practised(s => s.Holds is not null); if ((Life.Skills.Keys.FirstOrDefault(id => General.ById.TryGetValue(id, out var s) && s.Holds is not null) ?? Body.Skills.FirstOrDefault(s => s.Holds is not null)?.Id) is { } held) SkillStirred?.Invoke(held);
         return true;
     }
     /// <summary>Nothing hurts the player right after a skill has kept them alive.</summary>
     public bool NothingHurts => Time < _nothingHurtsUntil;
 
     /// <summary>For how much of its time an effect holds the player. 0: it never begins.</summary>
-    private double Lasting(string effect, Foe? by) { string[] tags = [effect, .. TagsOf(effect), .. by?.Def.Tags ?? []]; var lasts = Gifts.Lasts(effect, tags, by?.Def.Tier); Practised(s => s.Shortens.Keys.Any(tags.Contains)); return lasts; }
+    private double Lasting(string effect, Foe? by) { string[] tags = [effect, .. TagsOf(effect), .. by?.Def.Tags ?? []]; if (!Body.Suffers(effect, Duel)) return 0; var lasts = Gifts.Lasts(effect, tags, by?.Def.Tier); Practised(s => s.Shortens.Keys.Any(tags.Contains)); return lasts; }
 
     /// <summary>Effects that ended while the player stood, for the deeds that ask to have outlived some. One foe counts once in a fight for each deed.</summary>
     private void Outlives()

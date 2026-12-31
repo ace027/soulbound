@@ -74,16 +74,51 @@ public partial class QuestScreen : CanvasLayer
     private void Lay()
     {
         foreach (var under in (Node[])[_names, _card]) foreach (var old in under.GetChildren()) { under.RemoveChild(old); old.QueueFree(); }
-        Choices.Clear(); var ids = Ids.ToList(); _picked = ids.Contains(_picked!) ? _picked : ids.FirstOrDefault(); if (ids.Count == 0) { _card.AddChild(Ui.Para(Say($"none.{Word}"), Hud.Ink, 16)); return; }
+        Choices.Clear(); var ids = Ids.ToList(); var prices = Prices(); var all = ids.Concat(prices.Select(p => p.Id)).ToList(); _picked = all.Contains(_picked!) ? _picked : all.FirstOrDefault(); if (all.Count == 0) { _card.AddChild(Ui.Para(Say($"none.{Word}"), Hud.Ink, 16)); return; }
         foreach (var id in ids)
         {
-            var def = Quests.Of(Life, id); var may = Quests.MayTake(Life, def); var name = Hud.Text(Hud.Title, 17, _shows == Shows.Held || may == QuestUse.Done ? Hud.Ink : Hud.Dim); name.Text = Of(id, "name");
-            var sub = Hud.Text(Hud.Strong, 12, Hud.Dim); sub.Text = $"{(def.Small ? Say("small") : _content.Name("quest_kind", def.Kind))}  ·  {Giver(def)}{(_shows != Shows.Held && may != QuestUse.Done ? "  ·  " + Say($"mark.{TalkScreen.Word(may)}") : "")}";
+            var def = Quests.Of(Life, id); var may = Quests.MayTake(Life, def);
+            Line(id, Of(id, "name"), $"{(def.Small ? Say("small") : _content.Name("quest_kind", def.Kind))}  ·  {Giver(def)}{(_shows != Shows.Held && may != QuestUse.Done ? "  ·  " + Say($"mark.{TalkScreen.Word(may)}") : "")}", _shows == Shows.Held || may == QuestUse.Done);
+        }
+        if (prices.Count > 0) _names.AddChild(Ui.Header(Ui.Word(_content, "bounty.head"), Hud.Gold));
+        foreach (var (id, held, g) in prices) Line(id, Called(g), $"{Ui.Word(_content, "bounty.level", Rank(g), g.Level)}  ·  {Lives(g)}{(held is null ? "" : "  ·  " + Ui.Word(_content, held.Done ? "bounty.mark.done" : "bounty.mark.held"))}", _shows == Shows.Held || held is null);
+        if (prices.Find(p => p.Id == _picked) is { Group: { } } one) Price(one.Held, one.Group); else Card(Quests.Of(Life, _picked!));
+
+        void Line(string id, string called, string about, bool bright)
+        {
+            var name = Hud.Text(Hud.Title, 17, bright ? Hud.Ink : Hud.Dim); name.Text = called; var sub = Hud.Text(Hud.Strong, 12, Hud.Dim); sub.Text = about;
             var b = new Button { CustomMinimumSize = new Vector2(384, 56), MouseDefaultCursorShape = Control.CursorShape.PointingHand }; var on = id == _picked;
             b.AddThemeStyleboxOverride("normal", Ui.Box(new Color("121828"), on ? Hud.Gold : new Color("26304c"), 10, 12, 6)); b.AddThemeStyleboxOverride("hover", Ui.Box(new Color("1a2236"), Hud.Gold, 10, 12, 6)); b.AddThemeStyleboxOverride("pressed", Ui.Box(new Color("121828"), Hud.Gold, 10, 12, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(10));
             var rows = Hud.Stack<VBoxContainer>(0, name, sub); Ui.Fill(b, rows, 8); Ui.Grow(b, rows, 14); b.Pressed += () => { _picked = id; _sure = false; Lay(); Choices[id].GrabFocus(); }; _names.AddChild(b); Choices[id] = b;
         }
-        Card(Quests.Of(Life, _picked!));
+    }
+
+    // ---- prices on strong creatures -------------------------------------------------------------
+
+    internal static string PriceId(int target) => $"bounty:{target}";
+    /// <summary>What the player took on, and what hangs on this board besides.</summary>
+    private List<(string Id, Bounty? Held, WorldGroup Group)> Prices()
+    {
+        if (_shows == Shows.Gate) return []; var list = new List<(string, Bounty?, WorldGroup)>();
+        foreach (var b in Bounties.Held(Life)) if ((_shows == Shows.Held || b.Town == Town) && Bounties.Target(Life, b) is { } g) list.Add((PriceId(b.Target), b, g));
+        if (_shows != Shows.Held) foreach (var g in Bounties.On(Life, Town)) list.Add((PriceId(g.Number), null, g)); return list;
+    }
+
+    private string Rank(WorldGroup g) => Ui.Word(_content, $"tier.{_content.Creatures[g.Creature].Tier}");
+    private string Called(WorldGroup g) => _content.Name("creature", g.Creature);
+    /// <summary>The area it lives in. Of a boss nobody knows more than the land.</summary>
+    private string Lives(WorldGroup g) => Bounties.IsBoss(Life, g) ? Areas.NameOf(_content, g.Land) : Areas.PlaceName(_content, g.Area);
+
+    private void Price(Bounty? held, WorldGroup g)
+    {
+        string B(string key, params object[] with) => Ui.Word(_content, $"bounty.{key}", with); var boss = Bounties.IsBoss(Life, g); void Par(string words, Color color, int size = 15) => _card.AddChild(Ui.Para(words, color, size));
+        var name = Hud.Text(Hud.Title, 24, Hud.Ink); name.Text = B("title", Called(g)); _card.AddChild(name); Par(B(boss ? "about.boss" : "about", Rank(g), g.Level, Lives(g)), Hud.Ink, 16);
+        if (held is not { Done: true } && Combat.TooStrong(Life, Combat.MakeFoe(_content, _content.Creatures[g.Creature], g.Level))) Par(B("strong"), Hud.Gold);
+        Par(B(held is null ? "how" : held.Done ? "done.how" : boss ? "held.boss" : "held"), new Color("dde3f0")); var pay = Hud.Text(Hud.Strong, 14, Hud.Gold); pay.Text = B("pays", Bounties.CoinFor(Life, g)); _card.AddChild(pay); var row = Hud.Stack<HBoxContainer>(12); _card.AddChild(row);
+        void Add(string id, string words, bool gold, Action then) { var b = Ui.Button(words, gold, then); row.AddChild(b); Choices[id] = b; }
+        if (held is { Done: false }) Add("give_up", B("give_up"), false, () => { _fight.GiveUp(held); Changed?.Invoke(); Lay(); });
+        if (held is not null) return; if (Bounties.MayTake(Life, Town, g) != BountyUse.Done) { Par(B("standing", Areas.PlaceName(_content, Town)), Hud.Dim); return; }
+        Add("take", B("take"), true, () => { if (_fight.TakeBounty(Town, g) == BountyUse.Done) Changed?.Invoke(); Lay(); });
     }
 
     private string? Owed(HeldQuest? held) => held?.For is { } to ? Say("owed", People.Name(_content, People.Now(Life, to), World)) : null;

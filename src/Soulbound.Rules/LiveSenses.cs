@@ -64,7 +64,6 @@ public sealed partial class LiveCombat
 
     /// <summary>Out under the open sky, away from towns and dungeons.</summary>
     public bool InTheWild => !Sheltered && !Outside.Safe && !Outside.Below;
-    private RaceMoment Here => new(InTheWild: InTheWild);
 
     // ---- what they do --------------------------------------------------------------------------------
 

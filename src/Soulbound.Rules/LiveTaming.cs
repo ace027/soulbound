@@ -75,6 +75,7 @@ public sealed partial class LiveCombat
         _courting = null; _courted = null; if (now == Patience.Broken) { CourtEnded?.Invoke(foe, Courted.Broken, null); return; }
         // A friend it is in any case. Whether it follows is up to it.
         var tries = MayTame(foe) == TamingBar.None; var first = Pack.Befriend(foe.Who!, foe.Def); var tamed = tries ? Pack.Tame(foe.Who!, foe.Def, foe.Level, _rng, ChosenTame(foe.Def, TamingBar.None), () => GiftTries(Taming.Chance(Life, foe.Def, foe.Level))) : null; if (first) { Life.Bump(LiveCounters.BeastsBefriended); GiftDid("beast_friend", foe.Def.Id); }
+        if (tamed is not null) BountyGone(foe);
         GiftTamed(foe, tamed is not null);
         // A beast teaches once as a friend and once when it is first asked to follow. Asking again, or letting it go and starting over, teaches nothing.
         var asked = tries && Pack.Teaches(foe.Who!); if (!first && !asked) { CourtEnded?.Invoke(foe, tamed is not null ? Courted.Tamed : tries ? Courted.WouldNot : Courted.Befriended, new EncounterSummary()); return; }
@@ -147,7 +148,7 @@ public sealed partial class LiveCombat
     private void AdvanceTaming(double seconds)
     {
         while (_hurtAt.Count > 0 && Time - _hurtAt.GetAt(0).Value >= Tames.CalmAfterHurtSeconds) _hurtAt.RemoveAt(0);
-        Pack.Advance(); var rests = !InFight && Time - Math.Max(_lastBlow, _beastHurtAt) >= Spec.Healing.RestAfterSeconds;
+        Pack.PenFeeds = Pen is { } pen && Works(pen); Pack.Advance(); foreach (var b in Pack.Penned) b.Health = Math.Min(1, b.Health + All.Pacing.RestHpRegenPerSecond * seconds); var rests = !InFight && Time - Math.Max(_lastBlow, _beastHurtAt) >= Spec.Healing.RestAfterSeconds;
         foreach (var b in Pack.All)   // a golem doesn't rest back to health
         {
             if (b.FellAt is not null) continue; if (InFight && !b.MendsInAFight) b.MendsFor = 0;

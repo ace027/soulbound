@@ -130,7 +130,7 @@ public sealed class TamedBeast : Follower
 public sealed class Pack
 {
     private readonly LifeState _life;
-    private readonly List<TamedBeast> _companions = [];
+    private readonly List<TamedBeast> _companions = [], _penned = [];
     private readonly Dictionary<string, long> _tried = [];
     private readonly HashSet<string> _friends = [], _friendKinds = [], _taught = [];
     private readonly Dictionary<string, int> _wins = [];
@@ -218,7 +218,23 @@ public sealed class Pack
     }
 
     /// <summary>Let it go. It stays a friend.</summary>
-    public bool Release(TamedBeast beast) { if (Mount == beast) { Mount = null; return true; } return _companions.Remove(beast); }
+    public bool Release(TamedBeast beast) { if (Mount == beast) { Mount = null; return true; } return _companions.Remove(beast) || _penned.Remove(beast); }
+
+    // ---- the pen at home -------------------------------------------------------------
+
+    /// <summary>Those that stay in the pen of the home. They take no place, and don't fight, guard or carry.</summary>
+    public IReadOnlyList<TamedBeast> Penned => _penned;
+    /// <summary>Whether the pen feeds them now. The caller knows the pen, and says so before each <see cref="Advance"/>.</summary>
+    public bool PenFeeds { get; set; }
+    /// <summary>Whether it would stay behind. A fallen one can't walk in, and the one that came by itself won't leave its friend.</summary>
+    public bool WouldStay(TamedBeast beast) => beast.FellAt is null && !Bound(beast) && All.Contains(beast);
+    /// <summary>It goes into the pen, and its place is free. How many a pen holds is for the caller to ask.</summary>
+    public bool Pen(TamedBeast beast) { if (_inside || !WouldStay(beast) || !Release(beast)) return false; beast.MendsFor = beast.NextBite = 0; _penned.Add(beast); return true; }
+    /// <summary>It comes out again: beside its tamer, or on the empty place of the mount.</summary>
+    public bool TakeOut(TamedBeast beast)
+    {
+        if (_inside || !_penned.Contains(beast) || !HasRoomFor(beast.Kind)) return false; _penned.Remove(beast); if (PenFeeds) beast.FedToday = true; if (RoomBeside) _companions.Add(beast); else Mount = beast; return true;
+    }
 
     // ---- dungeons --------------------------------------------------------------------
 
@@ -261,7 +277,11 @@ public sealed class Pack
     public void Advance()
     {
         Golems.Advance(); foreach (var b in All.Where(b => b.FellAt is { } at && _life.ClockMinutes - at >= Spec.RevivalMinutes).ToList()) Leave(b);
-        for (; _day < Today; _day++) foreach (var b in All.Where(b => b.FellAt is null).ToList()) { var hungry = !b.FedToday; b.FedToday = false; if (hungry && !Waits(b)) Change(b, Spec.LoyaltyHungry); }
+        for (; _day < Today; _day++) foreach (var b in All.Where(b => b.FellAt is null).Concat(_penned).ToList())
+            {
+                if (PenFeeds && _penned.Contains(b)) { b.FedToday = true; continue; }   // what the pen has eaten today
+                var hungry = !b.FedToday; b.FedToday = false; if (hungry && !Waits(b)) Change(b, Spec.LoyaltyHungry);
+            }
     }
 
     // ---- fighting --------------------------------------------------------------------
@@ -312,7 +332,7 @@ public sealed class Pack
             b.FellAt = k.It(b.FellAt is not null) ? k.It(b.FellAt ?? 0) : null; return b;
         }
         k.All(_companions, b => One(b)); Mount = k.Maybe(Mount, One); k.All(_tried, k.Text, k.It); k.All(_friends); k.All(_friendKinds); k.All(_wins, k.Text, k.It); _day = k.It(_day);
-        k.All(_taught); _prefers = k.It(_prefers); _named = k.It(_named);
+        k.All(_taught); _prefers = k.It(_prefers); _named = k.It(_named); if (k.Since(29)) k.All(_penned, b => One(b));
     }
 
     /// <summary>What belongs to the running play. The life has to be loaded first.</summary>

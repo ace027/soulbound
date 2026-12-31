@@ -64,7 +64,7 @@ public sealed partial class RacePowers(LifeState life, RaceRecord record)
     private readonly ContentSet _c = life.Content;
     private RaceSkillSet Rules => _c.RaceSkills;
     private int Today => People.DayAt(life, life.WorldMinutes - record.Skipped);
-    private RaceBodyDef? _body; private List<RaceSkillDef>? _skills; private int _forms = -1; private bool _shifted;
+    private RaceBodyDef? _body; private List<RaceSkillDef>? _skills; private int _forms = -1; private bool _shifted, _played;
 
     public RaceRecord Record => record;
     /// <summary>Skills of other races that the soul keeps in every body: see <see cref="SoulSkills.Kept"/>.</summary>
@@ -73,7 +73,7 @@ public sealed partial class RacePowers(LifeState life, RaceRecord record)
     public bool Lived { get; init; }
     public IReadOnlyList<RaceSkillDef> Skills { get { Read(); return _skills!; } }
     public RaceBodyDef Body { get { Read(); return _body!; } }
-    private void Read() { if (_forms == life.FormsTaken.Count && _shifted == record.Shifted) return; _forms = life.FormsTaken.Count; _shifted = record.Shifted; _skills = [.. RaceSkills.Awake(life, _shifted, Lived).Concat(FromTheSoul).DistinctBy(s => s.Id)]; _body = RaceSkills.BodyOf(life, _shifted, Lived); }
+    private void Read() { if (_forms == life.FormsTaken.Count && _shifted == record.Shifted && _played == life.Played) return; _played = life.Played; _forms = life.FormsTaken.Count; _shifted = record.Shifted; _skills = [.. RaceSkills.Awake(life, _shifted, Lived).Concat(FromTheSoul).DistinctBy(s => s.Id)]; _body = RaceSkills.BodyOf(life, _shifted, Lived); }
     private IEnumerable<T> All<T>(Func<RaceSkillDef, T?> of) where T : class => Skills.Select(of).OfType<T>();
     /// <summary>Bonuses of one kind don't add up, whichever skills they come from: the best of those that work now counts. That is the newest, because a tree's later numbers are higher.</summary>
     private static double Best(IEnumerable<double> of) => of.DefaultIfEmpty(0).Max();
