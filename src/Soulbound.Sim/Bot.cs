@@ -338,7 +338,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     /// <summary>Work that a craft learns from: the same event, and what it teaches the hands.</summary>
     private void Work(BotAgent bot, string craft, string kind, string context, int tier)
     {
-        var seen = bot.Life.ContextsSeen.GetValueOrDefault(context); _world?.OnWork(bot, craft, Event(bot, TagsOf(kind), kind, WorkRisk(bot), context, _cfg.Spec.Affinity.Outcome.Success, tier), seen);
+        var seen = bot.Life.ContextsSeen.GetValueOrDefault(context); var weight = Event(bot, TagsOf(kind), kind, WorkRisk(bot), context, _cfg.Spec.Affinity.Outcome.Success, tier); _world?.OnWork(bot, craft, weight, seen);   // the event counts without a shared world too
     }
 
     /// <summary>Numbers tab, "Tier for peaceful actions": working in a region above your stage adds +0.5 risk per tier above.</summary>
