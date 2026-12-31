@@ -2,7 +2,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Rules.Tests;
 
-/// <summary>What the skills of the six playable races do as rules: Human, Elf, Dwarf, Beastfolk, Slime, Goblin. None of them works in the played game before somebody connects it.</summary>
+/// <summary>What the skills of the six playable races do as rules: Human, Elf, Dwarf, Beastfolk, Slime, Goblin. None of them works in the played game before somebody connects it; LiveRaceTests has those that do.</summary>
 public class PlayableRaceSkillTests
 {
     private static readonly ContentSet C = ContentSet.Load(TestData.DataDir);
@@ -16,11 +16,11 @@ public class PlayableRaceSkillTests
     {
         foreach (var race in C.Config.Assumed.Slice.Races)
         {
-            var (l, rules) = Born(race, [.. C.Races[race].Forms.Select(f => f.Id)]); Assert.NotEmpty(rules.Skills); Assert.Empty(new RacePowers(l, l.SkillRecord) { Lived = true }.Skills.Where(s => !C.RaceSkills.Connected.Contains(s.Id)));
+            var (l, rules) = Born(race, [.. C.Races[race].Forms.Select(f => f.Id)]); l.Played = true; Assert.NotEmpty(rules.Skills); Assert.Empty(new RacePowers(l, l.SkillRecord) { Lived = true }.Skills.Where(s => !C.RaceSkills.Connected.Contains(s.Id)));
             Assert.Equal(C.Races[race].Category, RaceSkills.BodyOf(l, lived: true).Category);
         }
         // Whoever connects one names it in the data. The others of its race go on sleeping.
-        var own = ContentSet.Load(TestData.DataDir); own.RaceSkills.Connected = ["acid_body"]; var slime = LifeEngine.Create(own, own.Races["slime"], 0); slime.FormsTaken.AddRange(["acid_slime", "elder_slime"]); Assert.Equal(["acid_body"], new RacePowers(slime, new()) { Lived = true }.Skills.Select(s => s.Id));
+        var own = ContentSet.Load(TestData.DataDir); own.RaceSkills.Connected = ["acid_body"]; var slime = LifeEngine.Create(own, own.Races["slime"], 0); slime.Played = true; slime.FormsTaken.AddRange(["acid_slime", "elder_slime"]); Assert.Equal(["acid_body"], new RacePowers(slime, new()) { Lived = true }.Skills.Select(s => s.Id));
         own.RaceSkills.Connected = ["no_such_skill"]; Assert.Contains(ContentValidator.Validate(own), e => e.Contains("no_such_skill"));
     }
 

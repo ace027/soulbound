@@ -35,6 +35,12 @@ public sealed class Foe
     public double CowedUntil { get; internal set; } = double.NegativeInfinity;
     /// <summary>How many finishing blows a bruiser has stood firm against since it last staggered. Everybody who fights it adds to it.</summary>
     internal int Withstood { get; set; }
+    /// <summary>What bodies like an Acid Slime's have taken of its armor, and what blows on them have cost its own blows, as shares. Both last until its fight is over: <see cref="WornUntil"/>, by the same clock as <see cref="Ailing"/>.</summary>
+    internal double Corroded { get; set; }
+    internal double Dulled { get; set; }
+    internal double WornUntil { get; set; } = double.NegativeInfinity;
+    /// <summary>It is about to be worn down. What an earlier fight did is over.</summary>
+    internal void Wears(double now) { if (now >= WornUntil) Corroded = Dulled = 0; }
     /// <summary>How much of a spirit is in the material world, 0 to 100. It decides what share of a physical blow lands. Bodies are always whole. The simulator leaves it at 100.</summary>
     public double Manifestation { get; set; } = 100;
     /// <summary>It was nearly beaten and strikes no more. What happens to it is up to the player.</summary>
@@ -47,6 +53,8 @@ public sealed class Foe
     public bool Spared { get; set; }
     /// <summary>The place it has in a quest, "quest:foes:number", or null for everything that lives in the world anyway.</summary>
     public string? ForQuest { get; set; }
+    /// <summary>The number of the wild group it belongs to, or null for everything else.</summary>
+    public int? Herd { get; set; }
     /// <summary>It came with a raid on the town.</summary>
     public bool Raids { get; set; }
     /// <summary>It has given all it had once already, so there is nothing more to gain from it. The same goes for everybody who meant no harm.</summary>

@@ -44,7 +44,7 @@ public partial class Main
         for (var i = _creatures.Count - 1; i >= 0; i--)
         {
             var c = _creatures[i]; if (c.Mind.Herd < 0) continue; if (!c.Mind.Buried && !c.Mind.Away) continue;
-            _herds.Loses(c.Mind.Herd, _world.Age, c.Mind.Away ? _content.Config.Spec.Sparing.StaysAwayDays * _world.Days.DayMinutes * 60 : null); _creatures.RemoveAt(i); c.QueueFree();
+            _fight.Fell(c.Foe); _herds.Loses(c.Mind.Herd, _world.Age, c.Mind.Away ? _content.Config.Spec.Sparing.StaysAwayDays * _world.Days.DayMinutes * 60 : null); _creatures.RemoveAt(i); c.QueueFree();
         }
         if ((_lookIn -= dt) > 0 || _world.Below is not null) return; _lookIn = LookEvery;
         var at = _world.Wide!.There(_player.Position.X, _player.Position.Z); _whoIsNear[0] = at; var woke = false;

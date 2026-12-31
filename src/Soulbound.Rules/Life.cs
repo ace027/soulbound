@@ -290,6 +290,8 @@ public static class LifeEngine
         if (IsActive(l, "endurance")) maxHp *= 1 + asm.SkillEffects.EnduranceHpBonus;
         if (IsDriftTouched(l)) maxHp *= asm.Revival.DriftTouchedHpMultiplier;
         var armor = Imbuing.ArmorValue(l) * lf * fm * (1 + Math.Max(IsActive(l, "stone_skin") ? asm.SkillEffects.StoneSkinArmorBonus : 0, l.Powers.ArmorMore));
+        // What its race and forms add. Only a life that is played has them: the simulator leaves them out.
+        if (l.Played && l.Powers.Race is { Skills.Count: > 0 } body) { maxHp *= body.Health; core += body.MotesMore; resolve *= body.Resolve(default); armor *= body.Armor; }
         return new Stats(maxHp, core, resolve * (1 + l.Powers.ResolveMore), lf * fm, armor, lf, spirit);
     }
 

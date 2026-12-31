@@ -100,6 +100,15 @@ public sealed partial class Companion : Actor, IPet, IHeel
     }
 }
 
+/// <summary>A beast that stays in the pen of a home. It only stands there.</summary>
+public sealed partial class PennedBeast : Actor
+{
+    public void Setup(Kind kind, World world, Vector3 at, float yaw, int nth)
+    {
+        Load(world, kind.Model, [.. new HashSet<string>([.. kind.Rests, kind.Stand])]); Model.Scale = Vector3.One * kind.Scale * 0.92f; if (kind.StandIn is { } color) PaintPlain(new Color(color)); GlobalPosition = at; Yaw = yaw; Show(kind.Rests.Length > 0 ? kind.Rests[nth % kind.Rests.Length] : kind.Stand, 0); Settle(0);
+    }
+}
+
 /// <summary>The beast that carries the player: it comes when it is called, and trots off afterwards. Looks only; the player's own body does the moving.</summary>
 public sealed partial class Steed : Actor
 {
