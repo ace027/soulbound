@@ -350,6 +350,46 @@ internal static class Shapes
         var roof = new Node3D(); on.AddChild(roof); var slope = Mathf.Atan2(front - back, deep); Box(roof, new Color("8a4b3a"), new Vector3(ShopWide + 0.7f, 0.14f, (deep + 0.8f) / Mathf.Cos(slope)), new Vector3(0, (front + back) / 2 + 0.08f, 0), new Vector3(-Mathf.RadToDeg(slope), 0, 0)); return roof;
     }
 
+    /// <summary>The light over something that can be taken.</summary>
+    public static Node3D Sign(Node3D on, Vector3 at) { var light = new MeshInstance3D { Mesh = Meshes.Diamond(0.07f, Look.Of("toon", ("base_color", new Color("dff5c0")), ("glow", 1.6f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 45, Position = at, Visible = false }; on.AddChild(light); return light; }
+
+    /// <summary>How far the soil of a bed lies above the ground.</summary>
+    public const float BedHigh = 0.14f;
+    /// <summary>The middle of a bed: four lie in a square, two side by side.</summary>
+    public static Vector3 BedAt(int beds, int i) => beds > 2 ? new((i % 2 * 2 - 1) * 0.9f, 0, (i / 2 * 2 - 1) * 0.9f) : new((i * 2 - 1) * 0.8f, 0, 0);
+    /// <summary>Beds of dark soil with a frame of wood. Each lies as the ground lies there.</summary>
+    public static void Beds(Node3D on, int beds, Func<Vector3, float> lie)
+    {
+        const float side = 1.5f; for (var i = 0; i < beds; i++)
+        {
+            var at = BedAt(beds, i); at.Y = lie(at); Box(on, new Color("5d4230"), new Vector3(side, 0.6f, side), at + Vector3.Up * (BedHigh - 0.3f)); foreach (var s in new[] { -1, 1 }) { Box(on, Bark, new Vector3(0.1f, 0.62f, side + 0.1f), at + new Vector3(s * side / 2, BedHigh - 0.27f, 0)); Box(on, Bark, new Vector3(side + 0.1f, 0.62f, 0.1f), at + new Vector3(0, BedHigh - 0.27f, s * side / 2)); }
+        }
+    }
+
+    /// <summary>A box of boards on legs, with a small roof and a slit for the bees.</summary>
+    public static void Hive(Node3D on, bool solid)
+    {
+        foreach (var x in new[] { -1, 1 }) foreach (var z in new[] { -1, 1 }) Box(on, Bark, new Vector3(0.09f, 0.9f, 0.09f), new Vector3(x * 0.27f, 0.15f, z * 0.22f)); var size = new Vector3(0.75f, 0.85f, 0.62f); var body = Box(on, new Color("e3bd6a"), size, new Vector3(0, 0.98f, 0)); Box(on, new Color("c49a4a"), new Vector3(0.8f, 0.05f, 0.67f), new Vector3(0, 1.0f, 0));
+        Box(on, new Color("3a2a20"), new Vector3(0.34f, 0.05f, 0.02f), new Vector3(0, 0.66f, 0.32f)); Box(on, new Color("8a4b3a"), new Vector3(0.95f, 0.09f, 0.85f), new Vector3(0, 1.46f, 0)); if (!solid) return; var wall = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 }; wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size with { Y = 2 } } }); body.AddChild(wall);
+    }
+
+    /// <summary>From the middle of the pen to its fence.</summary>
+    public const float PenHalf = 2.4f;
+    /// <summary>Where the beasts stand in it.</summary>
+    public static Vector3 StandIn(int i) => (i % 3) switch { 0 => new(-1.2f, 0, -1), 1 => new(1.2f, 0, -1), _ => new(-0.9f, 0, 1.1f) };
+    /// <summary>A fence of posts and rails with an open gate in front, and a trough. Each post stands on the ground where it is.</summary>
+    public static void Pen(Node3D on, Func<Vector3, float> lie, bool solid)
+    {
+        const float gate = 0.8f; Vector3 On(float x, float z) { var p = new Vector3(x, 0, z); return p with { Y = lie(p) }; } Vector3[] posts = [On(gate, PenHalf), On(PenHalf, PenHalf), On(PenHalf, 0), On(PenHalf, -PenHalf), On(0, -PenHalf), On(-PenHalf, -PenHalf), On(-PenHalf, 0), On(-PenHalf, PenHalf), On(-gate, PenHalf)];
+        foreach (var p in posts) Box(on, Bark, new Vector3(0.16f, 1.5f, 0.16f), p + Vector3.Up * 0.45f);
+        for (var i = 0; i + 1 < posts.Length; i++)
+        {
+            var (a, b) = (posts[i], posts[i + 1]); var along = b - a; var turn = new Vector3(-Mathf.RadToDeg(Mathf.Atan2(along.Y, new Vector2(along.X, along.Z).Length())), Mathf.RadToDeg(Mathf.Atan2(along.X, along.Z)), 0); foreach (var high in new[] { 0.45f, 0.95f }) Box(on, Planks, new Vector3(0.07f, 0.14f, along.Length()), (a + b) / 2 + Vector3.Up * high, turn);
+            if (!solid) continue; var wall = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0, Position = (a + b) / 2 + Vector3.Up * 0.5f, RotationDegrees = turn }; wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.16f, 1.7f, along.Length()) } }); on.AddChild(wall);
+        }
+        var trough = On(1.2f, 1.6f); Box(on, Planks.Darkened(0.2f), new Vector3(1.1f, 0.34f, 0.45f), trough + Vector3.Up * 0.17f); Box(on, new Color("d9b45a"), new Vector3(0.95f, 0.06f, 0.32f), trough + Vector3.Up * 0.34f);
+    }
+
     /// <summary>A place to work at.</summary>
     public static void Station(Node3D on, string station)
     {

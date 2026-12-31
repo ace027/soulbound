@@ -27,8 +27,9 @@ public sealed class HomeRecord(ContentSet content)
 public enum HomeUse { Done, NotNow, /// <summary>Something is missing: a claim stone, wood, coin.</summary>
     Lacking, /// <summary>The place won't do.</summary>
     Refused, TooHeavy, /// <summary>It is paid as far ahead as it can be.</summary>
-    PaidUp, /// <summary>The chest takes nothing in while the upkeep isn't paid.</summary>
-    Unpaid }
+    PaidUp, /// <summary>The chest takes nothing in while the upkeep isn't paid, and nothing is planted or picked.</summary>
+    Unpaid, /// <summary>The beds are taken, or the pen or the player's side is full.</summary>
+    Full }
 public enum HomeWarning { DayLeft, Unpaid, Lapsed }
 
 /// <summary>
@@ -141,6 +142,58 @@ public sealed partial class LiveCombat
     /// <summary>Every way this work can turn out for this life, here.</summary>
     public IReadOnlyList<(string? Quality, double Chance)> Chances(Recipe r) => Gifts.Chances(r, OneLower(r));
 
+    // ---- what grows -------------------------------------------------------------------------------------
+
+    /// <summary>Something was picked at home: what came of it, and what was too heavy to take.</summary>
+    public event Action<Building, Find, Find, EncounterSummary>? Harvested;
+
+    /// <summary>What the player carries that can grow in these beds, by name.</summary>
+    public IReadOnlyList<string> CanGrow(Building b) => Life.Belongings is not { } own ? [] : [.. own.Goods.Where(g => g.Value > 0 && Book.Grows(b, g.Key)).Select(g => g.Key).OrderBy(id => _c.Name("material", id), StringComparer.Ordinal)];
+    /// <summary>How many beds it has, and how many of them are ripe.</summary>
+    public int Beds(Building b) => Book.Beds(b);
+    public int Ripe(Building b) => b.Beds.Count(x => Book.Ripe(b, x, HomeDay));
+    /// <summary>How far along what grows there is, from 0 to 1.</summary>
+    public double Grown(Building b, Bed bed) => Math.Clamp((HomeDay - bed.Since) / Homes.BuildingById[b.Id].Gives!.Days, 0, 1);
+    /// <summary>How much honey waits, and in how many minutes of play there is more. Null while it is full.</summary>
+    public int Waiting(Building b) => Book.Waits(b, HomeDay);
+    public double? NextInMinutes(Building b) => b.Beds.Count > 0 ? b.Beds.Min(x => Book.RipeIn(b, x, HomeDay)) * SoulQuests.DayMinutes(_c) : Book.NextIn(b, HomeDay) * SoulQuests.DayMinutes(_c);
+
+    /// <summary>Puts one plant into each empty bed, as far as there are any. One bed is enough to be done.</summary>
+    public HomeUse Plant(Building b, string plant, int beds = 1)
+    {
+        if (!AtPeace || Stuck || Home is not { } h || !h.Buildings.Contains(b)) return HomeUse.NotNow; if (!Works(b)) return HomeUse.Unpaid; if (b.Beds.Count >= Beds(b)) return HomeUse.Full;
+        var set = 0; while (set < beds && Book.Plant(h, b, Self, Life.Belongings!, plant, HomeDay, HomeDay)) set++; return set > 0 ? HomeUse.Done : HomeUse.Lacking;
+    }
+
+    /// <summary>Takes everything that is ripe, or the honey. A ripe bed teaches as much as picking one such plant in the wild, but it is no wild plant: nothing else is found with it, and nothing that counts those counts it. Honey teaches nothing.</summary>
+    public HomeUse Harvest(Building b)
+    {
+        if (!AtPeace || Stuck || Home is not { } h || !h.Buildings.Contains(b)) return HomeUse.NotNow; if (!Works(b)) return HomeUse.Unpaid;
+        var ripe = b.Beds.Where(x => Book.Ripe(b, x, HomeDay)).Select(x => x.Plant).ToList(); var basket = new Belongings(); if (Book.Harvest(h, b, Self, basket, HomeDay, HomeDay) == 0) return HomeUse.Lacking;
+        var find = new Find(); foreach (var (id, n) in basket.Goods) find.Add(id, n); var sum = new EncounterSummary(); var skill = Spec.Gathering.Skills.GetValueOrDefault("plant") is { } known && Life.Skills.ContainsKey(known) ? known : null;
+        foreach (var plant in ripe) { var one = new EncounterSummary(); Teach(one, "gather", plant, Spec.Affinity.Base["gather"], TierOf(_c.Materials[plant].Grade), true, skill); sum.Xp += one.Xp; sum.LevelsGained += one.LevelsGained; sum.NewSkills.AddRange(one.NewSkills); }
+        var left = Take(find); Harvested?.Invoke(b, find, left, sum); return HomeUse.Done;
+    }
+
+    // ---- the pen ----------------------------------------------------------------------------------------
+
+    public Building? Pen => Built?.Buildings.Find(b => b.Id == "pen");
+    public int PenHolds => Homes.BuildingById["pen"].Gives!.Beasts;
+
+    /// <summary>Leaves a beast in the pen, where it doesn't get hungry. Not one that is being ridden or is in a fight.</summary>
+    public HomeUse Leave(TamedBeast beast)
+    {
+        if (!AtPeace || Stuck || Home is null || Pen is not { } pen || Riding || MountIn > 0) return HomeUse.NotNow; if (!Works(pen)) return HomeUse.Unpaid; if (Pack.Penned.Count >= PenHolds) return HomeUse.Full; return Pack.Pen(beast) ? HomeUse.Done : HomeUse.Refused;
+    }
+    /// <summary>Those whose pen went with ground that was lost, while the new home has none yet. They wait at its claim stone, and get hungry.</summary>
+    public bool PenIsGone => Pen is null && Pack.Penned.Count > 0;
+    /// <summary>Takes one along again. That is always possible, also once the ground is lost, if there is a place for it.</summary>
+    public HomeUse Fetch(TamedBeast beast)
+    {
+        if (!AtPeace || Stuck || !Pack.Penned.Contains(beast)) return HomeUse.NotNow; if (BondSkill is { } id) LifeEngine.Touch(Life, id);   // the skill may have fallen asleep while all of them were in here
+        return !Pack.HasRoomFor(beast.Kind) ? HomeUse.Full : Pack.TakeOut(beast) ? HomeUse.Done : HomeUse.NotNow;
+    }
+
     // ---- a camp -----------------------------------------------------------------------------------------
 
     public bool Pitching => _pitching is not null;
@@ -177,7 +230,7 @@ public sealed partial class LiveCombat
         }
         if (_raising is { } site && Home is { } h)
         {
-            if (Book.Work(h, site, seconds)) { _raising = null; Raised?.Invoke(h.Buildings[^1]); } else if (site.Done >= site.Brought.Values.Sum() - 1e-9) { _raising = null; RaisingHalts?.Invoke(site); }
+            if (Book.Work(h, site, seconds)) { _raising = null; Book.Begins(h.Buildings[^1], day); Raised?.Invoke(h.Buildings[^1]); } else if (site.Done >= site.Brought.Values.Sum() - 1e-9) { _raising = null; RaisingHalts?.Invoke(site); }
         }
         if (day - Life.Homes.Seen < 1e-3) return;   // a few seconds: nothing below needs to be more exact
         if (Life.Homes.Camp is { } c) { if (HereAt is { } at && Vector2.Distance(c.At, at) <= Homes.Camp.TendedMeters) Life.Homes.Camp = c with { Tended = day }; else if (day - c.Tended >= Homes.Camp.DaysUntendedAlone) { Life.Homes.Camp = null; CampGone?.Invoke(c); } }
