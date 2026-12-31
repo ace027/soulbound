@@ -244,8 +244,9 @@ public static class Outfit
         return OwnBody(l) ? Math.Max(edge, Natural(l)) : edge;
     }
 
-    /// <summary>How much better a piece does what it does for whoever made it and has carried it for days, with a Living Workshop: a weapon's damage, armor's protection.</summary>
-    public static double Better(LifeState l, Gear g) => l.Birthright?.Id == "living_workshop" && !g.Broken && l.GiftRecord.Pieces.Find(p => ReferenceEquals(p.Piece, g)) is { Level: > 0 and var level } ? 1 + l.Content.Birthrights["living_workshop"].Values["perLevel"] * level : 1;
+    /// <summary>How much better a piece does what it does for whoever made it: a weapon's damage, armor's protection. A Living Workshop gives that to one that was carried for days, Living Metal to every one. The better of the two counts.</summary>
+    public static double Better(LifeState l, Gear g) => Math.Max(Workshop(l, g), g is { By: Maker.Self, Broken: false } && l.Played ? l.Powers.Race.OwnGear : 1);
+    private static double Workshop(LifeState l, Gear g) => l.Birthright?.Id == "living_workshop" && !g.Broken && l.GiftRecord.Pieces.Find(p => ReferenceEquals(p.Piece, g)) is { Level: > 0 and var level } ? 1 + l.Content.Birthrights["living_workshop"].Values["perLevel"] * level : 1;
 
     private static IEnumerable<Gear> Held(LifeState l) => l.Belongings is { } own ? new[] { own.Main, own.Off }.OfType<Gear>().Where(g => !g.Broken) : [];
     private static IEnumerable<Gear> Foci(LifeState l, string aspect) => Held(l).Where(g => l.Content.Gear[g.Kind].Focus && g.Aspect == aspect);

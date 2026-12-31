@@ -48,7 +48,7 @@ public sealed partial class LiveCombat
     private BirthrightsAssumed Test => _c.Config.Assumed.Birthrights;
 
     /// <summary>Wild beasts leave a Beast Friend alone until it strikes them. One that was befriended stays a friend, whatever happens.</summary>
-    public bool LeavesAlone(Foe foe) => IsFriend(foe) || Holds("beast_friend") && foe.Def.Tags.Contains("beast") && !_provoked.Contains(foe);
+    public bool LeavesAlone(Foe foe) => IsFriend(foe) || !_provoked.Contains(foe) && (Holds("beast_friend") && foe.Def.Tags.Contains("beast") || KinTo(foe));
 
     // ---- the button ------------------------------------------------------------
 

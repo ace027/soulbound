@@ -64,7 +64,7 @@ public sealed partial class LiveCombat
 
     /// <param name="criticalDice">What critical hits fall by, apart from all other luck. They are saved with the fight. Without them no blow rolls for one.</param>
     /// <param name="hazardDice">The same for the dangers of the land. Without them none ever comes.</param>
-    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; life.Played = true; Region = region; _rng = rng; _criticalDice = criticalDice; _way = new(life, life.GiftRecord); Effort = new Exertion(life); _arts = new WillArts(life, new SkillGrowth(life, life.Growth), life.Will); Effort.NearlyDrowned += CameUp; life.Pack.Begin(b => BeastLeft?.Invoke(b)); _hazardDice = hazardDice; if (hazardDice is null) return; Dangers = new Hazards(life, hazardDice); Dangers.Struck += what => _struckBy = _lastHazard = what.Id; Dangers.Ignored += what => { if (Mirrors) return; Practised(s => s.FreeOf.Contains(what.Id)); if (Powers.Shrugs(what.Id)) return; PracticeGift(); GiftDid("weatherborn", Outside.Region); GiftStirred?.Invoke("weatherborn"); }; }
+    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; life.Played = true; Region = region; _rng = rng; _criticalDice = criticalDice; _way = new(life, life.GiftRecord); Effort = new Exertion(life); _arts = new WillArts(life, new SkillGrowth(life, life.Growth), life.Will); Effort.NearlyDrowned += CameUp; life.Pack.Begin(b => BeastLeft?.Invoke(b)); _hazardDice = hazardDice; if (hazardDice is null) return; Dangers = new Hazards(life, hazardDice); Dangers.Struck += what => _struckBy = _lastHazard = what.Id; Dangers.Ignored += what => { if (Mirrors) return; Practised(s => s.FreeOf.Contains(what.Id)); if (Powers.Shrugs(what.Id) || Body.FreeOf(what.Id)) return; PracticeGift(); GiftDid("weatherborn", Outside.Region); GiftStirred?.Invoke("weatherborn"); }; }
 
     public LifeState Life { get; }
     public RegionDef Region { get; private set; }
@@ -228,7 +228,7 @@ public sealed partial class LiveCombat
     private Blow? Strikes(Foe foe, bool reaches, bool melee, bool meant, BossBlow? boss, bool breath = false)
     {
         if (!foe.Fights || Fallen || (meant ? !Sees(foe) : Blinded(foe))) return null;
-        ComesForMe(foe); Join(foe, attacks: true); _caught = null;
+        ComesForMe(foe); Join(foe, attacks: true); _caught = null; _slipped = false;
         if (boss is null && (Time < foe.NextAttack || HelplessFor(foe) > 0 || Cowed(foe))) return null;
         if (meant && foe.Def.Behavior == "ambusher") _ambushed = true;
         foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe); StruckBack(foe);
@@ -253,6 +253,7 @@ public sealed partial class LiveCombat
                 GainWill(Spec.Will.PerfectParryOrDodge); Parried();
                 if (melee) LifeEngine.Touch(Life, "parry");
                 if (skilled) { _result.SkillUses["parry"] = _result.SkillUses.GetValueOrDefault("parry") + 1; foe.NextAttack += Live.StaggerSeconds; GoesBack(foe, big: boss is { Big: true }); }
+                if (IsSpell(foe, melee, breath)) CountSentBack(foe);
                 return new Blow(BlowOutcome.Parried, 0, skilled) { HoldsBack = melee ? GiftParried(foe) : 0 };
             }
         }
@@ -263,6 +264,7 @@ public sealed partial class LiveCombat
             _instinctUsed = true;
             return new Blow(BlowOutcome.Slipped, 0, false);
         }
+        if (IsSpell(foe, melee, breath) && SendsBack(foe, PowerOf(foe) * (boss?.Power ?? 1), boss is { Big: true })) return new Blow(BlowOutcome.Missed, 0, false);
 
         var stats = LifeEngine.Derive(Life); var fx = _c.Config.Assumed.SkillEffects;
         var made = foe.Made(melee); var crushes = melee && (boss?.Big ?? foe.Def.Behavior == "bruiser"); var blow = BlowOf(foe, Against(stats, crushes), BoostOf("armor")); var damage = blow * (boss?.Power ?? 1) * (1 + foe.HitsMore) * BlowsLeft(foe);
@@ -340,7 +342,7 @@ public sealed partial class LiveCombat
         _result.Fled = !Fallen && !_result.Won;
         CountEscape(); OathAfterFight(_foes);
         var level = Life.LifeLevel; var known = WeaponAffinity;
-        CountHybrid(pack); CountFormDeeds(pack); var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1, OthersWord = Shared?.OthersWord ?? [] }, _startHpFraction, _rng);
+        CountHybrid(pack); CountFormDeeds(pack); CountSlippedAway(pack); var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1, OthersWord = Shared?.OthersWord ?? [] }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         Name(summary, Titles.AfterFight(Life, Shared is { } shared ? _result.Killed.Where(f => !shared.Helped.Contains(f)) : _result.Killed, level)); Name(summary, Titles.Fought(Life, _result.Killed));
         LearnFromTraps(summary); CountFight(); LearnFromFight(); LearnsWeapon(known); Spoils(summary); Settle(); BeastsAfterFight();

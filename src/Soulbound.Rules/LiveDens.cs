@@ -13,9 +13,10 @@ public sealed partial class LiveCombat
     /// <param name="counts">What it counts as: "fire", "poison" and so on.</param>
     /// <param name="sudden">A burst that a dodge gets past. The ground hurts all the same.</param>
     /// <returns>The health it took.</returns>
-    public double Seared(double share, string[] counts, bool sudden)
+    /// <param name="lava">It is lava. A body that lava does nothing to can stand in it.</param>
+    public double Seared(double share, string[] counts, bool sudden, bool lava = false)
     {
-        if (Fallen || NothingHurts || sudden && (Untouchable || Dodging)) return 0; var damage = Resisted(LifeEngine.Derive(Life).MaxHp * share * Life.DamageTakenFrom(counts), null, counts, spell: true); if (damage <= 0) return 0;
+        if (lava && Body.FreeOf("lava") || Fallen || NothingHurts || sudden && (Untouchable || Dodging)) return 0; var damage = Resisted(LifeEngine.Derive(Life).MaxHp * share * Life.DamageTakenFrom(counts), null, counts, spell: true); if (damage <= 0) return 0;
         Suffers(damage, null); LandHurt?.Invoke(damage); return damage;
     }
 }

@@ -85,6 +85,17 @@ public class MindTests
         land.Pass(20, () => boar.Mood == Mood.Home); Assert.Equal(Mood.Home, boar.Mood); land.Pass(30, () => !boar.Angry && boar.Mood != Mood.Home); Assert.Equal(boar.Foe.MaxHp, boar.Foe.Hp); Assert.True(Space.Distance(boar.At, new(0, 0, 8)) < 2);
     }
 
+    /// <summary>A beast looks about for somebody it can't see, until they show themselves again. It finds no trail of a Ranger, and goes home.</summary>
+    [Fact]
+    public void ABeastThatLostARangerGoesHome()
+    {
+        (Mood Soon, Mood Later) After(string kind, params string[] forms)
+        {
+            var land = new Meadow(); var p = land.Join(0, 0); p.Fight.Life.FormsTaken.AddRange(forms); var (it, _) = land.Put(kind, 0, 6); it.Provoke(p); land.Pass(0.5); p.Fight.Blind(it.Foe, 60); land.Pass(1.5); var soon = it.Mood; land.Pass(1.5); return (soon, it.Mood == Mood.Rest ? Mood.Home : it.Mood);
+        }
+        Assert.Equal((Mood.Chase, Mood.Chase), After("dire_boar")); Assert.Equal((Mood.Chase, Mood.Home), After("dire_boar", "ranger")); Assert.Equal((Mood.Chase, Mood.Chase), After("goblin_raider", "ranger"));
+    }
+
     [Fact]
     public void ItDoesntFollowOntoSafeGround()
     {

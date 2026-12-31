@@ -21,6 +21,10 @@ public sealed class RaceSkillSet
     public RaceRaises Pair { get; set; } = new();
     /// <summary>A kill that gives something has to be of a foe that is at most this many levels below.</summary>
     public int KillsFromBelow { get; set; }
+    /// <summary>How long hunters who lost somebody without a trail go on looking, against anyone else.</summary>
+    public double NoTrailPatrols { get; set; } = 1;
+    /// <summary>What a wreck gives to whoever can take one apart.</summary>
+    public Dictionary<string, int> Wreck { get; set; } = [];
     /// <summary>
     /// Skills of the playable races that work in the played game. All others of these races are rules only, and do nothing there until somebody connects them and names them here. What stands in code already, such as Deep Forge, isn't named.
     /// </summary>
@@ -639,6 +643,7 @@ public static class RaceSkills
             foreach (var s in body.Immune.Where(s => !spec.Status.Effects.ContainsKey(s))) errs.Add($"race skills: unknown status '{s}'");
             if (body.Towns is not (null or "open")) errs.Add($"race skills: towns are 'open' or nothing, not '{body.Towns}'"); if (body.Category is { } to && !categories.Contains(to)) errs.Add($"race skills: unknown category '{to}'"); if (body.TownAtNight is not (null or "hooded" or "open")) errs.Add($"race skills: a town is open 'hooded' or 'open', not '{body.TownAtNight}'");
         }
+        foreach (var id in set.Wreck.Keys.Where(id => !c.Materials.ContainsKey(id))) errs.Add($"race skills: a wreck gives unknown '{id}'");
         foreach (var s in set.Skills)
         {
             var what = $"race skill {s.Id}"; var stage = 1; void Bad(string why) => errs.Add($"{what}: {why}"); if (!c.Strings.ContainsKey(s.Form is null ? $"skill.{s.Id}.name" : $"race_skill.{s.Id}.name")) Bad("no name");

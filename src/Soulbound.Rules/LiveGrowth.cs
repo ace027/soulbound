@@ -84,7 +84,7 @@ public sealed partial class LiveCombat
     /// <summary>How long the player still leaves a trail behind.</summary>
     public double TrailSecondsLeft => _trail is null ? 0 : Math.Max(0, _trailUntil - Time);
     /// <summary>Whether this is a piece of a spell's trail, and not what a reaction left.</summary>
-    public bool IsTrail(Patch p) => !_c.Magic.Reactions.Kinds.ContainsKey(p.Reaction);
+    public bool IsTrail(Patch p) => !_c.Magic.Reactions.Kinds.ContainsKey(p.Reaction) && !IsPool(p);
 
     /// <summary>For some seconds fire lies wherever the player goes. A second cast begins a new trail, and the old one goes out.</summary>
     private SkillUse LayTrail(string id, string? charge)

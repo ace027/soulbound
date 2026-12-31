@@ -332,10 +332,10 @@ public class CraftingTests
     // ---- taking apart and mending -----------------------------------------------------------------------------------
 
     [Fact]
-    public void SalvageGivesHalfAndAGoblinThreeQuarters()
+    public void SalvageGivesHalfAndAGoblinThreeQuartersAndOnePieceMore()
     {
         int Back(string race, string kind) { var f = Start(race); var g = new Gear { Kind = kind, Material = "iron", Condition = 0 }; f.Life.Belongings!.Bag.Add(g); Assert.Equal(ItemUse.Done, f.Salvage(g)); Assert.Empty(f.Life.Belongings.Bag); return Of(f, "iron"); }
-        Assert.Equal((2, 3, 1, 2, 4, 6), (Back("human", "sword"), Back("goblin", "sword"), Back("human", "shield"), Back("goblin", "shield"), Back("human", "plate"), Back("goblin", "plate")));
+        Assert.Equal((2, 4, 1, 3, 4, 7), (Back("human", "sword"), Back("goblin", "sword"), Back("human", "shield"), Back("goblin", "shield"), Back("human", "plate"), Back("goblin", "plate")));
         var s = Start(); var first = new Gear { Kind = "sword", Material = "iron", Starting = true }; s.Life.Belongings!.Bag.Add(first); Assert.Equal(ItemUse.NotForSale, s.Salvage(first)); s.Life.Belongings.Main = new Gear { Kind = "sword", Material = "iron" }; Assert.Equal(ItemUse.NotHere, s.Salvage(s.Life.Belongings.Main));
     }
 

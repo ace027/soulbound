@@ -148,7 +148,7 @@ public sealed class Golems(LifeState life, SkillGrowth growth, GolemRecord recor
     public int TakeApart(Golem g, bool atPeace)
     {
         if (!atPeace || !record.All.Remove(g)) return 0; if (_along == g) _along = null;
-        var s = _c.Config.Spec.Crafting; var back = (int)Math.Floor(Rules.Units * s.SalvageByRace.GetValueOrDefault(life.Race.Id, s.Salvage) + 1e-9); Gain(g.Material, back);
+        var s = _c.Config.Spec.Crafting; var back = life.Powers.Race.Salvages((int)Math.Floor(Rules.Units * s.SalvageByRace.GetValueOrDefault(life.Race.Id, s.Salvage) + 1e-9), Rules.Units); Gain(g.Material, back);
         return back;
     }
 

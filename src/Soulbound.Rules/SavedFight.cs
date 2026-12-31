@@ -110,7 +110,7 @@ public sealed partial class LiveCombat
             }
             k.All(_patches, p =>
             {
-                var id = k.Text(p?.Reaction!); var trail = !k.Content.Magic.Reactions.Kinds.ContainsKey(id); if (k.Loading && trail && !(k.Content.Skills.ContainsKey(id) && LeavesTrail(id))) throw new UnknownContentException(id);
+                var id = k.Text(p?.Reaction!); var pool = k.Content.RaceSkills.ById.GetValueOrDefault(id) is { Leaves: not null }; var trail = !pool && !k.Content.Magic.Reactions.Kinds.ContainsKey(id); if (k.Loading && trail && !(k.Content.Skills.ContainsKey(id) && LeavesTrail(id))) throw new UnknownContentException(id);
                 var x = k.It(p?.X ?? 0); var y = k.It(p?.Y ?? 0); var z = k.It(p?.Z ?? 0); var until = k.It(p?.Until ?? 0); var power = k.It(p?.Power ?? 0); p ??= new Patch(id, x, y, z, until, power, trail ? _trailMet : null); k.All(p.Met, k.Who); return p;
             });
         }
@@ -127,6 +127,7 @@ public sealed partial class LiveCombat
         if (k.Since(34)) KeepActives(k);
         if (k.Since(35)) KeepRace(k);
         if (k.Since(36)) { KeepTreating(k); KeepLending(k); }
+        if (k.Since(37)) KeepMoreRace(k);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
