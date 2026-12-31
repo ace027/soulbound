@@ -8,7 +8,7 @@ namespace Soulbound.Played;
 public enum TendKind : byte { Feed = 1, Bandage, Revive, Release, Saddle, Prefer, Call, GetOff }
 
 /// <summary>What happened to somebody's beasts, see <see cref="EventKind.Pack"/>.</summary>
-public enum PackNews : byte { Bit = 1, Mauled, Fell, Left, Thrown, Courted, Stands }
+public enum PackNews : byte { Bit = 1, Mauled, Fell, Left, Thrown, Courted, Joined, Stands }
 
 /// <summary>A tamed beast or a golem at its owner's side. What it does is decided by its <see cref="Heel"/>, the same as in the game played alone.</summary>
 public sealed class Companion : IHeel, IPet
@@ -69,7 +69,7 @@ public sealed class Companions(PlayedRegion region)
     /// <summary>Offers and help come a moment later than the player saw it.</summary>
     private const float Leeway = 0.5f;
     private readonly List<Companion> _all = [];
-    private Mind[] _wild = [];
+    private IReadOnlyList<Mind> _wild = [];
 
     /// <summary>Everybody's, in the order in which they came.</summary>
     public IReadOnlyList<Companion> All => _all;
@@ -78,13 +78,14 @@ public sealed class Companions(PlayedRegion region)
     private static int Place(Fighter f, Follower beast) { var i = 0; foreach (var one in f.Fight.Pack.Followers) { if (one == beast) break; i++; } return i; }
 
     /// <summary>The creatures that companions can go for, and that can go for them.</summary>
-    internal void Begin(Mind[] wild) { _wild = wild; foreach (var m in wild) m.Pets = _all; }
+    internal void Begin(IReadOnlyList<Mind> wild) { _wild = wild; foreach (var m in wild) Meets(m); }
+    internal void Meets(Mind wild) => wild.Pets = _all;
 
     internal void Joined(Fighter f)
     {
         var fight = f.Fight;
         void News(PackNews what, float a = 0, float b = 0, string text = "", bool life = true) { region.Tell(f, new Event(EventKind.Pack, (int)what, a, b, 0, text)); if (life) region.Tell(f, new Event(EventKind.Life, 0)); }
-        fight.BeastLeft += b => News(PackNews.Left, text: b.Kind); fight.BeastFell += b => News(PackNews.Fell, text: Word(b)); fight.GolemStands += g => News(PackNews.Stands, text: Word(g)); fight.Thrown += () => News(PackNews.Thrown, life: false);
+        fight.BeastLeft += b => News(PackNews.Left, text: b.Kind); fight.BeastFell += b => News(PackNews.Fell, text: Word(b)); fight.GolemStands += g => News(PackNews.Stands, text: Word(g)); fight.Thrown += () => News(PackNews.Thrown, life: false); fight.BeastJoined += b => News(PackNews.Joined, text: b.Kind);
         fight.CourtEnded += (foe, end, earned) =>
         {
             var by = region.Beasts.Find(b => b.Foe == foe); News(PackNews.Courted, (int)end, by?.Number ?? -1, foe.Def.Id); if (earned is not null) region.Grounds.Taught(f, earned); if (by is null || end != Courted.Tamed) return;

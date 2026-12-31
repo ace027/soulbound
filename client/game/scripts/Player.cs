@@ -221,7 +221,7 @@ public partial class Player : Actor
             if ((_fight.Riding || _fight.MountIn > 0) && (want.Attack || want.Heavy || want.Skill > 0 || want.Guard || want.Dodge || want.Take || want.Sneak)) _fight.GetOff();   // hands and feet of its own again
             if (want.Other) _fight.NextAtHand();
             if (want.Sneak) { if (_fight.Sneak(!_fight.Sneaking)) Tell(_fight.Sneaking ? Press.Sneak : Press.Stand); else if (_fight.InFight) Refused?.Invoke(SkillUse.InFight); }
-            _holding = want.Hold ? _holding + dt : 0; _wantHeavy -= dt; if (!want.Heavy && !want.Hold) _toldWhy = false;
+            _holding = want.Hold ? _holding + dt : 0; _wantHeavy -= dt; if (!want.Heavy && !want.Hold) _toldWhy = _vowed = false;
             if (want.Attack && _fight.WeaponUseless) { Refused?.Invoke(SkillUse.InWater); _toldWhy = true; }
             if (want.Take && firm && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } stone && stone == _fight.ToThrow) Toss(stone);
             else if (want.Take && firm && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Life.Content.Materials[thing].Use is { Trap: true } && Lays is not null ? Lays(thing) : _fight.Use(thing, Near); if (came == ItemUse.Done) { Tell(Press.Take, skill: thing); _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
@@ -233,7 +233,7 @@ public partial class Player : Actor
             else if (_wantSkill > 0 && firm && _dodge <= 0 && _leap <= 0 && UseSkill(move)) { }
             else if (_wantSwing > 0 && firm && _dodge <= 0 && _fight.StartSwing() is { } swing) { StartSwing(swing, move); Line?.Press(Press.Swing, Input.Of(swing)); }
             else if (_fight.HeavyHeld) { if (!want.Heavy && !want.Hold && !want.Guard) LetHeavyGo(move); }
-            else if ((_wantHeavy > 0 || _holding >= HoldsFor && _wantSwing <= 0) && firm && _dodge <= 0 && _leap <= 0 && !want.Guard) DrawHeavy();
+            else if ((_wantHeavy > 0 || _holding >= HoldsFor && _wantSwing <= 0) && firm && _dodge <= 0 && _leap <= 0 && !want.Guard && !_vowed) DrawHeavy();
             var guarded = _fight.Guarding;
             if (want.Guard && _grounded && _dodge <= 0) { _fight.RaiseGuard(); if (_fight.Guarding) _drawn = 2.5f; } else _fight.LowerGuard();
             if (_fight.Guarding != guarded) Tell(guarded ? Press.GuardDown : Press.GuardUp);
@@ -361,6 +361,8 @@ public partial class Player : Actor
     private const float HoldsFor = 0.3f; internal const float RaisedAt = 0.14f, RaisedIn = 0.25f;
     private float _holding, _wantHeavy;
     private bool _full, _toldWhy;
+    /// <summary>An oath held it back. Only a new press goes on, never a button that is still down.</summary>
+    private bool _vowed;
     /// <summary>The swing begun last. A server says a moment later what it hit.</summary>
     internal Swing? Swung { get; private set; }
     /// <summary>A heavy attack has all the charge it can take.</summary>
@@ -368,7 +370,7 @@ public partial class Player : Actor
 
     private void DrawHeavy()
     {
-        var use = _fight.StartHeavy(); if (use == SkillUse.Busy) return;
+        var use = _fight.StartHeavy(); if (use == SkillUse.Busy) return; _vowed = use == SkillUse.Oath;
         _wantHeavy = 0; if (use != SkillUse.Started) { if (!_toldWhy) Refused?.Invoke(use); _toldWhy = true; return; }   // said once for each time the button goes down
         _swing = _fight.CurrentSwing; _swingAge = 0; _swingDone = true; _full = false; _wantSwing = 0; _drawn = 2.5f; _busy = 0; _guardShown = false; Tell(Press.HeavyUp);
         if (_swing!.Shot) { _target = Aimed((float)_fight.Range); Show("guard", 0.12f); } else Show("swing3", 0.08f, RaisedAt / RaisedIn);
@@ -433,7 +435,7 @@ public partial class Player : Actor
         // Close the gap before the blade arrives, but never push into the foe.
         if (_swingAge > hit) return Vector3.Zero;
         var foe = Nearest(5.5f); var room = foe is null ? 1.1f : Mathf.Clamp(foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f * Tall - (float)_fight.Reach, 0, 2.4f);
-        return Facing * Mathf.Min(room / Mathf.Max(hit - _swingAge, 0.05f), 11 * (float)_fight.Quicker);
+        return Facing * Mathf.Min(room / Mathf.Max(Mathf.Max(hit - _swingAge, 0.05f), dt), 11 * (float)_fight.Quicker);
     }
 
     // ---- skills --------------------------------------------------------------
@@ -450,7 +452,7 @@ public partial class Player : Actor
         var place = bar[_slot - 1]; var id = _fight.SkillOf(place); var cry = _fight.IsCry(id); var flare = _fight.IsFlare(id); var shout = _fight.IsShout(id); var meters = (float)_fight.ReachOf(id);
         var tends = _fight.Treats(place); var target = cry || flare || shout || tends ? null : _fight.IsWave(id) ? Aimed(StrikeFrom + (float)(_fight.StartsFarther(id) + _fight.ReachesFarther(id))) : Nearest(StrikeFrom + (float)_fight.StartsFarther(id), seen: true);
         var reached = new List<Creature>();
-        if (target is not null) reached.Add(target); else if (cry || flare || shout) foreach (var c in Creatures) if (c.Solid && !c.Hidden && (c.Angry || (!cry || LiveCombat.Provokes(id)) && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);
+        if (target is not null) reached.Add(target); else if (cry || flare || shout) foreach (var c in Creatures) if (c.Solid && !c.Hidden && _fight.Concerns(c.Foe) && (c.Angry || (!cry || LiveCombat.Provokes(id)) && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);
         var woven = _fight.IsWoven(id); var leaps = _fight.LeapMeters(id) is > 0; var use = _fight.StartSkill(place, reached.ConvertAll(c => c.Foe));
         if (use == SkillUse.Busy) return false;   // a press just before the last swing ends still counts
         _wantSkill = 0; if (use != SkillUse.Started) { Refused?.Invoke(use); return false; }
@@ -517,7 +519,7 @@ public partial class Player : Actor
         }
         if (_strikeAge >= (float)_strike!.Seconds) { _strike = null; return Vector3.Zero; }
         if (gone || _strikeAge < look.Wind - 0.12f || _strikeAge > hit || _fight.IsWave(_strike.Id)) return Vector3.Zero;
-        return Facing * Mathf.Min(Mathf.Max(0, foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f * Tall) / Mathf.Max(hit - _strikeAge, 0.03f), 22);
+        return Facing * Mathf.Min(Mathf.Max(0, foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f * Tall) / Mathf.Max(Mathf.Max(hit - _strikeAge, 0.03f), dt), 22);   // a slow frame never carries the body past the foe
     }
 
     /// <summary>A spell takes shape in the hand. The caster can shuffle but not run, and turns with whoever it is meant for.</summary>
@@ -561,9 +563,10 @@ public partial class Player : Actor
     private Creature? Aimed(float meters)
     {
         const float wide = 0.45f; if (_aim == Vector3.Zero) return Nearest(meters, seen: true);
-        Creature? best = null; var least = float.MaxValue;
+        Creature? best = null; var least = float.MaxValue; var others = Others(meters);
         foreach (var c in Creatures)
         {
+            if (!others && !_fight.Concerns(c.Foe)) continue;
             var to = c.Position - Position; var far = to.Length(); if (!c.Solid || c.Hidden || !c.Angry && !c.Hostile && !c.Breaks || far > meters) continue;
             var off = _aim.AngleTo(to with { Y = 0 }); var score = off + far * 0.01f; if (off < wide + 1.2f / Mathf.Max(far, 1) && score < least && Sees(c)) { least = score; best = c; }
         }
@@ -576,10 +579,13 @@ public partial class Player : Actor
     /// <summary>Nothing solid stands between.</summary>
     public bool Sees(Creature c) => Rays.Clear(this, Position + Vector3.Up * 1.4f * Tall, c.Middle);
 
+    /// <summary>Nobody is near whom this player has to do with, so what they do can only be meant for those who came for somebody else.</summary>
+    private bool Others(float meters) => !Creatures.Any(c => c.Solid && !c.Hidden && (c.Angry || c.Hostile) && _fight.Concerns(c.Foe) && c.Position.DistanceTo(Position) < meters);
+
     private Creature? Nearest(float within, bool seen = false)
     {
-        Creature? best = null;
-        foreach (var b in Creatures) if (b.Solid && !b.Hidden && (b.Angry || b.Hostile || b.Breaks) && b.Position.DistanceTo(Position) < within && (!seen || Sees(b))) { within = b.Position.DistanceTo(Position); best = b; }
+        Creature? best = null; var others = Others(within);
+        foreach (var b in Creatures) if ((others || _fight.Concerns(b.Foe)) && b.Solid && !b.Hidden && (b.Angry || b.Hostile || b.Breaks) && b.Position.DistanceTo(Position) < within && (!seen || Sees(b))) { within = b.Position.DistanceTo(Position); best = b; }
         return best;
     }
 
@@ -654,6 +660,14 @@ public partial class Player : Actor
     /// <summary>Cross up to this many meters at once, through creatures but never through anything solid. False if there is no room to go at least a little way.</summary>
     public bool Blink(Vector3 way, float meters, float least)
     {
+        var at = Spot(way, meters); if (((at - Position) with { Y = 0 }).Length() < least) return false;
+        Yaw = YawTo(way); Carry(at);
+        return true;
+    }
+
+    /// <summary>How far the ground lets a body go in one direction, up to so many meters.</summary>
+    internal Vector3 Spot(Vector3 way, float meters)
+    {
         const float step = 0.25f; var at = Position; var grounded = _grounded;
         for (var gone = 0f; gone < meters; gone += step)
         {
@@ -661,9 +675,7 @@ public partial class Player : Actor
             if (grounded && _feet.Floor < at.Y - 0.45f) grounded = false; else if (grounded) next.Y = _feet.Floor;
             at = next;
         }
-        if (((at - Position) with { Y = 0 }).Length() < least) return false;
-        Yaw = YawTo(way); Carry(at);
-        return true;
+        return at;
     }
 
     /// <summary>One step on foot from a place, for the tests.</summary>

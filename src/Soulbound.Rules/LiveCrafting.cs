@@ -52,7 +52,7 @@ public sealed partial class LiveCombat
         if (_rng.NextDouble() < (skill is null ? s.ShardChance : s.ShardChanceWithSkill.GetValueOrDefault(way, s.ShardChance))) find.Add("shard", 1);
         if (way == "plant") { Life.Bump(LiveCounters.PlantsPicked); Life.AddDistinct(LiveCounters.Plants, id); } else if (way == "ore") Life.Bump(LiveCounters.OreMined, find.Goods[id]); else if (way == "fish") Life.AddDistinct(LiveCounters.Fish, id);
         LifeEngine.AbsorbMaterial(Life, id, tier, way == "ore"); GiftFinds(m);
-        var sum = new EncounterSummary(); Teach(sum, "gather", id, Spec.Affinity.Base["gather"], tier, true, skill); var left = Take(find); Gathered?.Invoke(id, find, left, sum);
+        var sum = new EncounterSummary(); Teach(sum, "gather", id, Spec.Affinity.Base["gather"], tier, true, skill); var left = Take(find); CountCrystals(find, left); Gathered?.Invoke(id, find, left, sum);
     }
 
     /// <summary>One piece of peaceful work: the same event as in the simulator, and practice for the skill it belongs to, weighted as the affinity is.</summary>
@@ -117,15 +117,15 @@ public sealed partial class LiveCombat
 
     private void Finish(Recipe r)
     {
-        var quality = Crafting.Roll(Life, r, _rng); if (quality is null) quality = GiftWorksAgain(r); var got = new Find(); var sum = new EncounterSummary(); var s = Spec.Crafting;
-        if (quality is null) foreach (var (id, count) in Crafting.Scrap(_c, r)) got.Add(id, count);
+        var quality = Gifts.Rolls(r, _rng); if (quality is null) quality = GiftWorksAgain(r); var got = new Find(); var sum = new EncounterSummary(); var s = Spec.Crafting;
+        if (quality is null) foreach (var (id, count) in Gifts.Scrap(r)) got.Add(id, count);
         else if (Golems.Makes(r)) { var made = Pack.Golems.Stands(r.Takes[0].Id, r.Makes == "golem_mount", quality); Life.Bump(LiveCounters.GolemsBuilt); GolemStands?.Invoke(made); }
         else if (r.Gear is { } like) got.Gear.Add(new Gear { Kind = like.Kind, Material = like.Material, Aspect = like.Aspect, Quality = quality, By = Maker.Self });
         else got.Add(Crafting.Variant(_c.Materials[r.Makes], quality), r.Count);
         // It was made of what the player carried, so it is never too heavy.
-        var own = Life.Belongings!; foreach (var (id, count) in got.Goods) own.Goods[id] = own.Goods.GetValueOrDefault(id) + count; own.Bag.AddRange(got.Gear);
+        var own = Life.Belongings!; foreach (var (id, count) in got.Goods) own.Goods[id] = own.Goods.GetValueOrDefault(id) + count; own.Bag.AddRange(got.Gear); GiftMakes(r, quality, got.Gear.FirstOrDefault());
 
-        Life.Bump(Counters.Crafts);
+        Life.Bump(Counters.Crafts); CountWork(r, quality);
         if (quality is not null)
         {
             if (r.Craft == Crafting.Alchemy) Life.Bump(LiveCounters.PotionsBrewed, r.Count);
@@ -141,14 +141,16 @@ public sealed partial class LiveCombat
 
     /// <summary>The piece a kit is being used on, and how far along that is.</summary>
     public Gear? Repairing => _repairing;
-    public double RepairShare => _repairing is null ? 0 : Math.Clamp(1 - (_repairedAt - Time) / (Spec.Crafting.RepairMinutes * 60), 0, 1);
+    /// <summary>How long a repair kit takes this player. A Mender is quick.</summary>
+    public double RepairSeconds => Gifts.MendSeconds is > 0 and var quick ? quick : Spec.Crafting.RepairMinutes * 60;
+    public double RepairShare => _repairing is null ? 0 : Math.Clamp(1 - (_repairedAt - Time) / RepairSeconds, 0, 1);
 
     /// <summary>Use a repair kit on a piece, anywhere in peace. The kit is spent when it is done, not before.</summary>
     public ItemUse RepairWithKit(Gear g)
     {
         if (!AtPeace || Stuck) return ItemUse.NotNow; if (Life.Belongings is not { } own || !own.All.Contains(g)) return ItemUse.NotHere;
         if (g.Condition >= 1) return ItemUse.NoNeed; if (Crafting.Kit(_c, g) is not { } kit || !own.Goods.ContainsKey(kit.Id)) return ItemUse.NotForSale;
-        StopGathering(); StopWork(); _repairing = g; _repairedAt = Time + Spec.Crafting.RepairMinutes * 60;
+        StopGathering(); StopWork(); _repairing = g; _repairedAt = Time + RepairSeconds;
         return ItemUse.Done;
     }
 
@@ -156,7 +158,7 @@ public sealed partial class LiveCombat
     public ItemUse Salvage(Gear g)
     {
         if (!AtPeace) return ItemUse.NotNow; if (Life.Belongings is not { } own || !own.Bag.Contains(g)) return ItemUse.NotHere; if (g.Starting) return ItemUse.NotForSale;
-        if (_repairing == g) _repairing = null; if (_setting == g) StopEnchanting(); own.Bag.Remove(g); if (Crafting.Salvage(Life, g) is > 0 and var n) own.Goods[g.Material] = own.Goods.GetValueOrDefault(g.Material) + n;
+        if (_repairing == g) _repairing = null; if (_setting == g) StopEnchanting(); own.Bag.Remove(g); if (Crafting.Salvage(Life, g) is > 0 and var n) { own.Goods[g.Material] = own.Goods.GetValueOrDefault(g.Material) + n; CountSalvage(g.Material, n); }
         return ItemUse.Done;
     }
 

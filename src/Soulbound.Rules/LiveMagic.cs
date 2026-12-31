@@ -50,7 +50,7 @@ public sealed partial class LiveCombat
     /// <summary>Paid for in motes: every spell, and Shadow Meld.</summary>
     public bool TakesMotes(string id) => IsSpell(id) || id == ShadowMeld;
     /// <summary>What a skill costs, in motes or in Will. An item pays with a charge instead.</summary>
-    public double Price(string id) => IsCharge(id) ? 0 : IsSpell(id) ? MoteCost(id) : id == ShadowMeld ? Sneaky.MeldMotes : WillCost(id);
+    public double Price(string id) => IsCharge(id) ? 0 : IsSpell(id) ? MoteCost(id) : id == ShadowMeld ? Sneaky.MeldMotes : id == GuardiansVow ? 0 : WillCost(id);
     public bool CanPay(string id) => IsCharge(id) ? ChargeUse(id) == ImbueUse.Ready : (TakesMotes(id) ? Life.Motes : Will) >= Price(id);
     private void Pay(string id) { if (IsSpell(id)) { Life.Motes -= MoteCost(id); _lastAspect = _c.Skills[id].Aspect; GiftPaid(id); } else if (TakesMotes(id)) Life.Motes -= Price(id); else Will -= WillCost(id); }
 
@@ -74,7 +74,7 @@ public sealed partial class LiveCombat
     private SkillUse StartWeave(string id, string? charge, bool stolen = false)
     {
         if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy;
-        if (charge is null && !CanPay(id)) return SkillUse.NotEnoughMotes;
+        if (charge is null && !CanPay(id)) return SkillUse.NotEnoughMotes; if (OathStopsWeave(id)) return SkillUse.Oath;
         // A known spell takes as long as any other attack in all, so it hits no more often. What a hand-woven one takes longer comes on top.
         if (IsBolt(id)) DoesHarm(); LowerGuard(); CurrentSwing = null; var cast = SecondsToCast(id, charge is not null || stolen); var seconds = (Assumed.PlayerAttackIntervalSeconds + cast - Live.CastSeconds) / _own.Acts(Status); cast /= _own.Acts(Status);
         _busyUntil = Time + seconds; CurrentTechnique = new Technique(id, seconds) { ReadyAt = Time + cast, Began = Time, Charge = charge, Stolen = stolen };
@@ -90,7 +90,7 @@ public sealed partial class LiveCombat
         if (Fallen || !Casting || Time + 1e-9 < CurrentTechnique!.ReadyAt) return null;
         var id = CurrentTechnique.Id; var charge = CurrentTechnique.Charge; if (charge is not null && SkillOf(charge) != id) { StopCasting(); return null; }   // it changed hands
         var stolen = CurrentTechnique.Stolen; if (stolen && !GivenBack() && !Mirrors) { StopCasting(); return null; }
-        CurrentTechnique.Landed = true; if (charge is null) Pay(id); var times = Ends(id, charge); if (times <= 0 || Fallen) return null; if (charge is null && !stolen) Life.Bump(LiveCounters.Casts(id));
+        CurrentTechnique.Landed = true; if (charge is null) Pay(id); var times = Ends(id, charge); if (times <= 0 || Fallen) return null; OathWeaves(id, charge is null && !stolen); if (charge is null && !stolen) Life.Bump(LiveCounters.Casts(id));
         if (charge is null && !Mirrors && LifeEngine.CheckUnlocks(Life) is { Count: > 0 } learned) { if (Learning is { } was && Life.Skills.ContainsKey(was)) Learning = null; Learned?.Invoke(learned); }
         if (Mends(id)) { MendSelf(_c.Skills[id], times, charge is not null); return null; }
         return Loose(id, times) with { FromItem = charge is not null, Stolen = stolen };

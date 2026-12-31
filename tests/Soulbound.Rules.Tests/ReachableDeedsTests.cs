@@ -5,18 +5,18 @@ namespace Soulbound.Rules.Tests;
 /// <summary>
 /// assumed.slice.deeds says what a played life can do, and with it which forms the evolution page shows as open. Everything on it must really come up in the normal game: each deed is done here the way a player does it.
 /// </summary>
-public class ReachableDeedsTests
+public partial class ReachableDeedsTests
 {
     private static SliceDeeds Here => Config.Assumed.Slice.Deeds;
-    private static LiveCombat Start(string race = "human", bool night = false)
+    private static LiveCombat Start(string race = "human", bool night = false, ulong seed = 1)
     {
         var life = NewLife(race); life.CurrentRegion = "sunfields"; life.Belongings = new Belongings { Coin = 100 }; foreach (var f in life.Standings.Values) f.Now = 30;
-        return new(Content, life, Content.Regions["sunfields"], new SavedLuck(1)) { AtNight = () => night, Onlookers = () => [], WorldSeed = () => 7 };
+        return new(Content, life, Content.Regions["sunfields"], new SavedLuck(seed)) { AtNight = () => night, Onlookers = () => [], WorldSeed = () => 7 };
     }
-    private static Foe Weak(string id) => new() { Def = Content.Creatures[id], Level = 1, Lf = 1, Hp = 1, MaxHp = 1 };
-    private static LifeState Beat(string kind)
+    private static Foe Weak(string id, double hp = 1) => new() { Def = Content.Creatures[id], Level = 1, Lf = 1, Hp = hp, MaxHp = hp };
+    private static LifeState Beat(string kind, string land = "sunfields", string race = "human")
     {
-        var f = Start(); var foe = Weak(kind); f.Engage(foe); End(f, foe); return f.Life;
+        var f = Start(race); f.Enter(Content.Regions.GetValueOrDefault(land) ?? Areas.Region(Content, land)); var foe = Weak(kind); f.Engage(foe); End(f, foe); return f.Life;
     }
     private static void End(LiveCombat f, Foe foe)
     {
@@ -54,8 +54,28 @@ public class ReachableDeedsTests
             f.SetOut(q); f.StrikesCompanion(q, Weak("goblin_raider")); f.Arrive(q); return f.Life;
         },
         [Counters.RareMaterials] = () => Gather("wheelflower"), [Counters.OreAbsorbs] = () => Gather("iron"),
-        [Counters.TheftsUnseen] = () => { var f = Start(); Assert.Equal(TheftUse.Done, f.Steal(Theft.Place(Content, "bakery"))); f.Advance(9); return f.Life; }
+        [Counters.TheftsUnseen] = () => { var f = Start(); Assert.Equal(TheftUse.Done, f.Steal(Theft.Place(Content, "bakery"))); f.Advance(9); return f.Life; },
+        [Counters.PromisesKept] = () =>
+        {
+            var f = Start(); f.Life.Quests.Board.Add("fence"); Assert.Equal(QuestUse.Done, f.Take(Content.Quests.ById["fence"], true)); var q = Quests.Holds(f.Life, "fence")!; var def = Quests.Def(f.Life, q);
+            f.Use(q, def.Steps.SelectMany(x => x.Ways).First(w => w.Id == "turnips"), "far_meadow_edge"); f.Choose(q, def.Endings.First(e => e.Id == "hide")); return f.Life;
+        },
+        [LiveCounters.UnarmedKills] = () => BareHanded("dire_boar"), [LiveCounters.RunesCarved] = Runed,
+        [FormDeeds.TownsSaved] = () => Save(), [FormDeeds.TownsSavedGently] = () => Save(), [FormDeeds.GatesHeld] = () => Save(), [FormDeeds.LivesSaved] = () => Save(),
+        [FormDeeds.FactionsUnited] = () => Audiences(), [FormDeeds.CalamityKills] = () => Beat("riftborn"),
+        [FormDeeds.KillsFromDark] = () => FromHiding(), [FormDeeds.Assassinations] = () => FromHiding(), [FormDeeds.GuardedAssassinations] = () => FromHiding(others: 2),
+        [FormDeeds.RangedKillsMoving] = () => Shoot(walks: true), [FormDeeds.LongKillsInWind] = () => Shoot(sky: Weather.Storm),
+        [FormDeeds.ForestThreats] = () => Beat("skeleton", "verdant_deep"), [FormDeeds.ForestChampions] = () => Beat("ogre", "verdant_deep"),
+        [FormDeeds.FightsLed] = () => WithABeast("dire_boar"), [FormDeeds.PackChampions] = () => WithABeast("roc"), [FormDeeds.GreatBeastsAlone] = () => Beat("roc"), [FormDeeds.GreatBeastsBarehanded] = () => BareHanded("roc"),
+        [FormDeeds.SpellsCast] = () => Cast(), [FormDeeds.NightsUnderStars] = () => Night(), [FormDeeds.NightsUnderMoon] = () => Night(),
+        [FormDeeds.DaysUnderground] = () => { var f = Start(); f.Outside = f.Outside with { Safe = false, Below = true }; f.Advance(60); return f.Life; },
+        [FormDeeds.RareForgings] = () => Forge(), [FormDeeds.Masterworks] = () => Forge(master: true), [FormDeeds.RunedMasterworks] = () => Runed(), [Counters.Heals] = Dressed,
+        [FormDeeds.SalvageCrafts] = () => FromScrap(),
+        [FormDeeds.CrystalsAbsorbed] = () => { for (var n = 0; ; n++) { var f = Start("slime", seed: (ulong)n); Assert.Equal(ItemUse.Done, f.Gather("iron")); f.Advance(3.01); if (f.Life.Counter(FormDeeds.CrystalsAbsorbed) > 0) return f.Life; Assert.True(n < 500); } },
+        [FormDeeds.SlimesMerged] = () => Beat("slime", race: "slime"), [FormDeeds.GearDestroyed] = () => Beat("skeleton", race: "slime"), [FormDeeds.RiftAbsorbs] = () => Beat("void_mite", race: "slime"), [FormDeeds.BossesAbsorbed] = () => Beat("riftborn", race: "slime"),
+        [Counters.OathsFulfilled] = () => Swears(), [FormDeeds.OathDays] = () => Swears()
     };
+    private static LifeState Swears() { var f = Start(); Assert.Equal(OathRefusal.None, f.Life.Vows.Swear("open_hand", true)); f.Life.PlayMinutes += Content.Oaths.KeptDays * SoulQuests.DayMinutes(Content); f.Advance(0.1); return f.Life; }
     private static LifeState Spare(bool night)
     {
         var f = Start(night: night); var foe = Weak("goblin_raider"); f.Engage(foe); foe.GaveUp = true; f.Spare(foe); f.Advance(Config.Assumed.LiveCombat.LeaveFightSeconds + 1); return f.Life;
@@ -80,7 +100,8 @@ public class ReachableDeedsTests
     public void WhatTheListLeavesOutIsReallyMissing()
     {
         var asked = Config.Assumed.Slice.Races.SelectMany(id => Content.Races[id].Forms).SelectMany(f => f.Rule ?? []).SelectMany(c => c.AnyOf ?? [c]).ToList();
-        Assert.Equal([Counters.Heals, Counters.Meditations, Counters.ShrinesMeditated], asked.Select(c => c.Counter).OfType<string>().Where(c => c != Counters.Absorbs && !Here.Counters.Contains(c)).Distinct().Order(StringComparer.Ordinal));
+        var missing = asked.Select(c => c.Counter).OfType<string>().Where(c => c != Counters.Absorbs && !Here.Counters.Contains(c)).Concat(asked.Select(c => c.Distinct).OfType<string>().Where(d => !Here.Distinct.ContainsKey(d)));
+        Assert.Equal(FormDeeds.Waiting.Keys.Order(StringComparer.Ordinal), missing.Distinct().Order(StringComparer.Ordinal));
     }
 
     /// <summary>A kill leaves the tags of the foe behind and those of the skills used on it, a quest those of the way that was taken.</summary>
@@ -107,5 +128,7 @@ public class ReachableDeedsTests
     [Theory]
     [InlineData("human", "vanguard", true)] [InlineData("human", "exemplar", true)] [InlineData("elf", "ranger", true)] [InlineData("dwarf", "deep_delver", true)] [InlineData("slime", "acid_slime", true)] [InlineData("slime", "mimic_slime", true)]
     [InlineData("human", "seeker", false)] [InlineData("human", "ascetic", false)] [InlineData("human", "saint", false)] [InlineData("human", "blessed", false)]
+    [InlineData("elf", "windrunner", true)] [InlineData("elf", "gale_archer", true)] [InlineData("elf", "warden", true)] [InlineData("elf", "nightblade", true)] [InlineData("elf", "shadow_blade", true)] [InlineData("elf", "spellwright", false)]
+    [InlineData("human", "legend", true)] [InlineData("human", "envoy", false)] [InlineData("human", "regent", false)] [InlineData("dwarf", "rune_adept", true)] [InlineData("dwarf", "forge_master", true)] [InlineData("slime", "quartz_slime", true)] [InlineData("slime", "gem_slime", false)]
     public void TheseFormsCountAsReachable(string race, string form, bool open) => Assert.Equal(open, Evolution.CanBeReached(Content, Content.Races[race], Content.Races[race].Forms.Single(f => f.Id == form)));
 }

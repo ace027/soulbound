@@ -64,7 +64,7 @@ public partial class Main
             GetViewport().Disable3D = true; Hold(false); if (_hud is not null) _hud.Visible = false; if (_bag is not null) CloseBag(); if (_craft is not null) CloseCraft(); if (_tree is not null) CloseTree();
             AddChild(_drift = new DriftScreen { Elsewhere = true }); _drift.Setup(_content, over.Enter(_content), _chance, () => _world.Sky.Part, _soulLight); _toldOver = over; _next = null; _toldNext = false; _idle = 0;
             _drift.Changed += i => _link.Press(Press.Carry, (int)i.Kind, i.Id); _drift.Asked += () => _link.Press(Press.Reborn);
-            _drift.Woken += life => { _drift.Visible = false; Arm(life, old: false, () => { var weapon = life.Belongings?.Main is { } main ? Outfit.FirstWeapons(_content).FindIndex(g => g.Kind == main.Kind && g.Aspect == main.Aspect) : 0; _next = (_drift.Birthrights?.Choice ?? "", Mathf.Max(0, weapon)); _waiting!.Text = Ui.Word(_content, "together.next_life"); GetViewport().Disable3D = true; }); };
+            _drift.Woken += life => { _drift.Visible = false; Arm(life, old: false, () => { var weapon = life.Belongings?.Main is { } main ? Outfit.FirstWeapons(_content).FindIndex(g => g.Kind == main.Kind && g.Aspect == main.Aspect) : 0; _next = (string.Join('|', life.Vows.Named.Prepend(_drift.Birthrights?.Choice ?? "")), Mathf.Max(0, weapon)); _waiting!.Text = Ui.Word(_content, "together.next_life"); GetViewport().Disable3D = true; }); };
             GD.Print($"In the Drift after {Tells(over.Enter(_content).Life)}");
         }
         if (link.Over is { } newer && newer != _toldOver)
@@ -85,7 +85,7 @@ public partial class Main
         _drift!.QueueFree(); _drift = null; _next = null; _toldFallen = false; GetViewport().Disable3D = false; _rebirths++; _waiting!.Text = "";
         if (_knownFight is not null)
         {
-            foreach (var c in _creatures) c.QueueFree(); _creatures.Clear(); _player.QueueFree(); _hud.QueueFree(); _gifts.QueueFree(); _stations.QueueFree(); _growing.QueueFree(); _piles.QueueFree(); foreach (var p in _partners.Values) p.QueueFree(); _partners.Clear(); _knownFight = null; _growth = null; _wish = null; _suffers.Clear(); _lying.Clear(); _helping = -1;
+            foreach (var c in _creatures) c.QueueFree(); _creatures.Clear(); _guests.Clear(); _raidManned = false; _player.QueueFree(); _hud.QueueFree(); _gifts.QueueFree(); _stations.QueueFree(); _growing.QueueFree(); _wares.QueueFree(); _piles.QueueFree(); foreach (var p in _partners.Values) p.QueueFree(); _partners.Clear(); _knownFight = null; _growth = null; _wish = null; _suffers.Clear(); _lying.Clear(); _helping = -1;
         }
         Meet(); _hud.Notice("born", _soul.Lives + 1); if (_bot is null) Hold(true); GD.Print($"Life {_soul.Lives + 1}: {Tells(_fight.Life)}, carrying [{string.Join(", ", _fight.Life.Skills.Keys)}], {_soul.EssenceBank:0} Essence left");
     }

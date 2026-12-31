@@ -216,6 +216,8 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>What stands beside the birthright's key.</summary>
+    /// <summary>The orders to pick from, while the birthright's key is held. Else nothing.</summary>
+    internal string Orders { get; set; } = "";
     internal string GiftKey => _giftKey.Text;
     private void ShowGift(LiveCombat fight)
     {
@@ -223,11 +225,12 @@ public partial class Hud : CanvasLayer
         {
             var wait = Math.Ceiling(fight.GiftReadyIn); var back = Math.Ceiling(fight.AnchorSecondsLeft);
             _giftKey.Text = !gift.Active ? Ui("birth.passive") : gift.Id == "spell_thief" ? fight.StolenSpell is { } bolt ? Ui(fight.StolenSecondsLeft > 0 ? "gift.steal" : "gift.steal_kept", _content.Name("skill", bolt.Id), $"{Math.Ceiling(fight.StolenSecondsLeft):0}") : Ui("gift.steal_none") : gift.Id == "loaded_dice" ? Ui(fight.Gifts.UsesLeft > 0 ? $"gift.dice_{fight.DiceFor}" : "gift.dice_done") : back > 0 ? Ui("gift.anchor_left", back) : fight.GiftCharges > 1 && fight.GiftChargesReady > 0 ? Ui("gift.charges", fight.GiftChargesReady) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
+            if (Orders != "") _giftKey.Text = Orders;
             _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
         }
         var lasting = fight.HandsSecondsLeft > 0 ? Ui("gift.hands_left", $"{Math.Ceiling(fight.HandsSecondsLeft):0}") : fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
         var shield = fight.ShieldSecondsLeft > 0 ? Ui("skill.shield_left", $"{Math.Ceiling(fight.ShieldSecondsLeft):0}") : ""; var meld = fight.Melded ? Ui("skill.meld_left", $"{Math.Ceiling(fight.MeldSecondsLeft):0}") : ""; var low = fight.Sneaking ? Ui(fight.Dim ? "sneaking_dim" : "sneaking") : ""; var mending = fight.Mending ? Ui("belt.mending", $"{Math.Ceiling(fight.MendingFor):0}") : ""; var potion = string.Join("     ", fight.Boosts.Select(b => Ui($"potion.{b.What}", $"{Math.Ceiling(b.For):0}"))); var hungry = Food.Hungry(fight.Life) ? Ui("food.hungry") : ""; var torch = fight.LitFor > 0 ? Ui("belt.torch", $"{Math.Ceiling(fight.LitFor):0}") : ""; var stance = fight.Stance is { } stands ? Ui("will.stance_now", _content.Name("skill", stands), $"{fight.Price(stands):0.#}") : ""; var imbued = fight.ImbuedSecondsLeft > 0 ? Ui("will.imbued_left", $"{Math.Ceiling(fight.ImbuedSecondsLeft):0}") : "";
-        _state.Text = string.Join("     ", new[] { stance, imbued, low, torch, lasting, shield, meld, mending, potion, hungry }.Where(s => s != ""));
+        _state.Text = string.Join("     ", new[] { stance, imbued, low, torch, lasting, shield, meld, mending, potion, hungry, fight.Vowing ? Ui("oath.vowing") : "" }.Concat(fight.OathsInDanger.Select(o => Ui("oath.danger", _content.Text("oath", o.Oath, "name"), $"{Math.Ceiling(o.SecondsLeft):0}"))).Where(s => s != ""));
     }
 
     /// <summary>A skill is lit while there is enough to pay for it: gold for Will, the aspect's own color for motes. The second four places only show once they hold something.</summary>
@@ -257,7 +260,7 @@ public partial class Hud : CanvasLayer
         if (fight.Courting is { } beast) { _castBox.Visible = true; _castName.Text = Ui("beast.stay", _content.Name("creature", beast.Def.Id)); _castName.Modulate = Gold; _castBar.Set(fight.CourtShare, 9); return; }
         if (fight.MountIn > 0) { _castBox.Visible = true; _castName.Text = Ui("beast.coming"); _castName.Modulate = Gold; _castBar.Set(1 - fight.MountIn / _content.Config.Spec.Taming.MountCallSeconds, 9); return; }
         if (fight.HeavyCharge > 0.1) { Doing(Ui(fight.HeavyCharge >= 1 ? "heavy.full" : "heavy.charging"), fight.HeavyCharge); return; }   // a quick heavy blow needs no bar
-        if (fight.Taking is not null) { _castBox.Visible = true; _castName.Text = Ui("belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
+        if (fight.Taking is { } taken) { _castBox.Visible = true; _castName.Text = Ui(_content.Materials[taken].Kind == "light" ? "belt.lighting" : "belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
         if (fight.Treating is { } hand) { Doing(_content.Name("skill", fight.SkillOf(hand)), fight.TreatingShare); return; }
         if (fight.Gathering is not null) { Doing(Ui($"gather.now.{_content.Materials[fight.Gathering].Gather}"), fight.GatheringShare); return; }
         if (fight.Foraging) { Doing(Ui("gather.now.forage"), fight.ForagingShare); return; }
@@ -341,7 +344,7 @@ public partial class Hud : CanvasLayer
     public void Became(string form) => _told.Enqueue((Ui("chronicle"), _content.Name("form", form), Ui("earned", _content.Text("form", form, "condition")), $"{_content.Text("form", form, "gains")}\n{EvolutionScreen.Now(_content, form)}"));
 
     /// <summary>The birthright has awakened, and what it does from now on.</summary>
-    public void Awoke(string birthright) => _told.Enqueue((Ui("gift.awoke"), _content.Name("birthright", birthright), Ui("earned", _content.Text("birthright", birthright, "deed")), _content.Text("birthright", birthright, "awakened")));
+    public void Awoke(string birthright) => _told.Enqueue((Ui("gift.awoke"), _content.Name("birthright", birthright), Ui("earned", _content.Text("birthright", birthright, "deed")), BirthrightCards.Awakened(_content, birthright)));
 
     /// <summary>What this life was born holding, said once as it begins.</summary>
     public void BornHolding(string birthright) => _told.Enqueue((Ui("chronicle"), Ui("birth.held", _content.Name("birthright", birthright)), "", BirthrightCards.Effect(_content, birthright)));
@@ -359,6 +362,9 @@ public partial class Hud : CanvasLayer
     internal string Noticed => _notice.Text;
     /// <summary>What was said last, for the tests.</summary>
     internal string Told => _noticeAge < 2.6f ? _notice.Text : "";
+    /// <summary>For a film: what was just said stays, and in a narrow picture it keeps clear of the edges.</summary>
+    internal void Stay() => _noticeAge = Math.Min(_noticeAge, 1);
+    internal void Narrow(int across) { _notice.OffsetLeft = -across / 2; _notice.OffsetRight = across / 2; _notice.AddThemeConstantOverride("outline_size", 14); _notice.AddThemeColorOverride("font_outline_color", new Color("0b0f1a")); }
     public void Notice(string key, params object[] with) { _notice.Text = Ui(key, with); _noticeAge = 0; }
     /// <summary>A reminder that a form can be taken.</summary>
     public void CanEvolve(bool can) => _readyBox.Visible = can;
@@ -390,6 +396,8 @@ public partial class Hud : CanvasLayer
     private readonly Queue<(Label Line, float Until)> _finds = [];
     private VBoxContainer _found = null!;
     private float _foundAge;
+    /// <summary>Without the list of what was found, for a film where it would lie across a face.</summary>
+    internal void NoFinds() => _found.Visible = false;
     private void StepFound(float dt)
     {
         _foundAge += dt; foreach (var (line, until) in _finds) line.Modulate = new Color(1, 1, 1, Mathf.Clamp(until - _foundAge, 0, 1));
@@ -538,7 +546,7 @@ public partial class Hud : CanvasLayer
 
     private void BuildKeys()
     {
-        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -240), new Vector2(400, 162));
+        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; l.GrowVertical = Control.GrowDirection.Begin; Pin(l, 1, 1, new Vector2(-424, -240), new Vector2(400, 162));
     }
 }
 

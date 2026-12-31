@@ -15,7 +15,7 @@
       "basicUnlockSpeedup": 0.25,
       "lockedSkill": {
         "id": "versatility",
-        "number": null
+        "number": 201
       },
       "forms": [
         {
@@ -99,7 +99,12 @@
           "from": [
             "noble"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "factions_brokered",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "saint",
@@ -127,6 +132,10 @@
             {
               "counter": "meditations",
               "gte": 100
+            },
+            {
+              "counter": "oaths_fulfilled",
+              "gte": 1
             }
           ]
         },
@@ -149,7 +158,12 @@
           "from": [
             "vanguard"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "armies_won",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "lord",
@@ -157,7 +171,12 @@
           "from": [
             "envoy"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "lands_stewarded",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "blessed",
@@ -178,7 +197,12 @@
           "from": [
             "ascetic"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "oath_days",
+              "gte": 6
+            }
+          ]
         },
         {
           "id": "paragon",
@@ -199,7 +223,12 @@
           "from": [
             "general"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "armies_won",
+              "gte": 3
+            }
+          ]
         },
         {
           "id": "high_lord",
@@ -207,7 +236,12 @@
           "from": [
             "lord"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "lands_grown",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "exalted",
@@ -215,7 +249,12 @@
           "from": [
             "blessed"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "towns_saved_gently",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "philosopher",
@@ -223,7 +262,12 @@
           "from": [
             "still_master"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "apprentices_taught",
+              "gte": 3
+            }
+          ]
         },
         {
           "id": "exemplar",
@@ -245,7 +289,12 @@
           "from": [
             "high_lord"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "loyal_factions",
+              "distinctGte": 2
+            }
+          ]
         },
         {
           "id": "seraph",
@@ -253,7 +302,12 @@
           "from": [
             "exalted"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "lives_saved",
+              "gte": 100
+            }
+          ]
         },
         {
           "id": "sage",
@@ -261,7 +315,12 @@
           "from": [
             "philosopher"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "skills_mastered",
+              "distinctGte": 5
+            }
+          ]
         },
         {
           "id": "legend",
@@ -269,7 +328,12 @@
           "from": [
             "exemplar"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "calamity_kills",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "emperor",
@@ -277,7 +341,12 @@
           "from": [
             "regent"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "factions_united",
+              "gte": 3
+            }
+          ]
         }
       ]
     },
@@ -356,7 +425,12 @@
           "from": [
             "high_elf"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "weaves_designed",
+              "distinctGte": 5
+            }
+          ]
         },
         {
           "id": "ranger",
@@ -377,7 +451,12 @@
           "from": [
             "dark_elf"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "kills_from_dark",
+              "gte": 10
+            }
+          ]
         },
         {
           "id": "archmage",
@@ -385,7 +464,16 @@
           "from": [
             "spellwright"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "spells_cast",
+              "gte": 500
+            },
+            {
+              "distinct": "aspects_cast",
+              "distinctGte": 4
+            }
+          ]
         },
         {
           "id": "starseer",
@@ -393,7 +481,12 @@
           "from": [
             "spellwright"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "nights_under_stars",
+              "gte": 2
+            }
+          ]
         },
         {
           "id": "warden",
@@ -401,7 +494,12 @@
           "from": [
             "ranger"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "forest_threats",
+              "gte": 10
+            }
+          ]
         },
         {
           "id": "windrunner",
@@ -409,7 +507,12 @@
           "from": [
             "ranger"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "ranged_kills_moving",
+              "gte": 100
+            }
+          ]
         },
         {
           "id": "shadow_blade",
@@ -417,7 +520,12 @@
           "from": [
             "nightblade"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "assassinations",
+              "gte": 30
+            }
+          ]
         },
         {
           "id": "magister",
@@ -425,7 +533,12 @@
           "from": [
             "archmage"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "compounds_woven",
+              "distinctGte": 20
+            }
+          ]
         },
         {
           "id": "astromancer",
@@ -433,7 +546,12 @@
           "from": [
             "starseer"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "events_foretold",
+              "gte": 5
+            }
+          ]
         },
         {
           "id": "grove_keeper",
@@ -441,7 +559,12 @@
           "from": [
             "warden"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "forests_restored",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "gale_archer",
@@ -449,7 +572,12 @@
           "from": [
             "windrunner"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "long_kills_in_wind",
+              "gte": 50
+            }
+          ]
         },
         {
           "id": "shadow_dancer",
@@ -457,7 +585,12 @@
           "from": [
             "shadow_blade"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "escapes_unseen",
+              "gte": 10
+            }
+          ]
         },
         {
           "id": "star_touched",
@@ -467,7 +600,12 @@
             "magister",
             "astromancer"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "storms_at_leyline",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "sylvan_elder",
@@ -477,7 +615,12 @@
             "grove_keeper",
             "gale_archer"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "forest_champions",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "night_regent",
@@ -486,7 +629,12 @@
           "from": [
             "shadow_dancer"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "rivals_overthrown",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "starborn",
@@ -494,7 +642,12 @@
           "from": [
             "star_touched"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "celestial_events",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "forest_lord",
@@ -502,7 +655,12 @@
           "from": [
             "sylvan_elder"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "sacred_trees",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "umbral_sovereign",
@@ -510,7 +668,12 @@
           "from": [
             "night_regent"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "undercities_ruled",
+              "gte": 1
+            }
+          ]
         }
       ]
     },
@@ -584,7 +747,12 @@
           "from": [
             "runesmith"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "runes_carved",
+              "gte": 20
+            }
+          ]
         },
         {
           "id": "ironwall",
@@ -594,8 +762,16 @@
           ],
           "rule": [
             {
-              "counter": "blocks_made",
-              "gte": 500
+              "anyOf": [
+                {
+                  "counter": "blocks_made",
+                  "gte": 500
+                },
+                {
+                  "counter": "promises_kept",
+                  "gte": 10
+                }
+              ]
             }
           ]
         },
@@ -605,7 +781,12 @@
           "from": [
             "deep_delver"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "cave_systems",
+              "distinctGte": 5
+            }
+          ]
         },
         {
           "id": "forge_master",
@@ -613,7 +794,12 @@
           "from": [
             "rune_adept"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "masterworks",
+              "gte": 10
+            }
+          ]
         },
         {
           "id": "thane",
@@ -621,7 +807,20 @@
           "from": [
             "ironwall"
           ],
-          "rule": null
+          "rule": [
+            {
+              "anyOf": [
+                {
+                  "counter": "sieges_defended",
+                  "gte": 1
+                },
+                {
+                  "counter": "towns_saved",
+                  "gte": 1
+                }
+              ]
+            }
+          ]
         },
         {
           "id": "tunneler",
@@ -629,7 +828,12 @@
           "from": [
             "stonereader"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "days_underground",
+              "gte": 2
+            }
+          ]
         },
         {
           "id": "runelord",
@@ -637,7 +841,12 @@
           "from": [
             "forge_master"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "runed_masterworks",
+              "gte": 5
+            }
+          ]
         },
         {
           "id": "holdguard",
@@ -645,7 +854,12 @@
           "from": [
             "thane"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "sieges_broken",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "delvemaster",
@@ -653,7 +867,12 @@
           "from": [
             "tunneler"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "dungeon_depths",
+              "distinctGte": 3
+            }
+          ]
         },
         {
           "id": "forgeheart",
@@ -661,7 +880,12 @@
           "from": [
             "runelord"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "rare_forgings",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "bulwark_thane",
@@ -669,7 +893,12 @@
           "from": [
             "holdguard"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "gates_held",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "heartdelver",
@@ -677,7 +906,12 @@
           "from": [
             "delvemaster"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "mountain_hearts",
+              "distinctGte": 1
+            }
+          ]
         },
         {
           "id": "hearthforge",
@@ -685,7 +919,12 @@
           "from": [
             "forgeheart"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "legendaries_forged",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "high_thane",
@@ -693,7 +932,12 @@
           "from": [
             "bulwark_thane"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "fortress_days",
+              "gte": 100
+            }
+          ]
         },
         {
           "id": "stoneborn",
@@ -701,7 +945,12 @@
           "from": [
             "heartdelver"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "slept_in_mountain",
+              "gte": 1
+            }
+          ]
         }
       ]
     },
@@ -786,7 +1035,12 @@
           "from": [
             "totem_speaker"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "spirits_met",
+              "distinctGte": 3
+            }
+          ]
         },
         {
           "id": "packlord",
@@ -794,7 +1048,16 @@
           "from": [
             "fang_warrior"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "fights_led",
+              "gte": 20
+            },
+            {
+              "distinct": "allies_led",
+              "distinctGte": 5
+            }
+          ]
         },
         {
           "id": "primal",
@@ -802,7 +1065,12 @@
           "from": [
             "fang_warrior"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "unarmed_kills",
+              "gte": 50
+            }
+          ]
         },
         {
           "id": "shaman",
@@ -810,7 +1078,12 @@
           "from": [
             "spirit_caller"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "spirits_bound",
+              "distinctGte": 3
+            }
+          ]
         },
         {
           "id": "moonsworn",
@@ -818,7 +1091,12 @@
           "from": [
             "spirit_caller"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "nights_under_moon",
+              "gte": 2
+            }
+          ]
         },
         {
           "id": "warchief",
@@ -826,7 +1104,12 @@
           "from": [
             "packlord"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "raids_led",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "feral_lord",
@@ -834,7 +1117,12 @@
           "from": [
             "primal"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "unarmed_kills",
+              "gte": 100
+            }
+          ]
         },
         {
           "id": "elder_shaman",
@@ -842,7 +1130,12 @@
           "from": [
             "shaman"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "great_spirits_bound",
+              "distinctGte": 1
+            }
+          ]
         },
         {
           "id": "moon_sentinel",
@@ -850,7 +1143,12 @@
           "from": [
             "moonsworn"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "full_moons_hunted",
+              "gte": 2
+            }
+          ]
         },
         {
           "id": "wild_warlord",
@@ -858,7 +1156,12 @@
           "from": [
             "warchief"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "pack_champions",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "apex_hunter",
@@ -866,7 +1169,12 @@
           "from": [
             "feral_lord"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "great_beasts_alone",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "ancestor_caller",
@@ -875,7 +1183,12 @@
             "elder_shaman",
             "moon_sentinel"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "ancestors_met",
+              "distinctGte": 1
+            }
+          ]
         },
         {
           "id": "chieftain",
@@ -883,7 +1196,12 @@
           "from": [
             "wild_warlord"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "clans_founded",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "beast_avatar",
@@ -891,7 +1209,12 @@
           "from": [
             "apex_hunter"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "great_beasts_barehanded",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "spirit_guide",
@@ -899,7 +1222,12 @@
           "from": [
             "ancestor_caller"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "ancestors_met",
+              "distinctGte": 3
+            }
+          ]
         }
       ]
     },
@@ -1777,7 +2105,12 @@
           "from": [
             "crystal_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "crystals_absorbed",
+              "gte": 50
+            }
+          ]
         },
         {
           "id": "mimic_slime",
@@ -1798,7 +2131,12 @@
           "from": [
             "elder_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "slimes_merged",
+              "gte": 10
+            }
+          ]
         },
         {
           "id": "corrosion_slime",
@@ -1806,7 +2144,12 @@
           "from": [
             "venom_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "gear_destroyed",
+              "gte": 30
+            }
+          ]
         },
         {
           "id": "plague_slime",
@@ -1814,7 +2157,12 @@
           "from": [
             "venom_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "foes_infected",
+              "gte": 50
+            }
+          ]
         },
         {
           "id": "gem_slime",
@@ -1822,7 +2170,12 @@
           "from": [
             "quartz_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "spells_reflected",
+              "gte": 30
+            }
+          ]
         },
         {
           "id": "doppel_slime",
@@ -1830,7 +2183,12 @@
           "from": [
             "mimic_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "people_fooled",
+              "distinctGte": 10
+            }
+          ]
         },
         {
           "id": "slime_warden",
@@ -1838,7 +2196,12 @@
           "from": [
             "king_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "colony_raids",
+              "gte": 3
+            }
+          ]
         },
         {
           "id": "ruin_slime",
@@ -1846,7 +2209,12 @@
           "from": [
             "corrosion_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "walls_dissolved",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "blight_slime",
@@ -1854,7 +2222,12 @@
           "from": [
             "plague_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "foes_infected",
+              "gte": 100
+            }
+          ]
         },
         {
           "id": "prism_slime",
@@ -1862,7 +2235,12 @@
           "from": [
             "gem_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "great_spells_reflected",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "omni_slime",
@@ -1870,7 +2248,12 @@
           "from": [
             "doppel_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "shapes_held",
+              "distinctGte": 5
+            }
+          ]
         },
         {
           "id": "slime_regent",
@@ -1878,7 +2261,12 @@
           "from": [
             "slime_warden"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "colony_size",
+              "gte": 50
+            }
+          ]
         },
         {
           "id": "abyss_slime",
@@ -1888,7 +2276,12 @@
             "blight_slime",
             "prism_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "rift_absorbs",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "chaos_slime",
@@ -1896,7 +2289,15 @@
           "from": [
             "omni_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "bosses_absorbed",
+              "gte": 1
+            },
+            {
+              "owns": "devourer"
+            }
+          ]
         },
         {
           "id": "slime_sovereign",
@@ -1904,7 +2305,12 @@
           "from": [
             "slime_regent"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "colony_days",
+              "gte": 30
+            }
+          ]
         },
         {
           "id": "void_slime",
@@ -1912,7 +2318,12 @@
           "from": [
             "abyss_slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "rifts_entered",
+              "gte": 1
+            }
+          ]
         }
       ]
     },
@@ -1988,7 +2399,12 @@
           "from": [
             "hobgoblin"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "fights_led",
+              "gte": 20
+            }
+          ]
         },
         {
           "id": "goblin_hexer",
@@ -1996,7 +2412,12 @@
           "from": [
             "goblin_shaman"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "foes_hexed",
+              "gte": 30
+            }
+          ]
         },
         {
           "id": "goblin_scrounger",
@@ -2017,7 +2438,12 @@
           "from": [
             "hob_veteran"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "followers",
+              "gte": 10
+            }
+          ]
         },
         {
           "id": "goblin_artificer",
@@ -2025,7 +2451,12 @@
           "from": [
             "hob_veteran"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "salvage_crafts",
+              "gte": 30
+            }
+          ]
         },
         {
           "id": "witch_doctor",
@@ -2033,7 +2464,12 @@
           "from": [
             "goblin_hexer"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "cured_or_cursed",
+              "gte": 30
+            }
+          ]
         },
         {
           "id": "goblin_cutthroat",
@@ -2041,7 +2477,12 @@
           "from": [
             "goblin_scrounger"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "assassinations",
+              "gte": 20
+            }
+          ]
         },
         {
           "id": "goblin_chieftain",
@@ -2049,7 +2490,12 @@
           "from": [
             "goblin_lord"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "tribe_wars_won",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "goblin_tinker",
@@ -2057,7 +2503,12 @@
           "from": [
             "goblin_artificer"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "siege_engines_built",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "totem_keeper",
@@ -2065,7 +2516,12 @@
           "from": [
             "witch_doctor"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "sacred_totems",
+              "distinctGte": 10
+            }
+          ]
         },
         {
           "id": "goblin_shadowblade",
@@ -2073,7 +2529,12 @@
           "from": [
             "goblin_cutthroat"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "guarded_assassinations",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "goblin_overlord",
@@ -2081,7 +2542,12 @@
           "from": [
             "goblin_chieftain"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "captured_town_days",
+              "gte": 40
+            }
+          ]
         },
         {
           "id": "goblin_schemer",
@@ -2090,7 +2556,12 @@
             "goblin_tinker",
             "goblin_shadowblade"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "heists",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "goblin_spiritseer",
@@ -2098,7 +2569,12 @@
           "from": [
             "totem_keeper"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "great_spirits_met",
+              "distinctGte": 1
+            }
+          ]
         },
         {
           "id": "goblin_king",
@@ -2106,7 +2582,12 @@
           "from": [
             "goblin_overlord"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "goblin_towns_founded",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "goblin_mastermind",
@@ -2114,7 +2595,12 @@
           "from": [
             "goblin_schemer"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "leaders_toppled",
+              "gte": 1
+            }
+          ]
         },
         {
           "id": "spirit_talker",
@@ -2122,7 +2608,12 @@
           "from": [
             "goblin_spiritseer"
           ],
-          "rule": null
+          "rule": [
+            {
+              "distinct": "spirits_bound",
+              "distinctGte": 3
+            }
+          ]
         }
       ]
     },

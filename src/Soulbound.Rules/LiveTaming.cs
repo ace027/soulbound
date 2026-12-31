@@ -75,6 +75,7 @@ public sealed partial class LiveCombat
         _courting = null; _courted = null; if (now == Patience.Broken) { CourtEnded?.Invoke(foe, Courted.Broken, null); return; }
         // A friend it is in any case. Whether it follows is up to it.
         var tries = MayTame(foe) == TamingBar.None; var first = Pack.Befriend(foe.Who!, foe.Def); var tamed = tries ? Pack.Tame(foe.Who!, foe.Def, foe.Level, _rng, ChosenTame(foe.Def, TamingBar.None), () => GiftTries(Taming.Chance(Life, foe.Def, foe.Level))) : null; if (first) { Life.Bump(LiveCounters.BeastsBefriended); GiftDid("beast_friend", foe.Def.Id); }
+        GiftTamed(foe, tamed is not null);
         // A beast teaches once as a friend and once when it is first asked to follow. Asking again, or letting it go and starting over, teaches nothing.
         var asked = tries && Pack.Teaches(foe.Who!); if (!first && !asked) { CourtEnded?.Invoke(foe, tamed is not null ? Courted.Tamed : tries ? Courted.WouldNot : Courted.Befriended, new EncounterSummary()); return; }
         var outcome = tries && tamed is null ? Spec.Affinity.Outcome.Failure : Spec.Affinity.Outcome.Success;
@@ -84,6 +85,11 @@ public sealed partial class LiveCombat
         CourtEnded?.Invoke(foe, tamed is not null ? Courted.Tamed : tries ? Courted.WouldNot : Courted.Befriended, earned);
     }
 
+    /// <summary>Gentle Hands grows with every wait that comes to its end. Only a beast without a wound counts for its deed: food is refused for a while after a blow, so a wound shows for longer than the memory of it.</summary>
+    private void GiftTamed(Foe foe, bool follows)
+    {
+        if (!Holds("gentle_hands")) return; PracticeGift(); if (follows && foe.Hp >= foe.MaxHp && !_hurtAt.ContainsKey(foe)) GiftDid("gentle_hands", foe.Def.Id);
+    }
     private double SinceHurt(Foe foe) => _hurtAt.TryGetValue(foe, out var at) ? Time - at : double.PositiveInfinity;
     private void Remembers(Foe foe) { if (foe.Who is not null && Tames.Beasts.ContainsKey(foe.Def.Id)) { _hurtAt.Remove(foe); _hurtAt.Add(foe, Time); } }
     /// <summary>The player raised a hand against a beast that would have left them alone. Their own beasts don't forget it.</summary>
@@ -157,7 +163,7 @@ public sealed partial class LiveCombat
     public event Action<Follower>? BeastFell;
 
     /// <summary>A companion never goes for somebody of the town who didn't come at the player. That blow is the player's alone.</summary>
-    public bool HoldsBack(Foe foe) => foe.Person is not null && !_cameForMe.Contains(foe);
+    public bool HoldsBack(Foe foe) => foe.Person is not null && !_cameForMe.Contains(foe) || !Concerns(foe);
 
     /// <summary>It is ready to bite again. It leaves alone whoever gave up, because what happens to them is up to the player, and whoever a bite would wake.</summary>
     public bool MayBite(Follower beast, Foe foe) => !Fallen && foe.Fights && !Sleeps(foe) && !HoldsBack(foe) && Time >= beast.NextBite && _foes.Contains(foe) && Pack.Fights(beast);
@@ -166,9 +172,9 @@ public sealed partial class LiveCombat
     public double? Bites(Follower beast, Foe foe)
     {
         if (!MayBite(beast, foe)) return null;
-        beast.NextBite = Time + Tames.BiteSeconds; _lastBlow = Time; if ((beast is Golem ? GolemSkill : BondSkill) is { } id && _bonusUsed.Add(id)) CountUse(id); if (Life.VowKeeper) return 0;
+        beast.NextBite = Time + Tames.BiteSeconds; _lastBlow = Time; Helps(beast.Who); if ((beast is Golem ? GolemSkill : BondSkill) is { } id && _bonusUsed.Add(id)) CountUse(id); if (Life.VowKeeper) return 0;
         var damage = Pack.Bite(foe.Armor, foe.Lf) * Variance(); if (IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
-        var before = foe.Hp; foe.Hp -= damage; _result.TotalDamage += damage; Remembers(foe); if (!foe.Alive) _result.Killed.Add(foe); NearlyBeaten(foe, before); Wrong(foe, false);
+        var before = foe.Hp; foe.Hp -= damage; _result.TotalDamage += damage; Remembers(foe); if (!foe.Alive) { _result.Killed.Add(foe); OathKills(foe, false); } NearlyBeaten(foe, before); Wrong(foe, false);
         return damage;
     }
 

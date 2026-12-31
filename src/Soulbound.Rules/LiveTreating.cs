@@ -5,6 +5,10 @@ public interface IWounded
 {
     /// <summary>Whether there is anything to do: health that is missing, or one of these effects to end.</summary>
     bool Needs(string[] ends);
+    /// <summary>Who it is, if it is a person. A companion is none.</summary>
+    string? Person => null;
+    /// <summary>A person whom a foe has brought this low that they could die.</summary>
+    bool Dying => false;
     /// <summary>It is treated.</summary>
     /// <param name="health">What it gets back, of the healer's strength.</param>
     /// <param name="seconds">Over how long, or 0 for at once.</param>
@@ -36,7 +40,7 @@ public sealed partial class LiveCombat
     private SkillUse Treat(string id)
     {
         if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy; if (Resting(id)) return SkillUse.NotReady; if (Powers.Heals(id, 1) is not { } does) return SkillUse.NotKnown;
-        var friend = Beside?.Invoke(_c.GeneralSkills.ById[id].Meters).FirstOrDefault(w => w.Needs(does.Ends)); if (friend is null && !NeedsTreating(does.Ends)) return SkillUse.NoWound; if (!CanPay(id)) return SkillUse.NotEnoughWill;
+        var friend = Beside?.Invoke(_c.GeneralSkills.ById[id].Meters).FirstOrDefault(w => w.Needs(does.Ends)); if (friend is null && !NeedsTreating(does.Ends)) return SkillUse.NoWound; if (!CanPay(id)) return SkillUse.NotEnoughWill; if (OathStopsTechnique(strikes: false)) return SkillUse.Oath;
         StopGathering(); LowerGuard(); CurrentSwing = null; _treating = id; _treats = friend; _treatedAt = _busyUntil = Time + Dealings.TreatSeconds; return SkillUse.Started;
     }
 
@@ -45,7 +49,8 @@ public sealed partial class LiveCombat
     {
         if (_treating is not { } id || Time < _treatedAt) return; var friend = _treats; _treating = null; _treats = null; if (Fallen || !CanPay(id) || Powers.Heals(id, LifeEngine.Derive(Life).LevelFactor) is not { } does) return;
         Pay(id); _treatAgainAt[id] = Time + _c.GeneralSkills.ById[id].RestSeconds; CountUse(id); if (Mirrors) return;
-        if (friend is null) { if (TreatedWith(does.Health * Outfit.Helps(Life), does.Seconds, does.Ends)) WoundTreated(); } else if (friend.Treat(does.Health, does.Seconds, does.Ends)) WoundTreated();
+        if (friend is null) { if (TreatedWith(does.Health * Outfit.Helps(Life), does.Seconds, does.Ends)) WoundTreated(); return; }
+        var dying = friend.Dying; if (!friend.Treat(does.Health, does.Seconds, does.Ends)) return; WoundTreated(); if (friend.Person is not { } who) return; HealsPerson(who); if (dying) SavesLife(who);
     }
     private void StopTreating() { if (_treating is null) return; _treating = null; _treats = null; _busyUntil = Math.Min(_busyUntil, Time); }
 
@@ -55,6 +60,9 @@ public sealed partial class LiveCombat
     public bool IsTreated(string by, double health, double seconds, string[] ends) => !Mirrors && NeedsTreating(ends) && TreatedWith(health * Outfit.Helps(Life), seconds, ends, by);
     /// <summary>Whether somebody else could do something for this player.</summary>
     public bool WantsTreating(string[] ends) => NeedsTreating(ends);
+
+    /// <summary>A foe has brought this player so low that they could die: whoever treats them now saves their life.</summary>
+    public bool Dying => !Fallen && InFight && _wounded && Life.Hp < FormWords.HealedBelow * LifeEngine.Derive(Life).MaxHp;
 
     private bool TreatedWith(double health, double seconds, string[] ends, string by = "")
     {

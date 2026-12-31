@@ -16,11 +16,21 @@ using Soulbound.Server;
 // "--fell 15" lets everybody fall down dead every 15 s, to see many lives in a short time.
 // "--quick 1" brings beaten creatures back after seconds instead of minutes, "--idle 30" signs out whoever pressed nothing for 30 s instead of an hour.
 // "--players 2" lets no more than that in, instead of eight.
+// "--raid 45" makes the world so old that the first raid is there in 45 s.
+// "--hunted NAME" lets the Crown hunt this player. Their patrol sets out at once.
+// "--frail 0.3" leaves whoever of the town is attacked only that share of their health.
 // "--weaken 20" leaves the first player 1 health at 20 s, to see a fall.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var map = Map.Load(); if (opts.GetValueOrDefault("at")?.Split(',').Select(float.Parse).ToArray() is [var x, var z]) map = map with { Start = new(x, z) };
 var region = new PlayedRegion(ContentSet.Load(Machine.DataDir()), map, ulong.Parse(opts.GetValueOrDefault("seed", "1"))) { Also = opts.GetValueOrDefault("also", "").Split(',', StringSplitOptions.RemoveEmptyEntries), Coin = int.Parse(opts.GetValueOrDefault("coin", "0")), RealReturns = (opts.ContainsKey("gate") || opts.ContainsKey("database")) && !opts.ContainsKey("quick"), IdleSeconds = double.Parse(opts.GetValueOrDefault("idle", "3600")), Room = int.Parse(opts.GetValueOrDefault("players", "8")) };
 try { region.NewLife("human"); } catch (ArgumentException e) { Console.Error.WriteLine($"--also: {e.Message}"); return 2; }   // else nobody could join, and nothing would say why
+if (opts.GetValueOrDefault("raid") is { } soon) region.Age = Raids.NextIn(region.Content, PlayedRegion.WorldSeed, double.Parse(soon));
+if (opts.GetValueOrDefault("frail") is { } share) region.Assaults.Frail = double.Parse(share);
+if (opts.GetValueOrDefault("hunted") is { } prey)
+{
+    var days = region.Content.Config.Assumed.LiveWorld; region.Age = (10 * WorldClock.Hours + Patrols.Hour(region.Content, PlayedRegion.WorldSeed, 10) + 0.05 - days.StartHour) / WorldClock.Hours * days.DayMinutes * 60;
+    region.Joined += f => { if (f.Name != prey || f.Life.LastPatrol >= 0) return; f.Life.BornClockMinutes = f.Life.ClockMinutes - 1e4; f.Life.Standings["the_crown"].Now = -65; };
+}
 // What the program does for the first time has to be compiled, which can hold everybody up for a twentieth of a second. So it plays a few made-up fights before anybody can join.
 var clock = System.Diagnostics.Stopwatch.StartNew();
 foreach (var spells in new[] { ["ember_bolt"], ["tide_bolt"], region.Also.ToArray() }) { var table = new Table(region.Content, region.Map, Network.Usual, 1, spells); for (var i = 0; i < 2; i++) table.Sit($"Warm {i}", "human", (ulong)i, true); table.Run(30); table.Settle(); }

@@ -57,6 +57,8 @@ public partial class SkillsScreen : CanvasLayer
     internal string Told => $"{_what.Text} {_how.Text}";
     /// <summary>What it says about the birthright, for the tests.</summary>
     internal string Birth { get; private set; } = "";
+    /// <summary>What it says about the oaths, for the tests.</summary>
+    internal List<string> Oaths { get; private set; } = [];
     /// <summary>The skill that was pressed first, waiting for the one to change it with.</summary>
     internal string? Picked { get; private set; }
     /// <summary>The skills this soul has found in any life: a fusion that leads to one of them is known.</summary>
@@ -151,6 +153,8 @@ public partial class SkillsScreen : CanvasLayer
         }
         Birth = _fight.Life.Birthright is { } born ? Birthright(born.Id, born.Level) : "";
         if (Birth != "" && Tab == SkillGroup.Body) { _rows.AddChild(Ui.Header(Say("birthright"), Hud.Gold)); var words = Ui.Para(Birth, new Color("dde3f0"), 14); words.CustomMinimumSize = new Vector2(_wide, 0); _rows.AddChild(words); }
+        Oaths = [.. _fight.Vows.Kept.Select(o => OathWords.Kept(_content, _fight.Vows, o))]; if (_fight.Life.Oathbreaker) Oaths.Add(Ui.Word(_content, "oath.oathbreaker"));
+        if (Oaths.Count > 0 && Tab == SkillGroup.Body) { _rows.AddChild(Ui.Header(Ui.Word(_content, "oath.heading"), Hud.Gold)); foreach (var line in Oaths) { var kept = Ui.Para(line, new Color("dde3f0"), 14); kept.CustomMinimumSize = new Vector2(_wide, 0); _rows.AddChild(kept); } }
         var usable = _fight.Usable; var off = Mine(usable.Skip(_fight.Places)); var held = Mine(_fight.Unplaced);
         if (off.Count > 0) { _rows.AddChild(Ui.Header(Say("off"), Hud.Gold)); _rows.AddChild(Flow(off.Select(id => Skill(id)))); }
         if (held.Count > 0) { _rows.AddChild(Ui.Header(Say("held"), Hud.Gold)); _rows.AddChild(Flow(held.Select(id => Skill(id)))); }
@@ -193,7 +197,7 @@ public partial class SkillsScreen : CanvasLayer
     /// <summary>What the birthright does, and what it still takes until it awakens. Once awake, its stronger form.</summary>
     private string Birthright(string id, int mastery)
     {
-        var way = _fight.Awakening; var name = _content.Name("birthright", id); var does = BirthrightCards.Effect(_content, id); if (_fight.GiftAwake) return Say("birthright_awake", name, does, _content.Text("birthright", id, "awakened"));
+        var way = _fight.Awakening; var name = _content.Name("birthright", id); var does = BirthrightCards.Effect(_content, id); if (_fight.GiftAwake) return Say("birthright_awake", name, does, BirthrightCards.Awakened(_content, id));
         return Say("birthright_grows", name, does, _content.Config.Spec.Mastery.CumulativePointsForLevel2To10.Length + 1, mastery, _content.Text("birthright", id, "deed"), $"{Math.Min(way.Done, way.Needed):0}", way.Needed);
     }
 

@@ -12,7 +12,7 @@ public sealed class SavedGame
     /// <summary>Raise this with any change an older version of the game must not touch, a new part included, because it would write the save again without it.</summary>
     public const ushort Format = 14;   // 2 came with the last killer in the soul, 3 with things to carry, 4 with status effects and drinks, 5 with the people a life has met, 6 with stamina and hiding, 7 with reputation, legacy and karma from deeds, 8 with gathering, crafting and food, 9 with quests, 10 with beasts, 11 with wrongs to make right and the dead, 12 with those who take their places and bounty patrols, 14 with a world for every life
     /// <summary>The version of the running play: the fight, the dungeon, and where everyone in the game's world is. They point to the same creatures, so they are saved as one part. Raise it when any of them saves something new, and read that only <c>if (k.Since(...))</c>.</summary>
-    public const byte PlayFormat = 33;   // 2 added arrows, what a swing is worth, and what lies on the ground, 3 status effects, healing and the belt, 4 stamina and falls, 5 the dice critical hits fall by, 6 the dangers of the land, 7 deep water, 8 who in the fight serves a faction, was struck or gave up, 9 what ended a life when no creature did, 10 gathering, work and potion effects, 11 quests, those who come along, and raids, 12 what companions are doing, 13 people of the town in a fight, and those who come for a bounty, 14 traps, 15 a hand in something that isn't theirs, 16 the marks of spells and what reactions leave on the ground, 17 a trail being laid, and spells that go through or burst, 18 what general skills are doing, 19 weaves in items and the work of setting them, 20 what the senses have counted, 21 how the birthright grows, 22 a rune being carved, 23 what Battle Will does right now, 24 what was found, read and met on the way, 25 what more birthrights count, 26 a spell on a technique that is on its way, 27 a heavy attack, 28 what those of weaving do, 29 trades, requests and words in a fight, 30 what golems are doing, 31 what the birthrights of the senses have noticed, 32 what the techniques of the catalog are doing, 33 a wound being treated, bolts in traps, and what a dish lends
+    public const byte PlayFormat = 35;   // 2 added arrows, what a swing is worth, and what lies on the ground, 3 status effects, healing and the belt, 4 stamina and falls, 5 the dice critical hits fall by, 6 the dangers of the land, 7 deep water, 8 who in the fight serves a faction, was struck or gave up, 9 what ended a life when no creature did, 10 gathering, work and potion effects, 11 quests, those who come along, and raids, 12 what companions are doing, 13 people of the town in a fight, and those who come for a bounty, 14 traps, 15 a hand in something that isn't theirs, 16 the marks of spells and what reactions leave on the ground, 17 a trail being laid, and spells that go through or burst, 18 what general skills are doing, 19 weaves in items and the work of setting them, 20 what the senses have counted, 21 how the birthright grows, 22 a rune being carved, 23 what Battle Will does right now, 24 what was found, read and met on the way, 25 what more birthrights count, 26 a spell on a technique that is on its way, 27 a heavy attack, 28 what those of weaving do, 29 trades, requests and words in a fight, 30 what golems are doing, 31 what the birthrights of the senses have noticed, 32 when an oath last held something back, 33 what the deeds of forms need, 34 what the techniques of the catalog are doing, 35 a wound being treated, bolts in traps, and what a dish lends
     private const int HashBytes = 32;
     private static readonly byte[] Magic = "SOULBOUND"u8.ToArray();
 
@@ -24,13 +24,15 @@ public sealed class SavedGame
 
     /// <summary>What the life did to the towns of its world. It has a part of its own, so that a life from before there were any needs nothing.</summary>
     private const string TownsPart = "towns";
+    /// <summary>When the life last did what the people of those towns asked for.</summary>
+    private const string ErrandsPart = "errands";
 
     public byte[] Write(ContentSet c)
     {
         using var room = new MemoryStream(); using var w = new BinaryWriter(room);
         w.Write(Magic); w.Write(Format); w.Write(SavedAtUtc.Ticks);
         Part(w, SavedSoul.Write(c, Soul)); w.Write(Life is not null); if (Life is not null) Part(w, LifeBytes(Life));
-        var parts = new Dictionary<string, byte[]>(Parts); parts.Remove(TownsPart); if (Life is { Towns.Empty: false }) parts[TownsPart] = Keeper.Save(c, PlayFormat, Life.Towns.Keep);
+        var parts = new Dictionary<string, byte[]>(Parts); parts.Remove(TownsPart); parts.Remove(ErrandsPart); if (Life is { Towns.Done.Count: > 0 }) parts[ErrandsPart] = Keeper.Save(c, PlayFormat, Life.Towns.KeepDone); if (Life is { Towns.Empty: false }) parts[TownsPart] = Keeper.Save(c, PlayFormat, Life.Towns.Keep);
         w.Write(parts.Count); foreach (var (name, bytes) in parts.OrderBy(p => p.Key, StringComparer.Ordinal)) { w.Write(name); Part(w, bytes); }
         w.Flush(); w.Write(SHA256.HashData(room.GetBuffer().AsSpan(0, (int)room.Length))); w.Flush();
         return room.ToArray();
@@ -49,6 +51,7 @@ public sealed class SavedGame
             var at = new DateTime(r.ReadInt64(), DateTimeKind.Utc); var soul = SavedSoul.Read(c, Part(r)); var life = r.ReadBoolean() ? LifeFrom(c, Part(r)) : null;
             var parts = new Dictionary<string, byte[]>(); for (var n = r.ReadInt32(); n > 0; n--) { var name = r.ReadString(); parts[name] = Part(r); if (parts[name] is [var made, ..] && made > Newest(name)) throw new NewerSaveException(); }
             if (life is not null && parts.TryGetValue(TownsPart, out var towns)) Keeper.Load(c, towns, PlayFormat, life.Towns.Keep);
+            if (life is not null && parts.TryGetValue(ErrandsPart, out var errands)) Keeper.Load(c, errands, PlayFormat, life.Towns.KeepDone);
             Known(c, soul, life); life?.BelongTo(soul);
             return new SavedGame { SavedAtUtc = at, Soul = soul, Life = life, Parts = parts };
         }
@@ -78,7 +81,7 @@ public sealed class SavedGame
         foreach (var id in life.Belongings?.Goods.Keys ?? Enumerable.Empty<string>()) Has(c.Materials.ContainsKey(id), id);
         foreach (var id in life.Begun.Keys) Has(c.Recipes.ContainsKey(id), id);
         foreach (var id in life.People.Keys.Concat(life.Dead.Keys.Select(Losses.Post)).Concat(life.Wrongs.Select(w => w.Person)).Concat(life.Quests.Held.Select(q => q.For).OfType<string>())) Has(c.People.ById.ContainsKey(id), id);
-        foreach (var id in life.Quests.Held.Select(q => q.Id).Concat(life.Quests.Board)) Has(c.Quests.ById.ContainsKey(id), id);
+        foreach (var id in life.Quests.Held.Select(q => q.Id).Concat(life.Quests.Board)) Has(Quests.Find(life, id) is not null, id);
         if (life.Lesson is { } lesson) Has(c.Skills.ContainsKey(lesson.Skill), lesson.Skill); foreach (var id in life.Quests.Raid?.Foes ?? []) Has(c.Creatures.ContainsKey(id), id);
         foreach (var id in life.Standings.Keys.Concat(life.Patrol is { } hunt ? [hunt.Faction] : Array.Empty<string>())) Has(c.Factions.ById.ContainsKey(id), id);
         if (life.Birthright is { } born) Has(c.Birthrights.ContainsKey(born.Id), born.Id); foreach (var id in life.Titles.Concat(life.TitlesEarned)) Has(c.Titles.ContainsKey(id), id);

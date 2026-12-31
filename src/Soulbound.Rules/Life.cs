@@ -62,20 +62,25 @@ public sealed class LifeState
     public RaceRecord SkillRecord { get; } = new();
     /// <summary>What it has sworn, and what became of it. See <see cref="Oaths"/>.</summary>
     public OathRecord OathRecord { get; } = new();
+    /// <summary>The same, with what it forbids and gives. The soul may have carried one over from the last life.</summary>
+    public Oaths Vows => _vows ??= new(this, OathRecord, SoulSkills);
+    private Oaths? _vows;
     /// <summary>What its birthright has to remember. See <see cref="GiftAwakening"/>.</summary>
     public GiftRecord GiftRecord { get; } = new();
     /// <summary>The day of its own play on which a skill that works by itself last learned from having done something.</summary>
     public Dictionary<string, int> LearnedOn { get; } = [];
+    /// <summary>What it needs to count the deeds of its forms right.</summary>
+    public DeedRecord Deeds { get; } = new();
     private GeneralPowers? _powers;
     /// <summary>What its race's and general skills do for it.</summary>
     /// <summary>What it has learned of Battle Will. <see cref="WillArts"/> has the rules.</summary>
     public WillRecord Will { get; } = new();
-    public GeneralPowers Powers => _powers ??= new(this, Growth, new RacePowers(this, SkillRecord) { FromTheSoul = SoulSkills?.Kept ?? [] });
+    public GeneralPowers Powers => _powers ??= new(this, Growth, new RacePowers(this, SkillRecord) { Lived = true, FromTheSoul = SoulSkills?.Kept ?? [] });
     /// <summary>The soul that lives this life, and what its own skills do for it. It isn't saved with the life: whoever reads both back joins them again with <see cref="BelongTo"/>. Null in the simulator.</summary>
     public SoulRecord? Soul { get; private set; }
     public SoulSkills? SoulSkills { get; private set; }
     /// <summary>Join a life to its soul. Do it before anything asks for <see cref="Powers"/>, such as a fight.</summary>
-    public void BelongTo(SoulRecord soul) { Soul = soul; SoulSkills = new(Content, soul.Story); _powers = null; }
+    public void BelongTo(SoulRecord soul) { Soul = soul; SoulSkills = new(Content, soul.Story); _powers = null; _vows = null; }
     /// <summary>It is played, so its skills grow by <see cref="SkillGrowth"/>. The simulator keeps its own simpler rule until the others are measured.</summary>
     public bool Played { get; internal set; }
     /// <summary>In the simulator: the minutes of play at which a skill first grew into another. Not saved.</summary>
@@ -333,10 +338,10 @@ public static class LifeEngine
         var weight = Formulas.EventWeight(baseWeight, risk, novelty, outcome) * race.AffinityGain;   // so a Dragonkin's XP from the event is lower too
         var gained = weight * l.DepthMultiplier;
         var element = l.Element;
-        var whole = tags.Distinct().ToList();
+        var whole = tags.Distinct().ToList(); var boosted = l.Vows.Boosting;   // affinity only, never experience
         foreach (var (tag, share) in whole.Select(t => (t, 1.0)).Concat((partly ?? []).Except(whole).Select(t => (t, l.Content.Magic.ParentShare))))
         {
-            var w = (RaceElement.Covers(race.AffinityBonusTags, tag, element) ? gained * (1 + race.AffinityBonus) : gained) * share;
+            var w = (RaceElement.Covers(race.AffinityBonusTags, tag, element) ? gained * (1 + race.AffinityBonus) : gained) * share * (boosted ? l.Vows.Affinity(tag) : 1);
             l.Current[tag] = l.Current.GetValueOrDefault(tag) + w;
             l.Lifetime[tag] = l.Lifetime.GetValueOrDefault(tag) + w;
             l.Form[tag] = l.Form.GetValueOrDefault(tag) + w;
@@ -394,14 +399,15 @@ public static class LifeEngine
 
     public static bool Holds(LifeState l, Clause c, SkillDef? forSkill = null)
     {
+        var less = l.OathRecord.Sworn.Count > 0 && forSkill is not null ? l.Vows.Share(forSkill.Id) : 1;   // an oath may ask for half the deed
         if (c.Affinity is { } tag)
         {
             var speed = forSkill is { Tier: "basic" } ? 1 - l.Race.BasicUnlockSpeedup : 1;
-            if (c.CurrentGte is { } cg && l.Current.GetValueOrDefault(tag) + Lessons.MoreAffinity(l, forSkill, tag) < cg * speed) return false;
-            if (c.LifetimeGte is { } lg && LifetimeOf(l, tag) < lg) return false;
+            if (c.CurrentGte is { } cg && l.Current.GetValueOrDefault(tag) + Lessons.MoreAffinity(l, forSkill, tag) < cg * speed * less) return false;
+            if (c.LifetimeGte is { } lg && LifetimeOf(l, tag) < lg * less) return false;
         }
-        if (c.Counter is { } ct && l.Counter(ct) + Lessons.More(l, forSkill, ct) < (c.Gte ?? 0)) return false;
-        if (c.Distinct is { } ds && l.DistinctCount(ds) < (c.DistinctGte ?? 0)) return false;
+        if (c.Counter is { } ct && l.Counter(ct) + Lessons.More(l, forSkill, ct) < (c.Gte ?? 0) * less) return false;
+        if (c.Distinct is { } ds && l.DistinctCount(ds) < (c.DistinctGte ?? 0) * less) return false;
         if (c.Owns is { } o && !Knows(l, o)) return false;
         if (c.Race is { } r && l.Race.Id != r) return false;
         if (c.TopAffinityAny is { } any && !TopAffinities(l).Overlaps(any)) return false;
@@ -438,7 +444,15 @@ public static class LifeEngine
     }
 
     /// <summary>Grant every skill earned since the last check. Looks only at skills whose rule reads something that changed; the result is the same as scanning the whole catalog.</summary>
-    public static List<string> CheckUnlocks(LifeState l) => l.Content.UnlockCheckForTests is { } check ? check(l) : l.Unlocks.Check(l);
+    public static List<string> CheckUnlocks(LifeState l) => l.Content.UnlockCheckForTests is { } check ? check(l) : l.OathRecord.Sworn.Count == 0 ? l.Unlocks.Check(l) : [.. l.Unlocks.Check(l), .. OfOaths(l)];
+
+    /// <summary>The skills that a kept oath has opened. No rule of the catalog earns them.</summary>
+    private static List<string> OfOaths(LifeState l)
+    {
+        var made = l.Vows.Opened().Where(id => l.Content.Skills.ContainsKey(id) && l.Content.GeneralSkills.ById.GetValueOrDefault(id)?.Oath is not null && !Knows(l, id)).ToList();
+        foreach (var id in made) { l.Skills[id] = new SkillState { Id = id, LastUsedMinute = l.ClockMinutes }; l.SkillsUnlocked++; l.EarnedThisLife.Add(id); l.SoulSkills?.Learned(l, id); }
+        return made;
+    }
 
     // ---- mastery ------------------------------------------------------------
 
@@ -452,9 +466,9 @@ public static class LifeEngine
     public static void Practice(LifeState l, string skillId, double points)
     {
         if (!l.Skills.TryGetValue(skillId, out var s)) return;
-        s.Points += points * l.DepthMultiplier;
+        s.Points += points * l.DepthMultiplier * l.Vows.Mastery(skillId);
         s.Level = Formulas.MasteryLevel(l.Content.Config.Spec.Mastery, s.Points);
-        s.LastUsedMinute = l.ClockMinutes; l.Powers.Look(); if (s.Level >= 7) l.Mastery7AtMinutes ??= l.PlayMinutes; if (s.Level >= 10) l.Mastery10AtMinutes ??= l.PlayMinutes;
+        s.LastUsedMinute = l.ClockMinutes; l.Powers.Look(); if (s.Level >= 7) l.Mastery7AtMinutes ??= l.PlayMinutes; if (s.Level >= 10) { l.Mastery10AtMinutes ??= l.PlayMinutes; if (l.Played) l.AddDistinct(FormDeeds.SkillsMastered, skillId); }
     }
 
     /// <summary>What some skills add to a rank. Of the techniques that a player built only the three best count, so that collecting many easy ones is no way up.</summary>

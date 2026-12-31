@@ -9,7 +9,7 @@ namespace Soulbound.Game;
 /// <summary>The board in the square, the gate trader's list, and the quests the player holds: one page, with the names on the left and the one picked on the right.</summary>
 public partial class QuestScreen : CanvasLayer
 {
-    public enum Shows { Board, Gate, Held }
+    public enum Shows { Board, Gate, Held, Town }
 
     private ContentSet _content = null!;
     private LiveCombat _fight = null!;
@@ -35,7 +35,7 @@ public partial class QuestScreen : CanvasLayer
     /// <summary>In a shared world the server decides. Null in the game played alone.</summary>
     public Action<QuestAsk>? Elsewhere { get; init; }
     private bool _waits;
-    private void Does(QuestAsk what) { if (Elsewhere is null) { if (_fight.Do(what).Done) Changed?.Invoke(); Lay(); return; } if (_waits) return; _waits = true; foreach (var b in Choices.Values) b.Disabled = true; Elsewhere(what); }
+    private void Does(QuestAsk what) { if (Elsewhere is null) { if (_fight.Do(what).Done) { if (what.What == QuestAct.TakeBack) TookBack?.Invoke(Quests.Holds(Life, what.Quest)!); Changed?.Invoke(); } Lay(); return; } if (_waits) return; _waits = true; foreach (var b in Choices.Values) b.Disabled = true; Elsewhere(what); }
     internal void Answered() { _waits = false; Lay(); }
     /// <summary>The server told of the life again.</summary>
     internal void Take(LiveCombat fight) { _fight = fight; if (!_waits) Lay(); }
@@ -43,7 +43,7 @@ public partial class QuestScreen : CanvasLayer
     public void Setup(ContentSet content, LiveCombat fight, Shows shows)
     {
         _content = content; _fight = fight; _shows = shows; Layer = 4; Ui.Fill(this, new ColorRect { Color = new Color("05070d") with { A = 0.72f } }); _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
-        var title = Hud.Text(Hud.Title, 30, Hud.Ink); title.Text = Say($"title.{Word}"); Ui.Pin(_all, title, 0.5f, 0, new Vector2(-520, 48), new Vector2(700, 40)); Ui.Pin(_all, Ui.Para(Say($"intro.{Word}"), Hud.Dim), 0.5f, 0, new Vector2(-520, 92), new Vector2(1040, 24));
+        var title = Hud.Text(Hud.Title, 30, Hud.Ink); title.Text = Say($"title.{Word}", Areas.PlaceName(content, Town)); Ui.Pin(_all, title, 0.5f, 0, new Vector2(-520, 48), new Vector2(700, 40)); Ui.Pin(_all, Ui.Para(Say($"intro.{Word}"), Hud.Dim), 0.5f, 0, new Vector2(-520, 92), new Vector2(1040, 24));
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; _names = Hud.Stack<VBoxContainer>(8); _names.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; scroll.AddChild(_names); _left = scroll; Ui.Pin(_all, scroll, 0.5f, 0, new Vector2(-520, 130), new Vector2(400, 500));
         _card = Hud.Stack<VBoxContainer>(10); var panel = Ui.Panel(_card); _right = panel; Ui.Pin(_all, panel, 0.5f, 0, new Vector2(-100, 130), new Vector2(620, 420));
         Ui.Pin(_all, _shut = Ui.Button(Say("close"), false, () => Closed?.Invoke()), 0.5f, 0, new Vector2(340, 44), new Vector2(180, 42)); Lay();
@@ -52,17 +52,20 @@ public partial class QuestScreen : CanvasLayer
     }
 
     /// <summary>For an upright film, as wide as a phone: the names on top, and the one that is picked below them.</summary>
-    internal void MakeUpright()
+    /// <param name="half">Two games share the picture, one above the other, so each is hardly higher than wide.</param>
+    internal void MakeUpright(bool half = false)
     {
-        Upright = true; foreach (var old in _all.GetChildren().OfType<Label>()) if (old != _shut) { old.OffsetLeft = -310; old.OffsetRight = 120; } foreach (var c in new[] { _left, _right, _shut }) _all.RemoveChild(c);
-        Ui.Pin(_all, _left, 0.5f, 0, new Vector2(-310, 170), new Vector2(620, 310)); Ui.Pin(_all, _right, 0.5f, 0, new Vector2(-310, 510), new Vector2(620, 420)); Ui.Pin(_all, _shut, 0.5f, 0, new Vector2(140, 48), new Vector2(170, 42));
+        Upright = true; foreach (var old in _all.GetChildren().OfType<Label>()) if (old != _shut) { old.OffsetLeft = -310; old.OffsetRight = half && old.OffsetTop > 80 ? 310 : 120; } foreach (var c in new[] { _left, _right, _shut }) _all.RemoveChild(c);
+        Ui.Pin(_all, _left, 0.5f, 0, new Vector2(-310, half ? 122 : 170), new Vector2(620, half ? 120 : 310)); Ui.Pin(_all, _right, 0.5f, 0, new Vector2(-310, half ? 254 : 510), new Vector2(620, half ? 320 : 420)); Ui.Pin(_all, _shut, 0.5f, 0, new Vector2(140, 48), new Vector2(170, 42));
     }
     internal bool Upright { get; private set; }
 
     private string Word => _shows.ToString().ToLowerInvariant();
     private string Say(string key, params object[] with) => Ui.Word(_content, $"quest.{key}", with);
-    private string Of(string id, string key) => _content.Text("quest", id, key);
-    private IEnumerable<string> Ids => _shows switch { Shows.Held => Life.Quests.Held.Select(q => q.Id).Concat(MayUndo is not QuestUse.NotHere and not QuestUse.TooLate ? [Life.GiftRecord.Choice!.Quest.Id] : Array.Empty<string>()), Shows.Gate => Life.Quests.Board.Where(id => _content.Quests.ById[id] is { Small: true } q && Quests.Outside(_content, q)), _ => Life.Quests.Board };
+    private string Of(string id, string key) => Quests.Words(Life, id, key);
+    /// <summary>Whose people ask.</summary>
+    public string Town { get; init; } = People.TownHome;
+    private IEnumerable<string> Ids => _shows switch { Shows.Held => Life.Quests.Held.Select(q => q.Id).Concat(MayUndo is not QuestUse.NotHere and not QuestUse.TooLate ? [Life.GiftRecord.Choice!.Quest.Id] : Array.Empty<string>()), Shows.Gate => Quests.In(Life, Town).Where(id => Quests.Of(Life, id) is { Small: true } q && Quests.Outside(_content, q)), _ => Quests.In(Life, Town) };
 
     private QuestUse MayUndo => _fight.Gifts.MayTakeBack();
 
@@ -74,13 +77,13 @@ public partial class QuestScreen : CanvasLayer
         Choices.Clear(); var ids = Ids.ToList(); _picked = ids.Contains(_picked!) ? _picked : ids.FirstOrDefault(); if (ids.Count == 0) { _card.AddChild(Ui.Para(Say($"none.{Word}"), Hud.Ink, 16)); return; }
         foreach (var id in ids)
         {
-            var def = _content.Quests.ById[id]; var may = Quests.MayTake(Life, def); var name = Hud.Text(Hud.Title, 17, _shows == Shows.Held || may == QuestUse.Done ? Hud.Ink : Hud.Dim); name.Text = Of(id, "name");
+            var def = Quests.Of(Life, id); var may = Quests.MayTake(Life, def); var name = Hud.Text(Hud.Title, 17, _shows == Shows.Held || may == QuestUse.Done ? Hud.Ink : Hud.Dim); name.Text = Of(id, "name");
             var sub = Hud.Text(Hud.Strong, 12, Hud.Dim); sub.Text = $"{(def.Small ? Say("small") : _content.Name("quest_kind", def.Kind))}  ·  {Giver(def)}{(_shows != Shows.Held && may != QuestUse.Done ? "  ·  " + Say($"mark.{TalkScreen.Word(may)}") : "")}";
             var b = new Button { CustomMinimumSize = new Vector2(384, 56), MouseDefaultCursorShape = Control.CursorShape.PointingHand }; var on = id == _picked;
             b.AddThemeStyleboxOverride("normal", Ui.Box(new Color("121828"), on ? Hud.Gold : new Color("26304c"), 10, 12, 6)); b.AddThemeStyleboxOverride("hover", Ui.Box(new Color("1a2236"), Hud.Gold, 10, 12, 6)); b.AddThemeStyleboxOverride("pressed", Ui.Box(new Color("121828"), Hud.Gold, 10, 12, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(10));
             var rows = Hud.Stack<VBoxContainer>(0, name, sub); Ui.Fill(b, rows, 8); Ui.Grow(b, rows, 14); b.Pressed += () => { _picked = id; _sure = false; Lay(); Choices[id].GrabFocus(); }; _names.AddChild(b); Choices[id] = b;
         }
-        Card(_content.Quests.ById[_picked!]);
+        Card(Quests.Of(Life, _picked!));
     }
 
     private string? Owed(HeldQuest? held) => held?.For is { } to ? Say("owed", People.Name(_content, People.Now(Life, to), World)) : null;
@@ -101,7 +104,7 @@ public partial class QuestScreen : CanvasLayer
         {
             if (held.Promised) _card.AddChild(Ui.Para(Say("promised"), Hud.Dim)); if (_shows != Shows.Held) return;
             if (!_sure) Add("give_up", Say("give_up"), false, () => { _sure = true; Lay(); Choices["keep"].GrabFocus(); });
-            else { _card.AddChild(Ui.Para(Say(held.For is not null ? "sure.owed" : held.Promised ? "sure.promised" : "sure"), Hud.Ink)); Add("keep", Say("keep"), true, () => { _sure = false; Lay(); }); Add("really", Say("give_up"), false, () => { _sure = false; Does(new(QuestAct.GiveUp, held.Id)); }); }
+            else { _card.AddChild(Ui.Para(Say(held.For is not null ? "sure.owed" : held.Promised ? "sure.promised" : "sure"), Hud.Ink)); if (held.Promised && held.For is null && Life.Vows.Against(OathAct.Lie).FirstOrDefault() is { } vow) _card.AddChild(Ui.Para(Ui.Word(_content, "oath.promise", OathWords.Name(_content, vow)), Hud.Ink)); Add("keep", Say("keep"), true, () => { _sure = false; Lay(); }); Add("really", Say("give_up"), false, () => { _sure = false; Does(new(QuestAct.GiveUp, held.Id)); }); }
             return;
         }
         var may = Quests.MayTake(Life, def); if (may != QuestUse.Done) { _card.AddChild(Ui.Para(Say($"why.{TalkScreen.Word(may)}", _content.Name("faction", Quests.Giver(_content, def).Faction)), Hud.Dim, 15)); return; }
@@ -114,17 +117,17 @@ public partial class QuestScreen : CanvasLayer
         var choice = Life.GiftRecord.Choice!; var may = MayUndo; var name = Hud.Text(Hud.Title, 24, Hud.Ink); name.Text = Of(def.Id, "name"); _card.AddChild(name); _card.AddChild(Ui.Para(Say("undo.what"), Hud.Ink, 16));
         var paid = choice.Goods.Select(g => $"{_content.Name("material", g.Key)} {g.Value}").Prepend(Say("coin", choice.Coin)); _card.AddChild(Ui.Para(Say("undo.costs", string.Join(", ", paid)), new Color("dde3f0"), 15));
         if (may != QuestUse.Done) { _card.AddChild(Ui.Para(Say($"undo.why.{TalkScreen.Word(may)}"), Hud.Dim, 15)); return; }
-        var b = Ui.Button(Say(_sure ? "undo.sure" : "undo"), true, () => { if (!_sure) { _sure = true; Lay(); Choices["undo"].GrabFocus(); return; } _sure = false; if (_fight.TakeBack() == QuestUse.Done) { TookBack?.Invoke(choice.Quest); Changed?.Invoke(); } Lay(); }); _card.AddChild(b); Choices["undo"] = b;
+        var b = Ui.Button(Say(_sure ? "undo.sure" : "undo"), true, () => { if (!_sure) { _sure = true; Lay(); Choices["undo"].GrabFocus(); return; } _sure = false; Does(new(QuestAct.TakeBack, def.Id)); }); _card.AddChild(b); Choices["undo"] = b;
     }
 
     /// <summary>What there is to do now for a quest, one line for each way that is open.</summary>
     internal static IEnumerable<string> Lines(ContentSet c, LifeState l, HeldQuest q)
     {
-        if (Quests.Choosing(l, q)) { var def = Quests.Def(l, q); foreach (var at in def.Endings.Select(e => e.At is null ? Ui.Word(c, "quest.see", c.Strings.GetValueOrDefault($"person.{Quests.EndsWith(def, e)}.name", "")) : Ui.Word(c, "quest.decide")).Distinct()) yield return at; yield break; }
+        if (Quests.Choosing(l, q)) { var def = Quests.Def(l, q); foreach (var at in def.Endings.Select(e => e.At is null ? Ui.Word(c, "quest.see", c.Strings.GetValueOrDefault($"person.{Quests.EndsWith(def, e)}.name") ?? (def.From is null ? "" : People.Name(c, People.Now(l, Quests.EndsWith(def, e)), l.World?.Seed ?? 0))) : Ui.Word(c, "quest.decide")).Distinct()) yield return at; yield break; }
         foreach (var w in Quests.Open(l, q))
         {
             var (done, of) = Quests.Progress(l, q, w); var left = Quests.MinutesLeft(l, q, w);
-            yield return c.Text("quest", q.Id, $"way.{w.Id}") + (w.Night ? " " + Ui.Word(c, "quest.at_night") : "") + (of > 1 ? $"  {done}/{of}" : "") + (double.IsFinite(left) ? "  " + Ui.Word(c, "quest.left", Clock(left)) : "");
+            yield return Quests.Words(l, q.Id, $"way.{w.Id}") + (w.Night ? " " + Ui.Word(c, "quest.at_night") : "") + (of > 1 ? $"  {done}/{of}" : "") + (double.IsFinite(left) ? "  " + Ui.Word(c, "quest.left", Clock(left)) : "");
         }
     }
 

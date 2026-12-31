@@ -35,7 +35,7 @@
     {"id": "blade_dance", "number": 95, "tier": "advanced", "kind": "active", "catalogTags": ["melee"], "power": 14, "tags": ["melee"], "technique": {"form": "flurry", "intents": ["sever", "swift"]}, "around": true, "meters": 3},
     {"id": "iron_fist", "number": 96, "tier": "advanced", "kind": "passive", "catalogTags": ["unarmed"], "unarmedIgnoresArmor": 0.5},
     {"id": "assassinate", "number": 97, "tier": "advanced", "kind": "active", "catalogTags": ["stealth"], "power": 14, "tags": ["melee"], "technique": {"form": "strike", "intents": ["pierce", "sever"]}, "ends": {"tiers": ["lesser", "common"]}},
-    {"id": "fortress", "number": 98, "tier": "advanced", "kind": "active", "catalogTags": ["defense"], "power": 14, "technique": {"form": "stance", "intents": ["ward", "steel"]}, "immovable": true},
+    {"id": "fortress", "number": 98, "tier": "advanced", "kind": "active", "catalogTags": ["defense"], "power": 14, "technique": {"form": "stance", "intents": ["ward", "steel"]}, "wards": 0.6667, "immovable": true},
     {"id": "war_cry", "number": 99, "tier": "advanced", "kind": "active", "catalogTags": ["social", "combat"], "pays": "will", "power": 14, "bucket": "battle_state", "rallies": {"meters": 10, "seconds": 8, "deals": 0.15}, "frightens": {"meters": 10, "status": "fear", "seconds": 2, "tiers": ["lesser", "common", "elite"]}, "foesDealLess": 0.2},
     {"id": "undying_will", "number": 100, "tier": "advanced", "kind": "passive", "catalogTags": ["low_hp_self"], "holds": {"seconds": 1}, "daily": true},
     {"id": "poison_immunity", "number": 102, "tier": "advanced", "kind": "resistance", "catalogTags": ["poison"], "resists": {"tags": ["poison"], "takes": 0, "tiers": ["lesser", "common", "elite"], "otherwise": 0.75}, "freeOf": ["bog_gas_burst", "poison_spores", "poison_and_fever"]},
@@ -153,11 +153,11 @@
     {"id": "saints_mercy", "number": 188, "tier": "mythic", "kind": "active", "catalogTags": ["mercy"], "pays": "will", "power": 36, "revives": {"seconds": 3, "within": 60, "health": 0.5}},
     {"id": "tyrants_dominion", "number": 189, "tier": "mythic", "kind": "active", "catalogTags": ["cruelty"], "pays": "will", "power": 36, "meters": 15, "puppets": {"below": 0.3, "count": 3, "seconds": 10, "tiers": ["lesser", "common", "elite"]}, "thenTheyFlee": true},
     {"id": "living_forge", "number": 190, "tier": "mythic", "kind": "passive", "catalogTags": ["crafting"], "stations": ["forge"], "forgesAtOnce": ["epic", "legendary"]},
-    {"id": "empty_hand", "number": 482, "tier": "unique", "kind": "passive", "catalogTags": ["unarmed"], "oath": "open_hand", "handsFavorAll": true},
+    {"id": "empty_hand", "number": 482, "tier": "unique", "kind": "passive", "catalogTags": ["unarmed", "combat"], "oath": "open_hand", "handsFavorAll": true},
     {"id": "spellbreaker", "number": 483, "tier": "unique", "kind": "active", "catalogTags": ["discipline"], "oath": "null_oath", "power": 20, "technique": {"form": "projection", "intents": ["sever"]}, "unravels": {"meters": 15}, "restSeconds": 12},
-    {"id": "pure_weaver", "number": 484, "tier": "unique", "kind": "passive", "catalogTags": ["magic"], "oath": "weavers_oath", "stabilityAtLeast": 0.9},
+    {"id": "pure_weaver", "number": 484, "tier": "unique", "kind": "passive", "catalogTags": ["magic", "discipline"], "oath": "weavers_oath", "stabilityAtLeast": 0.9},
     {"id": "lone_wolf", "number": 485, "tier": "unique", "kind": "passive", "catalogTags": ["combat"], "oath": "lone_road", "alone": {"meters": 30, "deals": 0.2, "drive": 0.3}},
     {"id": "guardians_vow", "number": 486, "tier": "unique", "kind": "active", "catalogTags": ["defense"], "oath": "shield_oath", "standsIn": {"meters": 10}},
-    {"id": "purity", "number": 487, "tier": "unique", "kind": "passive", "catalogTags": ["magic"], "oath": "one_flame", "pureLevels": 1}
+    {"id": "purity", "number": 487, "tier": "unique", "kind": "passive", "catalogTags": ["magic", "meditation"], "oath": "one_flame", "pureLevels": 1, "pureMost": 0.25}
   ]
 }

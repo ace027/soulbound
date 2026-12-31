@@ -49,7 +49,7 @@ public sealed partial class LiveCombat
     {
         if (Mirrors) return; Practised(s => s.Persuades is { } x && (manner switch { "threat" => x.Threats, "lie" => x.Lies, _ => x.Requests }) > 0);
         if (_wonDay != Today) { _wonDay = Today; _won.Clear(); } var kind = manner ?? "request"; if (_won.GetValueOrDefault(kind) >= Dealings.WonPerDay || manner is not null && !_won.TryAdd($"{kind}:{p.Id}", 1)) return;
-        _won[kind] = _won.GetValueOrDefault(kind) + 1; Life.Bump(manner switch { "threat" => LiveCounters.PeopleThreatened, "lie" => LiveCounters.LiesThatWorked, _ => LiveCounters.RequestsWon }); Earns();
+        if (manner != "threat" && Holds("silver_tongue")) PracticeGift(); _won[kind] = _won.GetValueOrDefault(kind) + 1; Life.Bump(manner switch { "threat" => LiveCounters.PeopleThreatened, "lie" => LiveCounters.LiesThatWorked, _ => LiveCounters.RequestsWon }); Earns();
     }
 
     /// <summary>After a no, somebody with the skill for it may try once more on the same day, in another manner, but neither before nor after a lie or a threat.</summary>
@@ -113,13 +113,13 @@ public sealed partial class LiveCombat
 
     /// <summary>The chance in a hundred to talk this foe out of the fight, or null if it won't listen. Each is asked once, and only one in a fight.</summary>
     public int? TalksDown(Foe foe, double meters) =>
-        Fallen || Stuck || _talkedOne || _spokenTo.Contains(foe) || !_foes.Contains(foe) || foe.Patrol || _cameForMe.Contains(foe) && foe.Person is not null ? null : Powers.TalksDown(foe, meters, Time - _talkedAt);
+        Fallen || Stuck || _talkedOne || _spokenTo.Contains(foe) || !_foes.Contains(foe) || !Concerns(foe) || foe.Patrol || _cameForMe.Contains(foe) && foe.Person is not null ? null : Gifts.TalksDown(foe, meters, Time - _talkedAt);
 
     /// <summary>Begin to talk to it. A blow that comes through breaks it off, and so does whatever else the player begins.</summary>
     public bool TalkTo(Foe foe, double meters)
     {
         if (Time < _busyUntil || Dodging || _talksTo is not null || TalksDown(foe, meters) is null) return false;
-        LowerGuard(); CurrentSwing = null; _spokenTo.Add(foe); _talksTo = foe; _talksUntil = _busyUntil = Time + Powers.TalkSeconds; return true;
+        LowerGuard(); CurrentSwing = null; _spokenTo.Add(foe); _talksTo = foe; _talksUntil = _busyUntil = Time + _c.GeneralSkills.ById["silver_tongue"].TalksDown!.Seconds; return true;
     }
     private void StopTalking() { if (_talksTo is null) return; _talksTo = null; _busyUntil = Math.Min(_busyUntil, Time); }
 
@@ -127,7 +127,8 @@ public sealed partial class LiveCombat
     {
         if (_talksTo is not { } foe) return; if (!foe.Fights || foe.Hp < foe.MaxHp) { StopTalking(); return; } if (Time < _talksUntil) return;
         _talksTo = null; if (Mirrors) return; Practised(s => s.TalksDown is not null);
-        var works = Powers.TalksDown(foe, 0) is { } chance && _rng.NextDouble() * 100 < chance; if (works) { _talkedOne = true; _talkedAt = Time; Yields(foe); } Talked?.Invoke(foe, works);
+        var skilled = Powers.TalksDown(foe, 0, Time - _talkedAt) is not null; var chance = Gifts.TalksDown(foe, 0, Time - _talkedAt) ?? 0; if (!skilled && Gifts.TriesToTalk(foe, 0, Time - _talkedAt)) GiftStirred?.Invoke("silver_tongue");
+        var works = _rng.NextDouble() * 100 < chance; if (works) { _talkedOne = true; _talkedAt = Time; GiftTalkedOut(foe); Yields(foe); } Talked?.Invoke(foe, works);
     }
 
     private void PeopleAfterFight() { _awed.Clear(); _dreaded.Clear(); _spokenTo.Clear(); _talkedOne = false; _talksTo = null; }

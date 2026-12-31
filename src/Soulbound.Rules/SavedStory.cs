@@ -26,7 +26,7 @@ internal static class SavedStory
         var o = l.OathRecord; k.All(o.SleptIn);
         k.All(o.Sworn, s =>
         {
-            s = new SwornOath { Id = k.Text(s?.Id!), AtBirth = k.It(s?.AtBirth ?? false), Chosen = k.It(s?.Chosen), Since = k.It(s?.Since ?? 0), Count = k.It(s?.Count ?? 0), Ended = k.It(s?.Ended ?? false), Fulfilled = k.It(s?.Fulfilled ?? false), Warned = k.It(s?.Warned ?? false), Seconds = k.It(s?.Seconds ?? 0) }; return s;
+            s = new SwornOath { Id = k.Text(s?.Id!), AtBirth = k.It(s?.AtBirth ?? false), Chosen = k.It(s?.Chosen), Since = k.It(s?.Since ?? 0), Count = k.It(s?.Count ?? 0), Ended = k.It(s?.Ended ?? false), Fulfilled = k.It(s?.Fulfilled ?? false), Warned = k.It(s?.Warned ?? false), Seconds = k.It(s?.Seconds ?? 0), Counted = k.Since(27) && k.It(s?.Counted ?? false) }; return s;
         });
         var g = l.GiftRecord; g.Awakened = k.It(g.Awakened); g.Done = k.It(g.Done); k.All(g.Different); k.All(g.Beaten); k.All(g.Grudges); g.Day = k.It(g.Day);
         g.Skin = k.It(g.Skin); g.SkinUntil = k.It(g.SkinUntil); g.UsedOn = k.It(g.UsedOn); g.Uses = k.It(g.Uses); k.All(g.Faults); g.Stolen = k.It(g.Stolen); g.StolenOn = k.It(g.StolenOn); g.Told = k.It(g.Told); k.All(g.Chests);

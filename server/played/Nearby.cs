@@ -17,7 +17,7 @@ internal sealed class Nearby(PlayedRegion region, Fighter who) : IWhereabouts
         foreach (var b in region.Beasts)
         {
             var gap = Vector3.Distance(b.Stood(who.Known), at);
-            if (gap <= meters && b.Solid && !b.Mind.Hidden && (who.Fight.Foes.Contains(b.Foe) || b.Mind.HostileTo(who)) && b.Mind.CanAnswer(who)) found.Add((b, gap));
+            if (gap <= meters && b.Solid && !b.Mind.Hidden && who.Fight.Concerns(b.Foe) && (who.Fight.Foes.Contains(b.Foe) || b.Mind.HostileTo(who)) && b.Mind.CanAnswer(who)) found.Add((b, gap));
         }
         who.Reached.UnionWith(found.Select(f => f.Beast)); return found.OrderBy(f => f.Gap).ThenBy(f => f.Beast.Number).Select(f => f.Beast.Foe).ToList();
     }

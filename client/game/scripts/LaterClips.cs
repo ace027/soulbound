@@ -62,7 +62,7 @@ public partial class Main
             var way = (road[step] - here).Normalized(); return new Intent { Move = new Vector3(way.X, 0, way.Y), Sprint = true };
         }
         Intent Go() { t += Step(); if (!called) { called = true; return new Intent { Ride = true }; } return _fight.Riding ? Along() : new Intent(); }
-        _camera.Distance = 4.6f; _camera.Pitch = -0.1f; _camera.Yaw = _player.Yaw + 2.2f; if (!show || golem) await Prepare(show ? 2 : 5, Go);
+        _camera.Distance = 4.6f; _camera.Pitch = -0.1f; _camera.Yaw = _player.Yaw + 2.2f; if (!show || golem) await Prepare(show ? 4 : 5, Go);
         if (show) await Film(seconds, _ => Follow(_player.Yaw, _fight.Riding ? 1.35f : 2.2f, 1.6f), Go, show: true, heal: false);
         else await Film(seconds, k => { var side = new Vector3(_player.Facing.Z, 0, -_player.Facing.X); var p = _player.Position; var eye = p + side * Mathf.Lerp(-5.5f, -4.2f, k) + _player.Facing * Mathf.Lerp(3.5f, 0.5f, k); eye.Y = _world.Height(eye.X, eye.Z) + 1.0f; _camera.Look(eye, p + Vector3.Up * 1.25f, Lens(46)); }, Go, heal: false);
     }
@@ -103,9 +103,9 @@ public partial class Main
     }
 
     /// <summary>What the farmer hears about the three piglets.</summary>
-    private async Task Piglets(float seconds, string? says)
+    private async Task Piglets(float seconds, string? says, string? gift = null)
     {
-        Live("human", false); Light(12); Quiet(); WellThoughtOf(); LookAtBoard(); OnBoard("fence"); _fight.Take(_content.Quests.ById["fence"], false); QuestTouched(); await Prepare(0.2f); var q = _fight.Life.Quests.Held[0]; _fight.Use(q, Quests.Open(_fight.Life, q).First(w => w.Id == "turnips"), "far_meadow_edge");
+        if (gift is null) Live("human", false); else { Gifted(gift, awake: false); await Prepare(9); } Light(12); Quiet(); WellThoughtOf(); LookAtBoard(); OnBoard("fence"); _fight.Take(_content.Quests.ById["fence"], false); QuestTouched(); await Prepare(0.2f); var q = _fight.Life.Quests.Held[0]; _fight.Use(q, Quests.Open(_fight.Life, q).First(w => w.Id == "turnips"), "far_meadow_edge");
         var who = _folk.All.First(p => p.Def.Id == "hollis_furrow"); NextTo(who, 1.4f); await Prepare(0.2f); var t = 0f; var begun = false; Enlarge(1060);
         await Prepare(0.2f, () => { var use = !begun; begun = true; return new Intent { Use = use }; }); PushTalk("quest.fence"); Fit(); var cues = new Cues((says is null ? 999 : 3.5f, () => PushTalk("end." + says)));
         await Film(seconds, _ => { t += Step(); cues.Step(t); Fit(); }, show: true, heal: false);

@@ -21,7 +21,7 @@ public partial class Main
     private void ShowGround(float dt)
     {
         _piles.Show(_link!.Piles); _piles.Step(dt); for (var i = 0; i < _link.Map.Growing.Length; i++) if (_growing.All.FirstOrDefault(s => s.Key == _link.Map.Growing[i].Key) is { } spot) spot.Back = _link.Picked.Contains(i) ? double.PositiveInfinity : 0;
-        _growing.Step(dt, _player.Position); _stations.Step(below: false);
+        _growing.Step(dt, _player.Position); _stations.Step(below: false); _wares.Step(dt, _fight.Life, below: false);
     }
 
     private void OnAnswer(Event e)
@@ -34,7 +34,9 @@ public partial class Main
                 if (wish.What.What == ChoreKind.Kit && use == ItemUse.Done) { CloseBag(); _fight.Do(wish.What, out _); } else if (wish.What.What is ChoreKind.Enchant or ChoreKind.Carve or ChoreKind.Practice) { if (use != ItemUse.Done) { _fight.StopWork(); _enchant?.Refused(); _carve?.Refused(); } } else if (_skills is not null) _skills.Answered(use); else _bag?.Answered(use);
                 break;
             case Press.Gather: if (use != ItemUse.Done) { _growth = null; if (use == ItemUse.TooHeavy) _hud.Notice("gather.too_heavy"); } break;
+            case Press.Steal: OnStealAnswer((TheftUse)(int)e.A); break;
             case Press.PickUp: if (use == ItemUse.TooHeavy) _hud.Notice("gather.too_heavy"); break;
+            case Press.Swear: OnSworn((OathRefusal)(int)e.A); break;
             case Press.Offer: OnOffered((FoodUse)(int)e.A); break;
             case Press.Tend: if (_calls == e.Who) OnCalled((MountUse)(int)e.A); break;
             case Press.Work: _craft?.Stopped((WorkUse)(int)e.A); break;
@@ -58,11 +60,15 @@ public partial class Main
     /// <summary>Gathering, work or a repair has come to its end. Whoever walked away knows it already.</summary>
     private void OnStopped(Event e)
     {
-        if (e.Who == 0) { _growth = null; return; }
-        if (e.Who == 2) { if (_fight.Life.Belongings!.All.FirstOrDefault(g => Chore.Like(g) == e.Text) is { } whole) _hud.Found([Ui.Word(_content, "craft.repaired", Things.Name(_content, whole))]); return; }
-        if (e.Who == 3) { if (_fight.Life.Belongings!.All.ElementAtOrDefault((int)e.A) is { } held) Enchanted(held, e.Text); return; }
-        if (e.Who == 4) { Carved(e.A < 0 ? null : _fight.Life.Belongings!.All.ElementAtOrDefault((int)e.A), e.Text); return; }
-        if (e.Who == 5) { if (_creatures.ElementAtOrDefault((int)e.A) is { } deaf) WordsFail(deaf); return; }
+        switch ((Halt)e.Who)
+        {
+            case Halt.Gathering: _growth = null; return;
+            case Halt.Theft: _robbed = null; _purse = null; _mark = null; return;
+            case Halt.Repair: if (_fight.Life.Belongings!.All.FirstOrDefault(g => Chore.Like(g) == e.Text) is { } whole) _hud.Found([Ui.Word(_content, "craft.repaired", Things.Name(_content, whole))]); return;
+            case Halt.Spell: if (_fight.Life.Belongings!.All.ElementAtOrDefault((int)e.A) is { } held) Enchanted(held, e.Text); return;
+            case Halt.Rune: Carved(e.A < 0 ? null : _fight.Life.Belongings!.All.ElementAtOrDefault((int)e.A), e.Text); return;
+            case Halt.Talk: if (_creatures.ElementAtOrDefault((int)e.A) is { } deaf) WordsFail(deaf); return;
+        }
         var why = (WorkUse)(int)e.A; if (why == WorkUse.NotHere) return; _craft?.Stopped(why); if (_craft is null && why is not WorkUse.NotNow) _hud.Found([Ui.Word(_content, why is WorkUse.Ready ? "craft.done" : "craft.lacking")]);
     }
 }

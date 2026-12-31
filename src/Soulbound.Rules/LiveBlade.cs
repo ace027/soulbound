@@ -44,7 +44,7 @@ public sealed partial class LiveCombat
     private Bound Binds(string technique, double power)
     {
         if (CarriesNow(technique) is not { } spell) return Bound.Alone;
-        Pay(spell); var lands = CastEnds(spell, carried: true); if (lands <= 0) return Bound.Alone;
+        Pay(spell); var lands = CastEnds(spell, carried: true); if (lands <= 0) return Bound.Alone; OathWeaves(spell, true);
         var share = Together(power, spell); return new(share, spell, share * lands);
     }
 
@@ -64,7 +64,7 @@ public sealed partial class LiveCombat
     private bool Matches(Foe foe) => foe.Level >= Life.LifeLevel - WillNumbers.Hybrid.LevelsBelow;
 
     /// <summary>A technique landed. With Will in the weapon it counts toward Spellblade, once for each use.</summary>
-    private void CountImbued(Foe foe) { if (!Mirrors && _arts.Imbued(Time) && foe.Person is null && Matches(foe)) Life.Bump(LiveCounters.ImbuedHits); }
+    private void CountImbued(Foe foe) { if (!Mirrors && _arts.Imbued(Time) && Counts(foe) && Matches(foe)) Life.Bump(LiveCounters.ImbuedHits); }
 
     private void WatchMeters() { if (!_bothFull && InFight && !Mirrors && Will >= MaxWill - 1e-6 && Life.Motes >= MaxMotes - 1e-6) _bothFull = true; }
 

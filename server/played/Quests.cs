@@ -102,8 +102,7 @@ public sealed class QuestGround
     /// <summary>A new day, a new list. Everybody has the same draw, less what they have done.</summary>
     private void LookAtBoard(Fighter f)
     {
-        // Nobody has raided the shared town yet, so the quest about a raid isn't offered.
-        if (f.Life.Quests.BoardDay == Day) return; Quests.Board(f.Life, PlayedRegion.WorldSeed, Day, raid: false); _region.Tell(f, new Event(EventKind.Life, 0));
+        if (f.Life.Quests.BoardDay == Day) return; Quests.Board(f.Life, PlayedRegion.WorldSeed, Day, raid: _region.Raids.Ahead); _region.Tell(f, new Event(EventKind.Life, 0));
     }
 
     /// <summary>The players who are here and could do something for this quest, near a place.</summary>
@@ -201,6 +200,7 @@ public sealed class QuestGround
 
     internal QuestReply Do(Fighter f, QuestAsk a)
     {
+        if (a.What == QuestAct.Dress) return new(_region.Raids.Dress(f, a.At));
         if (f.Fight.Fallen || !_region.Content.Quests.ById.TryGetValue(a.Quest, out var def) || !Near(f, def, a)) return new(QuestUse.NotHere);
         var bringing = a.What == QuestAct.SetOut && Quests.Holds(f.Life, a.Quest) is { } held ? Brings(f.Life, held)?.With : null; if (bringing is not null && _walking.Exists(w => !w.Stays && w.Who.Id == bringing)) return new(QuestUse.OnTheRoad);
         QuestReply reply = new(QuestUse.NotHere); f.Do(() => reply = f.Fight.Do(a));
@@ -221,7 +221,7 @@ public sealed class QuestGround
         switch (a.What)
         {
             case QuestAct.Take or QuestAct.Promise: return Place("board", SpotReach + Townsfolk.Lets) || Person(def.Giver) || def.Small && Quests.Outside(_region.Content, def) && _region.Content.People.People.Exists(p => p.Role == "gate_trader" && Person(p.Id));
-            case QuestAct.GiveUp: return true;
+            case QuestAct.GiveUp or QuestAct.TakeBack: return true;
             case QuestAct.Use: return Place(a.At, SpotReach);
             case QuestAct.Hand or QuestAct.Ask: return Person(a.At);
             case QuestAct.SetOut: return held is not null && Brings(f.Life, held)?.With is { } who && Person(who);

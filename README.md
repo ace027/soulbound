@@ -71,8 +71,8 @@ Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and
 
 ## Content
 
-- Races: **Human**, **Slime** and **Mycelium**, each with its full evolution tree from the Races tab (24 + 22 + 24 forms). Where a condition has a close counter the rule uses it (Puffcap: `spares` 20, Mold Mat: `form_kills` 30, Deep Mat: `discoveries` 10, Glowcap: `heals` 30, Deep Root: `regions_visited` 3, Heart of the Network: `regions_visited` 6); the rest are locked (`rule: null`). Those six counter rules are proxies, not exact matches.
-- Races for the vertical slice: **Elf**, **Dwarf**, **Beastfolk** and **Goblin** (22 + 18 + 18 + 20 forms), copied from the Races tab. All their Stage 2 branches are open. Three Stage 3 forms are open too: Ranger (`regions_visited` 3), Ironwall (`blocks_made` 500) and Fang Warrior (`form_kills` 30 or `regions_visited` 3). The other forms are locked, because nothing counts their deeds yet. That includes every Goblin form past Stage 2. What the data can't say yet:
+- Races: **Human**, **Slime** and **Mycelium**, each with its full evolution tree from the Races tab (24 + 22 + 24 forms). Where a condition has a close counter the rule uses it (Puffcap: `spares` 20, Mold Mat: `form_kills` 30, Deep Mat: `discoveries` 10, Glowcap: `heals` 30, Deep Root: `regions_visited` 3, Heart of the Network: `regions_visited` 6); the rest of Mycelium's forms are locked (`rule: null`). Those six counter rules are proxies, not exact matches. Every Human and Slime form has its condition now, see "Conditions of the forms".
+- Races for the vertical slice: **Elf**, **Dwarf**, **Beastfolk** and **Goblin** (22 + 18 + 18 + 20 forms), copied from the Races tab. All their Stage 2 branches are open. Three Stage 3 forms are open too: Ranger (`regions_visited` 3), Ironwall (`blocks_made` 500) and Fang Warrior (`form_kills` 30 or `regions_visited` 3). The simulator keeps the other forms locked, because it doesn't count their deeds; that includes every Goblin form past Stage 2. The played game goes further, see "Conditions of the forms". What the data can't say yet:
   - Deep Delver counts `caves_explored` 20. The `caves` field in `regions.json` says how many of a region's discovery sites are caves. ASSUMED from our map: all 18 in Underdeep, Gloamcaverns, Crystal Warren, Abyssal Hollow and Blackroot Depths, and none elsewhere. The World tab calls the Underdeep "vast caverns" but gives no counts. Ironwall's other path, keeping 10 promises, isn't counted.
   - Nothing earns `honesty` or `cruelty` yet. An active block earns `defense` (weight 1, Numbers tab), but a kill earns `combat` at weight 5, so `defense` rarely becomes a top affinity and Shieldbearer still opens mainly on mercy.
   - ASSUMED, as for the first three races: a race's affinity bonus is 25% (the Races tab gives only the tags), and base armor follows the body kind (20).
@@ -111,6 +111,7 @@ Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and
 - **Everything can be walked to.** A trail goes from each town to every area of its land. No road or trail is steeper than 20 degrees, and rivers are never deeper than 0.85 m, because Dwarves can't swim. `Fords` lists where a bridge belongs. Only the Leviathan's lair lies in the sea.
 - **The patch around Dawnwick** has 440 m of level ground in the middle of the Sunfields, with no river, way, place or creature of the seed. Its own river goes on from where it leaves the patch.
 - **The numbers** are under `ground` in `lands.json` and `fill` in `areas.json`. How the hills look is in the code.
+- **By the sea:** a Sea Serpent always lives where the sea begins. So does a Reef Crab whose square of the map touches the coast; the others live inland. `WorldGroup.Shore` says so, and whoever puts such a group into the world asks for `Kind.ByTheSea`, which never goes more than 25 m from the water.
 - **How long a beaten group stays away** is answered in one place, `WorldLife.ReturnsAfterMinutes`.
 - **A saved life names only its seed.** So every change to this code or its numbers moves the land under players. `ASeedAlwaysGivesTheSameGround` fails then: raise `WorldGround.Version` and say so in the pull request. The life was saved with the old number (`LifeWorld`), and wakes at the wayshrine.
 - `dotnet test` tries 12 worlds. `SOULBOUND_ALL_WORLDS=1 dotnet test -c Release --filter WorldGround` tries 400, which takes some minutes.
@@ -206,7 +207,7 @@ The played game uses these (`client/game/README.md`, "Battle Will"). The simulat
 
 ## Race skills (rules only)
 
-What the skills of the races and forms do, for the races that can't be played yet. All 23 are in: 427 skills, of which 86 wait for something the game lacks. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
+What the skills of the races and forms do. All 29 races are in: 557 skills, of which 105 wait for something the game lacks. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
 
 - `RaceSkills.cs` holds the data's shape and the validator. `Of(life)` lists the skills a life has: a form's skill stays for the whole life. `BodyOf(life)` says what its body can and can't do, where the newest form's number counts. `Plan` says what one use does and costs.
 - `RacePowers.cs`: one `RacePowers` for a life answers what the fight asks: `Struck` and `Reflects`, `Deals`, `Blow`, `Rise`, `Meal`, `Sun`, `Consecrated`, `Mends` and so on. It changes only its `RaceRecord`. The caller owns health, Will, motes and the clock.
@@ -223,6 +224,10 @@ What the skills of the races and forms do, for the races that can't be played ye
 - **Spirits** (`Spirits.cs`, `spirit` in the data): one `SpiritBody` for every life whose category is Spirit by now, so also for a Phoenix. `Tick` moves its Manifestation, takes and gives Resonance and lets a Dryad fade; `Struck`, `Casts`, `Echo`, `Wind`, `Contest` and `Reform` are the rest. Save `SpiritRecord` with the life. The caller knows where echoes, woods and storms are, what is made of iron, and where the Anchor stands. `Strength` counts for everything a Dryad does and heals. **Its own healing:** `Casts` returns the paid cast, and all that the cast heals of its own caster goes through `SpiritCast.Heals`, for race skills, general skills and spells alike. It gives back at most half of what was paid (`castGivesBack`), over its whole time and from all foes together. What it heals of others stays whole. `LiveHealing.MendSelf` has to use it as soon as somebody can play a spirit. Two spirits who heal each other still gain. No bot heals with a skill, so the simulator can't show this rule.
 - **What the caller of a spirit has to keep:** each dispersal costs the Anchor half its health, and `Reform` says whether the life goes on. The day that passes moves age and lessons, but no deadline and never the world's clock, and neither the Anchor nor a skill that works once a day gains by it. `Reform` lets it pass itself (`RacePowers.PassAlone`). `SpiritRecord.AnchorHurtAt` begins at minus infinity, which JSON refuses to write by default: save it as an empty value. A fight leaves one echo at most, and eating one feeds the tags in `EchoFeeds`. Dangers of the land pass by whoever isn't `InReachOfHazards`. The ranks of the astral plane stay for every art that a race isn't born with, also for forms that become a Spirit later, and their cards say that potions do nothing for them. Glamour breaks when an attack or a theft is seen. Prank and Lullaby never touch allies.
 - **Measure once these races can be played:** how often a flyer escapes a patrol, how much of the time a Revenant is above half health, how often spirits lose their Resonance to hazards and how often a player finds an Anchor, and whether every boss has an answer to a Siege Mode and a Bombard from out of its reach.
+- **The six playable races** (Human, Elf, Dwarf, Beastfolk, Slime, Goblin; 130 skills, 19 of them wait): their blocks are in `RaceSkillsPlayable.cs`, what they answer to the fight in `RacePowersPlayable.cs`.
+  - **None of them works in the game yet.** A life in the game or the simulator has only the skills named in `connected` in `race-skills.json`, which is empty. Whoever connects one names it there, together with a trial that it works, on the shared server too. Skills that stood in code before, such as Deep Forge or Hunt Frenzy, carry a `note` and work as ever.
+  - `when` names a time or place ("night", "dim", "forest", "underground", "shifted"). The caller tells it with `RaceMoment`. `MayUse` answers place, time, hands and the day; cost and rest are the caller's.
+  - **Limits for whoever connects them:** reductions of one kind of damage stay within 30% together with what general skills give. Control on bosses follows the Control rule. Turret, spirits of totems, slimelings and golems of scrap are worth one pair at most (`WithinAPair`). A wall never stands in a town, and never shuts another player in or out for longer than it lasts. A theft leaves less for the foe to drop. What reflects, fills or heals by spells asks only for spells of foes (`foes`). A shape never carries a real player's name.
 - **Bonuses of one kind don't add up**, whichever skills they come from: the best of those that work now counts. A skill with `needs` sleeps in a body of another category.
 
 ## General skills (rules only)
@@ -379,6 +384,19 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 
 **To measure a fight:** `--duels=wyvern --trained --skilled --good --gear=rare --longest=400` in the [game](client/game/README.md), with `--knows=` for the skills.
 
+## Conditions of the forms
+
+All 124 forms of the six playable races (Human, Elf, Dwarf, Beastfolk, Goblin, Slime) have their condition in `races.json`. 67 of them ask only for what the played game counts. The other 57 wait for a part of the game that isn't there yet, such as settlements, sieges or animal spirits, and the evolution page says that they can't be reached yet.
+
+- **Oaths:** one counts as soon as it was kept for its days and, if it names a foe, that foe has fallen. The Still Master asks for the most days that one oath was kept.
+- **`FormDeeds` in `LiveDeeds.cs`** is the list: `Counted` and `CountedSets` are what the fight counts for forms, and `Waiting` names what nothing counts yet, with the part it waits for. A test compares it with the data, so a form can't ask for a word that is on neither.
+- **When you build a waiting part:** count the deed with one line, take its name off `Waiting`, add it to `assumed.slice.deeds` in `config.json`, and add what a player does for it to `ReachableDeedsTests`.
+- **What the words mean** (how near a guard stands, what a threat to the forest is, and so on) is in `assumed.formDeeds`. All are first values.
+- **Only foes in earnest count** for the kill counters added with them: at least the player's level minus 5. A person saved counts once a day, a foe called by a boss doesn't count, and a mirror counts nothing.
+- **Animal spirits, resting, reflection and the race skills** bring their own counters later.
+- **The simulator** still opens only the forms whose deeds it counted before (`FormDeeds.Simulated`), so its reports are the same byte for byte. Its bots don't do the new deeds.
+- **Saves:** life formats 26 and 27 and play format 33 keep what the counting remembers. A form that a life has already is never taken away.
+
 ## Titles
 
 `data/titles.json` holds all 23 titles and `Titles.cs` what they do. The values are first ones that nobody has played.
@@ -404,15 +422,17 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **A new quest is data** as long as something in `SoulTally` counts it. What another system sees comes in through `SoulQuests.Note`, with an id that tells apart what must not count twice.
 - **What waits:** four quests name in `waits` what they need, and a test lists them. Their counting works. The way back to the world of the last life (Wanderer's Soul) isn't built, because nobody has decided it.
 
-## Oaths (rules only)
+## Oaths
 
-`Oaths.cs` holds the 16 oaths: who can swear which, what breaks them, what they give and when they count as completed. Nothing in the played game or the simulator uses them yet. The numbers are first values that nobody has played, in `data/oaths.json`.
+`Oaths.cs` holds the 16 oaths: who can swear which, what breaks them, what they give and when they count as completed. The played game uses them through `LiveOaths.cs`, alone and on the shared server; the simulator doesn't. The numbers are first values that nobody has played, in `data/oaths.json`.
 
 - **For whoever connects this:** `OathRecord` is saved with the life (format 19). `Does` before an act that a player chooses: it holds an act that would break an oath back once, with a warning. `Killed` and `Happened` for what can't be held back. `Pass` with the time, `DayEnds` each evening, `Fails` when an oath ends through no fault of the life.
 - **What it gives:** multiply affinity by `Affinity` for each tag, never the experience, and the mastery of a technique by `Mastery`. `Needs` halves the deed of a skill, `Counts` and `Opened` lead to the skill that only an oath opens. Two oaths for one thing don't add up.
 - **An oathbreaker**, also of the Peaceful Vow, can't swear again in this life, and `HoldDown` keeps the Dwarf Holds and the Temple of the Dawn at Hostile. Call it after every change of a standing.
 - **At the end of a life:** `Complete` comes just before `SoulEngine.EndLife`, and what it returns goes into `EndedLife`. Unbroken Oath carries those boosts into the next life.
-- **What waits:** six oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. The six oath skills themselves (#482 to #487) are in `OathSkills.cs`; `Opened` names the one that an oath opens.
+- **In play** (`LiveOaths.cs`): nine of the 16 can be sworn, Shield Oath only where others play. `HeldBack` stands before every act that a player chooses. The first time it warns, once for each oath in a life, and a second press only counts 1.5 s later. A weave warns when its cast begins and breaks the oath when it is finished. What can't be held back, such as a kill, a fight that is left, daylight or an ally in danger, runs through `Happened`, and `OathsInDanger` has the clocks.
+- **Swearing:** `LiveCombat.Swear` in peace at a wayshrine, or `SwearAtBirth` before a life begins. At a shrine One Flame can only name the aspect of a spell the life knows.
+- **What waits:** six oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. The True Word is broken by any lie, believed or not, and by a promise that is given up or runs out; a kept promise counts toward Oathkeeper. Of the six oath skills (#482 to #487, `OathSkills.cs`) Empty Hand, Pure Weaver, Purity and Guardian's Vow work in play. Purity adds a quarter to a spell's power at most (`pureMost`), because one bolt alone got 1.4 times as strong in short fights without that.
 
 ## Awakening of birthrights
 
@@ -444,6 +464,23 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **Appraiser's Eye**, awakened, sees who made an item, but `Gear` doesn't remember its maker yet.
 - **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal skips it for them. The same goes for a birthright kept by an echo: if it does nothing for the body drawn, `BeReborn` lets it go (`LetGo`), gives the Essence for the echo back and deals three.
 - **Hollow Core** is dealt with 10 m: in paired fights in the game it is no stronger than striking between weaves. If it turns out too strong, turn the distance first (25 m in place of 10), then the share. In the practice fights it is worth 1.80 times its budget to somebody who reaches a fresh place every 4 seconds, and stays within 1.32 only at 8 seconds and more. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
+
+## Settlements (rules only)
+
+`data/settlements.json` holds the values of the Settlements tab and `Settlements.cs` the rules: who may claim land, what makes a homestead a town, and what ends it. Nothing in the played game or the simulator uses them yet. They are first values that nobody has played.
+
+- **Days.** Every "now" counts days: real ones on a shared server, in-game ones for whoever plays alone. A world alone stands still while nobody plays, so nobody loses a home by taking a break.
+- **Claiming.** `SettlementBook.CanClaim` answers with the reason for a no: no open ground, a zone that forbids it, too near a dungeon core, a leyline node or another claim, or a home elsewhere. A soul has one home.
+- **Homesteads that join** become a hamlet around a shared well. Each keeps its own circle of 20 m, and the hamlet lasts as long as two of them are left.
+- **Residents** stop counting after 7 days away or 3 days after a death, whichever ends first. At a final death the home goes to the household, else to the heir. A home that nobody inherits lapses after those 3 days. Taking it back in a new body waits, because nobody returns to the world they just lived in.
+- **Who leads.** The heir follows a Steward who dies, else whom the council names, else whoever has lived there longest. More than half of the council overrules the Steward.
+- **Upkeep** is paid for up to 7 days ahead. Unpaid, every building rests; after 3 days (7 alone) the claim lapses and the place is a ruin that anyone can claim. Playing alone, a homestead costs 5 coin and 1 oak a day, half of what it costs on a shared server.
+- **Buildings** (`Buildings.cs`). A site is marked out, materials are brought in as many trips as it takes, and up to five people raise 5 units a minute each. What is done stays done. A home has one house, one workshop, two farm plots, a garden, a hive and a pen, all within 20 m of its plot.
+- **What they give** never makes anybody stronger in a fight: a chest, safe ground and faster rest in a house, better odds in safe work for one craft in a workshop, plants, herbs and honey, a stall that sells to other players while its owner is away, and small things from the settlement's own buildings, which never count twice. All of it rests while the upkeep isn't paid. Only taking things out of a chest always works.
+- **Farm plots** give 3 plants for 1 after two in-game days. That is 12 coin an hour at the very most, less than a tenth of what Stage 1 earns in run 40, and a test holds it there.
+- **An empty home** keeps its house and its beds, but not its chest. Whoever settles there next gets them.
+- **Fieldstone, honey and the claim stone** are in `items.json`, and nobody can find or make them yet. No merchant buys Fieldstone.
+- **Not built yet:** where Fieldstone lies, building piece by piece and its quality, sieges, how a faction recognizes a city, and all of it in the played game.
 
 ## The calendar and the rifts (rules only)
 
@@ -477,7 +514,7 @@ How long stat changes take is in [server/stats-test](server/stats-test/README.md
 
 ## Known limits (read the report with these in mind)
 
-- **44 of 70 evolution forms are locked** (`"rule": null`): they need armies, factions, oaths, apprentices or Mythic foes. So no bot reaches Stage 6 or the apex, and the "apex in ~70 h" target cannot be judged yet. Stage 6 also needs a solo Champion kill, which the time-to-kill targets make a party fight.
+- **Most evolution forms stay locked in the simulator:** they need armies, factions, oaths, apprentices or Mythic foes. So no bot reaches Stage 6 or the apex, and the "apex in ~70 h" target cannot be judged yet. Stage 6 also needs a solo Champion kill, which the time-to-kill targets make a party fight.
 - **Mycelium now evolves** once bots steer toward their race's branches. Batch result (20 seeds, 1,000 bots): 62.9% of Mycelium lives reach Stage 2 and 6.4% reach Stage 4 (`reports/batch-run8.md`). Environmental hazards (Numbers tab) fire during any outdoor action, so every personality can die; none strike in Sanctuary regions.
 - **Static Palm** can now be earned (lightning creatures live in the Stormspire region cluster). An earlier single seed-42 run saw it earned by a few percent of lives and Ember Touch, Frost Grip, Shadow Meld and Light Flare almost never after the map grew; neither was re-tested in the batch, so treat both as single-seed observations.
 - Skills per life are judged against a 21-skill catalog, not the spec's 200+.

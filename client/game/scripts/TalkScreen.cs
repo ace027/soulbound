@@ -55,10 +55,12 @@ public partial class TalkScreen : CanvasLayer
     }
 
     /// <summary>For an upright picture 620 wide: two choices in a row, and lines that fit.</summary>
-    internal void MakeUpright()
+    internal void MakeUpright(bool half = false)
     {
-        Upright = true; _choices.Columns = 2; _says.CustomMinimumSize = new Vector2(540, 80); _card.GetParent().RemoveChild(_card); Ui.Pin(_all, _card, 0.5f, 1, new Vector2(-292, -540), new Vector2(584, 500));
+        Upright = true; _choices.Columns = 2; _says.CustomMinimumSize = new Vector2(540, 80); _card.GetParent().RemoveChild(_card); Ui.Pin(_all, _card, 0.5f, 1, new Vector2(-292, half ? -300 : -540), new Vector2(584, half ? 290 : 500));
     }
+    /// <summary>The card shrinks again when there is less to say.</summary>
+    internal void Shrink() { _card.OffsetTop = -300; _card.OffsetBottom = -10; }
     internal bool Upright { get; private set; }
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"talk.{key}", with);
@@ -121,8 +123,6 @@ public partial class TalkScreen : CanvasLayer
 
     /// <summary>In a shared world the server decides what comes of it, and its answer takes a moment. Null in the game played alone.</summary>
     public Action<Say>? Elsewhere { get; init; }
-    /// <summary>Attacks on people aren't in a shared world yet.</summary>
-    private bool Alone => Elsewhere is null;
     private Action<Reply>? _then;
 
     /// <summary>Say it, and go on when there is an answer. Nothing else can be said meanwhile.</summary>
@@ -149,12 +149,15 @@ public partial class TalkScreen : CanvasLayer
         var before = Then();
         Does(new(SayKind.Ask, _who.Id, r.Id, m.Id), answer =>
         {
-            if (!answer.Done) { Main(); return; }
+            if (!answer.Done) { Main(); HeldBack(m); return; }
             Decided?.Invoke(); var told = Own(r.Id);
             Tell(!answer.Works ? Say($"no.{m.Id}.{Turn(2)}") : m.Kind is null ? told : $"{Say($"yes.{m.Id}")} {told}"); if (answer.Earned is { } earned) Gained?.Invoke(earned);
             After(before); Main();
         });
     }
+
+    /// <summary>An oath that a lie would break has held it back.</summary>
+    private void HeldBack(MannerDef m) { if (m.Kind == "lie" && Life.Vows.Against(OathAct.Lie).FirstOrDefault() is { } vow) _note.Text = Ui.Word(_content, "oath.warned", OathWords.Name(_content, vow)); }
 
     private void Give(Say gift)
     {
