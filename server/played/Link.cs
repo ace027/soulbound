@@ -56,6 +56,8 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     private LifeState? _newLife;
 
     public Map Map => map;
+    /// <summary>The seed of the world that the server keeps, or 0 for the hand-made ground alone. Whoever draws it has to work it out first.</summary>
+    public ulong World { get; private set; }
     public bool Welcomed => _key != 0;
     /// <summary>Which player this is.</summary>
     public int You { get; private set; } = -1;
@@ -67,6 +69,12 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     public bool SentOut { get; private set; }
     /// <summary>The server waits for this soul to say what it wants to be, see <see cref="Wish"/>.</summary>
     public bool Unborn { get; private set; }
+    /// <summary>The worlds the next life can begin in, or null where there is only one. They come with what was dealt or drawn.</summary>
+    public IReadOnlyList<WorldOffer>? Worlds { get; private set; }
+    /// <summary>This soul lives in another world now, and the gate knows where that is.</summary>
+    public bool Elsewhere { get; private set; }
+    /// <summary>When this world ends, in the region's time, once the server has said so.</summary>
+    public double? WorldEnds { get; private set; }
     /// <summary>The server can't read this soul, because its data is older than the soul, for example. Nothing is lost.</summary>
     public bool Unreadable { get; private set; }
     /// <summary>What the server has dealt for the first birth.</summary>
@@ -86,6 +94,9 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     public SortedDictionary<int, (LaidTrap Trap, int Owner)> Traps { get; } = [];
     /// <summary>What lies around for this player, by the piles' numbers.</summary>
     public SortedDictionary<int, (Vector3 At, Find What)> Piles { get; } = [];
+    /// <summary>How the bosses in sight and their lairs stand, by the number of their bodies.</summary>
+    public Dictionary<int, (int Update, Seen Of, LairSeen How)> Lairs { get; } = [];
+    private BossDef? Great(int number, byte turn) => number < Beasts.Count && Beasts[number] is { Came: not null } b && b.Turn == turn ? content.Bosses.ById.GetValueOrDefault(b.Kind.Id) : null;
     /// <summary>What isn't there to be picked now, by its place in <see cref="Map.Growing"/>.</summary>
     public SortedSet<int> Picked { get; } = [];
     /// <summary>The soul as the server last told it.</summary>
@@ -107,11 +118,13 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     {
         if (!Packets.Read(packet, (kind, r) =>
         {
-            if (kind == PacketKind.Unborn) { var (fine, dealt) = Packets.ReadUnborn(r); if (Welcomed) return; Unborn = fine; Unreadable = !fine; Dealt = dealt ?? Dealt; return; }
-            if (kind == PacketKind.Welcome) { Unborn = Unreadable = false; var key = r.ReadUInt32(); You = r.ReadByte(); var age = r.ReadDouble(); Age = double.IsFinite(age) ? Math.Max(0, age) : 0; if (key != _key) Begin(key); return; }
+            if (kind == PacketKind.Unborn) { var (fine, dealt, worlds) = Packets.ReadUnborn(r, content); if (Welcomed) return; Worlds = worlds; Unborn = fine; Unreadable = !fine; Dealt = dealt ?? Dealt; return; }
+            if (kind == PacketKind.Elsewhere) { Elsewhere = true; return; }
+            if (kind == PacketKind.Welcome) { Unborn = Unreadable = false; var key = r.ReadUInt32(); You = r.ReadByte(); var age = r.ReadDouble(); Age = double.IsFinite(age) ? Math.Max(0, age) : 0; World = r.ReadUInt64(); if (key != _key) Begin(key); return; }
             if (kind == PacketKind.Unknown) { if (r.ReadUInt32() == _key) _key = 0; return; }   // say hello again
-            if (kind is not (PacketKind.State or PacketKind.Told) || r.ReadUInt32() != _key) return;
+            if (kind is not (PacketKind.State or PacketKind.Told or PacketKind.Lair) || r.ReadUInt32() != _key) return;
             if (kind == PacketKind.Told) { Hear(Packets.ReadTold(r)); return; }
+            if (kind == PacketKind.Lair) { var update = r.ReadInt32(); if (LairPacket.Read(r, update * PlayedRegion.Seconds, Great) is var (boss, how) && (!Lairs.TryGetValue(boss, out var older) || older.Update < update || older.Of != Beasts[boss])) Lairs[boss] = (update, Beasts[boss], how); return; }
             var (sight, own, events) = Packets.ReadState(r); Hear(events);
             _offsets.Enqueue(sight.At - here); if (_offsets.Count > 40) _offsets.Dequeue();
             if (Sight is null || _anew || sight.Update > Sight.Update) { _anew = false; Looked?.Invoke(sight); Look(sight, own); }
@@ -135,11 +148,11 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>A connection begins. If there was one before, the server may have been started again since, and then its time and everything it counts begin anew.</summary>
     private void Begin(uint key)
     {
-        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); _met.Clear(); _names.Clear(); if (Beasts.Count > Living) Beasts.RemoveRange(Living, Beasts.Count - Living); Traps.Clear(); Piles.Clear(); Picked.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; _fell = null; _offsets.Clear(); SentOut = false; _first = _anew = true; foreach (var b in Beasts) b.Put = null;
+        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); _met.Clear(); _names.Clear(); if (Beasts.Count > Living) Beasts.RemoveRange(Living, Beasts.Count - Living); Traps.Clear(); Piles.Clear(); Picked.Clear(); Lairs.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; Worlds = null; _fell = null; _offsets.Clear(); SentOut = false; _first = _anew = true; foreach (var b in Beasts) b.Put = null;
     }
 
     /// <summary>Blows are shown as soon as they are heard of. Everything else waits for its turn, and a lost part of a life can take a while to come again.</summary>
-    private static bool Urgent(Event e) => e.Kind is EventKind.Hit or EventKind.Blow or EventKind.Met;
+    private static bool Urgent(Event e) => e.Kind is EventKind.Hit or EventKind.Blow or EventKind.Met or EventKind.Thrown;
 
     /// <summary>As many creatures as have a place for good.</summary>
     private int Living => map.Creatures.Length + map.QuestFoes.Length + (map.Door is null ? 0 : Ruin.Dwellers.Count);
@@ -150,17 +163,17 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         {
             var n = Beasts.Count - map.Creatures.Length; var quest = n >= 0 && n < map.QuestFoes.Length ? map.QuestFoes[n] : null; var deep = n >= map.QuestFoes.Length ? Ruin.Dwellers[n - map.QuestFoes.Length] : default;
             var home = deep.Kind is { } dweller ? new(dweller.Id, Map.Ruin.At(deep.At.X, deep.At.Z).Down()) : quest is null ? map.Creatures[Beasts.Count] : new(quest.Kind, quest.At); var kind = Kind.Of(home.Kind); var foe = Combat.MakeFoe(content, content.Creatures[kind.Id], 1); foe.ForQuest = quest?.Mark;
-            Beasts.Add(new Seen(kind, foe) { Quest = quest, Room = deep.Kind is null ? -1 : deep.Room, View = new((byte)Beasts.Count, byte.MaxValue, quest is null ? Mood.Rest : Mood.Gone, home.At, default, deep.Yaw * MathF.PI / 180, (float)foe.Hp, -1), At = home.At });
+            Beasts.Add(new Seen(kind, foe) { Quest = quest, Room = deep.Kind is null ? -1 : deep.Room, View = new((ushort)Beasts.Count, byte.MaxValue, quest is null ? Mood.Rest : Mood.Gone, home.At, default, deep.Yaw * MathF.PI / 180, (float)foe.Hp, -1), At = home.At });
         }
     }
 
     /// <summary>Somebody comes who doesn't live here.</summary>
     private void Comes(Event e)
     {
-        var (turn, id, why) = Eyes.Guest(e); if (e.Who < Living || e.Who > byte.MaxValue || !content.Creatures.TryGetValue(id, out var def)) return; var kind = Kind.Of(id);
+        var (turn, id, why) = Eyes.Guest(e); if (e.Who < Living || e.Who >= PlayedRegion.MostBeasts) return; var great = Beasts.Find(b => b.Came is not null && b.InSight && content.Bosses.ById.ContainsKey(b.Kind.Id))?.Foe; if (!content.Creatures.TryGetValue(id, out var def)) return; var kind = why.Belongs(content, id, great)?.Kind ?? (why.What == Errand.Wild ? Kind.InTheWild(id) : why.What == Errand.Dwells ? DenGround.KindOf(content, id, why.Mark) : Kind.Of(id));
         if (Beasts.Count < Living) Fill(); while (Beasts.Count < e.Who) Beasts.Add(Guest(Beasts.Count));
         if (e.Who == Beasts.Count) Beasts.Add(Guest(e.Who)); else Beasts[e.Who] = Guest(e.Who);
-        Seen Guest(int number) { var foe = Combat.MakeFoe(content, def, why.Level); why.Put(foe); if (foe.Person is { } post) foe.Side = content.People.ById[post].Faction; return new Seen(kind, foe) { Came = why, Turn = turn, View = new((byte)number, turn, Mood.Gone, default, default, 0, (float)foe.Hp, -1) }; }
+        Seen Guest(int number) { var foe = why.Belongs(content, id, great)?.Foe ?? Combat.MakeFoe(content, def, why.Level); why.Put(foe); if (foe.Person is { } post) foe.Side = content.People.ById[post].Faction; return new Seen(kind, foe) { Came = why, Turn = turn, View = new((ushort)number, turn, Mood.Gone, default, default, 0, (float)foe.Hp, -1) }; }
     }
 
     private void Look(Sight sight, Own own)
@@ -185,13 +198,13 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>What the server says of this player's own beasts.</summary>
     private void Beside(LiveCombat fight, Sight sight, Own own)
     {
-        if (own.LastInput >= _lastPress) { var (beast, share) = own.Courts ?? (-1, 0); fight.ShowBeasts(beast >= 0 && beast < Beasts.Count ? Beasts[beast].Foe : null, share, own.Mount == Own.Rides, own.Mount is > 0 and var soon ? soon : 0); }
+        if (own.LastInput >= _lastPress) { var (beast, share) = own.Courts ?? ((short)-1, 0); fight.ShowBeasts(beast >= 0 && beast < Beasts.Count ? Beasts[beast].Foe : null, share, own.Mount == Own.Rides, own.Mount is > 0 and var soon ? soon : 0); }
         foreach (var p in sight.Pets) if (p.Owner == You && p.Stands && fight.Pack.Followers.ElementAtOrDefault(p.Place) is { } one) fight.ShowBeast(one, p.Health / 255.0, p.Mends);
     }
 
     private Within Now(FighterView me, Own own)
     {
-        Foe? Number(sbyte n) => n >= 0 && n < Beasts.Count ? Beasts[n].Foe : null;
+        Foe? Number(short n) => n >= 0 && n < Beasts.Count ? Beasts[n].Foe : null;
         return new(me.Health, own.Will, own.Motes, own.Cry, own.Shield, own.Ward, own.Borrowed, own.Momentum, Number(own.Striker), [.. (own.Ails ?? []).Select(a => (Suffering.Named(content, a.Effect)!, (double)a.Seconds, Number(a.By))).Where(a => a.Item1 is not null)], own.Surge, own.Imbued, own.Stance == "" ? null : own.Stance);
     }
 
@@ -217,7 +230,9 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         }
         if (e.Kind == EventKind.Idle) { SentOut = true; return; }
         if (e.Kind == EventKind.Soul) { Soul = e.Bytes.ToArray(); return; }
-        if (e.Kind == EventKind.Over) { Over = Ended.Read(e.Bytes.ToArray()); Drawn = null; Fight = null; _newLife = null; Life = null; return; }
+        if (e.Kind == EventKind.Over) { Over = Ended.Read(e.Bytes.ToArray()); Drawn = null; Worlds = null; Fight = null; _newLife = null; Life = null; return; }
+        if (e.Kind == EventKind.Worlds) { Worlds = Offers.Read(content, e.Bytes.ToArray()); return; }
+        if (e.Kind == EventKind.Ending) WorldEnds = Time + e.A;
         if (e.Kind == EventKind.Drawn) { Drawn = Played.Drawn.Read(e.Bytes.ToArray()); return; }
         if (e.Kind == EventKind.Fell) { _fell = e; Falls(); }
         if (e.Kind == EventKind.Pile) { if (e.Parts == 0) Piles.Remove(e.Who); else Piles[e.Who] = (new(e.A, e.C, e.B), Grounds.Read(content, e.Bytes.ToArray())); }
@@ -258,13 +273,13 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>A mirror around a new life that goes on where the one before was: in the middle of a chain of swings, out of breath, sneaking. Without that it would show another swing than the server counts.</summary>
     public static LiveCombat Renew(ContentSet content, LifeState life, LiveCombat? before)
     {
-        var fight = new LiveCombat(content, life, content.Regions["sunfields"], new Random(0), hazardDice: new SavedLuck(0)) { Shared = new SharedFight { Mirror = true } };
+        life.Towns.HasGround = QuestGround.OfOtherTowns; var fight = new LiveCombat(content, life, content.Regions["sunfields"], new Random(0), hazardDice: new SavedLuck(0)) { Shared = new SharedFight { Mirror = true } };
         if (before is not null) Keeper.Load(content, Keeper.Save(content, SavedGame.PlayFormat, before.Keep), SavedGame.PlayFormat, fight.Keep); if (before is not null) fight.Replace(before);
         return fight;
     }
 
     /// <summary>The player began something, right now.</summary>
-    public int Press(Press what, int other = 0, string skill = "", Vector2 to = default) { _unheard.Add(new Input(++_lastPress, what, Time, (byte)other, skill, to)); _hurry = true; return _lastPress; }
+    public int Press(Press what, int other = 0, string skill = "", Vector2 to = default) { _unheard.Add(new Input(++_lastPress, what, Time, (ushort)other, skill, to)); _hurry = true; return _lastPress; }
 
     /// <summary>The player does something with their things. What comes of it, <see cref="EventKind.Answer"/> says, with the number of this press.</summary>
     public int Press(Chore c) => Press(Played.Press.Chore, (int)c.What, c.Id, new(c.Count, c.Place));

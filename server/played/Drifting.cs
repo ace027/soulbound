@@ -46,6 +46,8 @@ internal sealed class Drifting
 
     /// <summary>What the database has to know. The Drift counts a life once, so the soul stays as it was before until the next life begins.</summary>
     public KeptSoul Kept { get; private set; }
+    /// <summary>What the next body is, once it is drawn.</summary>
+    public RaceDef? Next => _next?.Race;
 
     /// <summary>What a game that has just come has to be told.</summary>
     public IEnumerable<Event> Tells() => [.. new Event(EventKind.Over, 0).InParts(_ended.Bytes()), .. Shows()];

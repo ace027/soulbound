@@ -23,7 +23,7 @@ public class WayTests
         public void Pass(double seconds) { for (var end = Region.Now + seconds; Region.Now < end - 1e-6;) { Region.Step(); foreach (var f in Who) { f.Stands(Region.Now); f.Life.Hp = Math.Max(f.Life.Hp, f.Most() / 2); } } }
         public ItemUse Says(int who, Press what, int other = 0, string thing = "", Vector2 to = default)
         {
-            var number = ++_presses[who]; Who[who].Stands(Region.Now, new Input(number, what, Region.Now, (byte)other, thing, to)); Pass(0.1);
+            var number = ++_presses[who]; Who[who].Stands(Region.Now, new Input(number, what, Region.Now, (ushort)other, thing, to)); Pass(0.1);
             return (ItemUse)(Heard.Where(h => h.To == Who[who] && h.Heard.Kind == EventKind.Answer).Select(h => h.Heard).LastOrDefault(e => e.Who == number) is { Kind: EventKind.Answer } e ? e.A : -1);
         }
         public ItemUse Reads(int who, string id, bool stall = false) { var c = Chore.Look(id, stall); return Says(who, Press.Chore, (int)c.What, c.Id, new(c.Count, c.Place)); }

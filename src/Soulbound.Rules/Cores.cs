@@ -10,6 +10,10 @@ public sealed class Cores
     private readonly LandRules _r; private readonly double _most; private readonly double _day; private readonly Dictionary<string, int> _nth = [];
     private readonly Dictionary<string, (string Land, string Aspect)> _broken = []; private readonly Dictionary<RegionDef, RegionDef> _lifted = [];
 
+    /// <summary>In a world with others the week is a real one, as is the time until a broken core has grown back there: its turning lasts for months.</summary>
+    public const double RealDay = 24 * 60;
+
+    /// <param name="dayMinutes">How long a day is for the cores: of the world, or <see cref="RealDay"/>.</param>
     public Cores(ContentSet c, WorldGround ground, double dayMinutes)
     {
         _r = c.Lands.Rules; _most = c.Areas.Rules.Dungeon.DensityAtMost; _day = dayMinutes * 60; var many = new Dictionary<string, int>();

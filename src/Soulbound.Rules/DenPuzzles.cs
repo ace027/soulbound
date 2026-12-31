@@ -30,6 +30,8 @@ public enum PuzzleStep { Nothing, Lit, Over, Solved }
 /// <param name="Order">The stones in the order they have to be lit, or one way over the plates that works.</param>
 public sealed record DenPuzzle(DenRoom Room, PuzzleKind Kind, double VX, double VZ, IReadOnlyList<(double X, double Z)> Spots, IReadOnlyList<int> Order, double Size, (double X, double Z) Chest)
 {
+    /// <summary>Whether it is solved when somebody lights the stones or steps on the plates in this order.</summary>
+    public bool Solves(IReadOnlyList<int> order) => Kind == PuzzleKind.Stones ? order.SequenceEqual(Order) : order.Count == Spots.Count && order.Order().SequenceEqual(Enumerable.Range(0, Spots.Count));
     /// <summary>The plate somebody stands on, or -1. Between two of them there is a small gap, so that nobody steps on one by accident.</summary>
     public int PlateAt(double x, double z, double gap = .12) { for (var i = 0; i < Spots.Count; i++) if (Math.Abs(x - Spots[i].X) < Size / 2 - gap && Math.Abs(z - Spots[i].Z) < Size / 2 - gap) return i; return -1; }
     /// <summary>Whether somebody is over the field at all.</summary>

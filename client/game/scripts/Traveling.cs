@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Soulbound.Played;
 using Soulbound.Rules;
 
 namespace Soulbound.Game;
@@ -30,9 +31,11 @@ public partial class Main
         for (var i = 0; i < land.Shrines.Count; i++) if (land.Shrines[i].DistanceTo(at) < near) return land.Towns[i].Place.Id; return null;
     }
 
+    private void SeesShrine(string here) { _hud.Notice("ley.visited", ShrineName(_content, here)); _effects.Ring(_player.Position + Vector3.Up * 0.2f, 2.2f, new Color("8fe9ff"), 0.8f, 0); }
+
     private void StepShrines()
     {
-        if (_fallen is null && ShrineHere() is { } here && _fight.Visit(here)) { _hud.Notice("ley.visited", ShrineName(_content, here)); _effects.Ring(_player.Position + Vector3.Up * 0.2f, 2.2f, new Color("8fe9ff"), 0.8f, 0); }
+        if (_fallen is null && ShrineHere() is { } here && _fight.Visit(here)) SeesShrine(here);
         if (_fight.LeyTo is not null) _hud.Fade(Mathf.Clamp(((float)_fight.LeyShare - FadeFrom) / (1 - FadeFrom), 0, 1)); StepGates();
     }
 
@@ -52,7 +55,7 @@ public partial class Main
         _folk.StepTowns(_player.Position, _fight.Life);
     }
 
-    private (string Word, System.Action Use)? OfferShrine() => _fight.AtPeace && _fight.LeyTo is null && ShrineHere() is { } here ? ("ley.key", () => OpenShrine(here)) : null;
+    private (string Word, System.Action Use)? OfferShrine() => _fight.AtPeace && _fight.LeyTo is null && _leyFor <= 0 && ShrineHere() is { } here ? ("ley.key", () => OpenShrine(here)) : null;
 
     private void OpenShrine(string here)
     {
@@ -62,15 +65,17 @@ public partial class Main
 
     private void Follow(string to)
     {
-        if (_map is not null) CloseMap(); _leyStood = _player.Position;
-        switch (_fight.StartTravel(to)) { case LeyUse.Started: return; case LeyUse.Hunted: _hud.Notice("ley.hunted"); return; case LeyUse.NoMotes: _hud.Notice("ley.no_motes"); return; default: _hud.Notice("ley.not_now"); return; }
+        if (_map is not null) CloseMap(); _leyStood = _player.Position; if (_link is not null) { _link.Press(Press.Travel, skill: Passages.Ley + to); return; }
+        if (_fight.StartTravel(to) is var use and not LeyUse.Started) StaysHere(use);
     }
+    private void StaysHere(LeyUse why) => _hud.Notice(why switch { LeyUse.Hunted => "ley.hunted", LeyUse.NoMotes => "ley.no_motes", _ => "ley.not_now" });
 
     /// <summary>A step, a leap or a blow of their own takes the player out of it. A blow of somebody else's does that in the rules.</summary>
     private void WatchLeylines(Intent want)
     {
-        if (_fight.LeyTo is not null && (want.Move.LengthSquared() > 0.01f || want.Attack || want.Heavy || want.Guard || want.Dodge || want.Jump || want.Skill > 0 || want.Take || want.Ride || _player.Position.DistanceTo(_leyStood) > 0.6f || _player.Down)) _fight.StopTravel();
+        if (_fight.LeyTo is not null && Leaves(want)) _fight.StopTravel();
     }
+    private bool Leaves(Intent want) => want.Move.LengthSquared() > 0.01f || want.Attack || want.Guard || want.Dodge || want.Jump || want.Skill > 0 || want.Take || want.Ride || _player.Position.DistanceTo(_leyStood) > 0.6f || _player.Down;
 
     private void Arrive(string to)
     {
@@ -88,7 +93,7 @@ public partial class Main
         if (_arrived == 0)
         {
             _arriving += dt; if (_world.Far is { } far && (!far.Solid(_player.Position) || !far.Shown(_player.Position) && _arriving < 5) || !_towns.Stands(_player.Position) || !_folk.Stands(_player.Position) && _arriving < 5) { StepTowns(); _arrivedAt = Engine.GetPhysicsFrames(); return true; } if (Engine.GetPhysicsFrames() < _arrivedAt + 2) return true;
-            _player.Place(_world.On(_player.Position.X, _player.Position.Z), _player.Yaw); _camera.Snap(_player.Position, _world); _whereIn = 0;
+            _player.Place(_link is null ? _world.On(_player.Position.X, _player.Position.Z) : _put + Vector3.Up * 0.2f, _player.Yaw); _camera.Snap(_player.Position, _world); _whereIn = 0;
         }
         _arriving = 0; _arrived += dt; _hud.Fade(Mathf.Clamp(1 - _arrived / 0.5f, 0, 1)); if (_arrived >= 0.5f) { _arrived = -1; _hud.Fade(0); } return false;
     }

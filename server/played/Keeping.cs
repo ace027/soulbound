@@ -16,7 +16,7 @@ public sealed record Stay(string Place, float X, float Z, float Height, float Ya
     internal static byte[] Write(string place, Fighter f, DateTime now)
     {
         var room = new MemoryStream(); using var w = new BinaryWriter(room);
-        w.Write(Format); w.Write(place); w.Write(f.At.X); w.Write(f.At.Y); w.Write(f.Height); w.Write(f.Yaw); w.Write(now.Ticks); w.Write(f.Luck.State);
+        w.Write(Format); w.Write(place); var (at, yaw) = f.Rests; w.Write(at.X); w.Write(at.Z); w.Write(at.Y); w.Write(yaw); w.Write(now.Ticks); w.Write(f.Luck.State);
         var fight = Keeper.Save(f.Life.Content, SavedGame.PlayFormat, f.Fight.Keep); w.Write(fight.Length); w.Write(fight); var holds = Keeper.Save(f.Life.Content, SavedGame.PlayFormat, k => Keep(k, f.Holds, f.Clock)); w.Write(holds.Length); w.Write(holds); w.Flush(); return room.ToArray();
     }
 
@@ -100,7 +100,8 @@ internal static class Clocks
 /// <param name="Race">Empty until everything is answered. Then the birthrights are dealt, and neither can be changed.</param>
 /// <param name="Birthright">One of those dealt, or empty.</param>
 /// <param name="Weapon">Which of the first weapons, counted from 0, or -1. A body without hands may say any.</param>
-public sealed record Wish(IReadOnlyDictionary<string, string> Answers, string Race = "", string Birthright = "", int Weapon = -1)
+/// <param name="World">The number of the world to be born in, or 0 to leave that to the Drift. Where there is only one, it counts for nothing.</param>
+public sealed record Wish(IReadOnlyDictionary<string, string> Answers, string Race = "", string Birthright = "", int Weapon = -1, int World = 0)
 {
     public static readonly Wish None = new(new Dictionary<string, string>());
 }

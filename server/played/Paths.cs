@@ -1,4 +1,5 @@
 using System.Numerics;
+using Soulbound.Rules;
 using Soulbound.World;
 
 namespace Soulbound.Played;
@@ -6,9 +7,9 @@ namespace Soulbound.Played;
 /// <summary>Ways on foot around what is solid, on a fine grid, and straightened afterwards. As the game finds them for its people.</summary>
 /// <param name="map">Where they walk.</param>
 /// <param name="gate">A place just inside the north gate and one just outside it. The walls themselves are not on the map the ways are found with.</param>
-internal sealed class Paths(Map map, Vector2 inside, Vector2 outside)
+internal sealed class Paths(Map map, ContentSet content, Vector2 inside, Vector2 outside)
 {
-    private const float Cell = 0.75f, Gap = 0.45f, Around = 16;
+    private const float Cell = 0.75f, Gap = 0.45f, Around = 16, Outskirts = 60;
     private Grid? _town;
 
     private sealed class Grid
@@ -56,6 +57,7 @@ internal sealed class Paths(Map map, Vector2 inside, Vector2 outside)
     /// <summary>From a place in the town to one outside its walls or back, through the north gate, or between two on the same side. Straight if there is no way around.</summary>
     public Route Through(Vector2 a, Vector2 b)
     {
+        if (map.Towns.Where(t => t.Haven && t.Gap(a) < Outskirts).MinBy(t => t.Gap(a)) is { } town) return town.Way(content, a, b);
         bool In(Vector2 p) => Vector2.Distance(p, map.Town) < map.TownRadius; if (In(a) == In(b)) return new(Between(a, b));
         var (first, then) = In(a) ? (inside, outside) : (outside, inside); return new([.. Between(a, first), .. Between(then, b)]);
     }

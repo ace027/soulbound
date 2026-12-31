@@ -262,6 +262,13 @@ public static class LifeEngine
         l.AddDistinct(Counters.ElementSet, element);
     }
 
+    /// <summary>A new life begins in a world that is younger than the one before it: everything it remembers of its own time moves along.</summary>
+    public static void SetClock(LifeState l, double minutes)
+    {
+        var by = minutes - l.ClockMinutes; l.ClockMinutes = minutes; l.BornClockMinutes += by; l.DriftTouchedUntilMinute += by; foreach (var s in l.Skills.Values) s.LastUsedMinute += by;
+        for (var i = 0; i < l.StageLog.Count; i++) l.StageLog[i] = l.StageLog[i] with { ClockMinutes = l.StageLog[i].ClockMinutes + by };
+    }
+
     public static bool IsDriftTouched(LifeState l) => l.ClockMinutes < l.DriftTouchedUntilMinute;
 
     // ---- derived stats ------------------------------------------------------

@@ -138,7 +138,7 @@ public class OthersTests
     {
         var (region, _, who, friend) = Two("threshold", apart: 3); var heard = new List<string>(); region.Told += (f, e) => { if (e.Kind == EventKind.Doors) heard.Add(f.Name); }; friend.LetGo();
         Assert.True(region.Others.Opens(who, who.At, who.At + new Vector2(0, 20))); region.Step(); Assert.Equal([who.Name], heard); friend.Hold(anew: false); region.Step(); region.Step(); Assert.Equal([who.Name, friend.Name], heard);
-        region.Join("Late", region.NewLife("human"), who.At + new Vector2(2, 0)); region.Step(); Assert.Equal([who.Name, friend.Name, "Late"], heard); friend.Hold(anew: true); region.Step(); region.Step(); Assert.Equal([who.Name, friend.Name, "Late", friend.Name], heard);
+        var far = region.Join("Far", region.NewLife("human"), who.At + new Vector2(0, 130)); region.Step(); Assert.Equal(2, heard.Count); far.LetGo(); region.Join("Late", region.NewLife("human"), who.At + new Vector2(2, 0)); region.Step(); Assert.Equal([who.Name, friend.Name, "Late"], heard); friend.Hold(anew: true); region.Step(); region.Step(); Assert.Equal([who.Name, friend.Name, "Late", friend.Name], heard);
     }
 
     [Fact]

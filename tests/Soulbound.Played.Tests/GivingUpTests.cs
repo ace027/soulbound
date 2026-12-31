@@ -24,7 +24,7 @@ public class GivingUpTests
         public void Hurts(int who, double to) { var f = Who[who]; f.Do(() => { while (Foe.Foe.Fights && Foe.Foe.Hp > to * Foe.Foe.MaxHp) Foe.Foe.Hp = Math.Max(Foe.Foe.Hp - 1, to * Foe.Foe.MaxHp); }); }
         /// <summary>A real blow, that makes it give up if little is left.</summary>
         public double Strikes(int who) { var f = Who[who]; var damage = 0.0; f.Do(() => { f.Fight.Advance(2); if (f.Fight.StartSwing() is { } swing) damage = f.Fight.SwingLands(Foe.Foe); }); return damage; }
-        public void Says(int who, Press what) { Region.Step(); var f = Who[who]; f.Hear(Region.Now, new Spot(Region.Now, f.At, f.Yaw), f.Moved, [new Input(++_presses[who], what, Region.Now, (byte)Foe.Number)]); }
+        public void Says(int who, Press what) { Region.Step(); var f = Who[who]; f.Hear(Region.Now, new Spot(Region.Now, f.At, f.Yaw), f.Moved, [new Input(++_presses[who], what, Region.Now, (ushort)Foe.Number)]); }
         public void Pass(double seconds) { for (var end = Region.Now + seconds; Region.Now < end;) { Region.Step(); Foe.NextAttack = 1e9; foreach (var f in Who) if (!f.Adrift) f.Stands(Region.Now); } }
         public bool Asked(int who) => Who[who].Fight.Surrendered(Foe.Foe);
         public int Refused => Region.RefusedPresses.GetValueOrDefault(Press.Spare);

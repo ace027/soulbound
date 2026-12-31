@@ -26,13 +26,15 @@ public partial class Main
     /// <summary>Build what lies behind a door, and put everybody in.</summary>
     private void Dig(Doors.Door door)
     {
-        LeaveDen(); var plan = _doors.Plan(door.Place); _denDoor = door; AddChild(_den = new Den()); _den.Setup(_content, _world, _effects, plan, StateOf(plan.Id), door.At); _denSolid = Engine.GetPhysicsFrames() + 2;
+        LeaveDen(); var plan = _doors.Plan(door.Place); _denDoor = door; AddChild(_den = new Den());
+        // It lies right under its own door, so everything that asks what land this is gets the same answer.
+        _den.Setup(_content, _world, _effects, new(plan, new(door.At.X, Den.Depth, door.At.Y)), StateOf(plan.Id)); _denSolid = Engine.GetPhysicsFrames() + 2;
         _den.Fill(_world.Age, (kind, at, yaw, room, level, n) => Spawn(kind, at, yaw, room, den: _den, level: level, seed: (ulong)(700000 + n))); _growing.Open(_den.Finds); InOrder();
     }
 
     private void LeaveDen()
     {
-        if (_den is not { } den) return; _den = null; _denDoor = null; if (_fight is not null) { _fight.Wading = _fight.Stillness = 1; _fight.InGusts = false; } _growing.Shut(); foreach (var c in den.All.ToList()) { _creatures.Remove(c); c.QueueFree(); } den.QueueFree();
+        if (_den is not { } den) return; _den = null; _denDoor = null; if (_fight is not null) _fight.Wading = _fight.Stillness = 1; _growing.Shut(); if (den.Others is null) foreach (var c in den.All.ToList()) { _creatures.Remove(c); c.QueueFree(); } den.QueueFree();
     }
 
     private void EnterDen(Doors.Door door)
@@ -64,11 +66,13 @@ public partial class Main
     private (int, int, long)? _caught;
     private long _gust = -1;
 
+    /// <summary>Shallow water slows the steps, and where it is still, mana.</summary>
+    private void Slowed(Den den) { var r = _content.Areas.Rules.Dungeon.Theme; var sight = den.SightAt(_player.Position); _fight.Wading = sight == DenSight.Shallows && den.InSpot(_player.Position) ? r.Wading : 1; _fight.Stillness = sight == DenSight.Still ? r.StillFlow : 1; _fight.InGusts = sight == DenSight.Gusts; }
+
     /// <summary>What the room does to the player: a gauntlet's line once for each burst, lava and spores for as long as one stands in them, water, stillness and gusts.</summary>
     private void StepRooms(Den den, float dt)
     {
-        var rules = _content.Areas.Rules.Dungeon; var counts = rules.Gauntlet.Counts.GetValueOrDefault(den.Plan.Aspect ?? "", []); var at = _player.Position; var sight = den.SightAt(at); var inIt = sight is DenSight.Lava or DenSight.Shallows or DenSight.Spores && den.InSpot(at);
-        _fight.InGusts = sight == DenSight.Gusts; _fight.Wading = inIt && sight == DenSight.Shallows ? rules.Theme.Wading : 1; _fight.Stillness = sight == DenSight.Still ? rules.Theme.StillFlow : 1; _searedIn = Mathf.Max(0, _searedIn - dt);
+        var rules = _content.Areas.Rules.Dungeon; var counts = rules.Gauntlet.Counts.GetValueOrDefault(den.Plan.Aspect ?? "", []); var at = _player.Position; var sight = den.SightAt(at); var inIt = sight is DenSight.Lava or DenSight.Shallows or DenSight.Spores && den.InSpot(at); Slowed(den); _searedIn = Mathf.Max(0, _searedIn - dt);
         if (den.Caught(at) is { } line && line != _caught && _fight.Seared(rules.Gauntlet.Share, counts, sudden: true) > 0) { _caught = line; _effects.Shake = Mathf.Max(_effects.Shake, 0.5f); }
         if (inIt && _searedIn <= 0 && sight != DenSight.Shallows) { var every = sight == DenSight.Lava ? 0.25f : 1; _searedIn = every; _fight.Seared((sight == DenSight.Lava ? _content.Config.Spec.Hazards.LavaPerSecond : rules.Theme.SporesPerSecond) * every, counts, sudden: false); }
         if (den.GustAt(at) is { } gust) { if (gust.Round > _gust && _gust >= 0 && _player.Grounded) _player.Thrown(den.GustBefore(at) * (float)rules.Theme.GustMeters); _gust = gust.Round; } else _gust = -1;
@@ -100,7 +104,7 @@ public partial class Main
 
     private RegionDef Lifted(RegionDef here) => _cores?.Lifted(here) ?? here;
 
-    private void BeginCores() { _cores = _world.Wide is { } land ? new Cores(_content, land.Earth, _world.Days.DayMinutes) : null; if (_cores is null) return; _coresTold = _cores.Grown(_world.Age); _doors.GrowAll(_cores, _world.Age); }
+    private void BeginCores() { _cores = _world.Wide is { } land ? new Cores(_content, land.Earth, _link is null ? _world.Days.DayMinutes : Cores.RealDay) : null; if (_cores is null) return; if (_link is { } link) _world.Age = System.Math.Max(0, link.Age + link.Time); _coresTold = _cores.Grown(_world.Age); _doors.GrowAll(_cores, _world.Age); }
 
     /// <summary>A life that comes back finds the land as it left it. Which cores are broken stands with the dens.</summary>
     private void CoresAgain()

@@ -5,17 +5,21 @@ using Soulbound.World;
 namespace Soulbound.Played;
 
 /// <summary>What somebody does in the dungeon or at its door.</summary>
-public enum Delving : byte { Through = 1, Chest, Core, Mimic }
+public enum Delving : byte { Through = 1, Chest, Core, Mimic, Riddle }
 
 /// <summary>What a game has to know of the dungeon, or what has just happened there.</summary>
 /// <param name="Days">In how many days the shattered core has grown back, the day that has begun among them. 0 while it is whole.</param>
 /// <param name="Open">This player has emptied the chest since it was last filled.</param>
 /// <param name="By">Who has shattered the core just now, or -1.</param>
-public readonly record struct DepthsNews(int Days, bool Open, int By = -1)
+/// <param name="Riddles">The chests of the puzzles that this player has emptied since they were last filled, a bit for each.</param>
+/// <param name="Den">Which of the world's dens it is about, or -1 for the old ruin.</param>
+public readonly record struct DepthsNews(int Days, bool Open, int By = -1, int Den = -1, int Riddles = 0)
 {
     public bool Dark => Days > 0;
-    internal Event Tells() => new(EventKind.Depths, By, Days, Open ? 1 : 0);
-    public static DepthsNews Read(Event e) => new((int)e.A, e.B > 0, e.Who);
+    /// <summary>Whether the chest of a puzzle has nothing more for this player today.</summary>
+    public bool Emptied(int riddle) => (Riddles >> riddle & 1) != 0;
+    internal Event Tells() => new(EventKind.Depths, By, Days, (Open ? 1 : 0) + Riddles * 2, Den + 1);
+    public static DepthsNews Read(Event e) => new((int)e.A, ((int)e.B & 1) != 0, e.Who, (int)e.C - 1, (int)e.B >> 1);
 }
 
 /// <summary>
@@ -46,6 +50,8 @@ public sealed class Depths
     /// <summary>The day on which the chest was last filled.</summary>
     private long _filled;
 
+    private static bool Below(Vector2 p) => Map.Ruin.Spans(p.X, p.Y);
+
     internal Depths(PlayedRegion region)
     {
         _region = region; _rooms = new(region.DayMinutes); _dwellers = [.. region.Beasts.Where(b => b.Dwells)]; _dice = new(region.Seed * 59 + 11); Power = 1;
@@ -69,7 +75,7 @@ public sealed class Depths
         for (var room = 0; room < Map.Ruin.Count; room++)
         {
             var here = _dwellers.Where(b => b.Mind.Room == room); if (here.All(b => !b.Foe.Alive)) _rooms.Cleared(room, Age);
-            if (!_rooms.Refills(room, Age, _region.Fighters.Exists(f => f.Here && Map.Under(f.At) && Map.Ruin.Room(f.Feet) == room))) continue;
+            if (!_rooms.Refills(room, Age, _region.Fighters.Exists(f => f.Here && Below(f.At) && Map.Ruin.Room(f.Feet) == room))) continue;
             foreach (var b in here) b.Mind.Reset(); if (room == Ruin.Last) _beat.Clear();
         }
         foreach (var f in _region.Fighters) if (f.Here && _told.TryGetValue(f, out var told) && told != News(f)) Tell(f);
@@ -99,7 +105,7 @@ public sealed class Depths
     /// <summary>In, if nobody fights them, or out, which is always allowed.</summary>
     private bool Through(Fighter f)
     {
-        if (Map.Under(f.At))
+        if (Below(f.At))
         {
             if (!Near(f, Map.Ruin.Landing, LandingReach)) return false; var out1 = new Vector2(Outside.X, Outside.Z) + Flat.Facing(Outside.W); f.Led(out1, Outside.W, Door); return true;
         }
@@ -122,10 +128,9 @@ public sealed class Depths
     /// </summary>
     private bool Shatters(Fighter f)
     {
-        if (Dark || Guarded || !Map.Under(f.At) || Vector2.Distance(f.At, Map.Ruin.Core.Down()) > CoreReach + Leeway) return false;
-        var share = _beat.Where(o => o.Here && !o.Gone && !o.Fight.LifeOver && Map.Under(o.At)).ToList(); if (share.Count == 0) share.Add(f);
-        var parts = share.ConvertAll(_ => new Find()); foreach (var (id, count) in f.Fight.CoreLeaves().Goods) for (var i = 0; i < count; i++) parts[_dice.Next(parts.Count)].Add(id, 1);
-        _region.Grounds.Takes(CoreKey, DarkDays * 86400.0, share); for (var i = 0; i < share.Count; i++) if (!parts[i].Empty) { var had = new Find(); had.Add(parts[i]); var left = share[i].Fight.Take(parts[i]); _region.Grounds.Found(share[i], Finding.Loot, "core", had, left); }
+        if (Dark || Guarded || !Below(f.At) || Vector2.Distance(f.At, Map.Ruin.Core.Down()) > CoreReach + Leeway) return false;
+        var share = _beat.Where(o => o.Here && !o.Gone && !o.Fight.LifeOver && Below(o.At)).ToList(); if (share.Count == 0) share.Add(f);
+        _region.Grounds.Splits(f.Fight.CoreLeaves(), share, _dice, CoreKey, DarkDays * 86400.0);
         foreach (var o in _region.Fighters) if (o.Here) Tell(o, f.Number); return true;
     }
 

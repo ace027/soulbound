@@ -55,7 +55,7 @@ public class WorldTimeTests
         Assert.True(Run(t, s, 5, () => ada.Link.Ready && ada.Link.Age > 0)); Assert.Equal(region.Age, ada.Link.Age); Assert.False(ada.Link.Beasts[beasts[0].Number].Foe.Alive);
         // A day later everybody is home, and it is another hour of the same world.
         t.Time.Skipped += C.Config.Spec.Sparing.StaysAwayDays * C.Config.Assumed.LiveWorld.DayMinutes * 60; t.Restart(); Assert.All(t.Region.Beasts, b => Assert.True(b.Foe.Alive)); Assert.True(t.Region.Age > C.Config.Spec.Sparing.StaysAwayDays * C.Config.Assumed.LiveWorld.DayMinutes * 60);
-        var clock = new WorldClock(C.Config.Assumed.LiveWorld, PlayedRegion.WorldSeed); Assert.Equal(clock.At(t.Region.Age).Night, t.Region.Night);
+        var clock = new WorldClock(C.Config.Assumed.LiveWorld, PlayedRegion.FirstSeed); Assert.Equal(clock.At(t.Region.Age).Night, t.Region.Night);
     }
 
     [Fact]

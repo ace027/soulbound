@@ -25,6 +25,8 @@ public sealed partial class Partner : Actor
     /// <summary>Tells them from whoever had their number before.</summary>
     public byte Came { get; private set; }
     public bool Down => _doing == Doing.Down;
+    /// <summary>On the deck of a boat.</summary>
+    public bool Sails => _doing == Doing.Sail;
     public float Pace => _speed;
     /// <summary>How high the beast that carries them does so, or 0.</summary>
     public float Saddle { get; set; }
@@ -63,7 +65,7 @@ public sealed partial class Partner : Actor
 
     public void Follow(FighterView v, double heard, double time, ContentSet content, float dt)
     {
-        _ails = Suffering.Read(content, v.Ails).Ails; var late = (float)Math.Clamp(time - heard, 0, 0.25); var to = v.At + v.Velocity * late; var on = World.On(to.X, to.Y); var lift = v.Height - World.Floor(new(v.At.X, v.Height, v.At.Y)); if (lift < 0.6f) lift = 0; on.Y = World.Floor(on with { Y = Math.Max(on.Y, v.Height) }); var off = ((on - Position) with { Y = 0 }).Length();
+        _ails = Suffering.Read(content, v.Ails).Ails; var late = (float)Math.Clamp(time - heard, 0, 0.25); var to = v.At + v.Velocity * late; var on = World.On(to.X, to.Y); var lift = v.Height - World.Floor(new(v.At.X, v.Height, v.At.Y)); if (lift < 0.6f) lift = 0; on.Y = World.Floor(on with { Y = Math.Max(on.Y, v.Height) }); if (v.Doing == Doing.Sail) (on.Y, lift) = (v.Height, 0); var off = ((on - Position) with { Y = 0 }).Length();
         _lift = Mathf.Lerp(_lift, lift, 1 - Mathf.Exp(-18 * dt)); var ease = 1 - Mathf.Exp(-16 * dt); var stand = Position - Vector3.Up * _lift;
         Position = (!_seen || off > 4 ? on : stand.Lerp(on, ease)) + Vector3.Up * _lift; if (_seen) TurnToward(v.Yaw, 16, dt); else Yaw = v.Yaw; _seen = true;
         _speed = Mathf.Lerp(_speed, v.Velocity.Length(), ease); _busy -= dt; Act(v, (float)(time - v.Since), content);
@@ -103,6 +105,7 @@ public sealed partial class Partner : Actor
         if (v.Doing == Doing.Charge && age >= Player.RaisedIn) Pace(0);
         if (v.Doing == Doing.Strike && age >= Blow(v, content).Wind) Pace(1);
         if (v.Doing is Doing.Guard or Doing.Help) { Show("guard", 0.05f); return; }
+        if (v.Doing == Doing.Sail) { Show("idle", 0.2f); return; }
         if (v.Doing != Doing.Nothing || _busy > 0) return;
         if (Saddle > 0) { Show("idle", 0.25f); return; }   // there is no clip for riding yet
         if (_speed > 6.4f) Show("sprint", 0.15f, _speed / 8 / _body.Step); else if (_speed > 2.6f) Show("run", 0.12f, _speed / 5 / _body.Step); else if (_speed > 0.35f) Show("walk", 0.15f, _speed / 1.6f / _body.Step); else Show("idle", 0.22f);

@@ -116,9 +116,12 @@ public sealed class PeopleSet
 
     private Dictionary<string, PersonDef>? _byId;
     /// <summary>After a test has changed the lists.</summary>
-    internal void Rebuild() => _byId = null;
+    internal void Rebuild() { _byId = null; _everybody = null; }
     /// <summary>Everybody by their post. Those of the seed's towns have no name and no traits here: ask <see cref="Rules.People.Holder"/> who holds the post in a life's world.</summary>
-    [JsonIgnore] public IReadOnlyDictionary<string, PersonDef> ById => _byId ??= People.Concat(Towns.Empty()).ToDictionary(p => p.Id);
+    /// <summary>The named people first, and then every post of every town, always in the same order.</summary>
+    [JsonIgnore] public IReadOnlyList<PersonDef> Everybody => _everybody ??= [.. People, .. Towns.Empty()];
+    private IReadOnlyList<PersonDef>? _everybody;
+    [JsonIgnore] public IReadOnlyDictionary<string, PersonDef> ById => _byId ??= Everybody.ToDictionary(p => p.Id);
 }
 
 /// <summary>One thing a person remembers about a soul, and the minute of the soul's life it happened.</summary>

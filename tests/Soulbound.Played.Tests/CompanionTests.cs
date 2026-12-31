@@ -30,7 +30,7 @@ public class CompanionTests
         /// <summary>Press, and hear the answer as it would arrive in the player's game.</summary>
         public int Asks(int who, Press what, int which, string words = "")
         {
-            var number = ++_presses[who]; Heard.Clear(); Who[who].Stands(Region.Now, new Input(number, what, Region.Now, (byte)which, words, default)); Pass(0.1);
+            var number = ++_presses[who]; Heard.Clear(); Who[who].Stands(Region.Now, new Input(number, what, Region.Now, (ushort)which, words, default)); Pass(0.1);
             var answer = Heard.Where(h => h.To == Who[who] && h.Heard.Kind == EventKind.Answer && h.Heard.Who == number).ToList(); Assert.True(answer.Count == 1, "every press is answered once"); return (int)answer[0].Heard.A;
         }
         public Sight Sees(Fighter f) => new Eyes(Region, f).Look(_ => { });

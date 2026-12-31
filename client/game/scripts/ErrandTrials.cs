@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using Godot;
 using Soulbound.Played;
 using Soulbound.Rules;
+using Space = Soulbound.World.Space;
+using Soulbound.World;
 
 namespace Soulbound.Game;
 
@@ -13,10 +15,12 @@ public partial class Main
 {
     private Func<Intent>? _errand;
     private int _errandsFailed;
+    private Action<Event>? _onGreat;
 
     private async Task RunErrands()
     {
         var asked = Asked("--errands")!; var idle = new Intent(); _errand = () => new Intent { Aim = _camera.Forward };
+        var stillAt = Vector3.Zero; double stillFrom = 0;
         async Task<bool> Until(Func<bool> met, double most = 2) { for (var end = _link!.Time + most; _link.Time < end;) { if (met()) return true; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); } return met(); }
         async Task Wait(double seconds) => await Until(() => false, seconds);
         void Check(string what, bool good) { if (!good) _errandsFailed++; GD.Print($"{(good ? "ok  " : "FAIL")} {what}"); }
@@ -177,6 +181,109 @@ public partial class Main
             Check("they go by the mill", await Hike(SpotAt("mill_path"), 4, 90)); Check($"nobody stayed behind: {(who.Position - _player.Position).Length():0} m", (who.Position - _player.Position).Length() < 15); Check("and to the end of the road", await Hike(SpotAt("west_road_end"), leads ? 1.5f : 4, 90));
             Check("they arrive, for both", await Until(() => Mine() is { Step: 1 }, 15)); Check($"the way was {string.Join(", ", Mine()?.Ways ?? [])}", Mine()?.Ways.SequenceEqual(["mill"]) == true); await Wait(leads ? 0.5 : 3);
             Check("they walk to where it ends", await Walk(SpotAt("west_road_end"), 1.6f)); await Once(new Intent { Use = true }); Check("the card opens", await Until(() => _talk is not null)); if (_talk is null) return; await Wait(0.3); Press(_talk.Choices.GetValueOrDefault(leads ? "end.on" : "end.back"), "the ending"); Check("the quest is over", await Until(() => Mine() is null)); await Wait(0.3); Check($"the card says: {_talk.Says} {_talk.Note}", _talk.Note != ""); CloseTalk();
+        }
+        else if (asked == "ways")
+        {
+            // From the shrine of another town along the leylines to Dawnwick and back.
+            var town = _world.Wide!.Towns.First(t => t.Place.Kind == PlaceKind.Haven).Place.Id; Check($"they have visited the shrine of {town}", await Until(() => _fight.Visited(town), 4)); Check("the town stands, with everybody in it", await Until(() => _arrived < 0 && _towns.Stands(_player.Position) && _folk.Stands(_player.Position), 30));
+            await Wait(1); var begun = _player.Position; var put = _putBack; Check($"they are on the ground: {begun}", _player.Grounded && Math.Abs(begun.Y - _world.On(begun.X, begun.Z).Y) < 0.5);
+            var who = _folk.All.Where(p => p.Def.Home == town && p.Visible && !p.Def.Child && !p.At(_world.Sky.Hour).Walks && !Attacks.IsGuard(p.Def) && p.Position.DistanceTo(begun) > 9).MinBy(p => p.Position.DistanceTo(begun)); Check($"somebody is about: {who?.Called}, {who?.Def.Role}", who is not null);
+            if (who is not null)
+            {
+                Check("they walk there", await Hike(who.Position, 1.7f, 60)); Check($"a talk is offered: {_hud.Offered}", _hud.Offered == Word("talk.key", who.Called)); await Once(new Intent { Use = true }); Check("it begins", await Until(() => _talk is not null)); await Wait(0.3);
+                Press(_talk?.Choices.GetValueOrDefault("chat"), "chat"); Check($"they say something: {_talk?.Says}", await Until(() => _fight.Life.People.GetValueOrDefault(who.Def.Id)?.Lines == 1)); CloseTalk(); Check("they walk back to the shrine", await Hike(begun, 0.8f, 60));
+            }
+            async Task Asks(string to)
+            {
+                Check($"the shrine is offered: {_hud.Offered}", _hud.Offered == Word("ley.key")); await Until(() => _chart!.IsCompleted, 60); await Once(new Intent { Use = true }); Check("the map opens", await Until(() => _map is not null)); if (_map is null) return; await Until(() => _map.Names.Count > 0); Check($"it shows {string.Join(", ", _map.Names)} and leads to {string.Join(", ", _map.Ways.Keys)}", _map.Ways.ContainsKey(to));
+                Press(_map.Ways.GetValueOrDefault(to), to); Check("the leylines pull", await Until(() => _leyFor > 0) && _map is null);
+            }
+            var motes = _fight.Life.Motes; await Asks(LiveCombat.Wayshrine); await Wait(2); await Walk(begun + new Vector3(1.5f, 0, 0), 0.4f, 3); Check("a step breaks it", await Until(() => _leyFor <= 0) && _fight.Life.Motes >= motes); await Walk(begun, 0.5f, 3);
+            await Asks(LiveCombat.Wayshrine); Check("it takes them along", await Until(() => _journeys == 1, _content.Config.Spec.Leylines.Seconds + 3)); await Until(() => _arrived < 0, 20); await Wait(0.5); Check($"they stand at the old wayshrine: {_player.Position}", (_player.Position with { Y = 0 }).Length() < 5 && _player.Grounded);
+            await Asks(town); Check("and back", await Until(() => _journeys == 2, _content.Config.Spec.Leylines.Seconds + 3)); Check("the town stands again", await Until(() => _arrived < 0 && _towns.Stands(_player.Position) && _folk.Stands(_player.Position), 30)); await Wait(1);
+            Check($"they are where they began, {_player.Position.DistanceTo(begun):0.0} m off", _player.Position.DistanceTo(begun) < 1 && _player.Grounded); await Walk(begun + (begun - Near(begun, town)).Normalized() * 6, 0.6f, 6); await Wait(0.5); Check($"nobody was put back meanwhile: {_putBack - put - 2}", _putBack - put == 2);
+            Vector3 Near(Vector3 at, string id) { var t = _world.Wide!.Towns.First(p => p.Place.Id == id); var s = _world.Wide.Here(t.TheShrine.X, t.TheShrine.Z); return new(s.X, at.Y, s.Y); }
+        }
+        else if (asked is "den" or "dens")
+        {
+            // Two go through a dungeon of the seed. Everybody has the chest for themselves, and there is one core for both.
+            await Until(() => _arrived < 0 && DoorHere is not null, 20); if (DoorHere is not { } door) { Check("they stand before a door", false); return; } var id = door.Place.Id; if (asked == "dens") await Wait(2); var put = _putBack;
+            Check($"{id} is offered: {_hud.Offered}", _hud.Offered?.Contains(Areas.PlaceName(_content, id)) == true); await Once(new Intent { Use = true }); Check("they are inside", await Until(() => _den is not null, 4)); if (_den is not { } den) return; await Wait(1.5);
+            Check($"they stand on its floor: {_player.Position.Y - den.Landing.Y:0.00}, in {_hud.PlaceName}, {_fight.Region.Id}", _player.Grounded && Math.Abs(_player.Position.Y - den.Landing.Y) < 0.3f && _fight.Region.Id == door.Place.Land); var had = 0; var turn = 0;
+            Intent To(Vector3 at) { _bot!.Deep = _den; var want = _bot.Go(_player, at); if (_player.Position.DistanceTo(stillAt) > 0.4f) { stillAt = _player.Position; stillFrom = _link!.Time; } else if (_link!.Time > stillFrom + 1 && _link.Time < stillFrom + 1.7) want.Move = want.Move.Rotated(Vector3.Up, turn % 2 == 0 ? -1.9f : 1.9f); else if (_link.Time > stillFrom + 1.7) { stillFrom = _link.Time; turn++; } want.Aim = _camera.Forward; return want; }
+            async Task<bool> Goes(Vector3 at, float near, double most, Func<bool>? met = null)
+            {
+                bool There() => met?.Invoke() ?? (_player.Position - at with { Y = _player.Position.Y }).Length() < near && !Foes().Any(); IEnumerable<Creature> Foes() => _den is null ? [] : _creatures.Where(c => c.Solid && c.Foe.Fights && !c.Hidden && c.Position.DistanceTo(_player.Position) < 25 && (c.Angry || den.Room(c.Position) == den.Room(_player.Position)));
+                _errand = () => { if (_den is null) return new Intent(); if (Foes().Any()) { _bot!.Deep = _den; return _bot.Think(_player, _creatures, _fight); } var want = To(at); if ((_player.Position - at with { Y = _player.Position.Y }).Length() < near) { want.Move = Vector3.Zero; want.Use = met is not null; } return want; };
+                var good = await Until(There, most); if (!good) GD.Print($"    at {_player.Position - den.Landing}, wanted {at - den.Landing}, offered {_hud.Offered}, near {string.Join(", ", Foes().Select(c => $"{c.Kind.Id} {c.Foe.Hp:0} at {c.Position - den.Landing}"))}"); _errand = () => new Intent { Aim = _camera.Forward }; await Wait(0.2); return good;
+            }
+            foreach (var room in den.Plan.Rooms) Check($"room {room.Number}, {room.Kind}, is empty", await Goes(den.Middle(room.Number) + new Vector3(1.7f, 0, room.Kind == DenRoomKind.Core ? 2.4f : 1.7f), 1, 100));
+            if (den.Mimic is { } mimic) { Check("the mimic is touched", await Goes(mimic.Position, 1.7f, 60, () => !mimic.Hidden)); Check("and beaten", await Goes(_player.Position, 2, 60)); }
+            if (den.Chest is { } chest) { had = Own().Goods.Values.Sum() + Own().Coin; Check("the chest opens", await Goes(chest, 1.7f, 60, () => den.Told is { Open: true })); await Wait(0.5); Check($"with something in it: {had}, then {Own().Goods.Values.Sum() + Own().Coin}", Own().Goods.Values.Sum() + Own().Coin > had); }
+            if (den.Core is { } core) { Check("the core breaks, or is broken", await Goes(core, 3.1f, 60, () => den.Dark)); await Wait(0.5); Check($"it is dark in here: {_fight.Region.Id}, {_world.Dim(_player.Position)}, {den.Told?.Days} days", den.Told is { Dark: true, Days: 7 }); }
+            Check("they come out", await Goes(den.Landing, 1.5f, 120, () => _den is null)); await Until(() => _arrived < 0, 20); await Wait(1); Check($"before the door, {_player.Position.DistanceTo(door.Front):0.0} m off, {_hud.PlaceName}", _player.Position.DistanceTo(door.Front) < 3 && _player.Grounded && _world.Below is null); Check($"nobody was put back: {_putBack - put}", _putBack - put <= 2);
+        }
+        else if (asked == "great")
+        {
+            // Two fight one of the great ones. Everybody sees the same fight, and only who stands in a mark as it comes down is hit.
+            Check("the lair is there", await Until(() => _arrived < 0 && _lairs.Count == 1, 25)); if (_lairs.FirstOrDefault() is not { } lair) return; var boss = lair.Boss; var fight = lair.Fight; var put = _putBack; var led = 0; var id = boss.Kind.Id;
+            var seen = new HashSet<string>(); var told = lair.Told; lair.Told = (what, at) => { told?.Invoke(what, at); seen.Add(what); }; var parts = new HashSet<int>(); var most = 0; var fair = 0; var odd = new List<string>(); var before = new Queue<(double At, bool In)>(); var bodies = 0; var helpers = 0; var blows = 0; var broken = 0; var shown = new HashSet<string>();
+            static bool Under(Soulbound.World.BossMark k, System.Numerics.Vector3 at, float within) => k.Reaches(at) || Enumerable.Range(0, 8).Any(i => k.Reaches(at + Space.Facing(i * Mathf.Tau / 8) * within));
+            _onGreat = e =>
+            {
+                if (e.Kind == EventKind.Moved && e.Text == Fighter.ByBoss) led++;
+                if (e.Kind != EventKind.Blow || e.Who >= _creatures.Count || _creatures[e.Who] != boss) return; blows++; var (blow, ago) = e.Blow(_link!.Time); if (before.Any(b => Math.Abs(b.At - (_link.Time - ago)) < 0.15 && b.In)) fair++; else odd.Add($"{blow.Damage:0} at {_link.Time - ago:0.00}, {_player.Position.DistanceTo(boss.Position):0.0} m off, {string.Join(" ", fight.Marks.Select(k => $"{k.Move.Id} in {k.LandsIn:0.00}"))}");
+            };
+            _errand = () =>
+            {
+                var me = _player.Position; var plain = me.Plain(); parts.Add(fight.Part); most = Math.Max(most, fight.Marks.Count); foreach (var k in fight.Marks) if (k.Shown) shown.Add(k.Move.Id); bodies = Math.Max(bodies, _link!.Beasts.Count(b => b.Came?.What == Errand.Thing && b.Foe.Alive && b.InSight)); helpers = Math.Max(helpers, _link.Beasts.Count(b => b.Came?.What == Errand.Helps && b.Foe.Alive && b.InSight));
+                before.Enqueue((_link.Time, fight.Marks.Exists(k => k is { Shown: true, False: false, LandsIn: < 0.2f } && Under(k, plain, 0.6f)) || fight.Grounds.Exists(g => g.Reaches(plain)))); while (before.Count > 600) before.Dequeue();
+                Vector3 Way(Vector3 to) { var way = (to - me) with { Y = 0 }; return way.Length() < 0.25f ? Vector3.Zero : way.Normalized(); } Intent Near(Vector3 at, float bulk) { var way = (at - me) with { Y = 0 }; return way.Length() - bulk < 1.8f ? new Intent { Attack = _link!.Time * 2 % 1 < 0.2, Move = way.Normalized() * 0.1f, Aim = way.Normalized() } : new Intent { Move = Way(at), Aim = way.Normalized() }; }
+                if (Space.Length(Space.Flat(plain - fight.Middle)) > fight.Radius - 1.5f) return new Intent { Move = Way(fight.Middle.Seen()), Aim = _camera.Forward };
+                foreach (var k in fight.Marks) if (k is { Shown: true, False: false } && Under(k, plain, 0.4f)) return new Intent { Move = Way(k.WayOut(k.Reaches(plain) ? plain : plain + Space.Flat(k.At - plain) * 0.1f).Seen()), Aim = _camera.Forward };
+                if (_creatures.Where((c, i) => c.Foe.Alive && c.Visible && _link!.Beasts[i].Came?.What == Errand.Thing).MinBy(c => c.Position.DistanceTo(me)) is { } thing) return Near(thing.Position, thing.Bulk);
+                return boss.Visible ? Near(boss.Position, boss.Bulk) : new Intent { Aim = _camera.Forward };
+            };
+            Check($"{id}, level {boss.Foe.Level}, begins the fight", await Until(() => fight.Fighting, 25)); if (!fight.Fighting) return; await Wait(1); Check($"the screen says who it is: {Focus()?.Kind.Id}", Focus() == boss);
+            Check($"it falls: {boss.Foe.Hp / boss.Foe.MaxHp:P0}", await Until(() => !boss.Foe.Alive, 140)); GD.Print($"    parts {string.Join(" ", parts)}, {most} marks at once, {string.Join(" ", shown.Order())}; heard {string.Join(" ", seen.Order())}; {bodies} things to break, {helpers} helpers, {led} times put somewhere, {blows} blows, health {boss.Foe.Hp / boss.Foe.MaxHp:P0}");
+            Check($"all three parts were seen, and all or at least three of its moves", parts.SetEquals([1, 2, 3]) && shown.Count >= Math.Min(3, fight.Def.Moves.Count) && seen.Contains("part")); Check($"every blow came from a mark that lay under them: {fair} of {blows}{string.Concat(odd.Take(5).Select(o => "\n    " + o))}", fair == blows);
+            _errand = () => new Intent { Aim = _camera.Forward }; await Wait(4); Check($"nothing is left of the fight: {fight.Marks.Count} marks, {_creatures.Where((c, i) => c.Visible && c.Foe.Alive && _link!.Beasts[i].Came?.What is Errand.Thing or Errand.Helps).Count()} bodies", fight.Marks.Count == 0 && !fight.Fighting); Check($"nobody was put back but by the boss: {_putBack - put} times, {led} by it", _putBack - put - led <= 2); _onGreat = null;
+        }
+        else if (asked == "mouth")
+        {
+            // Through a way down to the Underdeep, and up again.
+            await Until(() => _arrived < 0 && DoorHere is not null, 20); if (DoorHere is not { } door) { Check("they stand before a door", false); return; } var put = _putBack;
+            foreach (var up in new[] { false, true })
+            {
+                var from = up ? _doors.OtherEnd(door) : door; var to = up ? door : _doors.OtherEnd(door); Check($"it is offered: {_hud.Offered}", _hud.Offered == Word(up ? "enter.up" : "enter.down")); await Once(new Intent { Use = true }); Check("they are inside", await Until(() => _den is not null, 4)); if (_den is not { } den) return; await Wait(1.5);
+                var begin = up ? den.FarEnd!.Value : den.Landing; var end = up ? den.Landing : den.FarEnd!.Value; Check($"at the right end, {_player.Position.DistanceTo(begin):0.0} m off, in {_hud.PlaceName}", _player.Position.DistanceTo(begin) < 2 && _player.Grounded);
+                _errand = () => { if (_den is null) return new Intent(); _bot!.Deep = _den; var want = _bot.Go(_player, end); want.Aim = _camera.Forward; return want; }; Check("they walk through", await Until(() => (_player.Position - end with { Y = _player.Position.Y }).Length() < 1.2f, 120)); await Once(new Intent()); await Wait(0.3); Check($"the way out is offered: {_hud.Offered}", _hud.Offered is not null); await Once(new Intent { Use = true });
+                Check("they are out", await Until(() => _den is null, 5)); await Until(() => _arrived < 0, 30); await Wait(1.5); Check($"{_player.Position.DistanceTo(to.Front):0.0} m from the other door, {_hud.PlaceName}, deep {_world.Deep}", _player.Position.DistanceTo(to.Front) < 3 && _player.Grounded && _world.Deep == !up);
+            }
+            Check($"nobody was put back: {_putBack - put}", _putBack - put <= 4);
+        }
+        else if (asked is "ferry" or "shore")
+        {
+            // One takes the boat there and back. The other sees them leave and come again.
+            var way = _world.Wide!.Earth.Boats.First(b => !b.Lair); var a = _boats.On(way.A, way.A.Length - 2); var b = _boats.On(way.B, way.B.Length - 2); var all = _content.Config.Spec.Boats.Seconds; await Until(() => _arrived < 0 && _boats.Stands(_player.Position), 20); await Wait(0.5);
+            if (asked == "shore")
+            {
+                Check("somebody goes aboard", await Until(() => _partners.Values.Any(p => p.Sails), 60)); var one = _partners.Values.FirstOrDefault(p => p.Sails); if (one is null) { Check("they are seen", false); return; } await Wait(6); Check($"they stand {one.Position.Y - _world.Wide.Sea:0.0} m above the sea, {one.Position.DistanceTo(a):0} m off", Math.Abs(one.Position.Y - _world.Wide.Sea - Boats.Deck) < 0.3 && one.Position.DistanceTo(a) > 5);
+                Check("they are out of sight", await Until(() => _partners.Count == 0, all)); Check("and come back", await Until(() => _partners.Values.Any(p => p.Sails), all * 2 + 20)); Check("they step ashore", await Until(() => _partners.Values.Any(p => !p.Sails && p.Position.DistanceTo(a) < 4), all));
+            }
+            else
+            {
+            async Task Rides(BoatLanding from, BoatLanding to, string goal, int n)
+            {
+                Check($"they walk out on the planks: {_player.Position}", await Walk(_boats.On(from, from.Length - 2), 0.8f, 40) && Math.Abs(_player.Position.Y - _world.Wide!.Sea - Boats.Deck) < 0.4); Check($"the boat is offered: {_hud.Offered}", _hud.Offered?.Contains(Areas.PlaceName(_content, goal)) == true);
+                var coin = Own().Coin; await Once(new Intent { Use = true }); Check("they are aboard", await Until(() => _aboard is not null)); if (_aboard is null) return; Check($"for {coin - Own().Coin} coin", Own().Coin == coin - _content.Config.Spec.Boats.Coin); var last = _player.Position; var jump = 0f; var least = 99f; var begun = _link!.Time;
+                _errand = () => new Intent { Move = Vector3.Forward, Jump = true, Aim = _camera.Forward }; await Until(() => { var p = _player.Position; var step = p.DistanceTo(last); if (step < 5) jump = Math.Max(jump, step); last = p; least = Math.Min(least, _world.Wide!.Sea - _world.Wide.Height(p.X, p.Z)); return _aboard is null; }, all + 3); _errand = () => new Intent { Aim = _camera.Forward };
+                Check($"after {_link.Time - begun:0} s they are off it, over water at least {least:0.0} m deep, at most {jump:0.00} m in a frame", _aboard is null && Math.Abs(_link.Time - begun - all) < 2 && least > 0.5); await Until(() => _arrived < 0, 20); await Wait(1.5);
+                var end = _boats.On(to, to.Length - Ashore); Check($"they stand on the planks of {goal}, {_player.Position.DistanceTo(end):0.0} m off", _player.Position.DistanceTo(end) < 1.5 && _player.Grounded);
+            }
+            await Rides(way.A, way.B, way.To, 1); var put = _putBack; await Walk(_boats.On(way.B, 3), 0.8f, 30); OpenMap(); Check("the map opens", await Until(() => _map is { Names.Count: > 0 }, 5)); Check($"it knows {string.Join(", ", _map?.Names ?? [])}", _map?.Names.Count > 0); if (_map is not null) CloseMap(); await Wait(0.3);
+            Check($"nobody was put back on the planks: {_putBack - put}", _putBack == put); await Rides(way.B, way.A, way.From, 2); await Walk(_boats.On(way.A, 2), 0.8f, 30); Check($"nobody was put back: {_putBack - put - 1}", _putBack == put + 1);
+            }
         }
         else if (asked is "raid" or "mends")
         {

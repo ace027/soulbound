@@ -52,7 +52,7 @@ public sealed class Bot(ulong seed, bool good = false)
     /// <summary>What it wants to be in its first life. It says so one page at a time, like a player.</summary>
     public Wish Wishes(ContentSet content, Link link, string race)
     {
-        if (link.Dealt is { } dealt) return link.Wish.Birthright != "" ? link.Wish : link.Wish with { Birthright = dealt.Options[_luck.Next(dealt.Options.Length)].Id, Weapon = _luck.Next(Outfit.FirstWeapons(content).Count) };
+        if (link.Dealt is { } dealt) return link.Wish.Birthright != "" ? link.Wish : link.Wish with { Birthright = dealt.Options[_luck.Next(dealt.Options.Length)].Id, Weapon = _luck.Next(Outfit.FirstWeapons(content).Count), World = Wants(link) };
         return link.Wish.Race != "" ? link.Wish : new(content.SoulQuestions.ToDictionary(q => q.Id, q => q.Answers[_luck.Next(q.Answers.Count)].Id), race);
     }
 
@@ -82,11 +82,15 @@ public sealed class Bot(ulong seed, bool good = false)
             var drift = over.Enter(content); foreach (var o in drift.Offers) if (_luck.Next(2) == 0 && drift.Toggle(o.Imprint)) link.Press(Press.Carry, (int)o.Imprint.Kind, o.Imprint.Id);
             LastDrift = ([.. drift.Chosen], null); link.Press(Press.Reborn); _pages = 1;
         }
-        if (link.Drawn is not { } drawn || _pages > 2) return;
+        if (link.Drawn is not { } drawn || _pages > 2 || link.Worlds is { Count: 0 }) return;
         if (drawn.Bodies.Length > 0) { if (!_bodied) link.Press(Press.Reborn, skill: drawn.Bodies[_luck.Next(drawn.Bodies.Length)]); _bodied = true; return; }
         if (_pages == 1) { _pages = 2; _movesOn = link.Time + Lingers; LastDrift = LastDrift with { Drawn = drawn }; if (Lingers > 0) return; }
-        _pages = 3; link.Press(Press.Born, _luck.Next(Outfit.FirstWeapons(content).Count), drawn.Dealt is { } d ? d.Options[_luck.Next(d.Options.Length)].Id : "");
+        _pages = 3; link.Press(Press.Born, _luck.Next(Outfit.FirstWeapons(content).Count), drawn.Dealt is { } d ? d.Options[_luck.Next(d.Options.Length)].Id : "", new(Wants(link), 0));
     }
+
+    /// <summary>Which world it wants to be born in, of those it is shown. As long as nobody says so, it leaves that to the Drift.</summary>
+    public Func<IReadOnlyList<WorldOffer>, int>? Picks { get; set; }
+    private int Wants(Link link) => link.Worlds is { } worlds && Picks is { } picks ? picks(worlds) : 0;
 
     private static string? Skill(Link link, Body me, float gap)
     {

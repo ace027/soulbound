@@ -46,7 +46,7 @@ public sealed class Companion : IHeel, IPet
     bool IBody.Shown { get; set; } = true;
     float IHeel.TamerYaw => Tamer.Yaw;
     bool IHeel.Under(Vector3 at) => Map.Under(at.Down());
-    Vector3 IHeel.Next(Vector3 to) => Map.Ruin.Way(Feet, to);
+    Vector3 IHeel.Next(Vector3 to) => (_region.Map.Below(At) ?? Map.Ruin).Way(Feet, to);
     Vector3 IHeel.On(Vector3 at) => at with { Y = _region.Map.Land.Under(at) };
     bool IHeel.Go(Vector3 at)
     {
@@ -102,6 +102,9 @@ public sealed class Companions(PlayedRegion region)
 
     private void Come(Fighter f, Follower beast, Vector3 at, float yaw) => _all.Add(new(region, f, beast, Place(f, beast), at, yaw, _wild) { Mind = { Others = _all } });
 
+    /// <summary>Their tamer has come a long way at once, and they with them.</summary>
+    internal void Follow(Fighter f, Func<int, Vector3> at, float yaw) { foreach (var c in _all.Where(c => c.Tamer == f).ToList()) { c.Gone = true; _all.Remove(c); } var i = 0; foreach (var b in Beside(f)) Come(f, b, at(i++), yaw); }
+
     /// <summary>Everybody who should be at somebody's side is, and nobody else.</summary>
     private void Gather()
     {
@@ -112,7 +115,7 @@ public sealed class Companions(PlayedRegion region)
             foreach (var b in mine) if (_all.Find(c => c.Tamer == f && c.Beast == b) is { } old) old.Mind.Take(Place(f, b)); else Come(f, b, f.Feet - Space.Facing(f.Yaw) * 2.5f, f.Yaw);
         }
     }
-    private static List<Follower> Beside(Fighter f) => [.. f.Fight.Pack.Followers.Where(b => !f.Fight.Pack.Waits(b) || b.Down)];
+    private static List<Follower> Beside(Fighter f) => f.Sails ? [] : [.. f.Fight.Pack.Followers.Where(b => !f.Fight.Pack.Waits(b) || b.Down)];
 
     internal void Step()
     {

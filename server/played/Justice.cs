@@ -22,12 +22,12 @@ public sealed class Justice(PlayedRegion region)
     internal void Joined(Fighter f)
     {
         var fight = f.Fight; fight.Watched = () => Around(f).Any(p => p != _spokenTo); fight.Witnesses = who => Around(f).Where(p => p.Id != who.Id).Select(p => p.Id);
-        fight.NearTown = () => Vector2.Distance(f.At, region.Map.Town) < region.Map.TownRadius + Rules.NearTownMeters; fight.WorldSeed = () => PlayedRegion.WorldSeed;
+        fight.NearTown = () => Vector2.Distance(f.At, region.Map.Town) < region.Map.TownRadius + Rules.NearTownMeters; fight.WorldSeed = () => region.WorldSeed;
         fight.StandingChanged += changed => _changed.Add((f, string.Join(';', changed.Select(c => string.Create(CultureInfo.InvariantCulture, $"{c.Faction}:{c.By:R}")))));
     }
 
     /// <summary>Those of the town who can see what this player does. Whoever is in a fight themselves has no eyes for it.</summary>
-    private IEnumerable<PersonDef> Around(Fighter f) => region.Content.People.People.Where(p => Losses.Lives(f.Life, p.Id) && region.Folk.At(p) is { } at && Vector3.Distance(at, f.Feet) < Rules.WitnessMeters);
+    private IEnumerable<PersonDef> Around(Fighter f) => region.Folk.Close(f.At).Where(p => Losses.Lives(f.Life, p.Id) && region.Folk.At(p) is { } at && Vector3.Distance(at, f.Feet) < Rules.WitnessMeters);
 
     /// <summary>Whoever a word is meant for hears it, but tells nobody of it on their own.</summary>
     internal void Speaks(PersonDef p, Action what) { _spokenTo = p; try { what(); } finally { _spokenTo = null; } }

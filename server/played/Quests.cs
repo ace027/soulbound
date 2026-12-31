@@ -70,6 +70,9 @@ public sealed class QuestGround
 
     public IReadOnlyList<Walking> Walking => _walking;
 
+    /// <summary>What the people of the other towns ask for (<see cref="Errands"/>) can't be done here yet: no server knows its places and foes. So nobody is asked.</summary>
+    internal static bool OfOtherTowns(QuestDef what) => false;
+
     internal QuestGround(PlayedRegion region)
     {
         _region = region; _spots = region.Map.Spots.ToDictionary(s => s.Id, s => s.At);
@@ -102,7 +105,7 @@ public sealed class QuestGround
     /// <summary>A new day, a new list. Everybody has the same draw, less what they have done.</summary>
     private void LookAtBoard(Fighter f)
     {
-        if (f.Life.Quests.BoardDay == Day) return; Quests.Board(f.Life, PlayedRegion.WorldSeed, Day, raid: _region.Raids.Ahead); _region.Tell(f, new Event(EventKind.Life, 0));
+        if (f.Life.Quests.BoardDay == Day) return; Quests.Board(f.Life, _region.WorldSeed, Day, raid: _region.Raids.Ahead); _region.Tell(f, new Event(EventKind.Life, 0));
     }
 
     /// <summary>The players who are here and could do something for this quest, near a place.</summary>

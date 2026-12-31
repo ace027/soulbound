@@ -267,6 +267,47 @@ There is one dungeon, and everybody shares it. Its walls, lamps and creatures ar
 
 `DepthsTests.cs` tests each of these. In the errand `delve`, two games go through every room, open the chest, wake the mimic, break the core and come out again.
 
+## A whole world
+
+With `--world SEED` a server keeps the whole world of that seed and not only the ground around Dawnwick. The welcome tells the seed to every game that joins, and that game draws the same world. The hand-made ground lies in the middle of it as it is. `SeedLand` in `Soulbound.World` knows the ground, `Map.In` puts it around the map.
+
+- **Walls, trees, rocks and bridges** are worked out in squares of 128 m, when somebody comes near.
+- **Wild creatures** (`Wilds.cs`) wake in groups when a player comes near, and sleep when nobody is. A beaten group is back once nobody is within 60 m, or after three times its own time, and never within 25 m of a player. Camps have their snares.
+- **The land** (`Country.cs`) says for each player how dangerous it is, where it gives shelter, and what they find by coming there.
+- **The other towns** (`Township.cs`) have walls, houses, workplaces, lamps, people, guards and a trader before the gate. `towns.solid` holds the shapes of what they are built from, and is written together with the map. A town's guards help only their own, and a raid stops nobody who isn't at Dawnwick.
+- **Leylines and boats** (`Passages.cs`) are presses. The server knows which shrine a player stands at and where a boat is. On deck a body is carried, nothing touches it and nothing it asks for is done. Its companions wait, and step ashore with it. If the game or the server stops on the way, the player wakes at the jetty they have paid for.
+- **At the other end** the game keeps the picture dark until the ground, the town and its people stand. The server doesn't wait for that.
+- **The map** opens over a world that goes on, and closes when something comes for its player.
+- **Dungeons, caves and the ways to the Underdeep** (`Hollows.cs`) are there once for everybody, and lie in places of their own beside the land. Those who live in one wake with the first player who comes in. Everybody has the chest for themselves, and there is one core. Broken by anybody, it leaves the dungeon dark for 7 real days, which is saved with the world.
+- **What their rooms do** (`Hollows.Rooms`): lines that burst, lava, spores, shallow water and gusts go by the age of the world, so every game shows the same moment. `DenGround` says who stands in what, for the server and the game alike. A game knows by itself how far its player has come with a puzzle. It sends the finished order with `Delving.Riddle`, and the server looks whether it is right. Its chest is for each player their own, once per day.
+- **The great ones** (`Lairs.cs`) fight with the same `BossFight` as in the game played alone, with everybody who stands in the lair. The server says ten times a second how the fight stands (`PacketKind.Lair`), and a `SeenFight` shows it. A mark strikes a player at the moment of their own time in which it comes down, so who has left it on their own screen isn't hit. What pulls at a player and the wind work in their own game, and the server allows for it.
+
+`WildsTests.cs`, `TownshipTests.cs`, `JourneyTests.cs`, `HollowsTests.cs` and `LairTests.cs` test each of these. In the errand `ways` a game goes from another town to Dawnwick and back along the leylines, and in `ferry` one crosses the water twice while another watches from the shore. `--at town` and `--at jetty` begin there. `--hike=1 --road=1` with `--join` and `--play` walks the road to the next town. In `den` two games go through a dungeon together, in `mouth` one goes down to the Underdeep and up again, and in `great` and `regent` two fight one of the great ones. `--at den:the_old_ruin` and `--at lair:cloudbreaker` begin there, `--level 45` gives everybody that level, `--tended 1` keeps them well and `--soft 40` makes every blow against a great one count that many times.
+
+Not here yet: what the people of the other towns ask for (quests and small tasks). No server knows their places and foes, so nobody is asked.
+
+Known gap, for the check before outsiders may join: a changed game could stay where a great one pulls or throws it away from.
+
+## Several worlds
+
+Three worlds go on beside each other, each with a program of its own: `--place 1`, `--place 2` and `--place 3`, all with the same `--database`. A world has a number, a seed and an end. `Turnings.cs` in the rules says what it goes through: three days of Dawn, its Age, and six days of Dusk, ninety real days in all. When it has ended, the next one begins in its place with another land. The very first three begin as if a month lay between them, so two of them always take new souls.
+
+- **What the worlds know of each other** is in the database only. `Beside.cs` writes down every two seconds how its own world stands and reads what the others wrote.
+- **Being born:** after the birthright and the weapon the player sees the worlds in Dawn and Age, with the days each still lasts, how full it is (300 souls may live in one), its lands, and how well they suit the new body. They choose one or leave it to the Drift. The Drift takes the lands that suit best, then the world with most time left.
+- **Nobody goes back** to the world they have just lived in, also not when all others are full. Then the one with the fewest souls takes them in.
+- **Going there:** the soul and its new life are written down with the name of the other world. Only then the game hears `PacketKind.Elsewhere`, asks the gate again, and the gate sends it to the right region. A soul that knocks at the wrong one is sent on.
+- **The end** is announced an hour, ten minutes and one minute before (`EventKind.Ending`). Then every life there passes on in peace, wherever its body is, and nobody counts as fallen. The Drift stays open there for two minutes, and after that elsewhere.
+- **Whoever wasn't there** when their world ended finds the Drift open when they come back, with their life as they left it.
+- **Chat** stays within one world. Only whispers reach everybody.
+
+`BesideTests.cs` lets eight players live through more than a year of worlds in a few seconds. With the real programs, in about four minutes:
+
+```
+python3 server/played-server/run-worlds-test.py --godot $GODOT
+```
+
+`--faster 20000` lets a world end after six and a half minutes. `--into=3` sends the test bot into that world, if it can be had. Without `--place` everything is as before: one world that just goes on.
+
 ## The map
 
 `sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, what grows where, the stations and the stalls, the lamps, the river's deep stretch, where creatures live, and the numbers of the player's body and blows. `sunfields.solid` beside it holds the shapes of everything solid. The game writes it, so that nothing is copied by hand. After a change to the land, to where creatures live or to `Player.cs`:

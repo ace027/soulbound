@@ -27,7 +27,7 @@ public sealed partial class Den
         {
             var down = p.Room.Down; var seat = At(p.Chest.X, p.Chest.Z, down); var way = new Vector3((float)p.VX, 0, (float)p.VZ); var right = way.Cross(Vector3.Up); var chest = _world.Masonry.Raise(this, "chest").Node; chest.GlobalPosition = seat; chest.Rotation = new Vector3(0, Mathf.Atan2(way.X, way.Z) + Mathf.Pi, 0);
             var lid = new Node3D { Position = new Vector3(0, 0.5f, -0.38f) }; chest.AddChild(lid); foreach (var name in new[] { "chest_lid", "jewel" }) ((Node3D)chest.FindChild(name + "*", true, false)).Reparent(lid);
-            var taken = State.Taken(p.Room.Number, _world.Age); var riddle = new Riddle { Try = new PuzzleTry(p, taken), Lid = lid, Chest = seat, Lift = taken ? 1 : 0 }; _riddles.Add(riddle);
+            var taken = Emptied(p, _world.Age); var riddle = new Riddle { Try = new PuzzleTry(p, taken), Lid = lid, Chest = seat, Lift = taken ? 1 : 0 }; _riddles.Add(riddle);
             if (p.Kind == PuzzleKind.Plates) { foreach (var (x, z) in p.Spots) riddle.Pieces.Add(Piece(new BoxMesh { Size = new Vector3((float)p.Size * 0.9f, 0.1f, (float)p.Size * 0.9f) }, At(x, z, down, 0.02f))); }
             else
             {
@@ -70,11 +70,13 @@ public sealed partial class Den
         if (step == PuzzleStep.Nothing) return; if (step == PuzzleStep.Over) { r.Wrong = 0.5f; _effects.Ring(at, 0.8f, new Color("8a82a6"), 0.3f, 0); } else { r.Wrong = 0; _effects.Ring(at, 0.8f, new Color("ffe9b0"), 0.3f); } if (step == PuzzleStep.Solved) { _effects.Ring(r.Chest + Vector3.Up * 0.8f, 2.4f, new Color("ffd25a"), 0.8f); _effects.Sparks(r.Chest + Vector3.Up * 0.8f, Vector3.Up, new Color("ffe9b0"), 30, 5); } Show(r);
     }
 
-    private (string Word, Action Use)? OfferPuzzle(Vector3 p, Action<string> found)
+    private bool Emptied(DenPuzzle p, double age) => Told is { } told ? told.Emptied(Plan.Puzzles.ToList().IndexOf(p)) : State.Taken(p.Room.Number, age);
+
+    private (string Word, Action Use)? OfferPuzzle(Vector3 p, Action<string> found, Action<Played.Delving, string>? ask)
     {
         foreach (var r in _riddles)
         {
-            var riddle = r.Try.Puzzle; var room = riddle.Room.Number; if (Room(p) != room) continue; if (p.DistanceTo(r.Chest) < 1.9f && !State.Taken(room, _world.Age)) return r.Try.Solved ? ("open_chest", () => { if (State.Take(room, _world.Age)) found("puzzle"); _effects.Ring(r.Chest + Vector3.Up * 0.8f, 1.4f, new Color("ffd25a"), 0.6f); }) : ("puzzle.shut", () => { });
+            var riddle = r.Try.Puzzle; var room = riddle.Room.Number; if (Room(p) != room) continue; if (p.DistanceTo(r.Chest) < 1.9f && !Emptied(riddle, _world.Age)) return r.Try.Solved ? ("open_chest", ask is not null ? () => ask(Played.Delving.Riddle, string.Join(',', r.Try.Lit.Prepend(Plan.Puzzles.ToList().IndexOf(riddle)))) : () => { if (State.Take(room, _world.Age)) found("puzzle"); _effects.Ring(r.Chest + Vector3.Up * 0.8f, 1.4f, new Color("ffd25a"), 0.6f); }) : ("puzzle.shut", () => { });
             if (r.Try.Solved || riddle.Kind != PuzzleKind.Stones) return null; for (var i = 0; i < riddle.Spots.Count; i++) { var foot = At(riddle.Spots[i].X, riddle.Spots[i].Z, riddle.Room.Down); if (p.DistanceTo(foot) > 1.3f || r.Try.Lit.Contains(i)) continue; var stone = i; return ("puzzle.touch", () => Came(r, r.Try.Touch(stone), foot + Vector3.Up * 1.22f)); }
         }
         return null;
@@ -85,7 +87,7 @@ public sealed partial class Den
     {
         foreach (var r in _riddles)
         {
-            var p = r.Try.Puzzle; var room = p.Room.Number; var here = Room(player) == room; var taken = State.Taken(room, age); if (r.Lift >= 1 && !taken && !here) { r.Try = new PuzzleTry(p); r.Shown = -1; }
+            var p = r.Try.Puzzle; var room = p.Room.Number; var here = Room(player) == room; var taken = Emptied(p, age); if (r.Lift >= 1 && !taken && !here) { r.Try = new PuzzleTry(p); r.Shown = -1; }
             if (here && p.Kind == PuzzleKind.Plates) { var (x, z) = Spot(player); Came(r, r.Try.Walk(x, z, player.Y - (GlobalPosition.Y - (float)p.Room.Down) < 0.25f), player + Vector3.Up * 0.1f); }
             if (r.Wrong > 0) r.Wrong -= dt; if (r.Wrong <= 0 && r.Shown != r.Try.Lit.Count) Show(r); var open = taken ? 1f : 0; if (r.Lift != open) r.Lift = Mathf.MoveToward(r.Lift, open, dt * 1.6f); r.Lid.Rotation = new Vector3(-1.75f * Mathf.SmoothStep(0, 1, r.Lift), 0, 0);
         }

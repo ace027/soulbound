@@ -116,4 +116,13 @@ public class TableTests
         }
         Assert.True(strikes > 10, $"{strikes}");
     }
+
+    [Fact]
+    public void AWorldWithHundredsOfCreaturesStillKnowsWhichOneIsStruck()
+    {
+        // A press names its target by number, and a whole world has far more than a byte can count.
+        var map = new Bout("Boar", "dire_boar", 1).On(Given.Map); var t = new Table(Given.Content, map, Network.Usual, 1, "power_strike"); var boar = Kind.Of("dire_boar"); var home = map.Creatures[0].At; t.Region.Beasts[0].Away();
+        for (var i = 0; i < 300; i++) t.Region.Comes(boar, map.Within(home + new Vector2(0, 500)), 0, new(Errand.Wild, 1)); var foe = t.Region.Comes(boar, home, 0, new(Errand.Wild, 1))!; Assert.True(foe.Number > byte.MaxValue);
+        var ada = t.Sit("Ada", "human", 1, true); t.Run(60, () => !foe.Foe.Alive); Assert.False(foe.Foe.Alive); Assert.True(ada.Hits.GetValueOrDefault("power_strike") > 0); Assert.Equal(0, t.Region.RefusedSteps);
+    }
 }

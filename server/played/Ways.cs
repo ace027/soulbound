@@ -33,7 +33,7 @@ public sealed class Ways(PlayedRegion region)
     private void Uncover(Fighter f, HashSet<string> shown)
     {
         foreach (var t in region.Snares.All) if (t.Owner != f) Look($"trap {t.Number}", t.At);
-        foreach (var g in region.Map.Growing) if (LiveCombat.Hides(region.Content.Materials[g.Material]) && region.Grounds.IsThere(g, f)) Look(g.Key, g.At);
+        foreach (var g in region.Grounds.HiddenFor(f)) if (region.Grounds.IsThere(g, f)) Look(g.Key, g.At);
         void Look(string what, Vector3 at) { if (f.Fight.Powers.Unveils(null, Vector3.Distance(at, f.Feet), body: false) == Glimpse.Nothing) shown.Remove(what); else if (shown.Add(what)) f.Fight.Uncovered(); }
     }
 }

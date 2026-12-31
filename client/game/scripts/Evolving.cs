@@ -1,5 +1,6 @@
 using System.Linq;
 using Godot;
+using Soulbound.Played;
 using Soulbound.Rules;
 
 namespace Soulbound.Game;
@@ -70,6 +71,7 @@ public partial class Main
 
     private (string Word, System.Action Use)? OfferPlace() => _places.Near(_player.Position) is { } place ? ("look_around", () =>
     {
+        if (_link is not null) { _link.Press(Press.Travel, skill: Passages.See + place.Id); return; }
         if (_places.Find(place) is not { } gained) return;
         OnGained(gained); _hud.Notice("found", _hud.Word($"place.{place.Id}")); GD.Print($"Found {place.Id} for {gained.Xp:0} XP.");
     }) : null;

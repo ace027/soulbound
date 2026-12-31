@@ -34,14 +34,16 @@ public sealed partial class Creature
         var v = seen.View; var fresh = v.Turn != _turnTold || seen.InSight && !_wasInSight; _wasInSight = seen.InSight; var mood = v.Mood; _move ??= Kind.Moves[0]; var after = (float)(time - v.BlowAt); Mind.Mirror(seen.Foe, mood, seen.Angry, Array.IndexOf(Kind.Moves, _move), mood == Mood.Strike ? _move.Seconds - _move.Impact - after : -after - _move.Impact, after >= 0);
         var at = World.On(seen.At.X, seen.At.Y); var off = Flat(at - Position).Length();
         if (fresh) { _turnTold = v.Turn; _hpTold = v.Health; _told = Mood.Rest; _deadFor = 0; _sprang = false; ((IBody)this).Arm(true); Model.Position = Vector3.Zero; _mark.Visible = false; Thaw(); Show(Kind.Rests[0], 0); if (mood is Mood.Dead or Mood.Gone) { _told = mood; _deadFor = mood == Mood.Dead && Lingers > 0 ? 1 : LongGone; } }   // it was away before this game came
-        var gap = Flat(_player.Position - at).Length(); Visible = seen.InSight && (gap <= Mind.SeenFrom || Angry);
+        var gap = Flat(_player.Position - at).Length(); Visible = seen.InSight && (gap <= Mind.SeenFrom || Angry) && !seen.Foe.OutOfReach && !(_shaped && mood is Mood.Dead or Mood.Gone);
         Position = fresh || off > 3 ? at : World.On(Mathf.Lerp(Position.X, at.X, 1 - Mathf.Exp(-22 * dt)), Mathf.Lerp(Position.Z, at.Z, 1 - Mathf.Exp(-22 * dt)));
         if (fresh) Yaw = v.Yaw; else TurnToward(v.Yaw, 12, dt);
         var fast = (float)v.Velocity.Length(); var began = mood != _told; if (began && _told is Mood.Yield && mood is not (Mood.Dead or Mood.Gone)) ((IBody)this).Arm(true); _told = mood; if (v.Health < _hpTold - 0.01) Flash(Colors.White, 0.45f); _hpTold = v.Health;
-        if (v.Marked) { var m = Kind.Moves[v.Move]; if (v.BlowAt != _blowTold && mood == Mood.WindUp) { _blowTold = v.BlowAt; _move = m; Mind.Mirror(seen.Foe, mood, seen.Angry, v.Move, -after - m.Impact, after >= 0); if (Foe.Def.Behavior == "ambusher" && !_sprang) { _sprang = true; ((IBody)this).Springs(_me); } Begins(m); _mark.Visible = true; } }
+        if (v.Marked && Mind.Boss is null) { var m = Kind.Moves[v.Move]; if (v.BlowAt != _blowTold && mood == Mood.WindUp) { _blowTold = v.BlowAt; _move = m; Mind.Mirror(seen.Foe, mood, seen.Angry, v.Move, -after - m.Impact, after >= 0); if (Foe.Def.Behavior == "ambusher" && !_sprang) { _sprang = true; ((IBody)this).Springs(_me); } Begins(m); _mark.Visible = true; } }
         _swings = Math.Max(0, _swings - dt);
         switch (mood)
         {
+            case Mood.WindUp or Mood.Strike when Mind.Boss is not null: break;   // its lair shows its marks, and what it does
+            case Mood.Open: if (began) Show(Kind.Daze, 0.1f, 0.5f); break;
             case Mood.WindUp:
                 var under = new Vector3(v.MarkAt.X, 0, v.MarkAt.Y); if (_mark.Lies is var (lies, yaw) && (Flat(lies - under).Length() > 0.02f || Mathf.Abs(Mathf.AngleDifference(yaw, v.MarkYaw)) > 0.01f)) Lay(_move, under, v.MarkYaw);
                 _mark.Visible = true; _mark.Fill(Mathf.Clamp(1 - (float)(v.BlowAt - time) / (_move.WindUp + _move.Impact), 0, 1));

@@ -36,6 +36,12 @@ public sealed class KeptSouls : ISouls
     public Task<HeldWorld> TakeWorld(string name) => Task.FromResult(World = (World ?? new(name, 0, new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), null, [])) with { Hold = ++_hold });
     public Task<bool> KeepWorld(HeldWorld held, byte[] state) => Later(() => { if (World!.Hold != held.Hold) return false; WorldWrites++; World = World with { State = state }; return true; });
 
+    // Worlds that begin and end are tried out in BesideTests.
+    public Task<HeldWorld> TakePlace(int place, ulong seed, TimeSpan old) => throw new NotSupportedException();
+    public Task<bool> Note(HeldWorld held, WorldNote note) => throw new NotSupportedException();
+    public Task<bool> EndWorld(HeldWorld held) => throw new NotSupportedException();
+    public Task<IReadOnlyList<KnownWorld>> Known() => throw new NotSupportedException();
+
     public SoulRecord Soul(Entered who) => SavedSoul.Read(Given.Content, All[who.Account].Kept.Soul!);
     public LifeState? Life(Entered who) => All.GetValueOrDefault(who.Account).Kept?.Life is { } bytes ? SavedGame.LifeFrom(Given.Content, bytes) : null;
 }

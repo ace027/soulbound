@@ -38,6 +38,8 @@ public abstract class Around
     /// <summary>Its blow lands. Here that is settled at once; a region first waits for what each player was doing.</summary>
     /// <param name="ago">Seconds since the moment it did.</param>
     public virtual void Lands(Mind mind, float ago) => mind.LandsNow();
+    /// <summary>A boss's mark came down, and it is time to see whom it hits. Here at once; a region waits for what that player was doing at this moment.</summary>
+    public virtual void Judges(IRival on, Action what) => what();
     /// <summary>A boss's blow lands on a player who stands in its mark. Null if nothing is known of it yet.</summary>
     public virtual Blow? Strikes(Mind boss, IRival on, BossBlow blow) => on.Fight.BossStrikes(boss.Foe, blow);
     /// <summary>A player stands in ground that a boss made bad.</summary>
@@ -63,6 +65,8 @@ public interface IRival
     void Engage(Foe foe) => Fight.Engage(foe);
     /// <summary>A blow of theirs made it go for them. Their own fight knows that already.</summary>
     void Provoked(Foe foe) { }
+    /// <summary>Something is done to their fight that is no blow.</summary>
+    void Does(Action what) => what();
     /// <summary>Something throws them so many meters that way.</summary>
     void Thrown(Vector3 by) { }
     /// <summary>Something draws them on a little, whatever they do.</summary>

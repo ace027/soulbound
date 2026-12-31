@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Soulbound.Rules;
+using Soulbound.World;
 
 namespace Soulbound.Game;
 
@@ -51,7 +52,7 @@ public partial class Main
             });
             while (_boatShots is not null && _aboard is not null) { await Shoot($"{way.Id}-{(++shown) + 1}-sea"); await Run(80, null, () => { if (_aboard is not { } r) return true; if (r.Waited == 0 || r.Far) seconds += Beat; return shown == 1 && r.Age > 50; }); }
             there |= _boatShots is not null && _aboard is null;
-            await Run(0.6f); Check($"{name}: {seconds:0} s on deck, water at least {least:0.0} m deep, {off:0.00} m up and down, at most {jump:0.0} m/s, longest frame {_world.Far.Longest:0.0} ms", there && seconds is > 58 and < 62 && least > 0.8f && off < 0.1f && jump < Fastest + 2.5f);
+            await Run(0.6f); Check($"{name}: {seconds:0} s on deck, water at least {least:0.0} m deep, {off:0.00} m up and down, at most {jump:0.0} m/s, longest frame {_world.Far.Longest:0.0} ms", there && seconds is > 58 and < 62 && least > 0.8f && off < 0.1f && jump < Voyage.Fastest + 2.5f);
             Check($"{name}: ashore at {goal}, {_player.Position.DistanceTo(_boats.On(to, to.Length - 2)):0.0} m off, grounded {_player.Grounded}, unhurt, companions {string.Join(" and ", _beasts.Select(b => $"{b.Position.DistanceTo(_player.Position):0.0} m off, {b.Position.Y - _player.Position.Y:0.0} m up"))}", _beasts.Count == 2 && _beasts.TrueForAll(b => b.Position.DistanceTo(_player.Position) < 9 && b.Position.Y > land.Sea - 1) && _aboard is null && _player.Grounded && !_fight.Deep && _player.Position.DistanceTo(_boats.On(to, to.Length - 2)) < 0.5f && life.Hp >= hp - 0.01); await Shoot($"{way.Id}-4-ashore");
             Quiet(); var dry = way.Lair && !back ? await Ring() : await Walk(On(to, -4)) && _player.Grounded; Check($"{name}: on foot to land", dry && !_fight.Deep); if (way.Lair && !back) await Walk(On(to, to.Length - 2));
         }

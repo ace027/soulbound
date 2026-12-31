@@ -29,7 +29,9 @@ public sealed partial class Dungeon : Node3D, Soulbound.World.IDen
     /// <summary>How far that is from below the ruin.</summary>
     public static Vector3 Apart => Played.Map.Ruin.At(0, 0).Seen() - new Vector3(Land.Ruins.X, Depth, Land.Ruins.Y);
     /// <summary>The floor of it, if this is a place on the map where it lies and not one of the land's.</summary>
-    public static float? Floor(float x, float z) => Lies != Land.Ruins && Played.Map.Ruin.Spans(x, z) ? Depth : null;
+    public static float? Floor(float x, float z) => Lies == Land.Ruins ? null : Played.Map.Ruin.Spans(x, z) ? Depth : Beside?.At(x, z) is >= 0 and var den ? Beside[den].Floor(x, z) : null;
+    /// <summary>In a world with others the dungeons and caves of the seed lie beside the land too.</summary>
+    public static Soulbound.World.Dens? Beside { get; set; }
     private static System.Numerics.Vector2 Heart => Soulbound.World.Ruin.Heart;
 
 
@@ -91,8 +93,6 @@ public sealed partial class Dungeon : Node3D, Soulbound.World.IDen
 
     /// <summary>These live here, and somebody else has made them.</summary>
     public void Lodge(Creature dweller) => _dwellers.Add(dweller);
-    /// <summary>Nobody lives here until others are lodged.</summary>
-    public void Vacate() => _dwellers.Clear();
     /// <summary>The one that looks like a chest, as long as nobody has touched it.</summary>
     public bool Fooled => Mimic.Hidden && Mimic.Visible;
 

@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using Godot;
+using Soulbound.Accounts;
 using Soulbound.Played;
 using Soulbound.Rules;
 
@@ -17,6 +18,13 @@ public partial class Main
     private Drawn? _toldBody;
     private (string Birthright, int Weapon)? _next;
     private bool _toldNext;
+    /// <summary>The page that asks for a world, and the one chosen there. 0 leaves it to the Drift.</summary>
+    private WorldsScreen? _worldsPage;
+    private int? _intoWorld;
+    private bool _wasClosed;
+    private int _askedToBeBorn;
+    /// <summary>The soul goes to a server that runs another world. Everything of the old body is gone already.</summary>
+    private bool _movesOn;
     private int _rebirths;
     /// <summary>They have let go, and this many seconds from now it is said again: a server that has just started again doesn't know of it.</summary>
     private float? _letting;
@@ -73,20 +81,58 @@ public partial class Main
             _toldOver = newer; _toldNext = false; foreach (var i in _drift!.Soul.Chosen) link.Press(Press.Carry, (int)i.Kind, i.Id); if (_drift.Asking) link.Press(Press.Reborn);
         }
         if (link.Drawn is { Bodies.Length: > 0 } wander) { _drift!.Offer([.. wander.Bodies.Select(b => _content.Races[b])]); if (_drift.Worn is { } body && _toldBody != wander) { _toldBody = wander; link.Press(Press.Reborn, skill: body); } }   // said again to a server that has started anew
-        else if (link.Drawn is { } drawn) { _drift!.Show(drawn.Next(_content), drawn.Dealt?.For(_content), drawn.LetGo); if (_next is { } next && !_toldNext) { _toldNext = true; link.Press(Press.Born, next.Weapon, next.Birthright); } }
+        else if (link.Drawn is { } drawn) { _drift!.Show(drawn.Next(_content), drawn.Dealt?.For(_content), drawn.LetGo); if (_next is { } next && !_toldNext && AsksForAWorld()) { _toldNext = true; _askedToBeBorn = link.Press(Press.Born, next.Weapon, next.Birthright, new(_intoWorld ?? 0, 0)); } }
+        while (link.Over is not null && link.Happened.TryDequeue(out var e)) if (e.Kind == EventKind.Refused && e.Who == _askedToBeBorn && _toldNext) { _toldNext = false; _intoWorld = null; _wasClosed = true; }   // the world has just ended, or is full. What comes after the Drift belongs to the next life
         _drift!.Step(dt); _arming?.Step(dt); var still = Pictures && Asked("--at") == (_drift.Reborn is null ? "drift" : "gifts"); if (still && _idle > (_drift.Reborn is null ? 14 : 12)) { TakeTogether(); return; }
         if (_bot is not null) { if (_arming is not null) { if (_hurries || (_reads += dt) > 5.4f) TakeAny(); } else if (_next is null && !still) DriftForTheBot(dt); else _idle += dt; }
-        if (link.Over is null && link.Ready) LeaveDrift();
+        if (link.Over is null && link.Ready && (_knownFight is not null || HasLand(link.World))) LeaveDrift();
+    }
+
+    // ---- the worlds beside each other ------------------------------------------------------------
+
+    /// <summary>Show the worlds a life can begin in, and wait for the choice. Returns whether there is nothing left to ask.</summary>
+    private bool AsksForAWorld()
+    {
+        if (_link!.Worlds is not { } worlds || _intoWorld is not null) return true; var shot = Pictures && Asked("--at") == "worlds";
+        if (_worldsPage is null) { GetViewport().Disable3D = true; Hold(false); AddChild(_worldsPage = new WorldsScreen()); _worldsPage.Setup(_content, _wasClosed); _worldsPage.Chosen += number => { _intoWorld = number; _wasClosed = false; _worldsPage!.QueueFree(); _worldsPage = null; }; _reads = 0; }
+        _worldsPage.Show(worlds); if (worlds.Count == 0) return false; if (shot) { if ((_reads += 0.02f) > 1) TakeTogether(); return false; }
+        if (_bot is not null)
+        {
+            GD.Print($"Worlds: {string.Join("; ", worlds.Select(w => $"{w.Number} {w.Phase}, {w.Days:0.0} days, {w.Living} of {w.Souls}, {w.Suit}, {w.Lands.Count} lands"))}");
+            (int.TryParse(Asked("--into"), out var into) && _worldsPage.Cards.TryGetValue(into, out var card) && !card.Disabled ? card : _worldsPage.Any).EmitSignal(BaseButton.SignalName.Pressed);
+        }
+        return _intoWorld is not null;
+    }
+
+    private void OnEnding(Event e) { var minutes = (int)Math.Round(e.A / 60); if (minutes >= 2) _hud.Notice("worlds.ends", minutes); else _hud.Notice("worlds.ends_soon"); GD.Print($"This world ends in {e.A:0} s"); }
+
+    /// <summary>The soul lives in another world now. The gate says where that is, and the game begins there as after signing in.</summary>
+    private async void MoveOn()
+    {
+        if (_movesOn) return; _movesOn = true; _line!.Send(_link!.Bye()); _line.Dispose(); _line = null; Undress(); GD.Print("On to another world");
+        while (true)
+            try { var entry = await _gate!.Enter(); JoinThere(entry.Region, entry); _movesOn = false; return; }
+            catch (RefusedException e)
+            {
+                if (e.Why is Why.Trouble && _gate is { Lost: false, Taken: false, Out: null }) { await System.Threading.Tasks.Task.Delay(2000); continue; }   // the next world may only just be opening
+                _movesOn = false; if (_drift is not null) { _drift.QueueFree(); _drift = null; } _chat?.QueueFree(); _chat = null; _waiting!.Text = ""; GetViewport().Disable3D = true; Hold(false); OpenDoor(SignInScreen.Page.SignIn, e.Why); return;
+            }
+    }
+
+    /// <summary>Everything that belonged to the old body goes, and what stood around it.</summary>
+    private void Undress()
+    {
+        if (_knownFight is null) return; LeaveDen(); _denHere = -1; _denNews.Clear(); foreach (var l in _lairs) l.Clear(); _lairs.Clear(); _lairHeard.Clear();
+        foreach (var c in _creatures) c.QueueFree(); _creatures.Clear(); _guests.Clear(); _raidManned = false; foreach (var p in _partners.Values) p.QueueFree(); _partners.Clear();
+        foreach (var old in (Node[])[_player, _hud, _gifts, _stations, _growing, _wares, _piles, _towns, _boats, _places, _doors, _dungeon]) old.QueueFree();
+        _knownFight = null; _growth = null; _wish = null; _suffers.Clear(); _lying.Clear(); _helping = -1;
     }
 
     /// <summary>The next life has begun. Everything that belonged to the old body goes, and <see cref="Meet"/> builds it anew.</summary>
     private void LeaveDrift()
     {
-        _drift!.QueueFree(); _drift = null; _next = null; _toldFallen = false; GetViewport().Disable3D = false; _rebirths++; _waiting!.Text = "";
-        if (_knownFight is not null)
-        {
-            foreach (var c in _creatures) c.QueueFree(); _creatures.Clear(); _guests.Clear(); _raidManned = false; _player.QueueFree(); _hud.QueueFree(); _gifts.QueueFree(); _stations.QueueFree(); _growing.QueueFree(); _wares.QueueFree(); _piles.QueueFree(); foreach (var p in _partners.Values) p.QueueFree(); _partners.Clear(); _knownFight = null; _growth = null; _wish = null; _suffers.Clear(); _lying.Clear(); _helping = -1;
-        }
+        _drift!.QueueFree(); _drift = null; _next = null; _intoWorld = null; _toldFallen = false; GetViewport().Disable3D = false; _rebirths++; _waiting!.Text = "";
+        Undress();
         Meet(); _hud.Notice("born", _soul.Lives + 1); if (_bot is null) Hold(true); GD.Print($"Life {_soul.Lives + 1}: {Tells(_fight.Life)}, carrying [{string.Join(", ", _fight.Life.Skills.Keys)}], {_soul.EssenceBank:0} Essence left");
     }
 

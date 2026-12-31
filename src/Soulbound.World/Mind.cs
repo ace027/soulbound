@@ -178,7 +178,7 @@ public sealed partial class Mind
         _timer -= dt; _shove = Space.Toward(_shove, 0, dt * Slowing);
         if (Boss is { } b && (b.Fighting ? Mood is not (Mood.Dead or Mood.Gone) : Angry && Mood != Mood.Warn)) { _body.Shown = !Foe.OutOfReach; b.Step(dt); return; }
         if (Mood == Mood.Dead) { StepDead(dt); return; }
-        if (Kind.Still) { Mood = Mood.Rest; _shove = 0; _body.Settle(dt); return; }
+        if (Kind.Still && Mood != Mood.Gone) { Mood = Mood.Rest; _shove = 0; _body.Settle(dt); return; }
         if (Mood == Mood.Gone) { StepGone(dt, to, gap); return; }
         if (Foe.Spared) { Leave(); return; }   // the player let it go, or the fight ended without an answer
         if (Mood is Mood.Yield or Mood.Flee) { if (Foe.GaveUp) StepGivenUp(dt, to, gap); else { _body.Arm(true); GoHome(); } return; }

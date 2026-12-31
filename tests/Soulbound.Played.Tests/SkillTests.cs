@@ -38,7 +38,7 @@ public class SkillTests
             Region = new PlayedRegion(Given.Content, (Given.Boar with { Count = beasts }).On(Given.Map), 1) { Also = also }; Boar = Region.Beasts[0]; _presses = new int[players];
             Who = [.. Enumerable.Range(0, players).Select(i => Region.Join($"P{i}", Region.NewLife("human"), Boar.At + new Vector2(i * 1.5f, -from)))];
         }
-        public Input Press(Press what, int who = 0, byte other = Input.Nobody, string skill = "", Vector2 to = default) { Region.Step(); var p = new Input(++_presses[who], what, Region.Now, other, skill, to); var f = Who[who]; f.Hear(Region.Now, new Spot(Region.Now, what == Soulbound.Played.Press.Gift && to != default ? to : f.At, f.Yaw), f.Moved, [p]); return p; }
+        public Input Press(Press what, int who = 0, ushort other = Input.Nobody, string skill = "", Vector2 to = default) { Region.Step(); var p = new Input(++_presses[who], what, Region.Now, other, skill, to); var f = Who[who]; f.Hear(Region.Now, new Spot(Region.Now, what == Soulbound.Played.Press.Gift && to != default ? to : f.At, f.Yaw), f.Moved, [p]); return p; }
         /// <summary>Nobody moves, and the messages keep coming.</summary>
         public void Pass(double seconds, Func<bool>? until = null) { for (var end = Region.Now + seconds; Region.Now < end && until?.Invoke() != true;) { Region.Step(); foreach (var f in Who) f.Stands(Region.Now); } }
         public int Refused(Press what) => Region.RefusedPresses.GetValueOrDefault(what);
@@ -293,7 +293,7 @@ public class SkillTests
         byte[] Put(Own own) => Packets.State(5, sight, own, [], out _); Own Read(byte[] bytes) { var came = none; Assert.True(Packets.Read(bytes, (_, r) => { r.ReadUInt32(); came = Packets.ReadState(r).Own; })); return came; }
         Own[] parts = [none with { Cry = 1 }, none with { Shield = 2 }, none with { Ward = 3 }, none with { Borrowed = 4 }, none with { Answers = [5] }, none with { Courts = (2, 0.5f) }, none with { Mount = 6 }, none with { Surge = 7 }, none with { Imbued = 8 }, none with { Stance = "iron_stance" }, none with { After = [9, 201] }];
         var all = Read(Put(none with { Cry = 1, Shield = 2, Ward = 3, Borrowed = 4, Answers = [5], Courts = (2, 0.5f), Mount = 6, Surge = 7, Imbued = 8, Stance = "iron_stance", After = [9, 201] }));
-        Assert.Equal((1f, 2f, 3f, 4f, 6f, 7f, 8f, "iron_stance"), (all.Cry, all.Shield, all.Ward, all.Borrowed, all.Mount, all.Surge, all.Imbued, all.Stance)); Assert.Equal([5], all.Answers); Assert.Equal([9, 201], all.After); Assert.Equal(((sbyte)2, 0.5f), all.Courts!.Value); Assert.Equal([6, 200], all.Fighting);
+        Assert.Equal((1f, 2f, 3f, 4f, 6f, 7f, 8f, "iron_stance"), (all.Cry, all.Shield, all.Ward, all.Borrowed, all.Mount, all.Surge, all.Imbued, all.Stance)); Assert.Equal([5], all.Answers); Assert.Equal([9, 201], all.After); Assert.Equal(((short)2, 0.5f), all.Courts!.Value); Assert.Equal([6, 200], all.Fighting);
         foreach (var own in parts) { Assert.Equal(Put(own), Put(Read(Put(own)))); Assert.NotEqual(Put(none), Put(own)); }
     }
 
