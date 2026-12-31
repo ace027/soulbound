@@ -28,6 +28,9 @@ public partial class Main
     private (string Town, int Day) _rung = ("", -1);
     /// <summary>Whoever of those towns has been called to a gate and isn't back yet.</summary>
     private readonly HashSet<string> _mustered = [];
+    /// <summary>Room for <see cref="SendGuardsBack"/>, which is asked in every frame.</summary>
+    private readonly List<string> _toSend = [];
+    private Person? Known(string id) { for (var i = 0; i < _folk.All.Count; i++) if (_folk.All[i].Def.Id == id) return _folk.All[i]; return null; }
     private double _raidStrikesAt, _guardsStrikeAt, _awayFor, _aloneFor, _unmetFor;
     /// <summary>The day the bell last rang, and the day whose raid is over. Both belong to the world, not to a life.</summary>
     private int _bellRungOn = -1, _raidOver = -1;
@@ -74,7 +77,8 @@ public partial class Main
             foreach (var c in Raiders.Where(c => !c.Angry).ToList()) Dismiss([c]);
             var near = Hears(); if (near != _bellTown) { _bellTown = near; _bellFor = 0; } else _bellFor += dt;
             // Where the player isn't, or came too late to hear the bell, the guards hold the gate and nobody has to watch.
-            foreach (var town in (string[])[People.TownHome, _rung.Town, near ?? ""]) if (town != "" && Raids.On(_content, _world.Seed, town, day) && LastRaidOn(town) < day && hour >= Raids.Hour(_content, _world.Seed, town, day) && !(town == near && Rang(town, day))) WentBy(town, day);
+            GoesBy(People.TownHome); GoesBy(_rung.Town); if (near is not null) GoesBy(near);
+            void GoesBy(string town) { if (town != "" && Raids.On(_content, _world.Seed, town, day) && LastRaidOn(town) < day && hour >= Raids.Hour(_content, _world.Seed, town, day) && !(town == near && Rang(town, day))) WentBy(town, day); }
             if (near is null || !Raids.On(_content, _world.Seed, near, day) || LastRaidOn(near) >= day || FieldOf(near) is not { } field) { SendGuardsBack(); return; }
             var comes = Raids.Hour(_content, _world.Seed, near, day); if (_field.Town != near) { SendGuardsBack(); _field = field; }
             if (!Rang(near, day))
@@ -125,7 +129,7 @@ public partial class Main
     private void Man() { var who = Defenders; for (var i = 0; i < who.Length; i++) { if (_folk.All.FirstOrDefault(x => x.Def.Id == who[i]) is not { } p) continue; if (_field.Town != People.TownHome) _mustered.Add(who[i]); if (p.Away || _fight.Life.Quests.Raid?.Guards[i] < 0 || RaidThere is { Coming: false } raid && raid.Guards.ElementAtOrDefault(i) == RaidView.Nobody) continue; if (!p.Marches && (p.Led is not { } at || new Vector2(at.X, at.Z).DistanceTo(_field.Posts[i]) > 0.6f) && !p.Busy) p.March(_field.Posts[i], 3.6f); p.LedYaw = p.Marches ? p.LedYaw : _field.Yaw; } }
 
     /// <summary>After it they walk back to where they would be now, and go on with their day.</summary>
-    private void SendGuardsBack() { if (_link is null && _fight.Alarmed) return; foreach (var id in RaidRules.Guards.Concat(_mustered).ToList()) { if (_folk.All.FirstOrDefault(x => x.Def.Id == id) is not { } p) { _mustered.Remove(id); continue; } p.Lies = false; if (p.Away) continue; if (p.Led is null) _mustered.Remove(id); else if (!p.Marches) if (p.Back) { p.Led = null; p.Back = false; } else { p.March(p.At(_world.Sky.Hour).At, 1.4f); p.Back = true; } } }
+    private void SendGuardsBack() { if (_link is null && _fight.Alarmed) return; _toSend.Clear(); _toSend.AddRange(RaidRules.Guards); foreach (var id in _mustered) _toSend.Add(id); foreach (var id in _toSend) { if (Known(id) is not { } p) { _mustered.Remove(id); continue; } p.Lies = false; if (p.Away) continue; if (p.Led is null) _mustered.Remove(id); else if (!p.Marches) if (p.Back) { p.Led = null; p.Back = false; } else { p.March(p.At(_world.Sky.Hour).At, 1.4f); p.Back = true; } } }
 
     private void March(List<Creature> foes, Raid raid)
     {
