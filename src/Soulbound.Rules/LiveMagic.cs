@@ -90,7 +90,7 @@ public sealed partial class LiveCombat
         if (Fallen || !Casting || Time + 1e-9 < CurrentTechnique!.ReadyAt) return null;
         var id = CurrentTechnique.Id; var charge = CurrentTechnique.Charge; if (charge is not null && SkillOf(charge) != id) { StopCasting(); return null; }   // it changed hands
         var stolen = CurrentTechnique.Stolen; if (stolen && !GivenBack() && !Mirrors) { StopCasting(); return null; }
-        CurrentTechnique.Landed = true; if (charge is null) Pay(id); var times = Ends(id, charge); if (times <= 0 || Fallen) return null; OathWeaves(id, charge is null && !stolen); if (charge is null && !stolen) { Life.Bump(LiveCounters.Casts(id)); CountCast(id); }
+        CurrentTechnique.Landed = true; if (charge is null) Pay(id); var times = Ends(id, charge); if (times <= 0 || Fallen) return null; OathWeaves(id, charge is null && !stolen); if (charge is null && !stolen) Life.Bump(LiveCounters.Casts(id));
         if (charge is null && !Mirrors && LifeEngine.CheckUnlocks(Life) is { Count: > 0 } learned) { if (Learning is { } was && Life.Skills.ContainsKey(was)) Learning = null; Learned?.Invoke(learned); }
         if (Mends(id)) { MendSelf(_c.Skills[id], times, charge is not null); return null; }
         return Loose(id, times) with { FromItem = charge is not null, Stolen = stolen };

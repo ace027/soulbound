@@ -12,12 +12,12 @@ public static class FormDeeds
         ForestThreats = "forest_threats", ForestChampions = "forest_champions", FightsLed = "fights_led", PackChampions = "pack_champions", GreatBeastsAlone = "great_beasts_alone", GreatBeastsBarehanded = "great_beasts_barehanded",
         SpellsCast = "spells_cast", NightsUnderStars = "nights_under_stars", NightsUnderMoon = "nights_under_moon", DaysUnderground = "days_underground",
         Masterworks = "masterworks", RunedMasterworks = "runed_masterworks", RareForgings = "rare_forgings", LegendariesForged = "legendaries_forged", SalvageCrafts = "salvage_crafts",
-        CrystalsAbsorbed = "crystals_absorbed", SlimesMerged = "slimes_merged", GearDestroyed = "gear_destroyed", RiftAbsorbs = "rift_absorbs", BossesAbsorbed = "bosses_absorbed";
+        CrystalsAbsorbed = "crystals_absorbed", SlimesMerged = "slimes_merged", GearDestroyed = "gear_destroyed", RiftAbsorbs = "rift_absorbs", BossesAbsorbed = "bosses_absorbed", OathDays = "oath_days";
     /// <summary>Different things: factions whose leader received this life while it was Honored, skills at the highest mastery, aspects cast, caves walked to the end, dungeons gone to the bottom of, hearts of a mountain, and who has helped to win a fight.</summary>
     public const string LoyalFactions = "loyal_factions", SkillsMastered = "skills_mastered", AspectsCast = "aspects_cast", CaveSystems = "cave_systems", DungeonDepths = "dungeon_depths", MountainHearts = "mountain_hearts", AlliesLed = "allies_led";
 
     public static readonly HashSet<string> Counted = [TownsSaved, TownsSavedGently, GatesHeld, LivesSaved, FactionsUnited, CalamityKills, KillsFromDark, Assassinations, GuardedAssassinations, RangedKillsMoving, LongKillsInWind, ForestThreats, ForestChampions,
-        FightsLed, PackChampions, GreatBeastsAlone, GreatBeastsBarehanded, SpellsCast, NightsUnderStars, NightsUnderMoon, DaysUnderground, RareForgings, SalvageCrafts, CrystalsAbsorbed, SlimesMerged, GearDestroyed, RiftAbsorbs, BossesAbsorbed];
+        FightsLed, PackChampions, GreatBeastsAlone, GreatBeastsBarehanded, SpellsCast, NightsUnderStars, NightsUnderMoon, DaysUnderground, RareForgings, SalvageCrafts, CrystalsAbsorbed, SlimesMerged, GearDestroyed, RiftAbsorbs, BossesAbsorbed, Counters.OathsFulfilled, OathDays];
     public static readonly HashSet<string> CountedSets = [LoyalFactions, SkillsMastered, AspectsCast, CaveSystems, DungeonDepths, MountainHearts, AlliesLed];
 
     /// <summary>
@@ -26,7 +26,6 @@ public static class FormDeeds
     public static readonly Dictionary<string, string> Waiting = new()
     {
         [Counters.Heals] = "healing others", [Counters.Meditations] = "resting", [Counters.ShrinesMeditated] = "resting", ["spells_reflected"] = "spells sent back", ["great_spells_reflected"] = "spells sent back",
-        [Counters.OathsFulfilled] = "oaths", ["oath_days"] = "oaths",
         // These three are counted already, but smithing alone never aims above Fine work.
         [Masterworks] = "the skill Master Smith", [RunedMasterworks] = "the skill Master Smith", [LegendariesForged] = "the skill Master Smith",
         ["spirits_met"] = "animal spirits", ["spirits_bound"] = "animal spirits", ["great_spirits_met"] = "animal spirits", ["great_spirits_bound"] = "animal spirits", ["ancestors_met"] = "animal spirits", ["slept_in_mountain"] = "resting",
@@ -49,7 +48,7 @@ public static class FormDeeds
     /// <summary>The most factions this life has the loyalty of right now of which no two have a feud.</summary>
     internal static int United(LifeState l)
     {
-        var all = l.DistinctItems(LoyalFactions).Where(id => Reputation.TierOf(l, id) >= Tier.Honored).ToList(); var defs = l.Content.Factions.Factions;
+        var all = (l.DistinctItems(LoyalFactions) ?? new HashSet<string>()).Where(id => Reputation.TierOf(l, id) >= Tier.Honored).ToList(); var defs = l.Content.Factions.Factions;
         bool Feud(string a, string b) => defs.Exists(f => f.Id == a && f.Feuds.Contains(b) || f.Id == b && f.Feuds.Contains(a));
         int Most(int from, List<string> with) { var best = with.Count; for (var i = from; i < all.Count; i++) if (!with.Exists(w => Feud(w, all[i]))) best = Math.Max(best, Most(i + 1, [.. with, all[i]])); return best; }
         return Most(0, []);
@@ -200,8 +199,19 @@ public sealed partial class LiveCombat
         _daylight = night ? 2 : 1;
     }
 
+    /// <summary>An oath counts as soon as it was kept for its days, not only at the end of the life, and only once. The other count is the most days that one oath was kept.</summary>
+    private void CountOaths()
+    {
+        foreach (var o in Vows.Kept)
+        {
+            if (!o.Counted && Vows.Completed(o)) { o.Counted = true; Life.Bump(Counters.OathsFulfilled); }
+            if (Math.Floor(Vows.DaysKept(o)) - Life.Counter(FormDeeds.OathDays) is > 0 and var more) Life.Bump(FormDeeds.OathDays, more);
+        }
+    }
+
     // ---- magic, work, and what a Slime takes in ------------------------------------------------------
 
+    /// <summary>A spell of the player's own is finished, whichever kind it is.</summary>
     private void CountCast(string id)
     {
         if (Mirrors) return; Life.Bump(FormDeeds.SpellsCast); var s = _c.Skills[id]; foreach (var aspect in s.Weave?.Aspects ?? (s.Aspect is { } one ? [one] : [])) Life.AddDistinct(FormDeeds.AspectsCast, aspect);
